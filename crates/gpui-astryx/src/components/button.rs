@@ -84,6 +84,8 @@ pub struct Button {
     children: Vec<AnyElement>,
     style: StyleRefinement,
     focus_handle: Option<FocusHandle>,
+    radius: Option<f32>,
+    inert: bool,
 }
 
 impl Button {
@@ -112,6 +114,8 @@ impl Button {
             children: Vec::new(),
             style: StyleRefinement::default(),
             focus_handle: None,
+            radius: None,
+            inert: false,
         }
     }
 
@@ -237,6 +241,23 @@ impl Button {
     #[must_use]
     pub(crate) fn fill(mut self, color: Color) -> Self {
         self.fill = Some(color);
+        self
+    }
+
+    /// The corner radius when the theme sets none, in place of
+    /// `--radius-element` (Astryx's `--_button-radius`).
+    #[must_use]
+    pub(crate) fn radius(mut self, radius: f32) -> Self {
+        self.radius = Some(radius);
+        self
+    }
+
+    /// Looks disabled and takes no press, but keeps its tab stop and focus
+    /// outline: a control Astryx marks `aria-disabled` inside a container
+    /// that fades as a whole, which is what the disabled look paints.
+    #[must_use]
+    pub(crate) fn inert(mut self, inert: bool) -> Self {
+        self.inert = inert;
         self
     }
 
@@ -367,7 +388,7 @@ impl RenderOnce for Button {
             .over(fill_in(&[":hover", ":active"]))
             .hsla();
         let selected = c.overlay_pressed.over(fill_in(&[":active"])).hsla();
-        let frame = ThemedBox::new(&themed, t.radius.element, on_fill);
+        let frame = ThemedBox::new(&themed, self.radius.unwrap_or(t.radius.element), on_fill);
         let themed_pad = themed_padding_inline(&themed);
         let [pad_start, pad_end] = themed_pad.unwrap_or([t.space.s3; 2]);
         let height = px(size.element(t));
@@ -389,7 +410,7 @@ impl RenderOnce for Button {
         } else {
             1.0
         };
-        let fade = disabled.then(|| Fade::new(0.5 * group_fade, cx));
+        let fade = (disabled || self.inert).then(|| Fade::new(0.5 * group_fade, cx));
         // A spinner's translucent track over the fill: what the faded group
         // shows there, worked out before the fill and label are faded.
         let spinner_paint = fade.map(|fade| {
@@ -504,8 +525,9 @@ impl RenderOnce for Button {
             }
             _ => loading.then_some(1.0),
         };
-        // A busy button takes no press, unless it is interruptible.
-        let busy = loading && !self.interruptible;
+        // A busy button takes no press, unless it is interruptible; an inert
+        // one takes none either.
+        let busy = (loading && !self.interruptible) || self.inert;
         let hides_content = reveal.is_some();
         let spinner_id = self.id.clone();
 
@@ -518,7 +540,10 @@ impl RenderOnce for Button {
             // square: the border box never gets narrower than its padding.
             .when(self.icon_only, |this| {
                 let [start, end] = themed_pad.unwrap_or([0.0; 2]);
-                this.w(height).pl(px(start)).pr(px(end))
+                this.w(height)
+                    .min_w(px(start + end + borders[1] + borders[3]))
+                    .pl(px(start))
+                    .pr(px(end))
             })
             .when(!self.icon_only, |this| {
                 this.pl(px(pad_start)).pr(px(pad_end))
@@ -651,7 +676,7 @@ impl RenderOnce for Button {
                 }
             })
             .when(draw_children, |this| {
-                if disabled {
+                if disabled || self.inert {
                     this.children(
                         self.children
                             .into_iter()

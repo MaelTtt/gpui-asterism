@@ -100,6 +100,9 @@ pub struct Gallery {
     /// The AlertDialog example's state, and how often it deleted.
     alert_open: bool,
     alert_deletes: usize,
+    /// The Thumbnail example's attachments left, and the one last opened.
+    thumbnails: Vec<usize>,
+    thumbnail_opened: Option<&'static str>,
     rename_dialog: bool,
     last_action: SharedString,
     show_owner: bool,
@@ -214,6 +217,8 @@ impl Gallery {
             delete_dialog: false,
             alert_open: false,
             alert_deletes: 0,
+            thumbnails: (0..PICTURES.len()).collect(),
+            thumbnail_opened: None,
             rename_dialog: false,
             last_action: "none".into(),
             show_owner: true,
@@ -2960,6 +2965,74 @@ impl Render for Gallery {
                 .open(true)
                 .inline(true),
             );
+        let thumbnails = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                row()
+                    .items_center()
+                    .children(self.thumbnails.iter().map(|&i| {
+                        let (name, alt, svg) = PICTURES[i];
+                        Thumbnail::new(("thumbnail", i))
+                            .src(picture(svg))
+                            .alt(alt)
+                            .label(name)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.thumbnail_opened = Some(name);
+                                cx.notify();
+                            }))
+                            .on_remove(cx.listener(move |this, _, _, cx| {
+                                this.thumbnails.retain(|&kept| kept != i);
+                                cx.notify();
+                            }))
+                    }))
+                    .when(self.thumbnails.len() < PICTURES.len(), |this| {
+                        this.child(
+                            Button::new("thumbnails-restore", "Restore")
+                                .variant(ButtonVariant::Ghost)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.thumbnails = (0..PICTURES.len()).collect();
+                                    cx.notify();
+                                })),
+                        )
+                    }),
+            )
+            .child(
+                Text::new(match self.thumbnail_opened {
+                    Some(name) => format!("Opened {name}."),
+                    None => "Click a picture to open it; hover it to remove it.".to_owned(),
+                })
+                .color(TextColor::Secondary),
+            )
+            .child(
+                row()
+                    .items_center()
+                    .child(
+                        Thumbnail::new("thumbnail-uploading")
+                            .src(picture(PICTURES[1].2))
+                            .alt("Uploading")
+                            .loading(true),
+                    )
+                    .child(Thumbnail::new("thumbnail-skeleton").loading(true))
+                    .child(Thumbnail::new("thumbnail-empty").label("No preview"))
+                    .child(
+                        Thumbnail::new("thumbnail-always")
+                            .src(picture(PICTURES[2].2))
+                            .label("Pinned")
+                            .show_remove_on(ThumbnailShowRemoveOn::Always)
+                            .on_remove(|_, _, _| {}),
+                    )
+                    .child(
+                        Thumbnail::new("thumbnail-disabled")
+                            .src(picture(PICTURES[0].2))
+                            .label("Disabled")
+                            .disabled(true)
+                            .show_remove_on(ThumbnailShowRemoveOn::Always)
+                            .on_click(|_, _, _| {})
+                            .on_remove(|_, _, _| {}),
+                    ),
+            );
         let volume = self.slider_volume;
         let price_range = self.slider_range;
         let gain = self.slider_gain;
@@ -3920,6 +3993,11 @@ impl Render for Gallery {
                 tables,
             ),
             Demo::new(
+                "Thumbnail",
+                "Image attachments: open on click, remove on hover or focus; uploading, loading, empty and disabled.",
+                thumbnails,
+            ),
+            Demo::new(
                 "Typography",
                 "Text roles, headings and color roles.",
                 typography,
@@ -4064,4 +4142,28 @@ impl Render for Gallery {
         ];
         self.site(demos, window, cx)
     }
+}
+
+/// The Thumbnail example's pictures: a name, what each shows, and SVG.
+const PICTURES: [(&str, &str, &str); 3] = [
+    (
+        "dunes.svg",
+        "Dunes under a setting sun",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#f6a35c"/><stop offset="1" stop-color="#f3d9a4"/></linearGradient></defs><rect width="128" height="128" fill="url(#s)"/><circle cx="84" cy="56" r="18" fill="#fff3c4"/><path d="M0 88q36-26 72-6t56-8v54H0z" fill="#d9874a"/><path d="M0 104q44-22 84 0t44-6v30H0z" fill="#b9663a"/></svg>"##,
+    ),
+    (
+        "lake.svg",
+        "Mountains over a still lake",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><defs><linearGradient id="s" x2="0" y2="1"><stop offset="0" stop-color="#7cb7f0"/><stop offset="1" stop-color="#d7ecff"/></linearGradient></defs><rect width="128" height="128" fill="url(#s)"/><path d="M0 84l30-38 22 24 24-36 52 50z" fill="#5b6f8a"/><path d="M60 46l16-12 10 14-8-4z" fill="#ffffff"/><rect y="84" width="128" height="44" fill="#3d7fb8"/><path d="M14 98h30M70 108h36M30 118h24" stroke="#9cc9ee" stroke-width="2"/></svg>"##,
+    ),
+    (
+        "forest.svg",
+        "Pines on a green hill",
+        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#cfe8c9"/><path d="M0 96q64-40 128 0v32H0z" fill="#5e9b55"/><path d="M28 92l14-40 14 40z" fill="#2f5d34"/><path d="M58 84l12-34 12 34z" fill="#3a6f3d"/><path d="M86 94l14-44 14 44z" fill="#2f5d34"/></svg>"##,
+    ),
+];
+
+/// A picture of the Thumbnail example, from its SVG.
+fn picture(svg: &str) -> std::sync::Arc<Image> {
+    std::sync::Arc::new(Image::from_bytes(ImageFormat::Svg, svg.as_bytes().to_vec()))
 }

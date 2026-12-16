@@ -37,8 +37,9 @@ use gpui_astryx::{
     TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
     TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, Timer, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
-    Token, Toolbar, Tooltip, VStack, VisualTestContext, Window,
+    TextInput, TextRole, Theme, Thumbnail, ThumbnailShowRemoveOn, Timer, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, VStack, VisualTestContext,
+    Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -1539,6 +1540,95 @@ fn a_token_keeps_its_remove_click_apart_from_its_own(cx: &mut TestAppContext) {
     );
 }
 
+/// A thumbnail at the window's origin, counting opens and removes.
+fn thumbnail(
+    cx: &mut TestAppContext,
+    disabled: bool,
+) -> (&mut VisualTestContext, Rc<Cell<usize>>, Rc<Cell<usize>>) {
+    let opens = Rc::new(Cell::new(0));
+    let removes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (opens, removes) = (opens.clone(), removes.clone());
+        move || {
+            let (opens, removes) = (opens.clone(), removes.clone());
+            div()
+                .size_full()
+                .flex()
+                .items_start()
+                .child(
+                    Thumbnail::new("photo")
+                        .label("beach.png")
+                        .show_remove_on(ThumbnailShowRemoveOn::Always)
+                        .disabled(disabled)
+                        .on_click(move |_, _, _| opens.set(opens.get() + 1))
+                        .on_remove(move |_, _, _| removes.set(removes.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+    (cx, opens, removes)
+}
+
+#[gpui::test]
+fn a_thumbnail_keeps_its_remove_click_apart_from_opening(cx: &mut TestAppContext) {
+    let (cx, opens, removes) = thumbnail(cx, false);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(opens.get(), 1, "Enter on the focused image opens it");
+    press(cx, "tab");
+    press(cx, "space");
+    assert_eq!(
+        (opens.get(), removes.get()),
+        (1, 1),
+        "the remove button is the next tab stop"
+    );
+    click(cx, 32.0, 44.0);
+    assert_eq!((opens.get(), removes.get()), (2, 1), "the image opens");
+    // The 20px remove button sits a spacing step in from the top end corner.
+    click(cx, 50.0, 14.0);
+    assert_eq!(
+        (opens.get(), removes.get()),
+        (2, 2),
+        "the remove button keeps its click"
+    );
+}
+
+#[gpui::test]
+fn a_disabled_thumbnail_keeps_its_tab_stops_but_does_nothing(cx: &mut TestAppContext) {
+    let (cx, opens, removes) = thumbnail(cx, true);
+    click(cx, 32.0, 44.0);
+    click(cx, 50.0, 14.0);
+    let focused = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx));
+    press(cx, "tab");
+    let open = focused(cx).expect("the image keeps its tab stop");
+    press(cx, "enter");
+    press(cx, "tab");
+    let remove = focused(cx).expect("the remove button keeps its tab stop");
+    assert_ne!(open, remove);
+    press(cx, "space");
+    assert_eq!((opens.get(), removes.get()), (0, 0), "nothing runs");
+}
+
+#[gpui::test]
+fn a_thumbnail_shows_its_remove_button_on_hover_and_focus(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Thumbnail::new("photo")
+            .on_remove(|_, _, _| {})
+            .into_any_element()
+    });
+    // The remove button's scrim, drawn at full strength once shown.
+    assert_eq!(scrims(cx), 0, "hidden at first");
+    hover(cx, 32.0, 44.0);
+    wait(cx, 300);
+    assert!(scrims(cx) > 0, "the pointer is over it");
+    hover(cx, 290.0, 290.0);
+    wait(cx, 300);
+    assert_eq!(scrims(cx), 0, "the pointer left");
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 300);
+    assert!(scrims(cx) > 0, "focus is on the remove button");
+}
 /// The right edge of the token's fill: the quad a medium token's height
 /// tall (24px) at the window's origin, where the test mounts it.
 fn token_end(cx: &mut VisualTestContext) -> f32 {

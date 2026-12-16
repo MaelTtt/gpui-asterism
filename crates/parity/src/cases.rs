@@ -49,9 +49,9 @@ use gpui_astryx::{
     TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
     TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
     TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextJustify, TextRole, TextSize, TextWeight, Timer, TimerFormat, Toast, ToastType,
-    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
-    TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
+    TimerFormat, Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
+    TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -102,6 +102,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
     mapping::<SelectableCardProps>("SelectableCard", true, selectable_card),
     mapping::<SelectableCardGroupProps>("SelectableCardGroup", true, selectable_card_group),
+    mapping::<ThumbnailProps>("Thumbnail", false, thumbnail),
     mapping::<HeadingProps>("Heading", true, heading),
     mapping::<LinkProps>("Link", true, link),
     mapping::<SwitchProps>("Switch", false, switch),
@@ -1133,6 +1134,40 @@ fn clickable_card(
         .when_some(p.height, |card, height| card.h(px(height)))
         .when_some(p.max_width, |card, width| card.max_w(px(width)))
         .when_some(space_step("padding", p.padding)?, ClickableCard::padding)
+        .into_any_element())
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ThumbnailProps {
+    src: Option<String>,
+    alt: Option<String>,
+    label: Option<String>,
+    /// The harness passes no-op handlers for `true`.
+    on_remove: Option<bool>,
+    on_click: Option<bool>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    show_remove_on: Astryx<ThumbnailShowRemoveOn>,
+}
+
+fn thumbnail(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ThumbnailProps = parse(props)?;
+    Ok(Thumbnail::new(id)
+        .when_some(p.src, Thumbnail::src)
+        .when_some(p.alt, Thumbnail::alt)
+        .when_some(p.label, Thumbnail::label)
+        .when(p.on_remove == Some(true), |t| t.on_remove(|_, _, _| {}))
+        .when(p.on_click == Some(true), |t| t.on_click(|_, _, _| {}))
+        .loading(p.is_loading)
+        .disabled(p.is_disabled)
+        .show_remove_on(p.show_remove_on.0)
         .into_any_element())
 }
 #[derive(Deserialize)]
@@ -6261,8 +6296,8 @@ mod tests {
         SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
         TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
         TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, TimerFormat, ToastType, ToggleButtonGroupType, TokenColor,
-        TooltipFocusTrigger,
+        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, ToastType,
+        ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -6608,6 +6643,11 @@ mod tests {
             ("MoreMenu", "placement", names::<PopoverPlacement>()),
             ("MoreMenu", "alignment", names::<PopoverAlignment>()),
             ("Overlay", "showOn", names::<OverlayShowOn>()),
+            (
+                "Thumbnail",
+                "showRemoveOn",
+                names::<ThumbnailShowRemoveOn>(),
+            ),
             // `false` is no string literal.
             (
                 "Overlay",

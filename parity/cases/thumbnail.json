@@ -1,0 +1,23 @@
+{
+  "component": "Thumbnail",
+  "cases": [
+    {"name": "placeholder", "props": {}},
+    {"name": "label", "props": {"label": "beach.png"}},
+    {"name": "skeleton", "props": {"isLoading": true}},
+    {"name": "error", "props": {"src": "missing.png", "alt": "Beach at dusk"}},
+    {"name": "upload", "props": {"src": "missing.png", "alt": "Beach at dusk", "isLoading": true}},
+    {"name": "remove-always", "props": {"label": "beach.png", "onRemove": true, "showRemoveOn": "always"}},
+    {"name": "remove-hover-rest", "props": {"onRemove": true}},
+    {"name": "remove-hover", "reducedMotion": true, "props": {"onRemove": true, "showRemoveOn": "hover"}, "state": "hover"},
+    {"name": "remove-hover-button", "props": {"onRemove": true, "showRemoveOn": "always"}, "state": "hover", "pointer": [50, 14]},
+    {"name": "remove-pressed", "reducedMotion": true, "props": {"onRemove": true, "showRemoveOn": "always"}, "state": "pressed", "pointer": [50, 14]},
+    {"name": "remove-focus", "reducedMotion": true, "props": {"onRemove": true}, "state": "focus"},
+    {"name": "open-hover", "props": {"onClick": true}, "state": "hover"},
+    {"name": "open-pressed", "props": {"onClick": true}, "state": "pressed"},
+    {"name": "open-focus", "reducedMotion": true, "props": {"onClick": true, "onRemove": true}, "state": "focus"},
+    {"name": "open-remove-hover", "reducedMotion": true, "props": {"onClick": true, "onRemove": true}, "state": "hover", "pointer": [50, 14]},
+    {"name": "loading-open-hover", "props": {"onClick": true, "isLoading": true}, "state": "hover"},
+    {"name": "disabled", "props": {"onClick": true, "onRemove": true, "showRemoveOn": "always", "isDisabled": true}},
+    {"name": "disabled-hover", "props": {"onClick": true, "onRemove": true, "isDisabled": true}, "state": "hover"}
+  ]
+}
