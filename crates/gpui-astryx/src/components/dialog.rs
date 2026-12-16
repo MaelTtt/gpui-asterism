@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, FocusHandle, IntoElement, ParentElement, Pixels, Point, RenderOnce,
     SharedString, Styled as _, Window,
     base::{
-        AlertDialog, LayoutDirection,
+        AlertDialog as BaseAlertDialog, LayoutDirection,
         motion::{self, Transition},
     },
     div, point,
@@ -98,6 +98,14 @@ const ENTRANCE_DISTANCE: f32 = 16.0;
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
+/// What an [`AlertDialog`](super::AlertDialog) makes of its dialog: an
+/// alert dialog with a description, which focuses one of its controls
+/// (Cancel) as it opens, and reads its `alert-dialog` theme rules.
+pub(crate) struct AlertRole {
+    pub(crate) description: SharedString,
+    pub(crate) initial_focus: FocusHandle,
+}
+
 /// A modal dialog, as Astryx's `Dialog`: a raised surface over a dimmed
 /// page that keeps focus inside it until it closes.
 ///
@@ -131,6 +139,7 @@ pub struct Dialog {
     position: Option<DialogPosition>,
     inline: bool,
     aria_label: Option<SharedString>,
+    alert: Option<AlertRole>,
 }
 
 impl Dialog {
@@ -149,7 +158,14 @@ impl Dialog {
             position: None,
             inline: false,
             aria_label: None,
+            alert: None,
         }
+    }
+
+    #[must_use]
+    pub(crate) fn alert(mut self, alert: AlertRole) -> Self {
+        self.alert = Some(alert);
+        self
     }
 
     /// Shows the dialog while `open`.
@@ -322,7 +338,11 @@ impl RenderOnce for Dialog {
             let opener = window.focused(cx);
             state.from.set(entrance_offset(opener.as_ref(), window));
             *state.opener.borrow_mut() = opener;
-            let focus = focus.clone();
+            let focus = self
+                .alert
+                .as_ref()
+                .map_or(&focus, |alert| &alert.initial_focus)
+                .clone();
             window.defer(cx, move |window, cx| window.focus(&focus, cx));
         } else if !modal && was_open {
             let opener = state.opener.borrow_mut().take();
@@ -349,6 +369,12 @@ impl RenderOnce for Dialog {
             &[("variant", self.variant.astryx_name())],
             cx,
         );
+        let scoped = match &self.alert {
+            Some(_) => {
+                scoped_tokens(scoped.unwrap_or(base), Component::AlertDialog, &[], cx).or(scoped)
+            }
+            None => scoped,
+        };
         let t = scoped.unwrap_or(base);
         let theme = cx.theme();
         let viewport = window.viewport_size();
@@ -492,13 +518,17 @@ impl RenderOnce for Dialog {
         let backdrop = div().size_full().bg(t.color.overlay.hsla());
         // Escape stays bound for a required dialog, which takes the press
         // without closing, as Astryx's blocking layer does. Enter never
-        // closes an Astryx dialog.
+        // closes an Astryx dialog: it goes on to the focused control, as a
+        // button's Enter would in a browser.
         macro_rules! modal {
             ($host:expr) => {
                 $host
                     .focus_handle(focus)
                     .open(true)
-                    .on_ok(|_, _, _| false)
+                    .on_ok(|_, _, cx| {
+                        cx.propagate();
+                        false
+                    })
                     .on_cancel(move |_, _, _| allow_escape)
                     .on_open_change(move |open, _, window, cx| report(open, window, cx))
                     .backdrop(backdrop)
@@ -506,10 +536,18 @@ impl RenderOnce for Dialog {
                     .into_any_element()
             };
         }
-        match self.purpose {
-            // `gpui-base`'s alert dialog takes no accessible name.
-            DialogPurpose::Required => modal!(AlertDialog::new(cx)),
-            purpose => modal!(
+        match (self.purpose, self.alert) {
+            (_, Some(alert)) => modal!(
+                BaseAlertDialog::new(cx)
+                    .when_some(label, BaseAlertDialog::accessibility_label)
+                    .accessibility_description(alert.description)
+            ),
+            // Its alert role is Astryx's for a required dialog, which takes
+            // no description.
+            (DialogPurpose::Required, None) => modal!(
+                BaseAlertDialog::new(cx).when_some(label, BaseAlertDialog::accessibility_label)
+            ),
+            (purpose, None) => modal!(
                 gpui::base::Dialog::new(cx)
                     .close_on_backdrop_press(purpose == DialogPurpose::Info)
                     .when_some(label, gpui::base::Dialog::accessibility_label)

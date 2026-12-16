@@ -55,7 +55,7 @@ pub use gpui_kit::*;
 pub use astryx_tokens as tokens;
 
 pub use components::{
-    AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup,
+    AlertDialog, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup,
     AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge,
     BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem, Breadcrumbs,
     BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Center, CenterAxis,

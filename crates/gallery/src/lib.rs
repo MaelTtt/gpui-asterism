@@ -97,6 +97,9 @@ pub struct Gallery {
     list_selected: SharedString,
     groceries: Vec<&'static str>,
     delete_dialog: bool,
+    /// The AlertDialog example's state, and how often it deleted.
+    alert_open: bool,
+    alert_deletes: usize,
     rename_dialog: bool,
     last_action: SharedString,
     show_owner: bool,
@@ -209,6 +212,8 @@ impl Gallery {
             list_selected: "inbox".into(),
             groceries: vec!["Milk", "Eggs", "Bread", "Coffee"],
             delete_dialog: false,
+            alert_open: false,
+            alert_deletes: 0,
             rename_dialog: false,
             last_action: "none".into(),
             show_owner: true,
@@ -2902,6 +2907,59 @@ impl Render for Gallery {
                         )),
                     )),
             );
+        let set_alert = || {
+            cx.listener(|this, open: &bool, _, cx| {
+                this.alert_open = *open;
+                cx.notify();
+            })
+        };
+        let open_alert = set_alert();
+        let alerts = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                row()
+                    .items_center()
+                    .child(
+                        Button::new("open-alert", "Delete project")
+                            .variant(ButtonVariant::Destructive)
+                            .on_click(move |_, window, cx| open_alert(&true, window, cx)),
+                    )
+                    .child(
+                        Text::new(match self.alert_deletes {
+                            0 => "Nothing deleted yet.".to_owned(),
+                            n => format!("Deleted {n} time(s)."),
+                        })
+                        .color(TextColor::Secondary),
+                    ),
+            )
+            .child(
+                AlertDialog::new(
+                    "alert",
+                    "Delete project?",
+                    "Its files and history are removed. This cannot be undone.",
+                    "Delete",
+                )
+                .open(self.alert_open)
+                .on_open_change(set_alert())
+                .on_action(cx.listener(|this, _, _, cx| {
+                    this.alert_deletes += 1;
+                    this.alert_open = false;
+                    cx.notify();
+                })),
+            )
+            .child(
+                AlertDialog::new(
+                    "alert-preview",
+                    "Discard changes?",
+                    "Your edits since the last save are lost.",
+                    "Discard",
+                )
+                .cancel_label("Keep editing")
+                .open(true)
+                .inline(true),
+            );
         let volume = self.slider_volume;
         let price_range = self.slider_range;
         let gain = self.slider_gain;
@@ -3845,6 +3903,11 @@ impl Render for Gallery {
                 "Dialog",
                 "Modal; focus stays inside until it closes.",
                 dialogs,
+            ),
+            Demo::new(
+                "AlertDialog",
+                "A confirmation: Cancel takes focus, Escape cancels, the backdrop does not; and an inline preview.",
+                alerts,
             ),
             Demo::new(
                 "SideNav",

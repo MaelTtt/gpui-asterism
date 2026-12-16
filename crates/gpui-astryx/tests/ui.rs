@@ -10,15 +10,15 @@ use std::{
 };
 
 use gpui_astryx::{
-    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Avatar, AvatarGroup,
-    AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge, BadgeVariant,
-    Banner, BannerStatus, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup, ButtonVariant, Card,
-    CardVariant, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant,
-    ClickableCard, ClipboardItem, Collapsible, CollapsibleGroup, CollapsibleGroupType,
-    ColorExt as _, ColumnWidth, CommentPin, CommentUser, Context, ControlSize, Dialog,
-    DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    ActiveTheme as _, AlertDialog, AnyElement, AppContext as _, AstryxStyled as _, Avatar,
+    AvatarGroup, AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge,
+    BadgeVariant, Banner, BannerStatus, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup,
+    ButtonVariant, Card, CardVariant, Checkbox, CheckboxList, CheckboxListItem, Citation,
+    CitationVariant, ClickableCard, ClipboardItem, Collapsible, CollapsibleGroup,
+    CollapsibleGroupType, ColorExt as _, ColumnWidth, CommentPin, CommentUser, Context,
+    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
     FieldStatusPlacement, FormLayout, FormLayoutDirection, Grid, GridColumns, Heading, HoverCard,
     IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
@@ -4459,6 +4459,19 @@ fn dialog_dismissal_follows_its_purpose(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn enter_presses_the_focused_button_in_a_dialog(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(true));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, dialog(&open, &requests, DialogPurpose::Info, true));
+    activate(cx);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // The header's close button is the dialog's one tab stop.
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(!open.get(), "Enter on the close button closes it");
+    assert_eq!(*requests.borrow(), [false]);
+}
+#[gpui::test]
 fn a_dialog_traps_focus_and_gives_it_back(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));
     let requests = Rc::new(RefCell::new(Vec::new()));
@@ -4479,6 +4492,99 @@ fn a_dialog_traps_focus_and_gives_it_back(cx: &mut TestAppContext) {
     assert!(open.get(), "focus went back to the opener");
 }
 
+/// An alert dialog whose open state is `open`, reporting each request to
+/// close it into `requests` and counting its actions in `actions`, after a
+/// button that opens it.
+fn alert_dialog(
+    open: &Rc<Cell<bool>>,
+    requests: &Rc<RefCell<Vec<bool>>>,
+    actions: &Rc<Cell<usize>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let (open, requests, actions) = (open.clone(), requests.clone(), actions.clone());
+    move || {
+        let (store, requests, actions) = (open.clone(), requests.clone(), actions.clone());
+        let opener = Button::new("opener", "Open").on_click({
+            let open = open.clone();
+            move |_, _, _| open.set(true)
+        });
+        div()
+            .child(opener)
+            .child(
+                AlertDialog::new("alert", "Delete file?", "This cannot be undone.", "Delete")
+                    .open(open.get())
+                    .on_open_change(move |next, _, _| {
+                        requests.borrow_mut().push(*next);
+                        store.set(*next);
+                    })
+                    .on_action(move |_, _, _| actions.set(actions.get() + 1)),
+            )
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn an_alert_dialog_focuses_cancel_and_closes_only_when_asked(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let actions = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, alert_dialog(&open, &requests, &actions));
+    activate(cx);
+    press(cx, "tab");
+    press(cx, "enter");
+    assert!(open.get());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    // Cancel, the least destructive choice, has focus.
+    press(cx, "space");
+    assert_eq!((open.get(), actions.get()), (false, 0), "Space on Cancel");
+    assert_eq!(*requests.borrow(), [false]);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "enter");
+    assert!(open.get(), "focus went back to the opener");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // The action reports, and leaves closing to its handler.
+    press(cx, "tab");
+    press(cx, "space");
+    assert_eq!((open.get(), actions.get()), (true, 1));
+    // Neither Enter nor a click on the backdrop closes it; Escape does.
+    press(cx, "enter");
+    assert_eq!(actions.get(), 2, "Enter presses the focused action");
+    click(cx, 2.0, 299.0);
+    assert!(open.get(), "a click on the backdrop");
+    press(cx, "escape");
+    assert!(!open.get());
+    assert_eq!(*requests.borrow(), [false, false]);
+}
+
+#[gpui::test]
+fn a_narrow_alert_dialog_stacks_its_action_above_cancel(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(true));
+    let requests = Rc::new(RefCell::new(Vec::new()));
+    let actions = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, alert_dialog(&open, &requests, &actions));
+    cx.simulate_resize(gpui_astryx::size(px(500.0), px(600.0)));
+    activate(cx);
+    // The action button's fill spans the dialog's content width.
+    let fill = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let error = cx.tokens().color.error.hsla();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.background.as_solid() == Some(error))
+            .map(|q| q.bounds.map(|v| v.0 / scale))
+    });
+    let fill = fill.expect("the action button paints its fill");
+    assert_eq!(fill.size.width, 400.0 - 32.0, "it fills the row");
+    let (x, y) = (fill.center().x, fill.center().y);
+    click(cx, x, y);
+    assert_eq!(actions.get(), 1, "the action is first");
+    // Cancel is a gap below it.
+    click(cx, x, y + 40.0);
+    assert_eq!(*requests.borrow(), [false]);
+}
 /// The top edge of the quad painted in exactly `color`.
 fn quad_top(cx: &mut VisualTestContext, color: gpui_astryx::Hsla) -> Option<f32> {
     cx.update(|window, cx| {

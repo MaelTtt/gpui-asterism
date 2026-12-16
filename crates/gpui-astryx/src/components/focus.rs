@@ -32,6 +32,12 @@ impl ControlFocus {
             .use_keyed_state(id.clone(), cx, |_, cx| cx.focus_handle())
             .read(cx)
             .clone();
+        Self::with_handle(handle, disabled, window)
+    }
+
+    /// Focus kept in a handle the control's owner made, so the owner can
+    /// focus it.
+    pub(crate) fn with_handle(handle: FocusHandle, disabled: bool, window: &Window) -> Self {
         let visible = !disabled && is_focus_visible(&handle, window);
         Self { handle, visible }
     }

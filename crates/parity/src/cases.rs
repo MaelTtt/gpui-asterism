@@ -12,46 +12,46 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_astryx::{
-    AnyElement, App, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup,
-    AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis,
-    Badge, BadgeVariant, Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem,
-    Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Card, CardVariant, Center,
-    CenterAxis, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard,
-    Code, CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity,
-    CollapsibleGroup, CollapsibleGroupType, ColumnWidth, CommentPin, CommentUser, CommentUserKind,
-    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider,
-    DividerVariant, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
-    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
-    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
-    FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
-    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
-    HeadingType, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText,
-    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
-    MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Outline, OutlineDensity,
-    OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination,
-    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
-    ScrollAxis, ScrollableArea, ScrollableAreaRole, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
-    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
-    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Timer, TimerFormat, Toast, ToastType, ToggleButton, ToggleButtonGroup,
-    ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
-    ViewElement, Window, div,
+    AlertDialog, AnyElement, App, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar,
+    AvatarGroup, AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot,
+    AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
+    Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
+    ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, CheckboxList, CheckboxListItem,
+    Citation, CitationVariant, ClickableCard, Code, CodeColor, CodeSize, Collapsible,
+    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
+    ColumnWidth, CommentPin, CommentUser, CommentUserKind, ControlSize, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
+    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
+    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
+    GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
+    IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
+    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
+    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, MediaTheme,
+    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
+    MoreMenu, NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
+    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
+    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
+    ScrollableAreaRole, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
+    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
+    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, Styled as _,
+    Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow,
+    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
+    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
+    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextJustify, TextRole, TextSize, TextWeight, Timer, TimerFormat, Toast, ToastType,
+    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
+    TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -139,6 +139,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<InfoTipProps>("InfoTip", false, info_tip),
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
+    mapping::<AlertDialogProps>("AlertDialog", false, alert_dialog),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
     mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
     mapping::<OverlayProps>("Overlay", true, overlay),
@@ -3511,6 +3512,51 @@ fn dialog(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AlertDialogProps {
+    is_open: bool,
+    /// Astryx requires both handlers; the harness passes no-ops for `true`.
+    on_open_change: Option<bool>,
+    on_action: Option<bool>,
+    title: String,
+    description: String,
+    action_label: String,
+    cancel_label: Option<String>,
+    #[serde(default = "destructive")]
+    action_variant: Astryx<ButtonVariant>,
+    #[serde(default)]
+    is_action_loading: bool,
+    width: Option<f32>,
+    #[serde(default)]
+    is_inline: bool,
+}
+
+fn destructive() -> Astryx<ButtonVariant> {
+    Astryx(ButtonVariant::Destructive)
+}
+
+fn alert_dialog(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: AlertDialogProps = parse(props)?;
+    Ok(AlertDialog::new(id, p.title, p.description, p.action_label)
+        .open(p.is_open)
+        .when(p.on_open_change == Some(true), |dialog| {
+            dialog.on_open_change(|_, _, _| {})
+        })
+        .when(p.on_action == Some(true), |dialog| {
+            dialog.on_action(|_, _, _| {})
+        })
+        .when_some(p.cancel_label, AlertDialog::cancel_label)
+        .action_variant(p.action_variant.0)
+        .action_loading(p.is_action_loading)
+        .when_some(p.width, |dialog, width| dialog.width(px(width)))
+        .inline(p.is_inline)
+        .into_any_element())
+}
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct DialogHeaderProps {

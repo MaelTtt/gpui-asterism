@@ -2,9 +2,10 @@ use std::{rc::Rc, sync::Arc, time::Instant};
 
 use astryx_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement,
-    Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Task, Toggled, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement, Refineable as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Task, Toggled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
@@ -82,6 +83,7 @@ pub struct Button {
     click_action: Option<ClickAction>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
+    focus_handle: Option<FocusHandle>,
 }
 
 impl Button {
@@ -109,7 +111,15 @@ impl Button {
             click_action: None,
             children: Vec::new(),
             style: StyleRefinement::default(),
+            focus_handle: None,
         }
+    }
+
+    /// Tracks focus with `handle`, so the button's owner can focus it.
+    #[must_use]
+    pub(crate) fn focus_handle(mut self, handle: FocusHandle) -> Self {
+        self.focus_handle = Some(handle);
+        self
     }
 
     #[must_use]
@@ -300,7 +310,10 @@ impl RenderOnce for Button {
         let disabled = self.disabled
             || member.is_some_and(|m| m.disabled)
             || addon.is_some_and(|a| a.disabled);
-        let focus = ControlFocus::new(&self.id, disabled, window, cx);
+        let focus = match self.focus_handle.clone() {
+            Some(handle) => ControlFocus::with_handle(handle, disabled, window),
+            None => ControlFocus::new(&self.id, disabled, window, cx),
+        };
         let state = window.use_keyed_state(
             ElementId::NamedChild(Arc::new(self.id.clone()), "loading".into()),
             cx,

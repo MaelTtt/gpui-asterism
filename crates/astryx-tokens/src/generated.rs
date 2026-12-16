@@ -15,6 +15,12 @@ pub const ASTRYX_VERSION: &str = "0.7.22";
 /// target, such as `button`. Look its rules up with [`Tokens::component`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Component {
+    /// `alert-dialog`
+    AlertDialog,
+    /// `alert-dialog-description`
+    AlertDialogDescription,
+    /// `alert-dialog-title`
+    AlertDialogTitle,
     /// `aspect-ratio`
     AspectRatio,
     /// `avatar`
@@ -351,10 +357,13 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 166;
+    pub const COUNT: usize = 169;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
+        Self::AlertDialog,
+        Self::AlertDialogDescription,
+        Self::AlertDialogTitle,
         Self::AspectRatio,
         Self::Avatar,
         Self::AvatarFallback,
@@ -527,6 +536,9 @@ impl Component {
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
+            Self::AlertDialog => "alert-dialog",
+            Self::AlertDialogDescription => "alert-dialog-description",
+            Self::AlertDialogTitle => "alert-dialog-title",
             Self::AspectRatio => "aspect-ratio",
             Self::Avatar => "avatar",
             Self::AvatarFallback => "avatar-fallback",
@@ -1732,6 +1744,9 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -4429,6 +4444,9 @@ const BUTTER_TEXT_RULES: &[ComponentRule] = &[
 ];
 const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
+    &[],
+    &[],
+    &[],
     BUTTER_LIGHT_AVATAR_RULES,
     &[],
     &[],
@@ -4596,6 +4614,9 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     BUTTER_DARK_AVATAR_RULES,
     &[],
@@ -6356,6 +6377,9 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     CHOCOLATE_LIGHT_BUTTON_RULES,
     &[],
     CHOCOLATE_LIGHT_CARD_RULES,
@@ -6503,6 +6527,9 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -8630,6 +8657,9 @@ const GOTHIC_TEXT_RULES: &[ComponentRule] = &[
 ];
 const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
+    &[],
+    &[],
+    &[],
     GOTHIC_AVATAR_RULES,
     &[],
     &[],
@@ -10221,6 +10251,9 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     MATCHA_BUTTON_RULES,
     &[],
     MATCHA_LIGHT_CARD_RULES,
@@ -10368,6 +10401,9 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12413,6 +12449,9 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_BADGE_RULES,
     &[],
     &[],
@@ -12574,6 +12613,9 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -15080,6 +15122,9 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     STONE_LIGHT_BADGE_RULES,
     STONE_LIGHT_BANNER_RULES,
     &[],
@@ -15241,6 +15286,9 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -17520,6 +17568,9 @@ const Y2K_TEXT_RULES: &[ComponentRule] = &[
 ];
 const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
+    &[],
+    &[],
+    &[],
     Y2K_LIGHT_AVATAR_RULES,
     &[],
     &[],
@@ -17688,6 +17739,9 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
+    &[],
+    &[],
+    &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
@@ -17855,6 +17909,9 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
@@ -18913,6 +18970,7 @@ pub(crate) mod bundled {
 
 /// Astryx's English (`locales/en.json`, ICU MessageFormat) for the message keys the ported components name, sorted by key.
 pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
+    ("@astryx.alertDialog.cancel", "Cancel"),
     ("@astryx.avatar.nameWithStatus", "{name}, {status}"),
     (
         "@astryx.avatarGroup.keyboardHint",
@@ -19158,6 +19216,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "af-ZA",
         &[
+            ("@astryx.alertDialog.cancel", "Kanselleer"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Gebruik die pyltjiesleutels om tussen avatars te beweeg",
@@ -19308,6 +19367,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "ar-SA",
         &[
+            ("@astryx.alertDialog.cancel", "إلغاء"),
             ("@astryx.avatar.nameWithStatus", "{name}، {status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -19457,6 +19517,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "ca-ES",
         &[
+            ("@astryx.alertDialog.cancel", "Cancel·la"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Utilitza les tecles de fletxa per moure’t entre els avatars",
@@ -19628,6 +19689,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "cs-CZ",
         &[
+            ("@astryx.alertDialog.cancel", "Zrušit"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Pomocí šipek se pohybujte mezi avatary",
@@ -19789,6 +19851,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "da-DK",
         &[
+            ("@astryx.alertDialog.cancel", "Annuller"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Brug piletasterne til at skifte mellem avatarer",
@@ -19928,6 +19991,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "de-DE",
         &[
+            ("@astryx.alertDialog.cancel", "Abbrechen"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Mit den Pfeiltasten zwischen Avataren wechseln",
@@ -20085,6 +20149,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "el-GR",
         &[
+            ("@astryx.alertDialog.cancel", "Άκυρο"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Χρησιμοποιήστε τα βέλη για να μετακινηθείτε ανάμεσα στα άβαταρ",
@@ -20257,6 +20322,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "es-ES",
         &[
+            ("@astryx.alertDialog.cancel", "Cancelar"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Usa las flechas para desplazarte entre los avatares",
@@ -20426,6 +20492,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "fi-FI",
         &[
+            ("@astryx.alertDialog.cancel", "Peruuta"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Siirry avatarien välillä nuolinäppäimillä",
@@ -20586,6 +20653,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "fr-FR",
         &[
+            ("@astryx.alertDialog.cancel", "Annuler"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Utilisez les flèches pour naviguer entre les avatars",
@@ -20755,6 +20823,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "he-IL",
         &[
+            ("@astryx.alertDialog.cancel", "ביטול"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "השתמשו במקשי החיצים למעבר בין האווטרים",
@@ -20895,6 +20964,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "hu-HU",
         &[
+            ("@astryx.alertDialog.cancel", "Mégse"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "A profilképek közötti mozgáshoz használja a nyílbillentyűket",
@@ -21056,6 +21126,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "it-IT",
         &[
+            ("@astryx.alertDialog.cancel", "Annulla"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Usa i tasti freccia per spostarti tra gli avatar",
@@ -21230,6 +21301,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "ja-JP",
         &[
+            ("@astryx.alertDialog.cancel", "キャンセル"),
             ("@astryx.avatar.nameWithStatus", "{name}、{status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -21389,6 +21461,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "ko-KR",
         &[
+            ("@astryx.alertDialog.cancel", "취소"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "화살표 키로 아바타 간 이동",
@@ -21532,6 +21605,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "nl-NL",
         &[
+            ("@astryx.alertDialog.cancel", "Annuleren"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Gebruik de pijltjestoetsen om tussen avatars te navigeren",
@@ -21682,6 +21756,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "no-NO",
         &[
+            ("@astryx.alertDialog.cancel", "Avbryt"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Bruk piltastene for å bytte mellom avatarer",
@@ -21827,6 +21902,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "pl-PL",
         &[
+            ("@astryx.alertDialog.cancel", "Anuluj"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Użyj strzałek, aby poruszać się między awatarami",
@@ -21993,6 +22069,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "pseudo",
         &[
+            ("@astryx.alertDialog.cancel", "⟦Çàñçéł⟧"),
             ("@astryx.avatar.nameWithStatus", "⟦{name}, {status}⟧"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -22242,6 +22319,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "pt-BR",
         &[
+            ("@astryx.alertDialog.cancel", "Cancelar"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Use as teclas de seta para navegar entre os avatares",
@@ -22410,6 +22488,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "pt-PT",
         &[
+            ("@astryx.alertDialog.cancel", "Cancelar"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Utilize as teclas de seta para navegar entre os avatares",
@@ -22575,6 +22654,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "ro-RO",
         &[
+            ("@astryx.alertDialog.cancel", "Anulează"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Folosește tastele săgeți pentru a naviga între avataruri",
@@ -22744,6 +22824,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "ru-RU",
         &[
+            ("@astryx.alertDialog.cancel", "Отмена"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Используйте стрелки для перемещения между аватарами",
@@ -22913,6 +22994,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "sr-SP",
         &[
+            ("@astryx.alertDialog.cancel", "Откажи"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Користите стрелице за кретање између аватара",
@@ -23070,6 +23152,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "sv-SE",
         &[
+            ("@astryx.alertDialog.cancel", "Avbryt"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Använd piltangenterna för att växla mellan avatarer",
@@ -23221,6 +23304,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "tr-TR",
         &[
+            ("@astryx.alertDialog.cancel", "İptal"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Avatarlar arasında gezinmek için ok tuşlarını kullanın",
@@ -23370,6 +23454,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "uk-UA",
         &[
+            ("@astryx.alertDialog.cancel", "Скасувати"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Використовуйте стрілки для переходу між аватарами",
@@ -23533,6 +23618,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "vi-VN",
         &[
+            ("@astryx.alertDialog.cancel", "Hủy"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Dùng phím mũi tên để di chuyển giữa các ảnh đại diện",
@@ -23765,6 +23851,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "zh-CN",
         &[
+            ("@astryx.alertDialog.cancel", "取消"),
             ("@astryx.avatar.nameWithStatus", "{name}，{status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -23899,6 +23986,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
     (
         "zh-TW",
         &[
+            ("@astryx.alertDialog.cancel", "取消"),
             ("@astryx.avatar.nameWithStatus", "{name}，{status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
