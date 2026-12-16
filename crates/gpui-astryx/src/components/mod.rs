@@ -22,6 +22,7 @@ mod collapsible;
 mod comment_pin;
 mod dialog;
 mod divider;
+mod drawer;
 mod dropdown_menu;
 mod empty_state;
 mod field;
@@ -111,6 +112,7 @@ pub use dialog::{
     Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, EdgeCompensation,
 };
 pub use divider::{Divider, DividerVariant};
+pub use drawer::{Drawer, DrawerHeader, DrawerSide};
 pub use dropdown_menu::{
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
@@ -195,6 +197,7 @@ pub use tooltip::{Tooltip, TooltipFocusTrigger};
 
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {
+    drawer::init(cx);
     dropdown_menu::init(cx);
     selector::init(cx);
     tabs::init(cx);

@@ -134,7 +134,7 @@ async function bundle(dir) {
   const html = `<!doctype html>
 <html><head><meta charset="utf-8">
 <link rel="stylesheet" href="bundle.css">
-<style>*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}html,body{margin:0}</style>
+<style>*,*::before,*::after,*::backdrop{transition:none!important;animation:none!important;caret-color:transparent!important}html,body{margin:0}</style>
 </head><body><div id="root"></div><script src="bundle.js"></script></body></html>`;
   fs.writeFileSync(path.join(dir, 'index.html'), html);
   return pathToFileURL(path.join(dir, 'index.html')).href;

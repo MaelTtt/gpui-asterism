@@ -12,7 +12,7 @@ use gpui::{
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
-use super::{DialogHeader, Resizable, resizable, scroll_chain::ContainScroll as _};
+use super::{DialogHeader, DrawerHeader, Resizable, resizable, scroll_chain::ContainScroll as _};
 use crate::{
     components::astryx_values,
     container::{self, Container, LayoutArea, LayoutSlot, LayoutVars},
@@ -53,7 +53,8 @@ impl Slot {
             .downcast_ref::<LayoutHeader>()
             .map(|header| header.has_divider)
             .or_else(|| any.downcast_ref::<LayoutFooter>().map(|f| f.has_divider))
-            .or_else(|| any.downcast_ref::<DialogHeader>().map(|h| h.has_divider));
+            .or_else(|| any.downcast_ref::<DialogHeader>().map(|h| h.has_divider))
+            .or_else(|| any.downcast_ref::<DrawerHeader>().map(|h| h.0.has_divider));
         Self {
             element: element.into_any_element(),
             edge,

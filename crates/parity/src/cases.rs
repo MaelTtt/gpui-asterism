@@ -20,38 +20,39 @@ use gpui_astryx::{
     Citation, CitationVariant, ClickableCard, Code, CodeColor, CodeSize, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, CommentPin, CommentUser, CommentUserKind, ControlSize, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
-    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
-    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
-    FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
-    GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
-    IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
-    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
-    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, MediaTheme,
-    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
-    MoreMenu, NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
-    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
-    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
-    ScrollableAreaRole, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
-    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
-    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, Styled as _,
-    Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow,
-    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
-    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
-    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
-    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
-    TimerFormat, Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
-    TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
+    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
+    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
+    FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
+    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
+    HeadingType, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText,
+    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
+    ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
+    MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Outline, OutlineDensity,
+    OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination,
+    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
+    ScrollAxis, ScrollableArea, ScrollableAreaRole, Section, SectionDivider, SectionVariant,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
+    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Toast, ToastType,
+    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
+    TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -141,6 +142,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DialogProps>("Dialog", true, dialog),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
     mapping::<AlertDialogProps>("AlertDialog", false, alert_dialog),
+    mapping::<DrawerProps>("Drawer", true, drawer),
+    mapping::<DialogHeaderProps>("DrawerHeader", false, drawer_header),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
     mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
     mapping::<OverlayProps>("Overlay", true, overlay),
@@ -3640,6 +3643,82 @@ fn typed_dialog_header(props: &Map<String, Value>, id: ElementId) -> Result<Dial
         .when_some(p.has_divider, DialogHeader::has_divider))
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DrawerProps {
+    is_open: bool,
+    /// Astryx requires a handler; the harness passes a no-op for `true`.
+    on_open_change: Option<bool>,
+    label: String,
+    #[serde(default)]
+    side: Astryx<DrawerSide>,
+    width: Option<f32>,
+    experimental: Option<DrawerExperimental>,
+    has_scrim: Option<bool>,
+    #[serde(default)]
+    purpose: Astryx<DialogPurpose>,
+    padding: Option<f32>,
+}
+
+/// Astryx's `experimental` drawer options.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DrawerExperimental {
+    #[serde(default)]
+    is_full_width_on_mobile: bool,
+}
+
+fn drawer(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DrawerProps = parse(props)?;
+    Ok(Drawer::new(id.clone(), p.label)
+        .open(p.is_open)
+        .when(p.on_open_change == Some(true), |drawer| {
+            drawer.on_open_change(|_, _, _| {})
+        })
+        .side(p.side.0)
+        .purpose(p.purpose.0)
+        .when_some(p.width, |drawer, width| drawer.width(px(width)))
+        .when_some(p.experimental, |drawer, e| {
+            drawer.full_width_on_mobile(e.is_full_width_on_mobile)
+        })
+        .when_some(p.has_scrim, Drawer::has_scrim)
+        .when_some(space_step("padding", p.padding)?, Drawer::padding)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+fn drawer_header(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    Ok(typed_drawer_header(props, id)?.into_any_element())
+}
+
+fn typed_drawer_header(props: &Map<String, Value>, id: ElementId) -> Result<DrawerHeader, String> {
+    let p: DialogHeaderProps = parse(props)?;
+    let start = p
+        .start_content
+        .map(|el| el.build(&id, "start"))
+        .transpose()?;
+    let end = p.end_content.map(|el| el.build(&id, "end")).transpose()?;
+    Ok(DrawerHeader::new(id, p.title)
+        .when_some(p.subtitle, DrawerHeader::subtitle)
+        .when_some(start, DrawerHeader::start_content)
+        .when_some(end, DrawerHeader::end_content)
+        .when_some(p.end_content_edge_compensation, |header, edges| {
+            header.end_content_edge_compensation(edges.0)
+        })
+        .when(p.on_open_change == Some(true), |header| {
+            header.on_open_change(|_, _, _| {})
+        })
+        .when_some(p.has_divider, DrawerHeader::has_divider))
+}
+
 /// A prop given as a step of Astryx's spacing scale (`SpacingStep`, a
 /// Layout's or a Dialog's `padding`), in pixels in the theme the case
 /// renders in.
@@ -3674,6 +3753,7 @@ fn layout_edge(prop: &ElementProp, parent: &ElementId, name: &str) -> Result<Lay
         "LayoutHeader" => LayoutEdge::Header(typed_layout_header(&prop.props, &mut children, &id)?),
         "LayoutFooter" => LayoutEdge::Footer(typed_layout_footer(&prop.props, &mut children, &id)?),
         "DialogHeader" => LayoutEdge::Dialog(typed_dialog_header(&prop.props, id)?),
+        "DrawerHeader" => LayoutEdge::Drawer(typed_drawer_header(&prop.props, id)?),
         _ => return prop.build(parent, name).map(LayoutEdge::Other),
     };
     if children.value.is_some() && !children.used {
@@ -3686,6 +3766,7 @@ enum LayoutEdge {
     Header(LayoutHeader),
     Footer(LayoutFooter),
     Dialog(DialogHeader),
+    Drawer(DrawerHeader),
     Other(AnyElement),
 }
 
@@ -3733,10 +3814,12 @@ fn layout(
             (true, LayoutEdge::Header(e)) => layout.header(e),
             (true, LayoutEdge::Footer(e)) => layout.header(e),
             (true, LayoutEdge::Dialog(e)) => layout.header(e),
+            (true, LayoutEdge::Drawer(e)) => layout.header(e),
             (true, LayoutEdge::Other(e)) => layout.header(e),
             (false, LayoutEdge::Header(e)) => layout.footer(e),
             (false, LayoutEdge::Footer(e)) => layout.footer(e),
             (false, LayoutEdge::Dialog(e)) => layout.footer(e),
+            (false, LayoutEdge::Drawer(e)) => layout.footer(e),
             (false, LayoutEdge::Other(e)) => layout.footer(e),
         };
     }
@@ -6282,15 +6365,15 @@ mod tests {
         AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus,
         BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, CitationVariant, CodeColor,
         CodeSize, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType,
-        ControlSize, DialogPurpose, DialogVariant, DividerVariant, DropdownMenuItemVariant,
-        DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
-        EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
-        FormOptionality, GridAlign, HeadingType, InfoTipSize, InputStatusType, ItemAlign,
-        LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode, MetadataLabelPosition,
-        MetadataListColumns, OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim,
-        OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
-        PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant,
-        SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
+        ControlSize, DialogPurpose, DialogVariant, DividerVariant, DrawerSide,
+        DropdownMenuItemVariant, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize,
+        Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant,
+        FormLayoutDirection, FormOptionality, GridAlign, HeadingType, InfoTipSize, InputStatusType,
+        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode,
+        MetadataLabelPosition, MetadataListColumns, OutlineDensity, OverlayAlign, OverlayPosition,
+        OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement,
+        PopoverAlignment, PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole,
+        SectionVariant, SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
         SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
         SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
         SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
@@ -6631,6 +6714,13 @@ mod tests {
             ("Popover", "placement", names::<PopoverPlacement>()),
             ("Dialog", "variant", names::<DialogVariant>()),
             ("Dialog", "purpose", names::<DialogPurpose>()),
+            ("Drawer", "side", names::<DrawerSide>()),
+            ("Drawer", "purpose", names::<DialogPurpose>()),
+            (
+                "DrawerHeader",
+                "endContentEdgeCompensation",
+                names::<EdgeCompensation>(),
+            ),
             ("Layout", "height", names::<LayoutHeight>()),
             ("Popover", "alignment", names::<PopoverAlignment>()),
             ("Tooltip", "placement", names::<PopoverPlacement>()),

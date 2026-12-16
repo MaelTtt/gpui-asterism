@@ -100,6 +100,12 @@ pub struct Gallery {
     /// The AlertDialog example's state, and how often it deleted.
     alert_open: bool,
     alert_deletes: usize,
+    /// The Drawer example: the host shown, whether it is open, its edge
+    /// and its scrim.
+    drawer_host: usize,
+    drawer_open: bool,
+    drawer_start: bool,
+    drawer_scrim: bool,
     /// The Thumbnail example's attachments left, and the one last opened.
     thumbnails: Vec<usize>,
     thumbnail_opened: Option<&'static str>,
@@ -217,6 +223,10 @@ impl Gallery {
             delete_dialog: false,
             alert_open: false,
             alert_deletes: 0,
+            drawer_host: 0,
+            drawer_open: false,
+            drawer_start: false,
+            drawer_scrim: true,
             thumbnails: (0..PICTURES.len()).collect(),
             thumbnail_opened: None,
             rename_dialog: false,
@@ -2965,6 +2975,93 @@ impl Render for Gallery {
                 .open(true)
                 .inline(true),
             );
+        let open_host = |host: usize| {
+            cx.listener(move |this, _, _, cx| {
+                this.drawer_host = host;
+                this.drawer_open = true;
+                cx.notify();
+            })
+        };
+        let set_drawer = || {
+            cx.listener(|this, open: &bool, _, cx| {
+                this.drawer_open = *open;
+                cx.notify();
+            })
+        };
+        let (name, region, status, uptime) = HOSTS[self.drawer_host];
+        let drawers = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                row().children(HOSTS.iter().enumerate().map(|(i, (name, ..))| {
+                    Button::new(("open-host", i), *name)
+                        .variant(ButtonVariant::Secondary)
+                        .on_click(open_host(i))
+                })),
+            )
+            .child(
+                row()
+                    .child(
+                        Switch::new("drawer-start", "From the start edge")
+                            .checked(self.drawer_start)
+                            .on_change(cx.listener(|this, checked: &bool, _, cx| {
+                                this.drawer_start = *checked;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Switch::new("drawer-scrim", "Dim the page")
+                            .checked(self.drawer_scrim)
+                            .on_change(cx.listener(|this, checked: &bool, _, cx| {
+                                this.drawer_scrim = *checked;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                Drawer::new("host-drawer", format!("Details: {name}"))
+                    .open(self.drawer_open)
+                    .on_open_change(set_drawer())
+                    .side(if self.drawer_start {
+                        DrawerSide::Start
+                    } else {
+                        DrawerSide::End
+                    })
+                    .has_scrim(self.drawer_scrim)
+                    .child(
+                        Layout::new()
+                            .header(
+                                DrawerHeader::new("host-header", name)
+                                    .subtitle(region)
+                                    .on_open_change(set_drawer())
+                                    .has_divider(true),
+                            )
+                            .content(
+                                LayoutContent::new().child(
+                                    MetadataList::new("host-details")
+                                        .item(MetadataListItem::new("Status").child(status))
+                                        .item(MetadataListItem::new("Region").child(region))
+                                        .item(MetadataListItem::new("Uptime").child(uptime)),
+                                ),
+                            )
+                            .footer(
+                                LayoutFooter::new().has_divider(true).child(
+                                    row()
+                                        .child(
+                                            Button::new("host-restart", "Restart")
+                                                .variant(ButtonVariant::Secondary),
+                                        )
+                                        .child(Button::new("host-done", "Done").on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.drawer_open = false;
+                                                cx.notify();
+                                            }),
+                                        )),
+                                ),
+                            ),
+                    ),
+            );
         let thumbnails = div()
             .flex()
             .flex_col()
@@ -3983,6 +4080,11 @@ impl Render for Gallery {
                 alerts,
             ),
             Demo::new(
+                "Drawer",
+                "An inspector panel: pick a host to see its details. From either edge, with or without a scrim.",
+                drawers,
+            ),
+            Demo::new(
                 "SideNav",
                 "Collapsible navigation sidebar with sections, nesting and icon rail.",
                 side_navs,
@@ -4145,6 +4247,13 @@ impl Render for Gallery {
 }
 
 /// The Thumbnail example's pictures: a name, what each shows, and SVG.
+/// The Drawer example's hosts: name, region, status and uptime.
+const HOSTS: [(&str, &str, &str, &str); 3] = [
+    ("web-01", "us-east-1", "Healthy", "12 days"),
+    ("web-02", "eu-west-1", "Degraded", "3 hours"),
+    ("db-01", "us-east-1", "Healthy", "41 days"),
+];
+
 const PICTURES: [(&str, &str, &str); 3] = [
     (
         "dunes.svg",

@@ -219,6 +219,26 @@
     "divider": {
       "reads": []
     },
+    "drawer": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "drawer-header": {
+      "reads": []
+    },
+    "drawer-header-close-icon": {
+      "reads": []
+    },
+    "drawer-header-end-content": {
+      "reads": []
+    },
+    "drawer-header-start-content": {
+      "reads": []
+    },
+    "drawer-header-title-block": {
+      "reads": []
+    },
     "dropdown-menu": {
       "reads": [
         "--*"

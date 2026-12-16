@@ -1,0 +1,133 @@
+{
+  "component": "Drawer",
+  "cases": [
+    {
+      "name": "basic",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Details"},
+      "children": {"component": "Text", "children": "Healthy since this morning."}
+    },
+    {
+      "name": "start",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Navigation", "side": "start"},
+      "children": {"component": "Text", "children": "Slides in from the start edge."}
+    },
+    {
+      "name": "header",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Details: web-01"},
+      "children": [
+        {"component": "DrawerHeader", "props": {"title": "web-01", "onOpenChange": true}},
+        {"component": "Text", "children": "Healthy since this morning."}
+      ]
+    },
+    {
+      "name": "header-subtitle-divider",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Details: web-01"},
+      "children": [
+        {"component": "DrawerHeader", "props": {"title": "web-01", "subtitle": "us-east-1", "onOpenChange": true, "hasDivider": true}},
+        {"component": "Text", "children": "Healthy since this morning."}
+      ]
+    },
+    {
+      "name": "header-start-end",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Details: web-01"},
+      "children": [
+        {"component": "DrawerHeader", "props": {"title": "web-01", "onOpenChange": true,
+          "startContent": {"component": "IconButton", "props": {"label": "Back", "icon": "+", "variant": "ghost", "size": "sm"}},
+          "endContent": {"component": "Button", "props": {"label": "Restart", "variant": "secondary", "size": "sm"}}}},
+        {"component": "Text", "children": "Healthy since this morning."}
+      ]
+    },
+    {
+      "name": "header-edge-inline",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Details: web-01"},
+      "children": [
+        {"component": "DrawerHeader", "props": {"title": "web-01", "endContentEdgeCompensation": "inline",
+          "endContent": {"component": "IconButton", "props": {"label": "More", "icon": "+", "variant": "ghost"}}}},
+        {"component": "Text", "children": "Healthy since this morning."}
+      ]
+    },
+    {
+      "name": "layout",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Details: web-01"},
+      "children": {"component": "Layout", "props": {
+        "header": {"component": "DrawerHeader", "props": {"title": "web-01", "subtitle": "us-east-1", "onOpenChange": true, "hasDivider": true}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "Healthy since this morning."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Updated a minute ago"}}
+      }}
+    },
+    {
+      "name": "width",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Wide", "width": 560},
+      "children": {"component": "Text", "children": "This one is 560 pixels wide."}
+    },
+    {
+      "name": "wider-than-viewport",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Too wide", "width": 1200, "side": "start"},
+      "children": {"component": "Text", "children": "Never wider than the window."}
+    },
+    {
+      "name": "padding",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Roomy", "padding": 8},
+      "children": [
+        {"component": "DrawerHeader", "props": {"title": "Roomy", "onOpenChange": true}},
+        {"component": "Text", "children": "More room around the content."}
+      ]
+    },
+    {
+      "name": "padding-none",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Flush", "padding": 0},
+      "children": {"component": "Section", "props": {"variant": "muted", "dividers": ["bottom"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Its own padding, none from the drawer"}}
+    },
+    {
+      "name": "section",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Sections"},
+      "children": {"component": "Section", "props": {"variant": "muted", "dividers": ["bottom"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Reaches the drawer's edges"}}
+    },
+    {
+      "name": "no-scrim",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Inspector", "hasScrim": false},
+      "children": [
+        {"component": "DrawerHeader", "props": {"title": "Inspector", "onOpenChange": true}},
+        {"component": "Text", "children": "The page beside it stays usable."}
+      ]
+    },
+    {
+      "name": "required",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Finish setup", "purpose": "required"},
+      "children": {"component": "Text", "children": "Pick a plan to continue."}
+    },
+    {
+      "name": "form",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Edit", "purpose": "form"},
+      "children": {"component": "Text", "children": "Clicking the scrim keeps it open."}
+    },
+    {
+      "name": "full-width-on-mobile",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Details", "experimental": {"isFullWidthOnMobile": true}},
+      "children": {"component": "Text", "children": "400 pixels wide on a wide window."}
+    },
+    {
+      "name": "reduced-motion",
+      "overlay": true,
+      "reducedMotion": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Details"},
+      "children": {"component": "Text", "children": "In place at once."}
+    }
+  ]
+}

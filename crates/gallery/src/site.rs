@@ -57,7 +57,9 @@ fn category(title: &str) -> &'static str {
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline" => {
             "Navigation"
         }
-        "Dialog" | "AlertDialog" | "Overlay" | "Popover" | "Tooltip" | "HoverCard" => "Overlay",
+        "Dialog" | "AlertDialog" | "Drawer" | "Overlay" | "Popover" | "Tooltip" | "HoverCard" => {
+            "Overlay"
+        }
         "List" | "MetadataList" | "Table" => "Table & List",
         _ => "Layout",
     }
