@@ -83,6 +83,8 @@ pub(crate) enum State {
     Pressed,
     /// Keyboard focus, so focus rings show.
     Focus,
+    /// A right-click, which opens a context menu.
+    ContextMenu,
 }
 
 /// One renderer's capture of every case under one theme and mode.

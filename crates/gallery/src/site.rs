@@ -35,7 +35,7 @@ const CATEGORIES: [&str; 10] = [
 /// The category Astryx's website files a gallery example under.
 fn category(title: &str) -> &'static str {
     match title {
-        "Button" | "ButtonGroup" | "ToggleButton" | "DropdownMenu" | "Link"
+        "Button" | "ButtonGroup" | "ToggleButton" | "DropdownMenu" | "ContextMenu" | "Link"
         | "SegmentedControl" => "Action",
         "CommentPin" => "Chat",
         "Card" | "ClickableCard" | "SelectableCard" | "SelectableCardGroup" | "Collapsible" => {
@@ -74,6 +74,7 @@ fn usage(title: &str) -> String {
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),
+        "ContextMenu" => "ContextMenu, ContextMenuItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),
         other => other.replace(" and ", ", "),
     };

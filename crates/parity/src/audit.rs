@@ -5,12 +5,16 @@
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use gpui_astryx::{
-    ActiveTheme as _, AnyElement, AstryxStyled as _, Context, IntoElement, ParentElement as _,
-    Render, TestAppContext, Theme, Window, div,
+    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Context, IntoElement,
+    MouseButton, ParentElement as _, Render, TestAppContext, Theme, Window, div, point, px,
+    test::TestEventExt as _,
     tokens::{Component, Mode, audit, themes},
 };
 
-use crate::{cases, format::CaseFile};
+use crate::{
+    cases,
+    format::{CaseFile, State},
+};
 
 /// Exported rules for ported components that no component reads, and why
 /// that is right: (theme target, property, reason).
@@ -86,8 +90,19 @@ fn all_cases() -> Vec<(String, crate::format::Case)> {
 fn every_theme_rule_is_read(cx: &mut TestAppContext) {
     cx.update(gpui_astryx::init);
     let cases = all_cases();
+    // A context menu has no open prop: each of its cases gets a window of
+    // its own, at the top-left corner, to right-click.
+    let menus: Vec<_> = cases
+        .iter()
+        .filter(|(_, case)| case.state == Some(State::ContextMenu))
+        .map(|(component, case)| {
+            let pointer = case.pointer.unwrap_or([1.0, 1.0]);
+            let cases = vec![(component.clone(), case.clone())];
+            (cx.add_window(|_, _| Page { cases }), pointer)
+        })
+        .collect();
     let (_, cx) = cx.add_window_view(|_, _| Page { cases });
-    // Reads from setting up the window are not part of the audit.
+    // Reads from setting up the windows are not part of the audit.
     let _ = audit::take();
     for theme in themes::ALL {
         for mode in [Mode::Light, Mode::Dark] {
@@ -96,6 +111,20 @@ fn every_theme_rule_is_read(cx: &mut TestAppContext) {
                 Theme::set_mode(mode, cx);
                 window.refresh();
                 window.draw(cx).clear(cx);
+                for (menu, [x, y]) in &menus {
+                    cx.update_window((*menu).into(), |_, window, cx| {
+                        let at = point(px(*x), px(*y));
+                        window.draw(cx).clear(cx);
+                        window.pointer_move(at, None, cx);
+                        window.pointer_down(at, MouseButton::Right, cx);
+                        window.pointer_up(at, MouseButton::Right, cx);
+                        // A popup shows its content from the frame after
+                        // it opens.
+                        window.draw(cx).clear(cx);
+                        window.draw(cx).clear(cx);
+                    })
+                    .expect("context menu window");
+                }
             });
         }
     }

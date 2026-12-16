@@ -37,7 +37,7 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
 ## How it works
 
 1. `parity/cases/<component>.json` lists cases: Astryx props, an optional
-   `state` (`hover`, `pressed`, `focus`), `keys` pressed after the state
+   `state` (`hover`, `pressed`, `focus`, `contextmenu`), `keys` pressed after the state
    (by web name; `Escape` dismisses a hint that focus opens),
    `"reducedMotion": true` to capture it with reduced motion (both sides
    allow motion otherwise), and optional `children`: text, a nested component
@@ -48,7 +48,8 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    sub-control such as a row-expansion chevron — and press there; both sides
    release away from the case, so no click fires. `focus`
    draws the case alone and presses Tab once, as a user tabbing in; the case
-   fails if that does not focus it.
+   fails if that does not focus it. `contextmenu` right-clicks there
+   (pressed and released), as a user opening a context menu.
 2. `tools/parity-web` renders each case with the pinned `@astryxdesign/*`
    packages in headless Chrome and walks the DOM into `web.json`.
 3. `crates/parity` (`astryx-parity`) renders the same cases with gpui-astryx
@@ -317,7 +318,9 @@ A theme rule can restyle something the web paints nowhere visible (a radius
 on a wrapper with no fill), so parity cannot show that gpui-astryx ignores
 it. The `every_theme_rule_is_read` test in `crates/parity/src/audit.rs`
 renders every case in every theme and mode with the tokens crate's `audit`
-feature recording each rule property a component asks for. It fails when a
+feature recording each rule property a component asks for; a
+`contextmenu` case, which no prop opens, is right-clicked in a window of
+its own. It fails when a
 ported theme target has an exported rule nobody reads, unless `IGNORED`
 there lists it with the reason. The ported targets are the generated
 `Component` enum: `cargo xtask tokens` takes them from `contracts.json` for

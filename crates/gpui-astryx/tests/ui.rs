@@ -16,25 +16,25 @@ use gpui_astryx::{
     ButtonVariant, Card, CardVariant, Checkbox, CheckboxList, CheckboxListItem, Citation,
     CitationVariant, ClickableCard, ClipboardItem, Collapsible, CollapsibleGroup,
     CollapsibleGroupType, ColorExt as _, ColumnWidth, CommentPin, CommentUser, Context,
-    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant,
-    Drawer, DrawerHeader, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint,
-    FieldStatus, FieldStatusPlacement, FormLayout, FormLayoutDirection, Grid, GridColumns, Heading,
-    HoverCard, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
-    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
-    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
-    ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton, NavIcon,
-    NumberInput, Outline, OutlineItem, Overlay, OverlayShowOn, Pagination, PaginationVariant,
-    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
-    Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
-    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry, SelectorOption,
-    SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner,
-    SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
-    StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
-    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
+    ContextMenu, ContextMenuItem, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose,
+    Divider, DividerVariant, Drawer, DrawerHeader, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize,
+    Elevation, EnterKeyHint, FieldStatus, FieldStatusPlacement, FormLayout, FormLayoutDirection,
+    Grid, GridColumns, Heading, HoverCard, IconButton, InfoTip, InputGroup, InputGroupText,
+    InputStatus, InputStatusType, InteractiveElement as _, IntoElement, ItemAlign, Kbd,
+    KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader,
+    LayoutPanel, Link, List, ListItem, ListStyle, MetadataList, MetadataListItem, Modifiers,
+    MoreMenu, MouseButton, NavIcon, NumberInput, Outline, OutlineItem, Overlay, OverlayShowOn,
+    Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ScrollDelta, ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem,
+    SegmentedControlLayout, SelectableCard, SelectableCardGroup, SelectableCardGroupType, Selector,
+    SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading,
+    SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay,
+    SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _,
+    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
+    TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
     TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
     TextInput, TextRole, Theme, Thumbnail, ThumbnailShowRemoveOn, Timer, ToggleButton,
@@ -5263,6 +5263,182 @@ fn dropdown_menu_rows_follow_the_pointer(cx: &mut TestAppContext) {
     assert_eq!(*opened.borrow(), [true, false], "choosing a row closes it");
 }
 
+/// A context menu filling the harness, holding a button, logging each
+/// chosen row into `chosen` and each open change into `opened`; with
+/// `disabled`, right-clicks on it reach the harness, logged as "page".
+fn context_menu(
+    chosen: &Rc<RefCell<Vec<String>>>,
+    opened: &Rc<RefCell<Vec<bool>>>,
+    disabled: bool,
+) -> impl Fn() -> AnyElement + 'static {
+    let (chosen, opened) = (chosen.clone(), opened.clone());
+    move || {
+        let item = |label: &'static str| {
+            let chosen = chosen.clone();
+            ContextMenuItem::new(label)
+                .on_click(move |_, _, _| chosen.borrow_mut().push(label.into()))
+        };
+        let (opened, page, inside) = (opened.clone(), chosen.clone(), chosen.clone());
+        div()
+            .id("page")
+            .size_full()
+            .on_mouse_down(MouseButton::Right, move |_, _, _| {
+                page.borrow_mut().push("page".into())
+            })
+            .child(
+                ContextMenu::new("file")
+                    .size_full()
+                    .disabled(disabled)
+                    .on_open_change(move |open, _, _| opened.borrow_mut().push(*open))
+                    .item(item("Rename"))
+                    .item(item("Delete"))
+                    .child(
+                        Button::new("file-button", "report.pdf")
+                            .on_click(move |_, _, _| inside.borrow_mut().push("button".into())),
+                    ),
+            )
+            .into_any_element()
+    }
+}
+
+fn right_click(cx: &mut VisualTestContext, x: f32, y: f32) {
+    let at = point(px(x), px(y));
+    cx.simulate_mouse_down(at, MouseButton::Right, Modifiers::default());
+    cx.simulate_mouse_up(at, MouseButton::Right, Modifiers::default());
+    settle(cx);
+    // Wait out the entrance, which slides the menu into place.
+    wait(cx, 500);
+    settle(cx);
+}
+
+/// The open menu's surface: the widest quad painted in the popover color.
+fn menu_surface(cx: &mut VisualTestContext) -> Option<gpui_astryx::Bounds<f32>> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let popover = cx.tokens().color.background_popover.hsla();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .map(|q| (q.background.as_solid(), q.bounds.map(|v| v.0 / scale)))
+            .filter(|(color, _)| *color == Some(popover))
+            .map(|(_, b)| b)
+            .max_by(|a, b| a.size.width.total_cmp(&b.size.width))
+    })
+}
+
+#[gpui::test]
+fn a_context_menu_opens_at_the_pointer_on_its_first_row(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, context_menu(&chosen, &opened, false));
+    activate(cx);
+    assert!(menu_surface(cx).is_none());
+    right_click(cx, 120.0, 60.0);
+    assert_eq!(*opened.borrow(), [true]);
+    let menu = menu_surface(cx).expect("a right-click opens the menu");
+    // Below and after the 1px anchor at the pointer.
+    assert_eq!((menu.origin.x, menu.origin.y), (120.0, 61.0), "{menu:?}");
+    assert_eq!(menu.size.width, 160.0, "the least width");
+    // The first row has focus: Enter chooses it and closes the menu.
+    press_settled(cx, "enter");
+    assert_eq!(*chosen.borrow(), ["Rename"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+    assert!(menu_surface(cx).is_none());
+    // A right-click while open opens it anew at the new pointer.
+    right_click(cx, 20.0, 20.0);
+    right_click(cx, 60.0, 100.0);
+    let menu = menu_surface(cx).expect("open again");
+    assert_eq!((menu.origin.x, menu.origin.y), (60.0, 101.0), "{menu:?}");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(chosen.borrow().last().unwrap(), "Delete");
+    assert_eq!(opened.borrow().last(), Some(&false));
+    assert!(
+        !chosen.borrow().iter().any(|c| c == "page"),
+        "the menu takes the right-clicks"
+    );
+}
+
+#[gpui::test]
+fn a_context_menu_closes_on_escape_or_a_click_outside(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, context_menu(&chosen, &opened, false));
+    activate(cx);
+    right_click(cx, 120.0, 60.0);
+    press_settled(cx, "escape");
+    assert_eq!(*opened.borrow(), [true, false], "Escape closes it");
+    assert!(menu_surface(cx).is_none());
+    right_click(cx, 120.0, 60.0);
+    click(cx, 20.0, 250.0);
+    settle(cx);
+    assert_eq!(
+        *opened.borrow(),
+        [true, false, true, false],
+        "so does a click outside"
+    );
+    assert!(menu_surface(cx).is_none());
+    assert!(chosen.borrow().is_empty(), "{:?}", chosen.borrow());
+}
+
+#[gpui::test]
+fn shift_f10_opens_a_context_menu_below_its_trigger_and_escape_gives_focus_back(
+    cx: &mut TestAppContext,
+) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, context_menu(&chosen, &opened, false));
+    activate(cx);
+    press(cx, "tab");
+    let button = cx
+        .update(|window, cx| window.focused(cx))
+        .expect("the button has focus");
+    press_settled(cx, "shift-f10");
+    wait(cx, 500);
+    settle(cx);
+    assert_eq!(*opened.borrow(), [true]);
+    let menu = menu_surface(cx).expect("Shift-F10 opens the menu");
+    // At the bottom-start corner of the trigger, which fills the 300px
+    // harness: the anchor steps back into the trigger's last pixel row, and
+    // the menu keeps the layer's gutter from the window's left edge.
+    let gutter = cx.update(|_, cx| cx.tokens().space.s4);
+    assert_eq!((menu.origin.x, menu.origin.y), (gutter, 300.0), "{menu:?}");
+    press_settled(cx, "escape");
+    assert_eq!(*opened.borrow(), [true, false]);
+    assert_eq!(
+        cx.update(|window, cx| window.focused(cx)),
+        Some(button),
+        "focus goes back"
+    );
+    press(cx, "menu");
+    settle(cx);
+    assert_eq!(
+        *opened.borrow(),
+        [true, false, true],
+        "the Menu key opens it too"
+    );
+}
+
+#[gpui::test]
+fn a_disabled_context_menu_leaves_right_clicks_alone(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, context_menu(&chosen, &opened, true));
+    activate(cx);
+    right_click(cx, 120.0, 60.0);
+    assert!(opened.borrow().is_empty());
+    assert!(menu_surface(cx).is_none());
+    assert_eq!(
+        *chosen.borrow(),
+        ["page"],
+        "the right-click reaches the page"
+    );
+    press(cx, "tab");
+    press_settled(cx, "shift-f10");
+    assert!(opened.borrow().is_empty(), "nor does Shift-F10 open it");
+}
 /// A menu of Edit, Share (a sub-menu of Email and Link) and Delete, logging
 /// chosen rows into `log`, the menu's open requests into `opened` and the
 /// sub-menu's into `sub`.

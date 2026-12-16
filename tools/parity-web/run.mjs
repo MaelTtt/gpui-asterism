@@ -196,6 +196,11 @@ async function applyState(page, i, state, keys = [], pointer = null) {
     if (pointer) await moveToPointer();
     else await page.hover(target);
     await page.mouse.down();
+  } else if (state === 'contextmenu') {
+    if (pointer) await moveToPointer();
+    else await page.hover(target);
+    await page.mouse.down({button: 'right'});
+    await page.mouse.up({button: 'right'});
   } else if (state === 'focus') {
     await page.keyboard.press('Shift');
     await page.evaluate(sel => {

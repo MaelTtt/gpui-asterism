@@ -1,0 +1,113 @@
+{
+  "component": "ContextMenu",
+  "cases": [
+    {
+      "name": "closed",
+      "props": {},
+      "children": {"component": "Text", "props": {"color": "secondary"}, "children": "Click this file"}
+    },
+    {
+      "name": "disabled",
+      "props": {"isDisabled": true},
+      "children": {"component": "Text", "children": "Locked"}
+    },
+    {
+      "name": "items",
+      "overlay": true,
+      "state": "contextmenu",
+      "pointer": [24, 18],
+      "props": {"items": [{"label": "Cut"}, {"label": "Copy"}, {"type": "divider"}, {"label": "Paste"}]},
+      "children": {"component": "Text", "children": "Click this file"}
+    },
+    {
+      "name": "menu-content",
+      "overlay": true,
+      "state": "contextmenu",
+      "pointer": [24, 18],
+      "props": {
+        "label": "File actions",
+        "onOpenChange": true,
+        "menuContent": [
+          {"component": "ContextMenuItem", "props": {"label": "Open", "icon": "externalLink", "href": "https://example.com", "hasCloseOnSelect": false}},
+          {"component": "ContextMenuItem", "props": {"label": "Find", "icon": "search", "description": "In this folder"}},
+          {"component": "ContextMenuItem", "props": {"label": "Move", "isDisabled": true}},
+          {"component": "ContextMenuDivider"},
+          {"component": "ContextMenuItem", "props": {"label": "Delete", "variant": "destructive", "endContent": {"component": "Kbd", "props": {"keys": "Del"}}}}
+        ]
+      },
+      "children": {"component": "Text", "children": "Click this file"}
+    },
+    {
+      "name": "small",
+      "overlay": true,
+      "state": "contextmenu",
+      "pointer": [24, 18],
+      "props": {"size": "sm", "items": [{"label": "Rename"}, {"label": "Duplicate"}]},
+      "children": {"component": "Text", "children": "Click this file"}
+    },
+    {
+      "name": "large",
+      "overlay": true,
+      "state": "contextmenu",
+      "pointer": [24, 18],
+      "props": {"size": "lg", "items": [{"label": "Rename"}, {"label": "Duplicate"}]},
+      "children": {"component": "Text", "children": "Click this file"}
+    },
+    {
+      "name": "menu-width",
+      "overlay": true,
+      "state": "contextmenu",
+      "pointer": [24, 18],
+      "props": {"menuWidth": 240, "items": [{"label": "Rename"}, {"label": "Duplicate"}]},
+      "children": {"component": "Text", "children": "Click this file"}
+    },
+    {
+      "name": "sections",
+      "overlay": true,
+      "state": "contextmenu",
+      "pointer": [24, 18],
+      "props": {"items": [
+        {"type": "section", "title": "Edit", "items": [{"label": "Undo"}, {"label": "Redo"}]},
+        {"type": "divider"},
+        {"label": "Sort", "items": [{"label": "Newest first"}, {"label": "Oldest first"}]}
+      ]},
+      "children": {"component": "Text", "children": "Click this file"}
+    },
+    {
+      "name": "checkbox",
+      "overlay": true,
+      "state": "contextmenu",
+      "pointer": [24, 18],
+      "props": {"menuContent": [
+        {"component": "ContextMenuCheckboxItem", "props": {"label": "Show hidden", "value": true}},
+        {"component": "ContextMenuCheckboxItem", "props": {"label": "Show extensions", "value": false}}
+      ]},
+      "children": {"component": "Text", "children": "Click this file"}
+    },
+    {
+      "name": "radio",
+      "overlay": true,
+      "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [35, 75, 26, 26], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
+      "state": "contextmenu",
+      "pointer": [24, 18],
+      "props": {"menuContent": [
+        {"component": "ContextMenuItem", "props": {"label": "Refresh"}},
+        {"component": "ContextMenuDivider"},
+        {"component": "ContextMenuRadioGroup", "props": {"label": "View", "value": "list"}, "children": [
+          {"component": "ContextMenuRadioItem", "props": {"value": "list", "label": "List"}},
+          {"component": "ContextMenuRadioItem", "props": {"value": "grid", "label": "Grid"}}
+        ]}
+      ]},
+      "children": {"component": "Text", "children": "Click this file"}
+    },
+    {
+      "name": "flips-at-the-edge",
+      "overlay": true,
+      "at": [880, 740],
+      "state": "contextmenu",
+      "pointer": [2, 2],
+      "props": {"items": [{"label": "Cut"}, {"label": "Copy"}, {"label": "Paste"}, {"label": "Delete"}]},
+      "children": {"component": "Text", "children": "Click this file"}
+    }
+  ]
+}

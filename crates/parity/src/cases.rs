@@ -19,40 +19,40 @@ use gpui_astryx::{
     ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, CheckboxList, CheckboxListItem,
     Citation, CitationVariant, ClickableCard, Code, CodeColor, CodeSize, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
-    ColumnWidth, CommentPin, CommentUser, CommentUserKind, ControlSize, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
-    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
-    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
-    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
-    FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
-    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
-    HeadingType, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText,
-    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
-    MetadataListColumns, MetadataListItem, MoreMenu, NavIcon, NumberInput, Outline, OutlineDensity,
-    OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination,
-    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
-    ScrollAxis, ScrollableArea, ScrollableAreaRole, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
-    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
-    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Toast, ToastType,
-    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
-    TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    ColumnWidth, CommentPin, CommentUser, CommentUserKind, ContextMenu, ControlSize, Dialog,
+    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
+    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
+    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
+    GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
+    IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
+    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
+    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, MediaTheme,
+    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
+    MoreMenu, NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
+    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
+    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
+    ScrollableAreaRole, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
+    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
+    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, Styled as _,
+    Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow,
+    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
+    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
+    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
+    TimerFormat, Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
+    TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -146,6 +146,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DialogHeaderProps>("DrawerHeader", false, drawer_header),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
     mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
+    mapping::<ContextMenuProps>("ContextMenu", true, context_menu),
     mapping::<OverlayProps>("Overlay", true, overlay),
     mapping::<MediaThemeProps>("MediaTheme", true, media_theme),
     mapping::<FormLayoutProps>("FormLayout", true, form_layout),
@@ -218,6 +219,10 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     supported.push(("ListItem", fields::<ListItemProps>().to_vec()));
     supported.push((
         "DropdownMenuItem",
+        fields::<DropdownMenuItemProps>().to_vec(),
+    ));
+    supported.push((
+        "ContextMenuItem",
         fields::<DropdownMenuItemProps>().to_vec(),
     ));
     supported.push((
@@ -4117,6 +4122,55 @@ fn dropdown_menu(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ContextMenuProps {
+    /// Astryx's `ContextMenuOption` data rows.
+    items: Option<Vec<Value>>,
+    /// The rows as components (`ContextMenuItem` and the rest).
+    menu_content: Option<Value>,
+    menu_width: Option<f32>,
+    size: Option<Astryx<ElementSize>>,
+    label: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    /// A handler, which the harness passes as a no-op for `true`.
+    on_open_change: Option<bool>,
+}
+
+fn context_menu(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ContextMenuProps = parse(props)?;
+    let rows = match (p.items, p.menu_content) {
+        (Some(items), None) => menu_data(&items)?,
+        (None, Some(content)) => content,
+        (None, None) => Value::Array(Vec::new()),
+        (Some(_), Some(_)) => {
+            return Err("ContextMenu takes `items` or `menuContent`, not both".into());
+        }
+    };
+    let rows = Children {
+        value: Some(&rows),
+        used: false,
+    }
+    .components()?;
+    let entries = menu_entries(rows, &id)?;
+    Ok(ContextMenu::new(id.clone())
+        .when_some(p.menu_width, |menu, width| menu.menu_width(px(width)))
+        .when_some(p.size, |menu, size| menu.size(size.0))
+        .when_some(p.label, ContextMenu::label)
+        .disabled(p.is_disabled)
+        .when(p.on_open_change == Some(true), |menu| {
+            menu.on_open_change(|_, _, _| {})
+        })
+        .items(entries)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct MoreMenuProps {
     /// Astryx's `DropdownMenuOption` data rows.
     items: Vec<Value>,
@@ -4536,6 +4590,15 @@ fn menu_data(options: &[Value]) -> Result<Value, String> {
         .map(Value::Array)
 }
 
+/// A row component's `DropdownMenu` name: Astryx also exports the rows
+/// under `ContextMenu` names.
+fn menu_row(component: &str) -> String {
+    component.strip_prefix("ContextMenu").map_or_else(
+        || component.to_owned(),
+        |rest| format!("DropdownMenu{rest}"),
+    )
+}
+
 /// A menu's compound children, read as rows.
 fn menu_entries(
     children: Vec<Child<'_>>,
@@ -4550,9 +4613,9 @@ fn menu_entries(
         .enumerate()
         .map(|(i, child)| {
             let id = ElementId::Name(format!("{parent}-{i}").into());
-            let name = child.component;
+            let name = menu_row(child.component);
             let at = |e: String| format!("{name}: {e}");
-            Ok(match name {
+            Ok(match name.as_str() {
                 "DropdownMenuItem" => {
                     no_children(&child)?;
                     let p: DropdownMenuItemProps = parse(child.props).map_err(at)?;
@@ -4600,7 +4663,7 @@ fn menu_entries(
                     }
                     .components()?;
                     for (j, item) in items.into_iter().enumerate() {
-                        if item.component != "DropdownMenuRadioItem" {
+                        if menu_row(item.component) != "DropdownMenuRadioItem" {
                             return Err(format!(
                                 "a DropdownMenuRadioGroup child must be a DropdownMenuRadioItem, got {}",
                                 item.component

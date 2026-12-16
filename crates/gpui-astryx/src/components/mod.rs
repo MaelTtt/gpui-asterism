@@ -20,6 +20,7 @@ mod clickable_card;
 mod code;
 mod collapsible;
 mod comment_pin;
+mod context_menu;
 mod dialog;
 mod divider;
 mod drawer;
@@ -108,6 +109,10 @@ pub use collapsible::{
     CollapsibleGroupType,
 };
 pub use comment_pin::{CommentPin, CommentUser, CommentUserKind};
+pub use context_menu::{
+    ContextMenu, ContextMenuCheckboxItem, ContextMenuDivider, ContextMenuGroup, ContextMenuItem,
+    ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSubMenu, OpenContextMenu,
+};
 pub use dialog::{
     Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, EdgeCompensation,
 };
@@ -197,6 +202,7 @@ pub use tooltip::{Tooltip, TooltipFocusTrigger};
 
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {
+    context_menu::init(cx);
     drawer::init(cx);
     dropdown_menu::init(cx);
     selector::init(cx);

@@ -499,6 +499,11 @@ fn apply_state(
             window.pointer_move(target, None, cx);
             window.pointer_down(target, MouseButton::Left, cx);
         }
+        Some(State::ContextMenu) => {
+            window.pointer_move(target, None, cx);
+            window.pointer_down(target, MouseButton::Right, cx);
+            window.pointer_up(target, MouseButton::Right, cx);
+        }
     }
     window.render_frame(cx);
 }
@@ -585,7 +590,7 @@ fn reset_state(window: &mut Window, state: Option<State>, cx: &mut gpui_astryx::
     let away = point(px(2.0), px(2.0));
     match state {
         None => return,
-        Some(State::Hover) => window.pointer_move(away, None, cx),
+        Some(State::Hover | State::ContextMenu) => window.pointer_move(away, None, cx),
         Some(State::Pressed) => {
             window.pointer_move(away, Some(MouseButton::Left), cx);
             window.pointer_up(away, MouseButton::Left, cx);

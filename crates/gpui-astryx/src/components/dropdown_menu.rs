@@ -19,8 +19,8 @@ use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Div, ElementId, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
-    NoAction, ParentElement as _, Pixels, Point, RenderOnce, Role, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Task, Window,
+    NoAction, ParentElement as _, Pixels, Point, Refineable as _, RenderOnce, Role, SharedString,
+    Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Task, Window,
     base::{
         CheckboxState, DeferredPopover, FocusTrapElement as _, GlobalState, LayoutDirection, Popup,
         actions::{
@@ -706,6 +706,14 @@ pub struct DropdownMenu {
     entries: Vec<DropdownMenuEntry>,
     row_size: Option<ElementSize>,
     menu_label: Option<SharedString>,
+    /// See [`anchored_at`](Self::anchored_at).
+    anchor_style: Option<StyleRefinement>,
+    /// See [`gap`](Self::gap).
+    gap: Option<f32>,
+    /// See [`first_row_on_open`](Self::first_row_on_open).
+    first_row_on_open: bool,
+    /// The theme target recoloring the menu's text, with its props.
+    theme: (Component, &'static [(&'static str, &'static str)]),
 }
 impl DropdownMenu {
     pub fn new(id: impl Into<ElementId>) -> Self {
@@ -726,6 +734,10 @@ impl DropdownMenu {
             entries: Vec::new(),
             row_size: None,
             menu_label: None,
+            anchor_style: None,
+            gap: None,
+            first_row_on_open: false,
+            theme: (Component::DropdownMenu, &[("presentation", "popover")]),
         }
     }
 
@@ -854,6 +866,41 @@ impl DropdownMenu {
     #[must_use]
     pub(crate) fn menu_label(mut self, label: impl Into<SharedString>) -> Self {
         self.menu_label = Some(label.into());
+        self
+    }
+
+    /// Styles the box the menu is placed from, in place of the trigger's
+    /// own: a 1px box at a point for `ContextMenu`.
+    #[must_use]
+    pub(crate) fn anchored_at(mut self, style: StyleRefinement) -> Self {
+        self.anchor_style = Some(style);
+        self
+    }
+
+    /// The room between the trigger and the menu (`--spacing-1` by
+    /// default).
+    #[must_use]
+    pub(crate) fn gap(mut self, gap: f32) -> Self {
+        self.gap = Some(gap);
+        self
+    }
+
+    /// Focuses the first row however the menu opens, where a pointer's open
+    /// otherwise leaves focus on the menu itself.
+    #[must_use]
+    pub(crate) fn first_row_on_open(mut self, first: bool) -> Self {
+        self.first_row_on_open = first;
+        self
+    }
+
+    /// The theme target that recolors the menu's text, and its props.
+    #[must_use]
+    pub(crate) fn theme_target(
+        mut self,
+        component: Component,
+        props: &'static [(&'static str, &'static str)],
+    ) -> Self {
+        self.theme = (component, props);
         self
     }
 }
@@ -1047,7 +1094,7 @@ impl RenderOnce for DropdownMenu {
             }
         };
 
-        let gap = cx.tokens().space.s1;
+        let gap = self.gap.unwrap_or(cx.tokens().space.s1);
         let placed = place(&id, self.placement, self.alignment, gap, window, cx);
         // The trigger's width from the last frame, the menu's least width.
         let min_width = placed.trigger_width(cx);
@@ -1099,6 +1146,8 @@ impl RenderOnce for DropdownMenu {
         let (entries, header, footer) = (self.entries, self.header, self.footer);
         let on_click = self.on_click;
         let menu_id = id.clone();
+        let (first_row_on_open, theme, anchor_style) =
+            (self.first_row_on_open, self.theme, self.anchor_style);
 
         gpui::base::Popover::new(id.clone())
             .anchor(anchor(self.placement, self.alignment))
@@ -1187,6 +1236,9 @@ impl RenderOnce for DropdownMenu {
                         match state.pending.take() {
                             Some(Edge::First) => stops.first().map(|stop| stop.focus.clone()),
                             Some(Edge::Last) => stops.last().map(|stop| stop.focus.clone()),
+                            None if first_row_on_open => {
+                                stops.first().map(|stop| stop.focus.clone())
+                            }
                             None => None,
                         }
                         .unwrap_or_else(|| menu_focus.clone()),
@@ -1298,11 +1350,11 @@ impl RenderOnce for DropdownMenu {
                     .child(measure_layer.measure_layer())
                     .child(note_surface(state.clone(), 0));
                 // Themes recolor text in the menu (`astryx-dropdown-menu`).
-                let props = [("presentation", "popover")];
-                scope(
-                    scoped_tokens(t, Component::DropdownMenu, &props, cx),
-                    surface,
-                )
+                scope(scoped_tokens(t, theme.0, theme.1, cx), surface)
+            })
+            .when_some(anchor_style, |mut popover, style| {
+                popover.style().refine(&style);
+                popover
             })
     }
 }

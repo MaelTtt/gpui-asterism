@@ -196,6 +196,11 @@
         "color"
       ]
     },
+    "context-menu": {
+      "reads": [
+        "--*"
+      ]
+    },
     "dialog": {
       "reads": [
         "--*"

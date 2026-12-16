@@ -2700,6 +2700,64 @@ impl Render for Gallery {
                     .value("Europe"),
             );
 
+        let context_menus = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                ContextMenu::new("context-file")
+                    .label("File actions")
+                    .item(ContextMenuItem::new("Open").on_click(act("Open")))
+                    .item(
+                        ContextMenuItem::new("Rename")
+                            .end_content(Kbd::new("F2"))
+                            .on_click(act("Rename")),
+                    )
+                    .item(
+                        ContextMenuSubMenu::new("Move to")
+                            .child(ContextMenuItem::new("Inbox").on_click(act("Move to Inbox")))
+                            .child(
+                                ContextMenuItem::new("Archive").on_click(act("Move to Archive")),
+                            ),
+                    )
+                    .item(ContextMenuItem::new("Share").disabled(true))
+                    .item(ContextMenuDivider::new())
+                    .item(
+                        ContextMenuItem::new("Delete")
+                            .variant(DropdownMenuItemVariant::Destructive)
+                            .on_click(act("Delete")),
+                    )
+                    .w_full()
+                    .child(
+                        Card::new().child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .items_start()
+                                .gap_2()
+                                .child(Text::new("report-final.pdf"))
+                                .child(
+                                    Text::new(
+                                        "Right-click anywhere on this card, or focus the button and press Shift-F10.",
+                                    )
+                                    .color(TextColor::Secondary),
+                                )
+                                .child(
+                                    Button::new("context-file-button", "Details")
+                                        .variant(ButtonVariant::Secondary)
+                                        .size(ElementSize::Sm)
+                                        .on_click(act("Details")),
+                                ),
+                        ),
+                    ),
+            )
+            .child(
+                Text::new(SharedString::from(format!(
+                    "Last action: {}.",
+                    self.last_action
+                )))
+                .color(TextColor::Secondary),
+            );
         let menus = div()
             .flex()
             .flex_col()
@@ -4053,6 +4111,11 @@ impl Render for Gallery {
                 "DropdownMenu",
                 "Click a trigger or press Down; arrows, Home, End and letters move. The three dots are a MoreMenu.",
                 menus,
+            ),
+            Demo::new(
+                "ContextMenu",
+                "Right-click the card for a menu at the pointer, or press Shift-F10 or the Menu key from the button inside.",
+                context_menus,
             ),
             Demo::new(
                 "Tooltip",
