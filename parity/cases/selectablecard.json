@@ -86,6 +86,19 @@
       "children": {"component": "Text", "props": {"display": "block"}, "children": "Archived"}
     },
     {
+      "name": "disabled-supporting",
+      "props": {"label": "Archived", "isSelected": false, "width": 240, "isDisabled": true},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Archived"},
+        {"component": "Text", "props": {"type": "supporting", "display": "block"}, "children": "Read only"}
+      ]
+    },
+    {
+      "name": "stray-member",
+      "props": {"label": "Team", "value": "team", "width": 240},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Team"}
+    },
+    {
       "name": "nested-button",
       "props": {"label": "Team", "isSelected": false, "width": 240},
       "children": [

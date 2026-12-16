@@ -10,6 +10,14 @@
       ]
     },
     {
+      "name": "disabled-supporting",
+      "props": {"label": "Project settings", "width": 240, "isDisabled": true},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Project settings"},
+        {"component": "Text", "props": {"type": "supporting", "display": "block"}, "children": "Members and access"}
+      ]
+    },
+    {
       "name": "hover",
       "props": {"label": "Project settings", "width": 240},
       "state": "hover",

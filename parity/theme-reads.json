@@ -491,6 +491,9 @@
         "--*"
       ]
     },
+    "selectable-card-group": {
+      "reads": []
+    },
     "selector": {
       "reads": [
         "--*",

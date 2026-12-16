@@ -73,6 +73,9 @@ pub struct Gallery {
     card_opens: usize,
     /// The gallery's selected selectable cards, by id.
     selected_cards: std::collections::HashSet<&'static str>,
+    /// The SelectableCardGroup examples' chosen plan and add-ons.
+    plan: Vec<SharedString>,
+    addons: Vec<SharedString>,
     /// The removable tokens still shown: id, label and color.
     tags: Vec<(&'static str, &'static str, TokenColor)>,
     /// How often the gallery's clickable token was activated.
@@ -187,6 +190,8 @@ impl Gallery {
             build_started: std::time::SystemTime::now() - std::time::Duration::from_secs(3725),
             card_opens: 0,
             selected_cards: ["selectable-pro"].into_iter().collect(),
+            plan: vec!["pro".into()],
+            addons: vec!["backups".into()],
             tags: Self::TAGS.to_vec(),
             token_clicks: 0,
             channels: vec!["email".into()],
@@ -1900,6 +1905,58 @@ impl Render for Gallery {
                 )
                 .into_any_element()]),
         );
+        let plan_card = |value: &'static str, title: &'static str, note: &'static str| {
+            SelectableCard::new(value, title)
+                .value(value)
+                .child(Text::new(title).role(TextRole::Label))
+                .child(
+                    Text::new(note)
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+        };
+        let card_groups = div()
+            .flex()
+            .flex_col()
+            .gap_6()
+            .child(
+                SelectableCardGroup::new("plan", "Plan")
+                    .description("Billed monthly; change it any time.")
+                    .value(self.plan.clone())
+                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                        this.plan = value.to_vec();
+                        cx.notify();
+                    }))
+                    .children(
+                        [
+                            ("starter", "Starter", "For small teams"),
+                            ("pro", "Pro", "For growing teams"),
+                            ("enterprise", "Enterprise", "Talk to sales"),
+                        ]
+                        .map(|(value, title, note)| {
+                            plan_card(value, title, note)
+                                .disabled(value == "enterprise")
+                                .w(px(170.0))
+                        }),
+                    ),
+            )
+            .child(
+                SelectableCardGroup::new("addons", "Add-ons")
+                    .kind(SelectableCardGroupType::Multiple)
+                    .orientation(Axis::Vertical)
+                    .value(self.addons.clone())
+                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                        this.addons = value.to_vec();
+                        cx.notify();
+                    }))
+                    .children(
+                        [
+                            ("backups", "Backups", "Daily, kept for 30 days"),
+                            ("support", "Priority support", "Answers within an hour"),
+                        ]
+                        .map(|(value, title, note)| plan_card(value, title, note).w(px(260.0))),
+                    ),
+            );
         let sections = row()
             .items_start()
             .child(
@@ -3900,6 +3957,11 @@ impl Render for Gallery {
                 "SelectableCard",
                 "Toggles on a click, Space or Enter; a selected card shows its ring.",
                 selectable_cards,
+            ),
+            Demo::new(
+                "SelectableCardGroup",
+                "One choice moved by the arrow keys, or several toggled on their own; a disabled card cannot be chosen.",
+                card_groups,
             ),
             Demo::new(
                 "Section and Toolbar",

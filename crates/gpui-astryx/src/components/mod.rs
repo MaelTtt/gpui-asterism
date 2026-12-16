@@ -146,7 +146,7 @@ pub use scroll_chain::{ContainScroll, ScrollGlide};
 pub use scrollable_area::{ScrollAxis, ScrollableArea, ScrollableAreaRole};
 pub use section::{Section, SectionDivider, SectionVariant};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
-pub use selectable_card::SelectableCard;
+pub use selectable_card::{SelectableCard, SelectableCardGroup, SelectableCardGroupType};
 pub use selector::{
     Selector, SelectorDivider, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
     SelectorOptionLayout, SelectorSection, SelectorVariant,

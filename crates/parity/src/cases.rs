@@ -36,21 +36,22 @@ use gpui_astryx::{
     PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
     RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
     ScrollAxis, ScrollableArea, ScrollableAreaRole, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector,
-    SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout,
-    SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
-    SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay,
-    SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize,
-    StackWrap, StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition,
-    SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption,
-    Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity, TableDividers,
-    TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader, TableHeaderCell,
-    TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-    TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow,
-    TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify,
-    TextRole, TextSize, TextWeight, Timer, TimerFormat, Toast, ToastType, ToggleButton,
-    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
-    TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
+    TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, Timer, TimerFormat, Toast, ToastType, ToggleButton, ToggleButtonGroup,
+    ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack,
+    ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -100,6 +101,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TimerProps>("Timer", false, timer),
     mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
     mapping::<SelectableCardProps>("SelectableCard", true, selectable_card),
+    mapping::<SelectableCardGroupProps>("SelectableCardGroup", true, selectable_card_group),
     mapping::<HeadingProps>("Heading", true, heading),
     mapping::<LinkProps>("Link", true, link),
     mapping::<SwitchProps>("Switch", false, switch),
@@ -1136,8 +1138,8 @@ fn clickable_card(
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SelectableCardProps {
     label: String,
-    #[serde(default)]
-    is_selected: bool,
+    is_selected: Option<bool>,
+    value: Option<String>,
     #[serde(default)]
     is_disabled: bool,
     #[serde(default)]
@@ -1156,9 +1158,13 @@ fn selectable_card(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: SelectableCardProps = parse(props)?;
+    // A value without a selection makes the card a member of its group,
+    // which needs no handler of its own (Astryx's `memberValue`).
+    let member = p.value.is_some() && p.is_selected.is_none();
     Ok(SelectableCard::new(id.clone(), p.label)
-        .selected(p.is_selected)
-        .on_change(|_, _, _| {})
+        .selected(p.is_selected.unwrap_or(false))
+        .when(!member, |card| card.on_change(|_, _, _| {}))
+        .when_some(p.value, SelectableCard::value)
         .disabled(p.is_disabled)
         .variant(p.variant.0)
         .elevation(p.elevation.0)
@@ -1167,6 +1173,37 @@ fn selectable_card(
         .when_some(p.height, |card, height| card.h(px(height)))
         .when_some(p.max_width, |card, width| card.max_w(px(width)))
         .when_some(space_step("padding", p.padding)?, SelectableCard::padding)
+        .into_any_element())
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SelectableCardGroupProps {
+    label: String,
+    #[serde(rename = "type", default)]
+    kind: Astryx<SelectableCardGroupType>,
+    value: Option<OneOrMany>,
+    #[serde(default)]
+    is_label_hidden: bool,
+    description: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    orientation: Option<Astryx<Axis>>,
+}
+
+fn selectable_card_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: SelectableCardGroupProps = parse(props)?;
+    Ok(SelectableCardGroup::new(id.clone(), p.label)
+        .kind(p.kind.0)
+        .when_some(p.value, |g, v| g.value(v.values()))
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.description, SelectableCardGroup::description)
+        .disabled(p.is_disabled)
+        .when_some(p.orientation, |g, o| g.orientation(o.0))
+        .children(children.elements(&id)?)
         .into_any_element())
 }
 #[derive(Deserialize)]
@@ -6172,13 +6209,14 @@ mod tests {
         MetadataListColumns, OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim,
         OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
         PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant,
-        SegmentedControlLayout, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
-        StackItemSize, StackWrap, StatusDotVariant, SwitchLabelPosition, SwitchLabelSpacing,
-        TabListLayout, TabListOverflow, TableDensity, TableDividers, TableFilterVariant,
-        TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableTextOverflow,
-        TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize, TextWeight, TimerFormat,
-        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
+        SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
+        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
+        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
+        SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
+        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
+        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
+        TextRole, TextSize, TextWeight, TimerFormat, ToastType, ToggleButtonGroupType, TokenColor,
+        TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -6381,6 +6419,12 @@ mod tests {
             ),
             ("ToggleButtonGroup", "size", names::<ElementSize>()),
             ("ToggleButtonGroup", "orientation", names::<Axis>()),
+            (
+                "SelectableCardGroup",
+                "type",
+                names::<SelectableCardGroupType>(),
+            ),
+            ("SelectableCardGroup", "orientation", names::<Axis>()),
             ("Badge", "variant", names::<BadgeVariant>()),
             ("Token", "size", names::<ElementSize>()),
             ("Token", "color", names::<TokenColor>()),

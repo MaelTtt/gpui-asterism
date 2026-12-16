@@ -184,16 +184,15 @@ impl RenderOnce for ClickableCard {
             .elevation(self.elevation)
             .when_some(self.padding, Card::padding)
             .flex_grow(1.0)
-            .when(enabled, |card| {
-                card.pressable(Pressable {
-                    group: group.clone(),
-                    target: (
-                        Component::ClickableCard,
-                        vec![("variant", self.variant.astryx_name())],
-                    ),
-                    emphasize_border: true,
-                    inherit_radius: false,
-                })
+            .pressable(Pressable {
+                group: group.clone(),
+                tinted: enabled,
+                target: (
+                    Component::ClickableCard,
+                    vec![("variant", self.variant.astryx_name())],
+                ),
+                emphasize_border: true,
+                inherit_radius: false,
             })
             .children(self.children);
         let href = self.href.clone();

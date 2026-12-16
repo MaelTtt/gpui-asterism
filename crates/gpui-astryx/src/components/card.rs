@@ -53,6 +53,9 @@ pub struct Card {
 pub(crate) struct Pressable {
     /// The hover group around the card, which tints it on hover and press.
     pub(crate) group: SharedString,
+    /// Whether the card tints on hover and press; a disabled card does
+    /// not, but its wrapper's theme rules still apply.
+    pub(crate) tinted: bool,
     /// The wrapper's theme target and its props: its rules sit on the same
     /// element as the card's in Astryx, and win over them.
     pub(crate) target: (Component, Vec<(&'static str, &'static str)>),
@@ -302,7 +305,7 @@ impl RenderOnce for Card {
                 this.child(padding_box(border_width, [tl, tr, br, bl]).shadow(inset))
             })
             .child(content)
-            .when_some(self.press.as_ref(), |this, press| {
+            .when_some(self.press.as_ref().filter(|p| p.tinted), |this, press| {
                 let group = press.group.clone();
                 let (hover, pressed) = (c.overlay_hover.hsla(), c.overlay_pressed.hsla());
                 let emphasized = c.border_emphasized.hsla();

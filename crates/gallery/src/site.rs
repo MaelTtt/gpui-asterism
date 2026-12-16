@@ -38,7 +38,9 @@ fn category(title: &str) -> &'static str {
         "Button" | "ButtonGroup" | "ToggleButton" | "DropdownMenu" | "Link"
         | "SegmentedControl" => "Action",
         "CommentPin" => "Chat",
-        "Card" | "ClickableCard" | "SelectableCard" | "Collapsible" => "Container",
+        "Card" | "ClickableCard" | "SelectableCard" | "SelectableCardGroup" | "Collapsible" => {
+            "Container"
+        }
         "Avatar" | "Blockquote" | "Citation" | "Code" | "EmptyState" | "Typography" | "Kbd"
         | "Timer" | "Token" => "Content",
         "Badge" | "Banner" | "ProgressBar" | "Skeleton" | "Spinner" | "StatusDot"
@@ -70,6 +72,7 @@ fn usage(title: &str) -> String {
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),
+        "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),
         other => other.replace(" and ", ", "),
     };
     if names.contains(',') {

@@ -28,12 +28,13 @@ use gpui_astryx::{
     NumberInput, Outline, OutlineItem, Overlay, OverlayShowOn, Pagination, PaginationVariant,
     ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
     Reorderable, Resizable, ResizableState, ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard, Selector,
-    SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading,
-    SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay,
-    SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _,
-    StatusDot, StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab,
-    TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry, SelectorOption,
+    SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner,
+    SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
+    StatusDotVariant, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList,
+    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
     TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
     TextInput, TextRole, Theme, Timer, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType,
@@ -1354,6 +1355,137 @@ fn a_selectable_card_toggles_on_its_surface_and_keys(cx: &mut TestAppContext) {
     press(cx, "space");
     assert!(selected.get(), "Space toggles the focused card");
 }
+/// A vertical card group with a hidden label across the 300px harness:
+/// cards 40px tall, `spacing 3` (12px) apart, the chosen values in `value`.
+fn card_group(
+    kind: SelectableCardGroupType,
+    value: &Rc<RefCell<Vec<SharedString>>>,
+    changes: &Rc<Cell<usize>>,
+    disabled: bool,
+) -> impl Fn() -> AnyElement + 'static {
+    let (value, changes) = (value.clone(), changes.clone());
+    move || {
+        let (store, changes) = (value.clone(), changes.clone());
+        let card = |value: &'static str| {
+            SelectableCard::new(value, value)
+                .value(value)
+                .h(px(40.0))
+                .child(value)
+        };
+        SelectableCardGroup::new("plan", "Plan")
+            .kind(kind)
+            .label_hidden(true)
+            .orientation(gpui_astryx::Axis::Vertical)
+            .disabled(disabled)
+            .value(value.borrow().clone())
+            .on_change(move |next, _, _| {
+                *store.borrow_mut() = next.to_vec();
+                changes.set(changes.get() + 1);
+            })
+            .child(card("basic"))
+            .child(card("pro"))
+            .child(card("team").disabled(true))
+            .into_any_element()
+    }
+}
+
+/// The middle of card `i` of [`card_group`].
+fn card_y(i: usize) -> f32 {
+    20.0 + 52.0 * i as f32
+}
+
+#[gpui::test]
+fn a_single_card_group_is_one_radio_group(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(vec![SharedString::from("basic")]));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        card_group(SelectableCardGroupType::Single, &value, &changes, false),
+    );
+    cx.run_until_parked();
+    click(cx, 100.0, card_y(1));
+    assert_eq!(*value.borrow(), vec![SharedString::from("pro")]);
+    // A chosen card stays chosen, and a disabled one cannot be chosen.
+    click(cx, 100.0, card_y(1));
+    click(cx, 100.0, card_y(2));
+    assert_eq!(changes.get(), 1);
+
+    // One tab stop, entered on the chosen card; the arrow keys move and
+    // choose, reaching the disabled card without choosing it, and wrap.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press(cx, "space");
+    press(cx, "enter");
+    assert_eq!(changes.get(), 1, "the chosen card's keys report nothing");
+    press(cx, "down");
+    assert_eq!(changes.get(), 1, "focus reaches the disabled card");
+    press(cx, "down");
+    assert_eq!(*value.borrow(), vec![SharedString::from("basic")]);
+    press(cx, "down");
+    assert_eq!(*value.borrow(), vec![SharedString::from("pro")]);
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "space");
+    assert_eq!(changes.get(), 3, "Tab leaves the group at once");
+}
+
+#[gpui::test]
+fn a_multiple_card_group_is_a_group_of_checkboxes(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(Vec::new()));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        card_group(SelectableCardGroupType::Multiple, &value, &changes, false),
+    );
+    cx.run_until_parked();
+    click(cx, 100.0, card_y(1));
+    click(cx, 100.0, card_y(0));
+    assert_eq!(
+        *value.borrow(),
+        vec![SharedString::from("pro"), SharedString::from("basic")],
+        "the newest choice comes last"
+    );
+    click(cx, 100.0, card_y(1));
+    assert_eq!(*value.borrow(), vec![SharedString::from("basic")]);
+    click(cx, 100.0, card_y(2));
+    assert_eq!(changes.get(), 3, "the disabled card reports nothing");
+
+    // Each card is its own tab stop.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+        window.focus_next(cx);
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "space");
+    assert_eq!(
+        *value.borrow(),
+        vec![SharedString::from("basic"), SharedString::from("pro")]
+    );
+}
+
+#[gpui::test]
+fn a_disabled_card_group_keeps_its_tab_stop(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(vec![SharedString::from("basic")]));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        card_group(SelectableCardGroupType::Single, &value, &changes, true),
+    );
+    cx.run_until_parked();
+    click(cx, 100.0, card_y(1));
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    cx.update(|window, cx| assert!(window.focused(cx).is_some(), "a card takes focus"));
+    press(cx, "down");
+    press(cx, "space");
+    assert_eq!(changes.get(), 0, "nothing in a disabled group chooses");
+}
+
 #[gpui::test]
 fn a_token_keeps_its_remove_click_apart_from_its_own(cx: &mut TestAppContext) {
     let clicks = Rc::new(Cell::new(0));
