@@ -631,6 +631,51 @@
         "color"
       ]
     },
+    "step": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "step-bar": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "step-connector": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "step-description": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "step-indicator": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "step-label": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "stepper": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "stepper-frame": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "stepper-summary": {
+      "reads": [
+        "--*"
+      ]
+    },
     "switch": {
       "reads": [
         "--*",

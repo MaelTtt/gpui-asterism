@@ -67,6 +67,7 @@ mod slider;
 mod spinner;
 mod stack;
 mod status_dot;
+mod stepper;
 mod switch;
 mod table;
 mod table_filter;
@@ -169,6 +170,10 @@ pub use stack::{
     HStack, SpacingStep, Stack, StackAlign, StackItem, StackItemSize, StackWrap, VStack,
 };
 pub use status_dot::{StatusDot, StatusDotVariant};
+pub use stepper::{
+    Step, StepIndicator, StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant,
+    StepperDensity,
+};
 pub use switch::{Switch, SwitchLabelPosition, SwitchLabelSpacing};
 pub use table::{
     ColumnWidth, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,

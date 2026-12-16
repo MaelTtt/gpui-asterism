@@ -43,16 +43,18 @@ use gpui_astryx::{
     SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
     SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
     SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
-    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, Styled as _,
-    Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListLayout, TabListOverflow,
-    TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign,
-    TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter,
-    TableHeader, TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
-    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
-    TimerFormat, Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
-    TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
+    StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
+    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListLayout,
+    TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn,
+    TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Toast, ToastType,
+    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
+    TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -168,6 +170,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SliderProps>("Slider", false, slider),
     mapping::<ResizeHandleProps>("ResizeHandle", false, resize_handle),
     mapping::<TableProps>("Table", true, table),
+    mapping::<StepperProps>("Stepper", true, stepper),
 ];
 
 const fn mapping<T: DeserializeOwned>(
@@ -209,6 +212,9 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     let mut breadcrumb_item = fields::<BreadcrumbItemProps>().to_vec();
     breadcrumb_item.push("children");
     supported.push(("BreadcrumbItem", breadcrumb_item));
+    let mut step = fields::<StepProps>().to_vec();
+    step.push("children");
+    supported.push(("Step", step));
     supported.push(("AvatarStatusDot", fields::<AvatarStatusDotProps>().to_vec()));
     supported.push((
         "SegmentedControlItem",
@@ -1986,6 +1992,111 @@ fn breadcrumbs(
         );
     }
     Ok(trail.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StepperProps {
+    active_step: usize,
+    orientation: Option<Astryx<Axis>>,
+    /// Whether the case passes a click handler.
+    #[serde(default)]
+    on_step_click: bool,
+    label: Option<String>,
+    density: Option<Astryx<StepperDensity>>,
+    indicator_position: Option<Astryx<StepIndicatorPosition>>,
+    horizontal_options: Option<StepperHorizontalOptions>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StepperHorizontalOptions {
+    minimum_step_width: Option<f32>,
+    collapsed_variant: Option<Astryx<StepperCollapsedVariant>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct StepProps {
+    /// The step's index, which the Rust API takes from its position.
+    step: usize,
+    label: String,
+    description: Option<String>,
+    status: Option<Astryx<StepStatus>>,
+    indicator: Option<StepIndicatorProp>,
+    is_disabled: Option<bool>,
+    is_optional: Option<bool>,
+    end_content: Option<ElementProp>,
+    density: Option<Astryx<StepperDensity>>,
+}
+
+/// A Step's `indicator`: a named kind or an element.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StepIndicatorProp {
+    Named(Astryx<StepIndicator>),
+    Element(ElementProp),
+}
+
+fn stepper(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: StepperProps = parse(props)?;
+    let options = p.horizontal_options;
+    let mut stepper = Stepper::new(id.clone(), p.active_step)
+        .when_some(p.orientation, |this, axis| this.orientation(axis.0))
+        .when(p.on_step_click, |this| this.on_step_click(|_, _, _| {}))
+        .when_some(p.label, Stepper::label)
+        .when_some(p.density, |this, density| this.density(density.0))
+        .when_some(p.indicator_position, |this, position| {
+            this.indicator_position(position.0)
+        })
+        .when_some(
+            options.as_ref().and_then(|o| o.minimum_step_width),
+            Stepper::minimum_step_width,
+        )
+        .when_some(
+            options.and_then(|o| o.collapsed_variant),
+            |this, variant| this.collapsed_variant(variant.0),
+        );
+    for (i, child) in children.components()?.into_iter().enumerate() {
+        if child.component != "Step" {
+            return Err(format!("a child must be a Step, got {}", child.component));
+        }
+        let s: StepProps = parse(child.props).map_err(|e| format!("Step: {e}"))?;
+        if s.step != i {
+            return Err(format!("Step {i} has `step` {}: steps go in order", s.step));
+        }
+        let step_id = ElementId::Name(format!("{id}-step-{i}").into());
+        let end = s
+            .end_content
+            .map(|end| end.build(&step_id, "end"))
+            .transpose()?;
+        let content = Children {
+            value: child.children,
+            used: false,
+        }
+        .elements(&step_id)?;
+        let mut step = gpui_astryx::Step::new(s.label)
+            .when_some(s.description, gpui_astryx::Step::description)
+            .when_some(s.status, |this, status| this.status(status.0))
+            .when_some(s.is_disabled, gpui_astryx::Step::disabled)
+            .when_some(s.is_optional, gpui_astryx::Step::optional)
+            .when_some(end, gpui_astryx::Step::end_content)
+            .when_some(s.density, |this, density| this.density(density.0))
+            .children(content);
+        match s.indicator {
+            None => {}
+            Some(StepIndicatorProp::Named(kind)) => step = step.indicator(kind.0),
+            Some(StepIndicatorProp::Element(element)) => {
+                step = step.indicator_element(element.build(&step_id, "indicator")?);
+            }
+        }
+        stepper = stepper.step(step);
+    }
+    Ok(stepper.into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -6439,6 +6550,7 @@ mod tests {
         SectionVariant, SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
         SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
         SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
+        StepIndicator, StepIndicatorPosition, StepStatus, StepperCollapsedVariant, StepperDensity,
         SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
         TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
         TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
@@ -6624,6 +6736,16 @@ mod tests {
         let label = contract_type(&contracts, "MetadataList", "label");
         let positions: Vec<&str> = label.split('\'').skip(1).step_by(2).collect();
         assert_eq!(positions, names::<MetadataLabelPosition>());
+    }
+
+    /// `{ minimumStepWidth: number; collapsedVariant: 'withLabelAndControls' | ... }`
+    #[test]
+    fn stepper_collapsed_variants_match_astryx_contracts() {
+        let contracts: Value =
+            serde_json::from_str(include_str!("../../../parity/contracts.json")).expect("json");
+        let options = contract_type(&contracts, "Stepper", "horizontalOptions");
+        let variants: Vec<&str> = options.split('\'').skip(1).step_by(2).collect();
+        assert_eq!(variants, names::<StepperCollapsedVariant>());
     }
 
     #[test]
@@ -6853,6 +6975,16 @@ mod tests {
             ("ResizeHandle", "pillPlacement", names::<PillPlacement>()),
             ("Slider", "valueDisplay", names::<SliderValueDisplay>()),
             ("Table", "density", names::<TableDensity>()),
+            ("Stepper", "orientation", names::<Axis>()),
+            ("Stepper", "density", names::<StepperDensity>()),
+            (
+                "Stepper",
+                "indicatorPosition",
+                names::<StepIndicatorPosition>(),
+            ),
+            ("Step", "status", names::<StepStatus>()),
+            ("Step", "indicator", names::<StepIndicator>()),
+            ("Step", "density", names::<StepperDensity>()),
             ("Table", "dividers", names::<TableDividers>()),
             (
                 "useTableFiltering",

@@ -1,0 +1,206 @@
+{
+  "component": "Stepper",
+  "cases": [
+    {"name": "default", "width": 600, "props": {"activeStep": 1}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment"}},
+      {"component": "Step", "props": {"step": 3, "label": "Review"}}
+    ]},
+    {"name": "descriptions", "width": 600, "props": {"activeStep": 2, "label": "Checkout"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email and password"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "description": "Your name"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "description": "Card details"}},
+      {"component": "Step", "props": {"step": 3, "label": "Review", "description": "Confirm the order"}}
+    ]},
+    {"name": "long-labels", "width": 480, "props": {"activeStep": 0}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Connect your account to the workspace"}},
+      {"component": "Step", "props": {"step": 1, "label": "Invite the people you work with"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}},
+      {"component": "Step", "props": {"step": 3, "label": "Done"}}
+    ]},
+    {"name": "statuses", "width": 600, "props": {"activeStep": 2}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Upload", "status": "success"}},
+      {"component": "Step", "props": {"step": 1, "label": "Validate", "status": "error"}},
+      {"component": "Step", "props": {"step": 2, "label": "Process", "status": "accent"}},
+      {"component": "Step", "props": {"step": 3, "label": "Publish", "status": "warning"}}
+    ]},
+    {"name": "number-indicators", "width": 720, "props": {"activeStep": 3}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Upload", "indicator": "number", "status": "success"}},
+      {"component": "Step", "props": {"step": 1, "label": "Validate", "indicator": "number", "status": "accent"}},
+      {"component": "Step", "props": {"step": 2, "label": "Process", "indicator": "number"}},
+      {"component": "Step", "props": {"step": 3, "label": "Publish", "indicator": "number", "status": "error"}},
+      {"component": "Step", "props": {"step": 4, "label": "Share", "indicator": "number", "status": "warning"}}
+    ]},
+    {"name": "number-statuses", "width": 600, "props": {"activeStep": 2}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Upload", "indicator": "number", "status": "warning"}},
+      {"component": "Step", "props": {"step": 1, "label": "Validate", "indicator": "number", "status": "error"}},
+      {"component": "Step", "props": {"step": 2, "label": "Process", "indicator": "number", "status": "success"}},
+      {"component": "Step", "props": {"step": 3, "label": "Publish", "indicator": "number"}}
+    ]},
+    {"name": "no-indicator", "width": 600, "props": {"activeStep": 1}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "indicator": "none", "description": "Email"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "indicator": "none", "description": "Name"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review", "indicator": "none"}}
+    ]},
+    {"name": "custom-indicator", "width": 600, "props": {"activeStep": 1}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "indicator": {"component": "Skeleton", "props": {"width": 12, "height": 12, "radius": 1}}}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "indicator": {"component": "Skeleton", "props": {"width": 16, "height": 16, "radius": "rounded"}}}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}}
+    ]},
+    {"name": "disabled", "width": 600, "props": {"activeStep": 1}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "isDisabled": true}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Billing", "isDisabled": true, "status": "warning"}},
+      {"component": "Step", "props": {"step": 3, "label": "Review", "isDisabled": true}}
+    ]},
+    {"name": "optional-end-content", "width": 640, "props": {"activeStep": 0}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "endContent": {"component": "Skeleton", "props": {"width": 24, "height": 12, "radius": 1}}}},
+      {"component": "Step", "props": {"step": 1, "label": "Team", "isOptional": true}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}}
+    ]},
+    {"name": "optional-truncated", "width": 580, "props": {"activeStep": 1}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email and password"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "status": "warning"}},
+      {"component": "Step", "props": {"step": 3, "label": "Review", "isOptional": true}}
+    ]},
+    {"name": "compact-density", "width": 600, "props": {"activeStep": 1, "density": "compact"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review", "density": "spacious"}}
+    ]},
+    {"name": "spacious-density", "width": 600, "props": {"activeStep": 1, "density": "spacious"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review", "density": "balanced"}}
+    ]},
+    {"name": "content", "width": 600, "props": {"activeStep": 1}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}, "children": {"component": "Skeleton", "props": {"width": 96, "height": 24, "radius": 2}}},
+      {"component": "Step", "props": {"step": 2, "label": "Review", "indicator": "none"}, "children": {"component": "Skeleton", "props": {"width": 64, "height": 16, "radius": 1}}}
+    ]},
+    {"name": "vertical", "width": 360, "props": {"activeStep": 1, "orientation": "vertical"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email and password"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}, "children": {"component": "Skeleton", "props": {"width": 160, "height": 32, "radius": 2}}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "isOptional": true}},
+      {"component": "Step", "props": {"step": 3, "label": "Review", "status": "error"}}
+    ]},
+    {"name": "vertical-spacious", "width": 360, "props": {"activeStep": 2, "orientation": "vertical", "density": "spacious"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "indicator": "number"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "indicator": "none", "description": "Your name"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}, "children": {"component": "Skeleton", "props": {"width": 120, "height": 24, "radius": 2}}}
+    ]},
+    {"name": "on-track", "width": 600, "props": {"activeStep": 1, "indicatorPosition": "on-track"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "isOptional": true}},
+      {"component": "Step", "props": {"step": 3, "label": "Review", "status": "warning"}}
+    ]},
+    {"name": "on-track-descriptions", "width": 600, "props": {"activeStep": 2, "indicatorPosition": "on-track", "density": "spacious"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email and password"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "indicator": "number", "description": "Your name"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "description": "Card"}, "children": {"component": "Skeleton", "props": {"width": 80, "height": 16, "radius": 1}}},
+      {"component": "Step", "props": {"step": 3, "label": "Review", "endContent": {"component": "Skeleton", "props": {"width": 16, "height": 12, "radius": 1}}}}
+    ]},
+    {"name": "on-track-no-indicator", "width": 600, "props": {"activeStep": 1, "indicatorPosition": "on-track", "density": "compact"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "indicator": "none"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "indicator": "none"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review", "indicator": "none"}}
+    ]},
+    {"name": "on-track-vertical", "width": 360, "props": {"activeStep": 1, "orientation": "vertical", "indicatorPosition": "on-track"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email and password"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}, "children": {"component": "Skeleton", "props": {"width": 160, "height": 32, "radius": 2}}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "status": "error", "isDisabled": true}},
+      {"component": "Step", "props": {"step": 3, "label": "Review"}}
+    ]},
+    {"name": "on-track-vertical-compact", "width": 360, "props": {"activeStep": 3, "orientation": "vertical", "indicatorPosition": "on-track", "density": "compact"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "indicator": "number"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "indicator": "none"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "description": "Card"}, "children": {"component": "Skeleton", "props": {"width": 80, "height": 16, "radius": 1}}},
+      {"component": "Step", "props": {"step": 3, "label": "Review"}}
+    ]},
+    {"name": "clickable", "width": 600, "props": {"activeStep": 1, "onStepClick": true}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review", "isDisabled": true}}
+    ]},
+    {"name": "clickable-hover", "width": 600, "state": "hover", "reducedMotion": true, "pointer": [60, 20], "props": {"activeStep": 1, "onStepClick": true}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}}
+    ]},
+    {"name": "clickable-pressed", "width": 600, "state": "pressed", "reducedMotion": true, "pointer": [260, 20], "props": {"activeStep": 1, "onStepClick": true}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}}
+    ]},
+    {"name": "clickable-disabled-hover", "width": 600, "state": "hover", "reducedMotion": true, "pointer": [460, 20], "props": {"activeStep": 1, "onStepClick": true}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review", "isDisabled": true}}
+    ]},
+    {"name": "clickable-focus", "width": 600, "state": "focus", "props": {"activeStep": 1, "onStepClick": true}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}}
+    ]},
+    {"name": "clickable-vertical-hover", "width": 360, "state": "hover", "reducedMotion": true, "pointer": [80, 50], "props": {"activeStep": 0, "orientation": "vertical", "onStepClick": true}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account", "description": "Email"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}}
+    ]},
+    {"name": "clickable-on-track-hover", "width": 600, "state": "hover", "reducedMotion": true, "pointer": [300, 20], "props": {"activeStep": 1, "onStepClick": true, "indicatorPosition": "on-track"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}}
+    ]},
+    {"name": "clickable-on-track-vertical-focus", "width": 360, "state": "focus", "props": {"activeStep": 1, "onStepClick": true, "orientation": "vertical", "indicatorPosition": "on-track"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Review"}}
+    ]},
+    {"name": "collapsed", "width": 320, "props": {"activeStep": 1, "onStepClick": true}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "description": "Your name"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment"}, "children": {"component": "Skeleton", "props": {"width": 80, "height": 16, "radius": 1}}},
+      {"component": "Step", "props": {"step": 3, "label": "Review"}}
+    ]},
+    {"name": "collapsed-skips-disabled", "width": 320, "props": {"activeStep": 0, "onStepClick": true, "horizontalOptions": {"minimumStepWidth": 112, "collapsedVariant": "withLabelAndControls"}}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "isDisabled": true}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "isDisabled": true}},
+      {"component": "Step", "props": {"step": 3, "label": "Review", "isDisabled": true}}
+    ]},
+    {"name": "collapsed-with-label", "width": 600, "props": {"activeStep": 2, "onStepClick": true, "horizontalOptions": {"minimumStepWidth": 200, "collapsedVariant": "withLabel"}}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment", "status": "error", "isOptional": true}},
+      {"component": "Step", "props": {"step": 3, "label": "Review"}}
+    ]},
+    {"name": "collapsed-hidden-label", "width": 320, "props": {"activeStep": 2, "horizontalOptions": {"minimumStepWidth": 112, "collapsedVariant": "hiddenLabel"}}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment"}},
+      {"component": "Step", "props": {"step": 3, "label": "Review"}}
+    ]},
+    {"name": "collapsed-on-track", "width": 320, "props": {"activeStep": 1, "onStepClick": true, "indicatorPosition": "on-track"}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile", "description": "Your name"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment"}},
+      {"component": "Step", "props": {"step": 3, "label": "Review"}}
+    ]},
+    {"name": "collapsed-no-controls", "width": 320, "props": {"activeStep": 3}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment"}},
+      {"component": "Step", "props": {"step": 3, "label": "Review", "status": "success"}}
+    ]},
+    {"name": "collapsed-control-hover", "width": 320, "state": "hover", "reducedMotion": true, "pointer": [298, 28], "props": {"activeStep": 1, "onStepClick": true}, "children": [
+      {"component": "Step", "props": {"step": 0, "label": "Account"}},
+      {"component": "Step", "props": {"step": 1, "label": "Profile"}},
+      {"component": "Step", "props": {"step": 2, "label": "Payment"}},
+      {"component": "Step", "props": {"step": 3, "label": "Review"}}
+    ]}
+  ]
+}

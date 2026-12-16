@@ -54,9 +54,8 @@ fn category(title: &str) -> &'static str {
         | "TextArea"
         | "TextInput"
         | "InputGroup" => "Form Controls",
-        "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline" => {
-            "Navigation"
-        }
+        "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
+        | "Stepper" => "Navigation",
         "Dialog" | "AlertDialog" | "Drawer" | "Overlay" | "Popover" | "Tooltip" | "HoverCard" => {
             "Overlay"
         }
@@ -75,6 +74,7 @@ fn usage(title: &str) -> String {
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),
         "ContextMenu" => "ContextMenu, ContextMenuItem".to_owned(),
+        "Stepper" => "Step, Stepper".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),
         other => other.replace(" and ", ", "),
     };

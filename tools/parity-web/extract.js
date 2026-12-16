@@ -166,13 +166,12 @@ function decorationRect(el, r) {
 // The area an SVG's shapes paint: each shape's geometry grown by half its
 // stroke, which is exact for round caps and joins. GPUI reports a path by the
 // outline it fills, not by its icon's box.
-function svgInk(svg, box) {
+function svgInk(svg, box, shapes = svgShapes(svg)) {
   const view = svg.viewBox?.baseVal;
   const scale = view && view.width > 0 ? box.width / view.width : 1;
   let ink = null;
-  for (const shape of svg.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect')) {
+  for (const shape of shapes) {
     const cs = getComputedStyle(shape);
-    if (cs.display === 'none' || cs.visibility !== 'visible') continue;
     const stroked = cs.stroke && cs.stroke !== 'none';
     const b = (stroked && dashedBounds(shape, cs)) || shape.getBoundingClientRect();
     const grow = stroked ? (parseFloat(cs.strokeWidth) || 0) * scale / 2 : 0;
@@ -185,6 +184,48 @@ function svgInk(svg, box) {
   return {left: ink.left, top: ink.top, width: ink.right - ink.left, height: ink.bottom - ink.top};
 }
 
+// An SVG's shown shapes.
+function svgShapes(svg) {
+  return [...svg.querySelectorAll('path, line, polyline, polygon, circle, ellipse, rect')].filter(shape => {
+    const cs = getComputedStyle(shape);
+    return cs.display !== 'none' && cs.visibility === 'visible';
+  });
+}
+
+// A shape's paint, its stroke else its fill, with that paint's own opacity:
+// null when it paints neither, `undefined` for a paint that is not a plain
+// color (a gradient).
+function shapePaint(shape, opacity) {
+  const s = getComputedStyle(shape);
+  const [paint, alpha] = s.stroke && s.stroke !== 'none'
+    ? [s.stroke, parseFloat(s.strokeOpacity)]
+    : [s.fill, parseFloat(s.fillOpacity)];
+  if (!paint || paint === 'none') return null;
+  if (paint.startsWith('url(')) return undefined;
+  return color(paint, opacity * (Number.isFinite(alpha) ? alpha : 1));
+}
+
+// The inks an SVG paints: one, or one per color when its shapes paint in
+// more than one plain color, as GPUI paints a path in a single color (a
+// Stepper's completed check: a disc with a check stroked over it in the
+// surface color).
+function svgInks(svg, box, cs, opacity) {
+  const shapes = svgShapes(svg);
+  const groups = new Map();
+  for (const shape of shapes) {
+    const paint = shapePaint(shape, opacity);
+    if (paint === undefined) {
+      groups.clear();
+      break;
+    }
+    if (paint === null) continue;
+    groups.set(paint, [...(groups.get(paint) ?? []), shape]);
+  }
+  if (groups.size > 1) {
+    return [...groups].map(([paint, group]) => ({rect: svgInk(svg, box, group), color: paint}));
+  }
+  return [{rect: svgInk(svg, box, shapes), color: svgPaint(svg, cs, opacity)}];
+}
 // What a dashed stroke paints is its dashes, not the shape's whole outline
 // (a Spinner's arc is a dash of a circle): the bounds, on screen, of points
 // sampled along each dash. `null` for a solid stroke.
@@ -898,7 +939,10 @@ export function extractCase(root) {
     // A translation alone moves the box (a pinned Table column's shadow
     // strip, pushed past the column's edge by its own width).
     const shift = /^matrix\(1, 0, 0, 1, (-?[\d.e-]+), (-?[\d.e-]+)\)$/.exec(ps.transform);
-    if (ps.transform !== 'none' && !shift) return null;
+    // A scale along the axes shrinks the box toward its transform origin (a
+    // Stepper connector's fill, scaled from 0 to 1 along its track).
+    const scaled = shift ? null : /^matrix\((-?[\d.e-]+), 0, 0, (-?[\d.e-]+), (-?[\d.e-]+), (-?[\d.e-]+)\)$/.exec(ps.transform);
+    if (ps.transform !== 'none' && !shift && !scaled) return null;
     const sides = [ps.left, ps.top, ps.width, ps.height];
     if (sides.some(v => !v.endsWith('px'))) return null;
     // The `translate` property moves the box as a transform would (a
@@ -919,10 +963,18 @@ export function extractCase(root) {
       pad = probe.getBoundingClientRect();
       probe.remove();
     }
-    const left = pad.left + px(ps.left) + dx;
-    const top = pad.top + px(ps.top) + dy;
-    const width = px(ps.width) + extra('Left', 'Right');
-    const height = px(ps.height) + extra('Top', 'Bottom');
+    let left = pad.left + px(ps.left) + dx;
+    let top = pad.top + px(ps.top) + dy;
+    let width = px(ps.width) + extra('Left', 'Right');
+    let height = px(ps.height) + extra('Top', 'Bottom');
+    if (scaled) {
+      const [sx, sy, tx, ty] = scaled.slice(1).map(Number);
+      const [ox, oy] = ps.transformOrigin.split(/\s+/).map(px);
+      left += ox * (1 - sx) + tx;
+      top += oy * (1 - sy) + ty;
+      width *= sx;
+      height *= sy;
+    }
     return {left, top, width, height, right: left + width, bottom: top + height};
   }
   // An empty-content pseudo-element's box, in paint order: `::before` under
@@ -989,12 +1041,14 @@ export function extractCase(root) {
 
     if (el instanceof SVGSVGElement) {
       if (visible && r.width > 0 && r.height > 0) {
-        out.ink.push({
-          rect: rectOf(svgInk(el, r), origin),
-          color: svgPaint(el, cs, opacity) ?? '#00000000',
-          what: `${what} icon`,
-          ...(opacity < 1 ? {opacity} : {}),
-        });
+        for (const ink of svgInks(el, r, cs, opacity)) {
+          out.ink.push({
+            rect: rectOf(ink.rect, origin),
+            color: ink.color ?? '#00000000',
+            what: `${what} icon`,
+            ...(opacity < 1 ? {opacity} : {}),
+          });
+        }
       }
       return;
     }

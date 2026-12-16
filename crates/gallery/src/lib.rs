@@ -71,6 +71,8 @@ pub struct Gallery {
     build_started: std::time::SystemTime,
     /// How often the gallery's clickable cards were activated.
     card_opens: usize,
+    /// The Stepper examples' active step.
+    checkout_step: usize,
     /// The gallery's selected selectable cards, by id.
     selected_cards: std::collections::HashSet<&'static str>,
     /// The SelectableCardGroup examples' chosen plan and add-ons.
@@ -201,6 +203,7 @@ impl Gallery {
             seats: Some(4.0),
             build_started: std::time::SystemTime::now() - std::time::Duration::from_secs(3725),
             card_opens: 0,
+            checkout_step: 1,
             selected_cards: ["selectable-pro"].into_iter().collect(),
             plan: vec!["pro".into()],
             addons: vec!["backups".into()],
@@ -2420,6 +2423,57 @@ impl Render for Gallery {
                     .child(BreadcrumbItem::new("crumb-here", "Appearance")),
             );
 
+        let steps = || {
+            [
+                Step::new("Account").description("Email and password"),
+                Step::new("Profile").description("Your name"),
+                Step::new("Payment").status(StepStatus::Warning),
+                Step::new("Review").optional(true),
+            ]
+        };
+        let steppers = div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap_6()
+            .child(
+                Stepper::new("stepper-clickable", self.checkout_step)
+                    .label("Checkout")
+                    .steps(steps())
+                    .on_step_click(cx.listener(|this, step: &usize, _, cx| {
+                        this.checkout_step = *step;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                Stepper::new("stepper-on-track", self.checkout_step)
+                    .indicator_position(StepIndicatorPosition::OnTrack)
+                    .density(StepperDensity::Compact)
+                    .steps(steps().map(|step| step.indicator(StepIndicator::Number))),
+            )
+            .child(
+                div().w(px(320.0)).child(
+                    Stepper::new("stepper-collapsed", self.checkout_step)
+                        .steps(steps())
+                        .on_step_click(cx.listener(|this, step: &usize, _, cx| {
+                            this.checkout_step = *step;
+                            cx.notify();
+                        })),
+                ),
+            )
+            .child(
+                Stepper::new("stepper-vertical", self.checkout_step)
+                    .orientation(Axis::Vertical)
+                    .step(Step::new("Account").description("Email and password"))
+                    .step(
+                        Step::new("Profile")
+                            .description("Your name")
+                            .child(Text::new("Shown under the step it belongs to.")),
+                    )
+                    .step(Step::new("Payment").disabled(true))
+                    .step(Step::new("Review")),
+            );
+
         let citations = div()
             .flex()
             .flex_col()
@@ -4026,6 +4080,11 @@ impl Render for Gallery {
                 "Breadcrumbs",
                 "The trail to the current page; links underline on hover.",
                 breadcrumbs,
+            ),
+            Demo::new(
+                "Stepper",
+                "Progress through a flow; click a step to go there. Too narrow for its labels, it collapses to the current step with previous and next buttons.",
+                steppers,
             ),
             Demo::new(
                 "Citation",
