@@ -22,7 +22,7 @@ gpui-astryx = { path = "crates/gpui-astryx", version = "0.1.0" }
 # (`gpui-base`) is used: Astryx owns every pixel. When official GPUI crates
 # ship, GPUI Kit migrates internally and imports here stay `gpui_astryx::*`.
 # Pin exactly: a GPUI Kit release may move to a newer GPUI snapshot.
-gpui-kit = { version = "=0.13.0", default-features = false, features = ["gpui-pre"] }
+gpui-kit = { version = "=1.0.0", default-features = false, features = ["gpui-pre"] }
 # The GPUI snapshot that GPUI Kit pins, used directly only for its
 # `bench-support` feature (`Window::rendered_scene`) in tests and the parity
 # check. Keep it equal to GPUI Kit's own `gpui-pre` pin.
