@@ -4,16 +4,16 @@
 //
 // Usage: node run.mjs --cases <cases.json> --out <dir> --combos <theme:mode,...>
 //        [--jobs <browsers>]
-// Chrome is the pinned CHROME_BUILD, downloaded on first use; $CHROME
+// Chrome is the pinned build in chrome.mjs, downloaded on first use; $CHROME
 // overrides it.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
-import {Browser, computeExecutablePath, install} from '@puppeteer/browsers';
 import * as esbuild from 'esbuild';
-import puppeteer from 'puppeteer-core';
+
+import {chrome, puppeteer} from './chrome.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Room around a case in its screenshot, for shadows and focus rings.
@@ -54,31 +54,6 @@ function arg(argv, name) {
   const at = argv.indexOf(name);
   if (at === -1 || at + 1 >= argv.length) throw new Error(`missing ${name}`);
   return argv[at + 1];
-}
-
-// Chrome for Testing build every capture uses. Layout rounding and text
-// rasterization move between Chrome releases, so a capture is only
-// comparable with one from the same build.
-const CHROME_BUILD = '158.0.8127.88';
-
-async function chrome() {
-  if (process.env.CHROME) {
-    console.error(`parity-web: using $CHROME (${process.env.CHROME}) instead of the pinned Chrome ${CHROME_BUILD}`);
-    return {executablePath: process.env.CHROME, headless: true};
-  }
-  const options = {
-    // Full Chrome, not chrome-headless-shell: the shell has other default
-    // fonts, such as its `monospace`.
-    browser: Browser.CHROME,
-    buildId: CHROME_BUILD,
-    cacheDir: path.resolve(HERE, '../../target/parity-chrome'),
-  };
-  const executablePath = computeExecutablePath(options);
-  if (!fs.existsSync(executablePath)) {
-    console.error(`parity-web: downloading Chrome ${CHROME_BUILD} into ${options.cacheDir}`);
-    await install(options);
-  }
-  return {executablePath, headless: true};
 }
 
 // `parity:themes` for the harness: every theme package in package.json, so

@@ -129,6 +129,7 @@ cargo run -- --page components/Button       # or templates, templates/dashboard,
 | `MetadataList`, `MetadataListItem` | labeled values, each with an optional icon, labels above or beside their values in a shared label column of a fixed or the widest label's width; one column, a set number of columns, or as many columns at least 280px wide as fit; a wrapping row of stacked items; values meeting their labels on the first line's baseline; a title; past a maximum number of items a Show more / Show less toggle |
 | `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; disabled message tooltip; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
 | `Timer` | the time since mount or since an operation began, in compact units in the locale's words (seconds, then minutes and seconds, then hours and minutes) or as a stopwatch clock; a start time still ahead reads zero; redraws only when its text changes; tabular digits; Astryx's text types, sizes, colors and weights |
+| `Timestamp` | an instant as relative time (long or short words), a date, a time, both, or ISO-like system text, in the locale's patterns and a chosen IANA zone with its name optionally shown; auto switches from relative to date and time past a threshold (7 days by default); live relative text refreshed every second, 30 seconds, minute or 5 minutes as it ages; a link; a hover and focus card with the full date, or rows of zones and formats, labels and per-row copy buttons that confirm the copy and announce it; relative text named by its words and the full date with the zone spelled out; Astryx's text types, sizes, colors and weights |
 | `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label icon; label tooltip; on Enter, focus and blur; autofocus |
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
@@ -204,6 +205,17 @@ locale, `message.pattern()` Astryx's ICU MessageFormat pattern for it, and
 `message.format` formats a pattern of the app's own with the locale's rules.
 `cargo run -- --locale ja-JP` and `cargo xtask shot --locale ja-JP` show the
 gallery in a locale.
+
+Dates and times (`Timestamp`) are written with the date, time and zone
+patterns Chrome's `Intl` uses for each of Astryx's locales, exported with
+the tokens and formatted with ICU4X; relative phrases ("2 hours ago") come
+from the same export. Components that read the current time (`Timer`,
+`Timestamp`) read `gpui_astryx::clock::now`, which an app or test can pin:
+
+```rust
+gpui_astryx::clock::set_now(cx, Some(std::time::SystemTime::UNIX_EPOCH));
+```
+
 ## Layout
 
 | Path | What |
@@ -422,14 +434,30 @@ the pinned packages.
   each label out at its own width. GPUI has no baseline alignment, so a
   label and its value are lined up from the font's metrics, as Chrome's
   grid places them. The Show more toggle draws Astryx's focus ring where
-  Chrome draws its default focus outline with the same values.- `Timer` writes its compact units as `Intl` does for Astryx's locales
+  Chrome draws its default focus outline with the same values.
+- `Timer` writes its compact units as `Intl` does for Astryx's locales
   (narrow unit style and list joining, from Node's ICU) and as English for
   any other; `pseudo` is English. Its `<time>` element's ISO 8601
   `dateTime` has no GPUI counterpart. Parity pins Chrome's clock for its
   cases (`PARITY_NOW` in the web harness), and its code-type case shows no
   colon: Chrome draws a theme's bundled JetBrains Mono, which leaves a
   colon between digits on the baseline, where GPUI draws the installed
-  JetBrains Mono, which raises it.- `Selector`'s popup defaults to below the trigger rather than overlaying
+  JetBrains Mono, which raises it.
+- `Timestamp` formats the Gregorian calendar only, as Astryx's locales
+  all use it. Long zone names ("Eastern Daylight Time", used in its
+  accessible name and full card line) differ from Chrome's for `ko-KR`,
+  `no-NO`, `uk-UA` and `vi-VN`, where ICU4X's data and Chrome's ICU
+  disagree; short names and offsets match. Copying is synchronous in GPUI
+  and cannot fail, so the "Copy failed" message never shows. Without a
+  link or card it is plain text with no tab stop, where Chrome's `<time>`
+  takes none either; with a card but no link it is a tab stop drawing
+  Astryx's focus ring rather than Chrome's default outline. GPUI underlines
+  through descenders, where Chrome's `text-decoration-skip-ink` leaves a
+  gap around them, so its link case reads a phrase without descenders.
+  Its code-type case shows no colon (see `Timer`), and its card case puts
+  the copy button on the row with the widest label, since the comparator
+  credits GPUI's text rounding per row, not per grid column.
+- `Selector`'s popup defaults to below the trigger rather than overlaying
   the selected option over it, and has no bottom-sheet presentation
   (`presentation`). `changeAction`, `renderOption`,
   `renderValue`, `htmlName`, and `InputGroup` integration are not
@@ -776,7 +804,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-118 of 209 Astryx components are ported. For each, the Astryx props its
+119 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -807,6 +835,7 @@ ported (see above) or ported without a parity mapping yet:
 | `TableSelectionToolbar` | `selection`, `startContent`, `label`, `renderSelectionLabel`, `clearLabel`, `size`, `variant` | `xstyle` |
 | `Text` | `type`, `children`, `size`, `color`, `weight`, `display`, `maxLines`, `justify`, `hasStrikethrough`, `hasTabularNumbers` | `as`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle` |
 | `Timer` | `startTime`, `format`, `type`, `size`, `color`, `weight` | `xstyle`, `className`, `style` |
+| `Timestamp` | `value`, `format`, `timezoneID`, `autoThreshold`, `hasTooltip`, `tooltipEntries`, `isTimezoneShown`, `isLive`, `type`, `size`, `color`, `weight`, `href` | `as`, `target`, `rel` |
 | `ClickableCard` | `label`, `href`, `isDisabled`, `children`, `padding`, `variant`, `elevation`, `width`, `height`, `maxWidth` | `onClick`, `target`, `xstyle` |
 | `SelectableCard` | `label`, `isSelected`, `value`, `isDisabled`, `children`, `padding`, `variant`, `elevation`, `width`, `height`, `maxWidth` | `onChange`, `xstyle` |
 | `SelectableCardGroup` | `label`, `type`, `value`, `isLabelHidden`, `description`, `isDisabled`, `orientation`, `children` | `onChange`, `htmlName`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |

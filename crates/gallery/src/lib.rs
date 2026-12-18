@@ -1517,6 +1517,66 @@ impl Render for Gallery {
                     .color(TextColor::Primary)
                     .weight(TextWeight::Semibold),
             );
+        let hours = |n: u64| std::time::Duration::from_secs(n * 3600);
+        // 2025-03-21T20:11:53Z.
+        let released = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_742_587_913);
+        let timestamps = div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(
+                row()
+                    .items_baseline()
+                    .child(Timestamp::new("ts-relative", self.build_started - hours(2)).live(true))
+                    .child(
+                        Timestamp::new("ts-short", self.build_started - hours(3))
+                            .format(TimestampFormat::RelativeShort),
+                    )
+                    .child(
+                        Timestamp::new("ts-future", self.build_started + hours(50))
+                            .format(TimestampFormat::Relative),
+                    ),
+            )
+            .child(
+                row()
+                    .items_baseline()
+                    .child(Timestamp::new("ts-date", released).format(TimestampFormat::DateLong))
+                    .child(
+                        Timestamp::new("ts-zone", released)
+                            .format(TimestampFormat::DateTime)
+                            .time_zone("America/New_York")
+                            .timezone_shown(true),
+                    )
+                    .child(
+                        Timestamp::new("ts-system", released)
+                            .format(TimestampFormat::SystemDateTime)
+                            .time_zone("UTC")
+                            .role(TextRole::Code),
+                    ),
+            )
+            .child(
+                row()
+                    .items_baseline()
+                    .child(
+                        Timestamp::new("ts-entries", released)
+                            .format(TimestampFormat::Date)
+                            .tooltip_entries([
+                                TimestampTooltipEntry::new().label("Your time"),
+                                TimestampTooltipEntry::new().time_zone("UTC").label("UTC"),
+                                TimestampTooltipEntry::new()
+                                    .time_zone("UTC")
+                                    .format(TimestampTooltipFormat::SystemDateTime)
+                                    .label("ISO")
+                                    .copyable(true),
+                            ]),
+                    )
+                    .child(
+                        Timestamp::new("ts-link", self.build_started - hours(26))
+                            .href("https://github.com/maelttt/gpui-astryx")
+                            .role(TextRole::Body)
+                            .color(TextColor::Primary),
+                    ),
+            );
         let spinners = div()
             .flex()
             .flex_col()
@@ -4301,6 +4361,11 @@ impl Render for Gallery {
                 "Timer",
                 "Time since mount or since an operation began, as compact units or a stopwatch clock; it redraws only when its text changes.",
                 timers,
+            ),
+            Demo::new(
+                "Timestamp",
+                "Relative, absolute and machine formats in a zone; relative ones and configured lines show a card with copyable lines on hover or focus.",
+                timestamps,
             ),
             Demo::new(
                 "Spinner",

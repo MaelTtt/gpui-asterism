@@ -164,24 +164,32 @@ fn same_tag(a: &str, b: &str) -> bool {
 /// `fr-FR`, `pt` finds `pt-BR`, `zh` finds `zh-CN`), which Astryx leaves to
 /// how the app names its catalogs.
 fn catalog(locale: &str) -> Option<&'static [(&'static str, &'static str)]> {
-    let catalogs = crate::tokens::LOCALE_MESSAGES;
-    let mut tag = locale;
+    find_for_locale(crate::tokens::LOCALE_MESSAGES, |(tag, _)| tag, locale)
+        .map(|(_, messages)| *messages)
+}
+
+/// The item of `items` for `locale`, found along its chain as
+/// [`catalog`] finds a catalog; `tag` names an item's locale.
+pub(crate) fn find_for_locale<T>(
+    items: &'static [T],
+    tag: impl Fn(&T) -> &str,
+    locale: &str,
+) -> Option<&'static T> {
+    let mut wanted = locale;
     loop {
-        if let Some((_, messages)) = catalogs.iter().find(|(t, _)| same_tag(t, tag)) {
-            return Some(messages);
+        if let Some(item) = items.iter().find(|item| same_tag(tag(item), wanted)) {
+            return Some(item);
         }
-        match tag.rfind(['-', '_']) {
-            Some(cut) => tag = &tag[..cut],
+        match wanted.rfind(['-', '_']) {
+            Some(cut) => wanted = &wanted[..cut],
             None => break,
         }
     }
-    catalogs
-        .iter()
-        .find(|(t, _)| {
-            t.split_once('-')
-                .is_some_and(|(language, _)| same_tag(language, tag))
-        })
-        .map(|(_, messages)| *messages)
+    items.iter().find(|item| {
+        tag(item)
+            .split_once('-')
+            .is_some_and(|(language, _)| same_tag(language, wanted))
+    })
 }
 
 fn catalog_pattern(locale: &str, key: &str) -> Option<&'static str> {
@@ -692,6 +700,16 @@ fn english_ordinal(n: f64) -> &'static str {
         (3.0, r) if r != 13.0 => "few",
         _ => "other",
     }
+}
+
+/// The CLDR plural category `locale` picks for `n` ("one", "few", "other").
+pub(crate) fn plural_category(locale: &str, n: f64) -> &'static str {
+    (rules(locale).plural)(Operands::of(n))
+}
+
+/// `n` as `Intl.NumberFormat` writes it in `locale`.
+pub(crate) fn format_number(locale: &str, n: f64) -> String {
+    number(n, &rules(locale))
 }
 
 /// `n` as `Intl.NumberFormat` writes it in the locale of `rules`: digit

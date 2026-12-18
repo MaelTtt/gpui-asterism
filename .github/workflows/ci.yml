@@ -43,6 +43,15 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      # The date formats come from the pinned Chrome's `Intl`; see the parity
+      # job for why its sandbox needs this.
+      - name: Allow Chrome's sandbox
+        run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
+      - name: Cache the pinned Chrome
+        uses: actions/cache@v6
+        with:
+          path: target/parity-chrome
+          key: parity-chrome-${{ hashFiles('tools/parity-web/chrome.mjs') }}
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: tools/package.json
@@ -90,7 +99,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: target/parity-chrome
-          key: parity-chrome-${{ hashFiles('tools/parity-web/run.mjs') }}
+          key: parity-chrome-${{ hashFiles('tools/parity-web/chrome.mjs') }}
       # Web captures depend on the fonts too, which web.key does not cover.
       - name: Hash the installed fonts
         id: fonts

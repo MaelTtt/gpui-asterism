@@ -109,6 +109,9 @@ pub struct Tooltip {
     press_hides: bool,
     dismissals: u64,
     kind: LayerKind,
+    /// The trigger is one line of inline text: the layer places itself
+    /// from the text's content area, as from an inline element's box.
+    inline_trigger: bool,
 }
 
 impl Tooltip {
@@ -144,7 +147,18 @@ impl Tooltip {
             press_hides: true,
             dismissals: 0,
             kind: LayerKind::Tooltip,
+            inline_trigger: false,
         }
+    }
+
+    /// Places the layer from the content area of a one-line trigger of
+    /// inline text in the surrounding style (its font's ascent and
+    /// descent), as Chrome measures an inline element, rather than from its
+    /// line box.
+    #[must_use]
+    pub(crate) fn inline_trigger(mut self, inline: bool) -> Self {
+        self.inline_trigger = inline;
+        self
     }
 
     /// What the tooltip shows: short, non-interactive text. A string takes
@@ -548,6 +562,7 @@ impl RenderOnce for Tooltip {
             ),
         };
         let measure = state.clone();
+        let inline_trigger = self.inline_trigger;
         let entering = entrance(self.id.clone(), shown, t.space.s1, window, cx);
         let t = cx.tokens();
         let surface = (shown && trigger_bounds.is_some()).then(|| {
@@ -647,6 +662,11 @@ impl RenderOnce for Tooltip {
             .child(
                 canvas(
                     move |bounds, window, cx| {
+                        let bounds = if inline_trigger {
+                            content_area(bounds, window)
+                        } else {
+                            bounds
+                        };
                         let moved = measure.update(cx, |state, _| {
                             let moved = state.trigger != Some(bounds);
                             state.trigger = Some(bounds);
@@ -836,6 +856,27 @@ pub(super) fn chrome_baseline(line_height: f32, ascent: f32, descent: f32) -> f3
     let (rounded_ascent, rounded_descent) = chrome_ascent_descent(ascent, descent);
     let line_height = (line_height * 64.0 + 1e-3).floor() / 64.0;
     ((line_height - rounded_ascent - rounded_descent) / 2.0).floor() + rounded_ascent
+}
+
+/// The box Chrome measures a one-line inline element by across `bounds`
+/// (its outline, a layer's anchor): its text's content area, the font's
+/// ascent and descent as Chrome rounds them, about the baseline.
+pub(super) fn content_area(bounds: Bounds<Pixels>, window: &Window) -> Bounds<Pixels> {
+    let style = window.text_style();
+    let rem = window.rem_size();
+    let font_size = style.font_size.to_pixels(rem);
+    let text_system = window.text_system();
+    let font_id = text_system.resolve_font(&style.font());
+    let (ascent, descent) = (
+        f32::from(text_system.ascent(font_id, font_size)),
+        f32::from(text_system.descent(font_id, font_size)).abs(),
+    );
+    let baseline = chrome_baseline(f32::from(style.line_height_in_pixels(rem)), ascent, descent);
+    let (ascent, descent) = chrome_ascent_descent(ascent, descent);
+    Bounds::new(
+        point(bounds.left(), bounds.top() + px(baseline - ascent)),
+        gpui::size(bounds.size.width, px(ascent + descent)),
+    )
 }
 
 /// A font's ascent and descent as Chrome rounds them on Linux: to whole

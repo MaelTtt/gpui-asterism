@@ -35,6 +35,7 @@ pub(crate) enum Glyph {
     ExternalLink,
     MoreHorizontal,
     Drag,
+    Copy,
 }
 
 impl Glyph {
@@ -61,6 +62,7 @@ impl Glyph {
             "externalLink" => Self::ExternalLink,
             "moreHorizontal" => Self::MoreHorizontal,
             "drag" => Self::Drag,
+            "copy" => Self::Copy,
             _ => return None,
         })
     }
@@ -88,6 +90,7 @@ impl Glyph {
             Self::ExternalLink => &icons.external_link,
             Self::MoreHorizontal => &icons.more_horizontal,
             Self::Drag => &icons.drag,
+            Self::Copy => &icons.copy,
         }
     }
 }
@@ -577,6 +580,9 @@ mod tests {
                 Glyph::ArrowsUpDown,
                 Glyph::Funnel,
                 Glyph::ExternalLink,
+                Glyph::MoreHorizontal,
+                Glyph::Drag,
+                Glyph::Copy,
             ] {
                 for data in glyph.of(&theme.icons).paths {
                     let commands = parse(data);

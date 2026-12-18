@@ -303,8 +303,11 @@ impl Styled for Text {
     }
 }
 
-impl RenderOnce for Text {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+impl Text {
+    /// The box this text draws in, with its font, type style, weight and
+    /// color but no content, for an element that lays a control out in a run
+    /// of text's style (a timestamp's link or hover-card trigger).
+    pub(crate) fn styled_box(&self, cx: &App) -> Div {
         let theme = cx.theme();
         let t = cx.tokens();
         let font = match self.role {
@@ -341,7 +344,6 @@ impl RenderOnce for Text {
             }
         });
         let color = color.of(t);
-        let style = self.style;
         div()
             .when_some(typed, |this, (font, type_style)| {
                 this.font_stack(&font).type_style(&type_style)
@@ -351,6 +353,13 @@ impl RenderOnce for Text {
             .when(self.tabular_numbers, |this| {
                 this.font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
             })
+    }
+}
+
+impl RenderOnce for Text {
+    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let style = std::mem::take(&mut self.style);
+        self.styled_box(cx)
             .map(|this| {
                 lines(
                     this,

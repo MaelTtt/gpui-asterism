@@ -42,7 +42,7 @@ fn category(title: &str) -> &'static str {
             "Container"
         }
         "Avatar" | "Blockquote" | "Citation" | "Code" | "EmptyState" | "Typography" | "Kbd"
-        | "Thumbnail" | "Timer" | "Token" => "Content",
+        | "Thumbnail" | "Timer" | "Timestamp" | "Token" => "Content",
         "Badge" | "Banner" | "ProgressBar" | "Skeleton" | "Spinner" | "StatusDot"
         | "FieldStatus" | "Toast" => "Feedback & Status",
         "Switch and Checkbox"

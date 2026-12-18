@@ -14,7 +14,7 @@ use super::{
     AstryxValue as _, Text, TextColor, TextRole, TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
-    tooltip::{chrome_ascent_descent, chrome_baseline},
+    tooltip::{chrome_ascent_descent, chrome_baseline, content_area},
 };
 use crate::{
     AstryxStyled as _,
@@ -58,6 +58,10 @@ pub struct Link {
     size: Option<TextSize>,
     max_lines: usize,
     color: TextColor,
+    /// A plain inline anchor, as Astryx draws a timestamp's: no pressed
+    /// overlay, and the outline around the text's content area as Chrome
+    /// draws an inline element's.
+    inline: bool,
 }
 
 impl Link {
@@ -80,6 +84,7 @@ impl Link {
             size: None,
             max_lines: 0,
             color: TextColor::Accent,
+            inline: false,
         }
     }
 
@@ -189,6 +194,17 @@ impl Link {
     }
 }
 
+impl Link {
+    /// Draws it as a plain inline anchor (a timestamp's): no pressed
+    /// overlay, and the focus outline around the text's content area, the
+    /// font's rounded ascent and descent, rather than its line box.
+    #[must_use]
+    pub(crate) fn inline(mut self, inline: bool) -> Self {
+        self.inline = inline;
+        self
+    }
+}
+
 impl RenderOnce for Link {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
@@ -235,6 +251,13 @@ impl RenderOnce for Link {
         let content = self.content.clone();
         let wrap = self.max_lines != 1;
         let label_hitbox = hitbox.clone();
+        let inline_ring = (self.inline && focus.visible).then(|| {
+            (
+                t.focus.outline_color.hsla(),
+                t.focus.outline_width,
+                t.focus.outline_offset + t.focus.outline_width,
+            )
+        });
         let label = Text::new(self.content)
             .role(self.role)
             .color(TextColor::Inherit)
@@ -259,6 +282,16 @@ impl RenderOnce for Link {
                                 wrap,
                                 window,
                             );
+                        }
+                        if let Some((color, width, outset)) = inline_ring {
+                            window.paint_quad(gpui::quad(
+                                content_area(bounds, window).dilate(px(outset)),
+                                px(0.0),
+                                gpui::transparent_black(),
+                                px(width),
+                                color,
+                                gpui::BorderStyle::Solid,
+                            ));
                         }
                     },
                 )
@@ -296,7 +329,7 @@ impl RenderOnce for Link {
                     .when_some(hover, |this, hover| {
                         this.hover(move |s| s.text_color(hover.hsla()))
                     })
-                    .active(move |s| s.bg(pressed))
+                    .when(!self.inline, |this| this.active(move |s| s.bg(pressed)))
                     .on_click(move |event, window, cx| {
                         if let Some(on_click) = &on_click {
                             on_click(event, window, cx);
@@ -328,7 +361,9 @@ impl RenderOnce for Link {
                 .absolute()
                 .inset_0(),
             )
-            .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0));
+            .when(!self.inline, |this| {
+                this.children(focus.ring(t, t.focus.outline_color, 0.0, 0.0))
+            });
         match self.tooltip {
             Some(tooltip) => Tooltip::new((self.id, "tooltip"), link)
                 .content(tooltip)

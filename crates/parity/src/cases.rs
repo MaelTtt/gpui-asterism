@@ -52,8 +52,9 @@ use gpui_astryx::{
     TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
     TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Toast, ToastType,
-    ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
+    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
+    TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastType, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
     TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
@@ -102,6 +103,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TableSelectionToolbarProps>("TableSelectionToolbar", false, table_selection_toolbar),
     mapping::<TextProps>("Text", true, text),
     mapping::<TimerProps>("Timer", false, timer),
+    mapping::<TimestampProps>("Timestamp", false, timestamp),
     mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
     mapping::<SelectableCardProps>("SelectableCard", true, selectable_card),
     mapping::<SelectableCardGroupProps>("SelectableCardGroup", true, selectable_card_group),
@@ -1529,10 +1531,20 @@ fn text(
         .into_any_element())
 }
 
-/// The time the web harness's `Date.now()` reads while it draws Timer cases
-/// (`PARITY_NOW` in `tools/parity-web/harness.jsx`): a case's `startTime`
-/// is that far from now on the GPUI side.
-const PARITY_NOW: i64 = 1_767_225_600_000;
+/// The time the web harness's clock reads while it draws Timer and
+/// Timestamp cases (`PARITY_NOW` in `tools/parity-web/harness.jsx`), which
+/// the GPUI side pins with `gpui_astryx::clock::set_now`.
+pub(crate) const PARITY_NOW: i64 = 1_767_225_600_000;
+
+/// The instant `ms` milliseconds from the epoch.
+pub(crate) fn epoch_millis(ms: i64) -> std::time::SystemTime {
+    let offset = std::time::Duration::from_millis(ms.unsigned_abs());
+    if ms >= 0 {
+        std::time::UNIX_EPOCH + offset
+    } else {
+        std::time::UNIX_EPOCH - offset
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -1552,15 +1564,7 @@ fn timer(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TimerProps = parse(props)?;
-    let start = p.start_time.map(|ms| {
-        let now = std::time::SystemTime::now();
-        let ahead = std::time::Duration::from_millis((ms - PARITY_NOW).unsigned_abs());
-        if ms >= PARITY_NOW {
-            now + ahead
-        } else {
-            now - ahead
-        }
-    });
+    let start = p.start_time.map(epoch_millis);
     Ok(Timer::new(id)
         .when_some(start, Timer::start_time)
         .when_some(p.format, |timer, format| timer.format(format.0))
@@ -1568,6 +1572,108 @@ fn timer(
         .when_some(p.size, |timer, size| timer.size(size.0))
         .when_some(p.color, |timer, color| timer.color(color.0))
         .when_some(p.weight, |timer, weight| timer.weight(weight.0))
+        .into_any_element())
+}
+
+/// Astryx's Timestamp `value`: Unix seconds (milliseconds from 1e12) or an
+/// ISO 8601 string.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TimestampValue {
+    Number(f64),
+    Text(String),
+}
+
+impl TimestampValue {
+    /// Milliseconds since the epoch, as Astryx's `parseValue`; a date
+    /// alone is UTC midnight, as `new Date` reads it.
+    #[allow(clippy::cast_possible_truncation)]
+    fn millis(&self) -> Result<i64, String> {
+        match self {
+            Self::Number(n) if *n < 1e12 => Ok((n * 1000.0).round() as i64),
+            Self::Number(n) => Ok(n.round() as i64),
+            Self::Text(text) => text
+                .parse::<jiff::Timestamp>()
+                .or_else(|_| {
+                    text.parse::<jiff::civil::Date>()
+                        .and_then(|date| date.to_zoned_datetime(jiff::tz::TimeZone::UTC))
+                        .map(|zoned| zoned.timestamp())
+                })
+                .map(jiff::Timestamp::as_millisecond)
+                .map_err(|err| format!("Timestamp value {text:?}: {err}")),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TimestampTooltipEntryProps {
+    #[serde(rename = "timezoneID")]
+    timezone_id: Option<String>,
+    format: Option<Astryx<TimestampTooltipFormat>>,
+    label: Option<String>,
+    #[serde(default)]
+    is_copyable: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TimestampProps {
+    value: TimestampValue,
+    format: Option<Astryx<TimestampFormat>>,
+    #[serde(rename = "timezoneID")]
+    timezone_id: Option<String>,
+    auto_threshold: Option<f64>,
+    has_tooltip: Option<bool>,
+    #[serde(default)]
+    tooltip_entries: Vec<TimestampTooltipEntryProps>,
+    #[serde(default)]
+    is_timezone_shown: bool,
+    #[serde(default)]
+    is_live: bool,
+    #[serde(rename = "type")]
+    role: Option<Astryx<TextRole>>,
+    size: Option<Astryx<TextSize>>,
+    color: Option<Astryx<TextColor>>,
+    weight: Option<Astryx<TextWeight>>,
+    href: Option<String>,
+}
+
+fn timestamp(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TimestampProps = parse(props)?;
+    let value = epoch_millis(p.value.millis()?);
+    let entries = p.tooltip_entries.into_iter().map(|props| {
+        let mut entry = TimestampTooltipEntry::new().copyable(props.is_copyable);
+        if let Some(zone) = props.timezone_id {
+            entry = entry.time_zone(zone);
+        }
+        if let Some(format) = props.format {
+            entry = entry.format(format.0);
+        }
+        if let Some(label) = props.label {
+            entry = entry.label(label);
+        }
+        entry
+    });
+    Ok(Timestamp::new(id, value)
+        .when_some(p.format, |timestamp, format| timestamp.format(format.0))
+        .tooltip_entries(entries)
+        .timezone_shown(p.is_timezone_shown)
+        .live(p.is_live)
+        .when_some(p.timezone_id, Timestamp::time_zone)
+        .when_some(p.auto_threshold, |timestamp, seconds| {
+            timestamp.auto_threshold(std::time::Duration::from_secs_f64(seconds))
+        })
+        .when_some(p.has_tooltip, Timestamp::has_tooltip)
+        .when_some(p.role, |timestamp, role| timestamp.role(role.0))
+        .when_some(p.size, |timestamp, size| timestamp.size(size.0))
+        .when_some(p.color, |timestamp, color| timestamp.color(color.0))
+        .when_some(p.weight, |timestamp, weight| timestamp.weight(weight.0))
+        .when_some(p.href, Timestamp::href)
         .into_any_element())
 }
 #[derive(Deserialize)]
@@ -6554,8 +6660,8 @@ mod tests {
         SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
         TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
         TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, ToastType,
-        ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
+        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
+        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -6828,6 +6934,11 @@ mod tests {
             ("Timer", "color", names::<TextColor>()),
             ("Timer", "size", names::<TextSize>()),
             ("Timer", "weight", names::<TextWeight>()),
+            ("Timestamp", "format", names::<TimestampFormat>()),
+            ("Timestamp", "type", names::<TextRole>()),
+            ("Timestamp", "color", names::<TextColor>()),
+            ("Timestamp", "size", names::<TextSize>()),
+            ("Timestamp", "weight", names::<TextWeight>()),
             ("Heading", "type", names::<HeadingType>()),
             ("Heading", "color", names::<TextColor>()),
             ("Heading", "weight", names::<TextWeight>()),

@@ -171,6 +171,8 @@ pub struct Icons {
     pub more_horizontal: Icon,
     /// A reorderable list row's grip.
     pub drag: Icon,
+    /// A copy-to-clipboard button's glyph.
+    pub copy: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current
@@ -613,6 +615,99 @@ impl TypeStyle {
     }
 }
 
+/// How a locale writes dates and relative times: the patterns and words the
+/// pinned Chrome's `Intl` uses for Astryx's formats, read by the token
+/// exporter (`tools/token-export/dates.mjs`).
+#[derive(Debug, PartialEq)]
+pub struct DateLocale {
+    /// The BCP 47 tag, such as `"fr-FR"`.
+    pub locale: &'static str,
+    pub patterns: DatePatterns,
+    /// How a zone's short name reads when it has none of its own.
+    pub zone_offsets: ZoneOffsets,
+    /// Every short zone name that is not its offset ("PDT", "CET"), as
+    /// (IANA zone, offset in seconds, name), for each zone's offsets in
+    /// January and July 2025.
+    pub zone_names: &'static [(&'static str, i32, &'static str)],
+    /// `Intl.RelativeTimeFormat` with `style: 'long'` ("3 hours ago").
+    pub relative_long: RelativeUnits,
+    /// With `style: 'narrow'` ("3h ago").
+    pub relative_narrow: RelativeUnits,
+    /// "now", in the long and narrow styles (`numeric: 'auto'`).
+    pub now_long: &'static str,
+    pub now_narrow: &'static str,
+    /// "yesterday", in the long style.
+    pub yesterday: &'static str,
+}
+
+/// CLDR date-time patterns (UTS #35 syntax), one per `Intl` option bag
+/// Astryx formats a Gregorian instant with.
+#[derive(Debug, PartialEq)]
+pub struct DatePatterns {
+    /// "Mar 21, 2025".
+    pub date: &'static str,
+    /// "March 21, 2025".
+    pub date_long: &'static str,
+    /// "Fri, Mar 21, 2025".
+    pub date_weekday: &'static str,
+    /// "Mar 21, 2025, 2:51 PM".
+    pub date_time: &'static str,
+    /// `date_time` with the zone's short name.
+    pub date_time_zone: &'static str,
+    /// "2:51 PM".
+    pub time: &'static str,
+    /// `time` with the zone's short name.
+    pub time_zone: &'static str,
+    /// "March 21, 2025 at 2:51:53 PM UTC".
+    pub full: &'static str,
+    /// `full` with the zone's long name.
+    pub full_long: &'static str,
+}
+
+/// A zone's offset as its short name ("GMT-7", "UTC+5:30"), with `{h}` for
+/// the hours and `{mm}` for two-digit minutes, in the locale's digits.
+#[derive(Debug, PartialEq)]
+pub struct ZoneOffsets {
+    /// A zero offset.
+    pub zero: &'static str,
+    pub positive_hours: &'static str,
+    pub positive_minutes: &'static str,
+    pub negative_hours: &'static str,
+    pub negative_minutes: &'static str,
+}
+
+/// Relative-time patterns for each unit Astryx counts in.
+#[derive(Debug, PartialEq)]
+pub struct RelativeUnits {
+    pub second: RelativePatterns,
+    pub minute: RelativePatterns,
+    pub hour: RelativePatterns,
+    pub day: RelativePatterns,
+    pub month: RelativePatterns,
+    pub year: RelativePatterns,
+}
+
+/// One unit's patterns by plural category, in the past and the future, with
+/// `{0}` where the formatted count goes. Only the categories whole numbers
+/// take are listed (Russian has no `other` for them), in CLDR order.
+#[derive(Debug, PartialEq)]
+pub struct RelativePatterns {
+    pub past: &'static [(&'static str, &'static str)],
+    pub future: &'static [(&'static str, &'static str)],
+}
+
+impl RelativePatterns {
+    /// The pattern for a plural category, else the last one listed.
+    #[must_use]
+    pub fn pattern(&self, past: bool, category: &str) -> &'static str {
+        let patterns = if past { self.past } else { self.future };
+        patterns
+            .iter()
+            .find(|(c, _)| *c == category)
+            .or(patterns.last())
+            .map_or("{0}", |(_, pattern)| pattern)
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -780,6 +875,25 @@ mod tests {
             None
         );
     }
+    #[test]
+    fn date_locales_hold_intl_patterns() {
+        let en = DATE_LOCALES.iter().find(|l| l.locale == "en").unwrap();
+        assert_eq!(en.patterns.date, "MMM' 'd', 'y");
+        assert_eq!(en.relative_long.hour.pattern(true, "one"), "{0} hour ago");
+        assert_eq!(en.relative_narrow.hour.pattern(false, "other"), "in {0}h");
+        assert_eq!(en.yesterday, "yesterday");
+        assert!(DATE_LOCALES.iter().any(|l| l.locale == "he-IL"));
+        for locale in DATE_LOCALES {
+            for unit in [&locale.relative_long.second, &locale.relative_narrow.year] {
+                assert!(
+                    !unit.past.is_empty() && !unit.future.is_empty(),
+                    "{}",
+                    locale.locale
+                );
+            }
+        }
+    }
+
     #[test]
     fn cubic_bezier_matches_endpoints_and_linear() {
         let linear = CubicBezier {

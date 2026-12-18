@@ -171,12 +171,12 @@ fn next_change(now: SystemTime, start: SystemTime, format: TimerFormat) -> (u64,
 
 impl RenderOnce for Timer {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let clock = window.use_keyed_state(self.id, cx, |_, _| Clock {
-            mounted: SystemTime::now(),
+        let clock = window.use_keyed_state(self.id, cx, |_, cx| Clock {
+            mounted: crate::clock::now(cx),
             tick: None,
         });
         let start = self.start.unwrap_or(clock.read(cx).mounted);
-        let (elapsed, wait) = next_change(SystemTime::now(), start, self.format);
+        let (elapsed, wait) = next_change(crate::clock::now(cx), start, self.format);
         clock.update(cx, |clock, cx| {
             clock.tick = Some(cx.spawn(async move |clock, cx| {
                 cx.background_executor().timer(wait).await;

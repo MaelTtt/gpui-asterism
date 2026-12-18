@@ -783,6 +783,12 @@
     "timer": {
       "reads": []
     },
+    "timestamp": {
+      "reads": []
+    },
+    "timestamp-copy-button": {
+      "reads": []
+    },
     "toast": {
       "reads": [
         "--*"

@@ -1,0 +1,117 @@
+//! Chrome's `Intl` date data (`tokens.json` `dates`) as `DATE_LOCALES`.
+
+use std::fmt::Write as _;
+
+use serde_json::Value;
+
+use super::Result;
+
+/// The option bags `tools/token-export/dates.mjs` derives a pattern for, in
+/// `DatePatterns` field order.
+const PATTERNS: &[&str] = &[
+    "date",
+    "date_long",
+    "date_weekday",
+    "date_time",
+    "date_time_zone",
+    "time",
+    "time_zone",
+    "full",
+    "full_long",
+];
+
+const UNITS: &[&str] = &["second", "minute", "hour", "day", "month", "year"];
+
+const PLURALS: &[&str] = &["zero", "one", "two", "few", "many", "other"];
+
+pub(super) fn render(json: &Value, out: &mut String) -> Result<()> {
+    let locales = json["dates"]
+        .as_object()
+        .ok_or("tokens.json has no date data")?;
+    out.push_str(
+        "\n/// How each of Astryx's locales writes dates and relative times, as the \
+         pinned Chrome's `Intl` does: `en` and the translated catalogs' locales, \
+         sorted by tag.\n\
+         pub static DATE_LOCALES: &[DateLocale] = &[\n",
+    );
+    for (tag, data) in locales {
+        let text = |value: &Value, what: &str| {
+            value
+                .as_str()
+                .map(|s| format!("{s:?}"))
+                .ok_or_else(|| format!("dates.{tag}: no {what}"))
+        };
+        let mut patterns = String::new();
+        for name in PATTERNS {
+            let pattern = text(&data["patterns"][name], &format!("{name} pattern"))?;
+            write!(patterns, "{name}: {pattern}, ").map_err(|e| e.to_string())?;
+        }
+        let mut offsets = String::new();
+        for (field, key) in [
+            ("zero", "zero"),
+            ("positive_hours", "positiveHours"),
+            ("positive_minutes", "positiveMinutes"),
+            ("negative_hours", "negativeHours"),
+            ("negative_minutes", "negativeMinutes"),
+        ] {
+            let template = text(&data["zoneOffsets"][key], &format!("{key} zone offset"))?;
+            write!(offsets, "{field}: {template}, ").map_err(|e| e.to_string())?;
+        }
+        let mut zones = Vec::new();
+        for entry in data["zoneNames"]
+            .as_array()
+            .ok_or_else(|| format!("dates.{tag}: no zone names"))?
+        {
+            let (Some(zone), Some(offset), Some(name)) =
+                (entry[0].as_str(), entry[1].as_i64(), entry[2].as_str())
+            else {
+                return Err(format!(
+                    "dates.{tag}: a zone name is not [zone, offset, name]"
+                ));
+            };
+            zones.push(format!("({zone:?}, {offset}, {name:?})"));
+        }
+        let mut relative = String::new();
+        for style in ["long", "narrow"] {
+            let mut units = String::new();
+            for unit in UNITS {
+                let mut directions = String::new();
+                for direction in ["past", "future"] {
+                    let categories = data["relative"][style][unit][direction]
+                        .as_object()
+                        .ok_or_else(|| format!("dates.{tag}: no {style} {unit} {direction}"))?;
+                    let mut pairs = Vec::new();
+                    // CLDR order, so `other` comes last.
+                    for category in PLURALS {
+                        if let Some(pattern) = categories.get(*category) {
+                            let pattern = text(pattern, "relative pattern")?;
+                            pairs.push(format!("({category:?}, {pattern})"));
+                        }
+                    }
+                    if pairs.len() != categories.len() {
+                        return Err(format!("dates.{tag}: an unknown plural category"));
+                    }
+                    write!(directions, "{direction}: &[{}], ", pairs.join(", "))
+                        .map_err(|e| e.to_string())?;
+                }
+                write!(units, "{unit}: RelativePatterns {{ {directions} }}, ")
+                    .map_err(|e| e.to_string())?;
+            }
+            write!(relative, "relative_{style}: RelativeUnits {{ {units} }}, ")
+                .map_err(|e| e.to_string())?;
+        }
+        writeln!(
+            out,
+            "    DateLocale {{ locale: {tag:?}, patterns: DatePatterns {{ {patterns} }}, \
+             zone_offsets: ZoneOffsets {{ {offsets} }}, zone_names: &[{}], \
+             {relative}now_long: {}, now_narrow: {}, yesterday: {} }},",
+            zones.join(", "),
+            text(&data["now"]["long"], "long now")?,
+            text(&data["now"]["narrow"], "narrow now")?,
+            text(&data["yesterday"], "yesterday")?,
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    out.push_str("];\n");
+    Ok(())
+}

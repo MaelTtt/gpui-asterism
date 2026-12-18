@@ -255,6 +255,11 @@ pub(crate) fn render(
         gpui_astryx::components::hide_carets(cx);
         // Headless Chrome allows motion; the system's setting must not leak in.
         set_motion(false, cx);
+        // The web harness pins the clock Timer and Timestamp cases read.
+        gpui_astryx::clock::set_now(
+            cx,
+            Some(crate::cases::epoch_millis(crate::cases::PARITY_NOW)),
+        );
     });
     let (overlays, flat): (Vec<usize>, Vec<usize>) = selected
         .iter()

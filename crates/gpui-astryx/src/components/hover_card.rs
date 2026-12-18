@@ -140,6 +140,15 @@ impl HoverCard {
     }
 }
 
+impl HoverCard {
+    /// See [`Tooltip::inline_trigger`].
+    #[must_use]
+    pub(crate) fn inline_trigger(mut self, inline: bool) -> Self {
+        self.inner = self.inner.inline_trigger(inline);
+        self
+    }
+}
+
 impl RenderOnce for HoverCard {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         self.inner

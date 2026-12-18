@@ -6,9 +6,10 @@
  * (`theme.components`) resolves against those same tokens. CSS values convert
  * through `vendor/css-values.mjs`, the converter Astryx's native Swift
  * generator uses. Status icons come from rendering each theme's icon
- * registry. The Rust side (`cargo xtask tokens`) turns the JSON into
- * typed, `const`-built Rust. Component contracts (`contracts.mjs`) go to
- * `parity/contracts.json`.
+ * registry. Date formats come from the pinned Chrome's `Intl`
+ * (`dates.mjs`), its samples going to `parity/intl-dates.json`. The Rust
+ * side (`cargo xtask tokens`) turns the JSON into typed, `const`-built
+ * Rust. Component contracts (`contracts.mjs`) go to `parity/contracts.json`.
  *
  * Usage: node export.mjs [--out <file>] [--check]
  */
@@ -28,11 +29,13 @@ import {
   valueForMode,
 } from './vendor/css-values.mjs';
 import {contracts} from './contracts.mjs';
+import {exportDates} from './dates.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
 const DEFAULT_OUT = path.join(REPO, 'crates', 'astryx-tokens', 'data', 'tokens.json');
 const CONTRACTS_OUT = path.join(REPO, 'parity', 'contracts.json');
+const DATE_SAMPLES_OUT = path.join(REPO, 'parity', 'intl-dates.json');
 
 // Core's defaults first, then every theme package this exporter depends
 // on, sorted: the workspace catalog (tools/pnpm-workspace.yaml) is the one
@@ -312,7 +315,7 @@ function componentRules(theme, mode, tokens, warnings) {
 // box with one paint. A theme's icon registry swaps in another icon library
 // (Lucide in every published theme), so the shapes come from rendering the
 // icon each theme resolves. An icon this cannot express fails the export.
-const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink', 'moreHorizontal', 'drag'];
+const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink', 'moreHorizontal', 'drag', 'copy'];
 
 function svgTags(markup) {
   return [...markup.matchAll(/<(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*\/?>/g)].map(([, tag, attrs]) => [
@@ -347,7 +350,7 @@ function exportIcon(markup, where) {
   const fillRules = new Set();
   const paths = shapes.map(([tag, attrs]) => {
     // `clip-rule` only applies inside a <clipPath>.
-    const {d, cx, cy, r, 'fill-rule': fillRule, 'clip-rule': _clipRule, ...rest} = attrs;
+    const {d, cx, cy, r, x, y, width, height, rx, ry, 'fill-rule': fillRule, 'clip-rule': _clipRule, ...rest} = attrs;
     if (Object.keys(rest).length) throw new Error(`${where}: <${tag}> sets ${Object.keys(rest).join(', ')}`);
     fillRules.add(fillRule ?? svg['fill-rule'] ?? 'nonzero');
     if (tag === 'path') return d;
@@ -355,7 +358,20 @@ function exportIcon(markup, where) {
       const [x, y, radius] = [cx, cy, r].map(Number);
       return `M${x - radius} ${y}a${radius} ${radius} 0 1 0 ${2 * radius} 0a${radius} ${radius} 0 1 0 ${-2 * radius} 0z`;
     }
-    throw new Error(`${where}: <${tag}> is not a path or circle`);
+    if (tag === 'rect') {
+      // SVG's rule: a missing radius takes the other's, and each is at most
+      // half the side it rounds.
+      const [left, top, w, h] = [x ?? 0, y ?? 0, width, height].map(Number);
+      const [rX, rY] = [Number(rx ?? ry ?? 0), Number(ry ?? rx ?? 0)];
+      const [a, b] = [Math.min(rX, w / 2), Math.min(rY, h / 2)];
+      if (!a || !b) return `M${left} ${top}h${w}v${h}h${-w}z`;
+      const arc = (dx, dy) => `a${a} ${b} 0 0 1 ${dx} ${dy}`;
+      return (
+        `M${left + a} ${top}h${w - 2 * a}${arc(a, b)}v${h - 2 * b}${arc(-a, b)}` +
+        `h${-(w - 2 * a)}${arc(-a, -b)}v${-(h - 2 * b)}${arc(a, -b)}z`
+      );
+    }
+    throw new Error(`${where}: <${tag}> is not a path, circle or rect`);
   });
   if (fillRules.size > 1) throw new Error(`${where}: paths use different fill rules`);
   if (paint.kind === 'fill') paint.evenOdd = fillRules.has('evenodd');
@@ -498,12 +514,19 @@ async function main(argv) {
   // generates its `Property` enum from it.
   const properties = Object.keys(PROPERTY_KINDS).map(kebab).sort();
   const messages = exportMessages(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
-  const json = `${JSON.stringify({astryx: coreVersion, properties, themes, messages, warnings}, null, 2)}\n`;
+  // English and each translated catalog's locale, as Astryx resolves them.
+  const dateLocales = ['en', ...Object.keys(messages.locales).filter(tag => tag !== 'pseudo')];
+  const {dates, samples} = await exportDates(dateLocales);
+  const json = `${JSON.stringify({astryx: coreVersion, properties, themes, messages, dates, warnings}, null, 2)}\n`;
+  // One sample per line, so a Chrome update's changes read in a diff.
+  const sampleLines = rows => rows.map(row => `  ${JSON.stringify(row)}`).join(',\n');
+  const samplesJson = `{"formats": [\n${sampleLines(samples.formats)}\n], "relative": [\n${sampleLines(samples.relative)}\n]}\n`;
   const components = await contracts(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
   const contractsJson = `${JSON.stringify({astryx: coreVersion, components}, null, 1)}\n`;
   const outputs = [
     [out, json, `${themes.length} themes, ${Object.keys(themes[0].light).length} tokens each, ${warnings.length} warnings`],
     [CONTRACTS_OUT, contractsJson, `${Object.keys(components).length} component contracts`],
+    [DATE_SAMPLES_OUT, samplesJson, `${samples.formats.length + samples.relative.length} Intl date samples`],
   ];
   printWarnings(warnings);
   for (const [file, content, summary] of outputs) {

@@ -41,8 +41,10 @@
 #[doc(hidden)]
 pub extern crate gpui_kit as gpui;
 
+pub mod clock;
 pub mod components;
 mod container;
+mod datetime;
 mod fade;
 pub mod i18n;
 mod scope;
@@ -97,10 +99,11 @@ pub use components::{
     TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortDirection,
     TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea,
     TextColor, TextInput, TextJustify, TextRole, TextSize, TextWeight, Thumbnail,
-    ThumbnailShowRemoveOn, Timer, TimerFormat, Toast, ToastCollisionBehavior, ToastContent,
-    ToastDismissReason, ToastHandle, ToastInset, ToastOptions, ToastPosition, ToastType,
-    ToastViewport, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
-    Toolbar, Tooltip, TooltipFocusTrigger, VStack, page_range, paginate, show_toast,
+    ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry,
+    TimestampTooltipFormat, Toast, ToastCollisionBehavior, ToastContent, ToastDismissReason,
+    ToastHandle, ToastInset, ToastOptions, ToastPosition, ToastType, ToastViewport, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
+    TooltipFocusTrigger, VStack, page_range, paginate, show_toast,
 };
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme};

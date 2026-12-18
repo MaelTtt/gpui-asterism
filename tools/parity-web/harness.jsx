@@ -21,11 +21,21 @@ for (const [name, module] of Object.entries(themeModules)) {
 
 const root = createRoot(document.getElementById('root'));
 
-// Timer cases read the time from Date.now(), pinned for them to this instant
-// so each shows the same text on every run (`PARITY_NOW` in
-// crates/parity/src/cases.rs places their start times on the GPUI side).
+// Timer and Timestamp cases read the time from Date.now() and new Date(),
+// pinned for them to this instant so each shows the same text on every run
+// (`PARITY_NOW` in crates/parity/src/cases.rs places their times on the GPUI
+// side).
 const PARITY_NOW = Date.UTC(2026, 0, 1);
-const realNow = Date.now;
+const RealDate = Date;
+class ParityDate extends RealDate {
+  constructor(...args) {
+    super(...(args.length === 0 ? [PARITY_NOW] : args));
+  }
+  static now() {
+    return PARITY_NOW;
+  }
+}
+const PINNED_CLOCK = new Set(['Timer', 'Timestamp']);
 
 // MediaTheme is exported from core's theme entry point.
 function coreComponent(component) {
@@ -372,7 +382,7 @@ function caseElement(component, c, i) {
 // another.
 window.__parityRender = async ({component, cases, theme, mode, only}) => {
   if (!(theme in THEMES)) throw new Error(`unknown theme ${theme}`);
-  Date.now = component === 'Timer' ? () => PARITY_NOW : realNow;
+  globalThis.Date = PINNED_CLOCK.has(component) ? ParityDate : RealDate;
   const shown = cases
     .map((c, i) => [c, i])
     .filter(([c, i]) => (only == null ? !c.overlay : i === only));

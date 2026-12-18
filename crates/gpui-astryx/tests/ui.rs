@@ -38,8 +38,9 @@ use gpui_astryx::{
     TableColumn, TableFilter, TableFilterValue, TableFilterVariant, TablePagination,
     TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
     TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Thumbnail, ThumbnailShowRemoveOn,
-    Timer, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, VStack,
-    VisualTestContext, Window,
+    Timer, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, VStack, VisualTestContext,
+    Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -1188,6 +1189,70 @@ fn a_timer_redraws_when_its_text_changes(cx: &mut TestAppContext) {
     cx.executor().advance_clock(Duration::from_secs(60));
     cx.run_until_parked();
     assert!(builds.get() > drawn, "the next minute redraws");
+}
+#[gpui::test]
+fn a_live_timestamp_redraws_and_a_still_one_does_not(cx: &mut TestAppContext) {
+    for live in [false, true] {
+        let builds = Rc::new(Cell::new(0));
+        let cx = mount(cx, {
+            let builds = builds.clone();
+            let value = std::time::SystemTime::now() - Duration::from_secs(30);
+            move || {
+                builds.set(builds.get() + 1);
+                Timestamp::new("seen", value)
+                    .format(TimestampFormat::Relative)
+                    .live(live)
+                    // The pointer rests over it, so a card would open.
+                    .has_tooltip(false)
+                    .into_any_element()
+            }
+        });
+        cx.run_until_parked();
+        let drawn = builds.get();
+        // Under a minute, a live phrase refreshes each second.
+        cx.executor().advance_clock(Duration::from_millis(1100));
+        cx.run_until_parked();
+        assert_eq!(builds.get() > drawn, live, "live: {live}");
+    }
+}
+
+#[gpui::test]
+fn a_timestamp_card_copies_a_line_and_shows_it_was_copied(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        // 2025-03-21T20:11:53Z.
+        let value = std::time::UNIX_EPOCH + Duration::from_secs(1_742_587_913);
+        Timestamp::new("saved", value)
+            .format(TimestampFormat::Date)
+            .time_zone("UTC")
+            .tooltip_entries([
+                TimestampTooltipEntry::new().label("UTC"),
+                TimestampTooltipEntry::new()
+                    .format(TimestampTooltipFormat::SystemDateTime)
+                    .label("ISO")
+                    .copyable(true),
+            ])
+            .into_any_element()
+    });
+    let copy = "Copy 2025-03-21 20:11:53";
+    let copies = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| window.find_all_by_label(label).len())
+    };
+    assert_eq!(copies(cx, copy), 0, "the card is closed");
+    activate(cx);
+    press(cx, "tab");
+    wait(cx, 50);
+    assert_eq!(
+        copies(cx, copy),
+        1,
+        "focus opens the card, one copyable line"
+    );
+    let (x, y) = center_of_label(cx, copy);
+    click(cx, x, y);
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some("2025-03-21 20:11:53"));
+    assert!(copies(cx, "Copied") > 0, "the button says it copied");
+    wait(cx, 1600);
+    assert_eq!(copies(cx, "Copied"), 0, "and turns back");
 }
 #[gpui::test]
 fn a_clickable_card_runs_on_its_surface_but_not_on_a_nested_button(cx: &mut TestAppContext) {

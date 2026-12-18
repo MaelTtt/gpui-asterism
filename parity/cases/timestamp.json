@@ -1,0 +1,70 @@
+{
+  "component": "Timestamp",
+  "cases": [
+    {"name": "relative", "props": {"value": 1767218400000, "format": "relative"}},
+    {"name": "relative-short", "props": {"value": 1767214800000, "format": "relative_short"}},
+    {"name": "auto-seconds-value", "props": {"value": 1767222900}},
+    {"name": "future", "props": {"value": 1767484800000, "format": "relative"}},
+    {"name": "yesterday", "props": {"value": 1767139200000, "format": "relative"}},
+    {"name": "now", "props": {"value": 1767225597000}},
+    {"name": "auto-old", "props": {"value": "2025-03-21T13:51:53Z", "timezoneID": "UTC"}},
+    {"name": "auto-threshold", "props": {"value": 1767218400000, "autoThreshold": 3600, "timezoneID": "UTC"}},
+    {"name": "date", "props": {"value": 1742565113, "format": "date", "timezoneID": "America/New_York"}},
+    {"name": "date-long", "props": {"value": 1742565113, "format": "date_long", "timezoneID": "America/New_York"}},
+    {"name": "date-weekday", "props": {"value": 1742565113, "format": "date_weekday", "timezoneID": "America/New_York"}},
+    {"name": "date-time", "props": {"value": 1742587913, "format": "date_time", "timezoneID": "America/New_York"}},
+    {"name": "time", "props": {"value": 1742587913, "format": "time", "timezoneID": "America/New_York"}},
+    {"name": "system-date", "props": {"value": 1742565113, "format": "system_date", "timezoneID": "America/New_York"}},
+    {"name": "system-date-time", "props": {"value": 1742565113, "format": "system_date_time", "timezoneID": "America/New_York"}},
+    {"name": "system-time", "props": {"value": 1742565113, "format": "system_time", "timezoneID": "America/New_York"}},
+    {"name": "unix-seconds", "props": {"value": 1742565113, "format": "unix_seconds"}},
+    {"name": "date-time-zone", "props": {"value": 1742565113, "format": "date_time", "timezoneID": "Asia/Kolkata", "isTimezoneShown": true}},
+    {"name": "time-zone", "props": {"value": 1742587913, "format": "time", "timezoneID": "America/Los_Angeles", "isTimezoneShown": true}},
+    {"name": "prominent", "props": {"value": 1767218400000, "type": "body", "size": "lg", "color": "primary", "weight": "semibold"}},
+    {"name": "code", "props": {"value": 1742565113, "format": "system_date", "timezoneID": "UTC", "type": "code", "color": "accent"}},
+    {"name": "no-tooltip", "props": {"value": 1767218400000, "hasTooltip": false}},
+    {"name": "live", "props": {"value": 1767225570000, "isLive": true}},
+    {"name": "link", "props": {"value": 1767218400000, "href": "https://example.com/comment/1"}},
+    {"name": "link-hover", "state": "hover", "props": {"value": 1767236400000, "href": "https://example.com/comment/1"}},
+    {
+      "name": "card",
+      "state": "focus",
+      "overlay": true,
+      "at": [40, 140],
+      "props": {"value": 1767218400000, "href": "https://example.com/comment/1"}
+    },
+    {
+      "name": "card-entries",
+      "state": "focus",
+      "overlay": true,
+      "at": [40, 160],
+      "props": {
+        "value": 1742587913,
+        "format": "date",
+        "timezoneID": "UTC",
+        "href": "https://example.com/comment/1",
+        "tooltipEntries": [
+          {"timezoneID": "America/New_York", "label": "Eastern", "isCopyable": true},
+          {"format": "date_long", "label": "UTC"},
+          {"format": "system_date", "label": "ISO"}
+        ]
+      }
+    },
+    {
+      "name": "card-unlabelled",
+      "state": "focus",
+      "overlay": true,
+      "at": [40, 140],
+      "props": {
+        "value": 1742565113,
+        "format": "time",
+        "timezoneID": "Asia/Tokyo",
+        "href": "https://example.com/comment/1",
+        "tooltipEntries": [
+          {"format": "time"},
+          {"timezoneID": "UTC", "format": "time"}
+        ]
+      }
+    }
+  ]
+}

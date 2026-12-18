@@ -24,7 +24,13 @@ inspector = ["gpui-kit/inspector"]
 [dependencies]
 astryx-tokens.workspace = true
 gpui-kit.workspace = true
+icu_calendar.workspace = true
+icu_datetime.workspace = true
+icu_locale_core.workspace = true
+icu_time.workspace = true
+jiff.workspace = true
 unicode-segmentation.workspace = true
+writeable.workspace = true
 
 # Chrome resolves the `monospace` generic through fontconfig on Linux.
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -34,6 +40,8 @@ fontconfig.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
 # `Window::rendered_scene`, for tests that read what an animation painted.
 gpui-pre = { workspace = true, features = ["bench-support"] }
+# Reads the `Intl` date samples (`parity/intl-dates.json`).
+serde_json = "1"
 
 [lints]
 workspace = true

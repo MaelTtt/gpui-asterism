@@ -1,0 +1,224 @@
+/**
+ * Chrome's `Intl` date data for Astryx's locales: what Timestamp (and the
+ * date components after it) write, read from the pinned Chrome the parity
+ * check compares against, so every run exports the same data.
+ *
+ * Per locale, `exportDates` gives:
+ * - `patterns`: the CLDR pattern `Intl.DateTimeFormat` picks for each option
+ *   bag Astryx formats an instant with, rebuilt from `formatToParts`
+ *   (Gregorian). ICU4X fills them in, with its own names, on the Rust side.
+ * - `zoneOffsets`: how a zone without a short name of its own is written
+ *   (`GMT-7`, `UTC−3:30`), with `{h}` and `{mm}` for the offset's hours and
+ *   minutes; and `zoneNames`, every short name that is not that, as
+ *   `[zone, offset seconds, name]` for each zone in January and July.
+ * - `relative`: `Intl.RelativeTimeFormat`'s pattern per style, unit,
+ *   direction and plural category, with `{0}` for the number, and `now` and
+ *   `yesterday`, its words with `numeric: 'auto'`.
+ *
+ * `samples` are `Intl`'s own output for a few instants, zones and counts,
+ * which the Rust tests compare their formatting with.
+ */
+
+import {evaluateInChrome} from '../parity-web/chrome.mjs';
+
+// Evaluated in Chrome: self-contained.
+function extract(locales) {
+  const DIGITS = /^\p{Nd}+$/u;
+  const TIME = {hour: 'numeric', minute: '2-digit'};
+  // Astryx's option bags (Timestamp/formatInstant.ts, utils/plainDate.ts).
+  const BAGS = {
+    date: {month: 'short', day: 'numeric', year: 'numeric'},
+    date_long: {year: 'numeric', month: 'long', day: 'numeric'},
+    date_weekday: {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'},
+    date_time: {year: 'numeric', month: 'short', day: 'numeric', ...TIME},
+    date_time_zone: {year: 'numeric', month: 'short', day: 'numeric', ...TIME, timeZoneName: 'short'},
+    time: TIME,
+    time_zone: {...TIME, timeZoneName: 'short'},
+    full: {year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short'},
+    full_long: {year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'long'},
+  };
+  const UNITS = ['second', 'minute', 'hour', 'day', 'month', 'year'];
+  const format = (locale, bag, timeZone = 'UTC') =>
+    new Intl.DateTimeFormat(locale, {...bag, timeZone, calendar: 'gregory'});
+  const quote = s => `'${s.replaceAll("'", "''")}'`;
+
+  function pattern(locale, bag) {
+    const f = format(locale, bag);
+    const cycle = f.resolvedOptions().hourCycle;
+    // 5 January 2025, 06:07:08: a one-digit day, month, hour, minute and
+    // second show how far each is padded.
+    const parts = f.formatToParts(Date.UTC(2025, 0, 5, 6, 7, 8));
+    // A flexible day period (B) names more than morning and afternoon.
+    const periods = new Set(
+      [0, 6, 9, 11].map(h => f.formatToParts(Date.UTC(2025, 0, 5, h, 30)).find(p => p.type === 'dayPeriod')?.value),
+    );
+    return parts
+      .map(({type, value}) => {
+        const n = DIGITS.test(value) ? value.length : 0;
+        switch (type) {
+          case 'literal': return quote(value);
+          case 'year': return n === 2 ? 'yy' : 'y';
+          case 'month': return n ? 'M'.repeat(n) : bag.month === 'long' ? 'MMMM' : 'MMM';
+          case 'day': return 'd'.repeat(n);
+          case 'weekday': return bag.weekday === 'long' ? 'EEEE' : 'EEE';
+          case 'hour': return {h12: 'h', h23: 'H', h11: 'K', h24: 'k'}[cycle].repeat(n);
+          case 'minute': return 'm'.repeat(n);
+          case 'second': return 's'.repeat(n);
+          case 'dayPeriod': return periods.size > 1 ? 'B' : 'a';
+          case 'timeZoneName': return bag.timeZoneName === 'long' ? 'zzzz' : 'z';
+          default: throw new Error(`${locale}: no pattern field for the ${type} part`);
+        }
+      })
+      .join('');
+  }
+
+  const part = (f, instant, type) => f.formatToParts(instant).find(p => p.type === type)?.value ?? null;
+
+  // A zone's short name ("PDT", "GMT-7").
+  const shortZone = (locale, timeZone, instant) =>
+    part(format(locale, {timeZoneName: 'short'}, timeZone), instant, 'timeZoneName');
+
+  // Every zone, with its offset in seconds in January and July.
+  const SEASONS = [Date.UTC(2025, 0, 15, 12), Date.UTC(2025, 6, 15, 12)];
+  const ZONE_OFFSETS = [...Intl.supportedValuesOf('timeZone'), 'UTC'].map(zone => {
+    const f = format('en-US', {year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hourCycle: 'h23'}, zone);
+    return [
+      zone,
+      SEASONS.map(instant => {
+        const wall = Object.fromEntries(f.formatToParts(instant).filter(p => p.type !== 'literal').map(p => [p.type, Number(p.value)]));
+        const local = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
+        return [instant, Math.round((local - instant) / 1000)];
+      }),
+    ];
+  });
+
+  function zones(locale) {
+    const digits = n => new Intl.NumberFormat(locale, {useGrouping: false}).format(n);
+    // Offsets whose hours and minutes share no digit, so each is found.
+    const template = (offset, h, mm) => {
+      let name = shortZone(locale, offset, 0);
+      if (mm != null) name = name.replace(digits(mm), '{mm}');
+      return h == null ? name : name.replace(digits(h), '{h}');
+    };
+    const offsets = {
+      zero: template('+00:00'),
+      positiveHours: template('+01:00', 1),
+      positiveMinutes: template('+05:45', 5, 45),
+      negativeHours: template('-07:00', 7),
+      negativeMinutes: template('-09:30', 9, 30),
+    };
+    const pad = n => digits(0).repeat(n < 10 ? 1 : 0) + digits(n);
+    const offsetName = seconds => {
+      if (seconds === 0) return offsets.zero;
+      const h = Math.floor(Math.abs(seconds) / 3600);
+      const m = Math.floor(Math.abs(seconds) / 60) % 60;
+      const key = (seconds > 0 ? 'positive' : 'negative') + (m ? 'Minutes' : 'Hours');
+      return offsets[key].replace('{h}', digits(h)).replace('{mm}', pad(m));
+    };
+    for (const [zone, expected] of [['+12:45'], ['-03:30'], ['+10:00'], ['-11:00']].map(([z]) => [z, shortZone(locale, z, 0)])) {
+      const [sign, h, m] = zone.match(/([+-])(\d+):(\d+)/).slice(1);
+      const seconds = (sign === '-' ? -1 : 1) * (Number(h) * 3600 + Number(m) * 60);
+      if (offsetName(seconds) !== expected) {
+        throw new Error(`${locale}: offset ${zone} reads ${expected}, not ${offsetName(seconds)}`);
+      }
+    }
+    const names = [];
+    const seen = new Set();
+    for (const [zone, seasons] of ZONE_OFFSETS) {
+      const f = format(locale, {timeZoneName: 'short'}, zone);
+      for (const [instant, offset] of seasons) {
+        const name = part(f, instant, 'timeZoneName');
+        const key = `${zone} ${offset}`;
+        if (name !== offsetName(offset) && !seen.has(key)) {
+          seen.add(key);
+          names.push([zone, offset, name]);
+        }
+      }
+    }
+    return {zoneOffsets: offsets, zoneNames: names};
+  }
+
+  function relative(locale) {
+    // Up to three counts in each plural category, under 1000 so no digit
+    // group splits the number.
+    const plural = new Intl.PluralRules(locale);
+    const counts = {};
+    for (let n = 0; n < 1000; n++) {
+      const category = plural.select(n);
+      counts[category] ??= [];
+      if (counts[category].length < 3) counts[category].push(n);
+    }
+    const out = {};
+    for (const style of ['long', 'narrow']) {
+      const f = new Intl.RelativeTimeFormat(locale, {style, numeric: 'always'});
+      out[style] = {};
+      for (const unit of UNITS) {
+        out[style][unit] = {};
+        for (const [direction, sign] of [['past', -1], ['future', 1]]) {
+          const patterns = {};
+          for (const [category, ns] of Object.entries(counts).sort()) {
+            const written = new Set(
+              ns.map(n => {
+                let text = '';
+                let inNumber = false;
+                for (const p of f.formatToParts(sign * n, unit)) {
+                  if (p.type === 'literal') {
+                    text += p.value;
+                    inNumber = false;
+                  } else if (!inNumber) {
+                    text += '{0}';
+                    inNumber = true;
+                  }
+                }
+                return text;
+              }),
+            );
+            if (written.size !== 1) {
+              throw new Error(`${locale} ${style} ${unit} ${direction} ${category}: ${[...written].join(' | ')}`);
+            }
+            patterns[category] = [...written][0];
+          }
+          out[style][unit][direction] = patterns;
+        }
+      }
+    }
+    const auto = style => new Intl.RelativeTimeFormat(locale, {style, numeric: 'auto'});
+    return {
+      relative: out,
+      now: {long: auto('long').format(0, 'second'), narrow: auto('narrow').format(0, 'second')},
+      yesterday: auto('long').format(-1, 'day'),
+    };
+  }
+
+  const INSTANTS = [1742565113, 1733198706];
+  const ZONES = ['UTC', 'America/Los_Angeles', 'America/St_Johns', 'Asia/Kolkata', 'Europe/London', 'Europe/Paris'];
+  const COUNTS = [-1, -2, -3, -5, -11, -21, -101, 1, 2, 3, 5, 21];
+  const dates = {};
+  const samples = {formats: [], relative: []};
+  for (const locale of locales) {
+    dates[locale] = {
+      patterns: Object.fromEntries(Object.entries(BAGS).map(([name, bag]) => [name, pattern(locale, bag)])),
+      ...zones(locale),
+      ...relative(locale),
+    };
+    for (const seconds of INSTANTS) {
+      for (const zone of ZONES) {
+        for (const [name, bag] of Object.entries(BAGS)) {
+          samples.formats.push([locale, name, seconds, zone, format(locale, bag, zone).format(seconds * 1000)]);
+        }
+        const zoneName = part(format(locale, {timeZoneName: 'long'}, zone), seconds * 1000, 'timeZoneName');
+        samples.formats.push([locale, 'zone_long', seconds, zone, zoneName]);
+      }
+    }
+    for (const style of ['long', 'narrow']) {
+      const f = new Intl.RelativeTimeFormat(locale, {style, numeric: 'always'});
+      for (const unit of UNITS) for (const n of COUNTS) samples.relative.push([locale, style, unit, n, f.format(n, unit)]);
+    }
+  }
+  return {dates, samples};
+}
+
+/** Chrome's date data and samples for `locales` (see the file comment). */
+export async function exportDates(locales) {
+  return evaluateInChrome(extract, locales);
+}

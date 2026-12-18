@@ -81,6 +81,7 @@ mod text_field;
 mod text_input;
 mod thumbnail;
 mod timer;
+mod timestamp;
 mod toast;
 mod toggle_button;
 mod token;
@@ -196,6 +197,7 @@ pub use text_field::{AutoCapitalize, EnterKeyHint, hide_carets};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
 pub use thumbnail::{Thumbnail, ThumbnailShowRemoveOn};
 pub use timer::{Timer, TimerFormat};
+pub use timestamp::{Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat};
 pub use toast::{
     Toast, ToastCollisionBehavior, ToastContent, ToastDismissReason, ToastHandle, ToastInset,
     ToastOptions, ToastPosition, ToastType, ToastViewport, show_toast,
