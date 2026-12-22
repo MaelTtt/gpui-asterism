@@ -5,6 +5,8 @@
 //!   committed file differs.
 //! - `export-tokens [--check]`: re-run the Node exporter against the pinned
 //!   Astryx packages in `tools/token-export`, then regenerate the Rust.
+//! - `theme <file>[#export] --out <file.rs> [--check]`: generate Rust from an
+//!   app's own theme, a file calling Astryx's `defineTheme`.
 //! - `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b]
 //!   [--fresh]`: check that a component, or every component with cases,
 //!   paints what Astryx web paints (see `parity/README.md`).
@@ -38,6 +40,8 @@ const USAGE: &str = "usage: cargo xtask <command>
 
   tokens [--check]                 tokens.json -> generated.rs
   export-tokens [--check]          Astryx packages -> tokens.json -> generated.rs
+  theme <file>[#export] --out <file.rs> [--check]
+                                   an app's own defineTheme file -> Rust
   parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh]
   shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]
   bench [name...] [--check | --save]
@@ -71,6 +75,7 @@ fn run() -> Result<()> {
             tokens::export(check)?;
             tokens::run(check)
         }
+        "theme" => tokens::custom::run(&tokens::custom::Args::parse(&mut parser)?),
         "parity" => parity::run(&parity::Args::parse(&mut parser)?),
         "shot" => shot::run(&shot::Args::parse(&mut parser)?),
         "bench" => bench::run(&bench::Args::parse(&mut parser)?),

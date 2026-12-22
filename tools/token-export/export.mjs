@@ -11,7 +11,12 @@
  * side (`cargo xtask tokens`) turns the JSON into typed, `const`-built
  * Rust. Component contracts (`contracts.mjs`) go to `parity/contracts.json`.
  *
+ * With `--theme`, exports one theme of an app's own instead (`custom.mjs`),
+ * for `cargo xtask theme`. What has no Rust form fails the export of a
+ * published theme; a custom theme goes without it, with a warning.
+ *
  * Usage: node export.mjs [--out <file>] [--check]
+ *        node export.mjs --theme <file>[#export] --out <file>
  */
 
 import fs from 'node:fs';
@@ -29,6 +34,7 @@ import {
   valueForMode,
 } from './vendor/css-values.mjs';
 import {contracts} from './contracts.mjs';
+import {loadTheme} from './custom.mjs';
 import {exportDates} from './dates.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -196,14 +202,14 @@ const STATE_ALIASES = new Map([
 
 const kebab = s => (s.startsWith('--') ? s : s.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`));
 
-function resolveVars(value, tokens, where) {
+function resolveVars(value, tokens) {
   let out = value;
   for (let i = 0; /var\(/.test(out); i++) {
-    if (i > 16) throw new Error(`${where}: var() references nest too deep`);
+    if (i > 16) throw new CssValueError('var() references nest too deep');
     out = out.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/g, (_, name, fallback) => {
       if (name in tokens) return tokens[name];
       if (fallback !== undefined) return fallback;
-      throw new Error(`${where}: ${name} is not a theme token`);
+      throw new CssValueError(`${name} is not a theme token`);
     });
   }
   return out;
@@ -217,10 +223,17 @@ function toComponentColor(value, notes) {
   return {kind: 'color', value: srgbHex(toColor(v, notes), notes)};
 }
 
-function convertDeclaration(prop, raw, block, tokens, mode, notes, where) {
-  const value = valueForMode(resolveVars(String(raw), tokens, where), mode);
-  const kind = prop.startsWith('--color-') ? 'color' : PROPERTY_KINDS[prop];
-  switch (kind) {
+function convertDeclaration(prop, raw, block, tokens, mode, notes) {
+  const value = valueForMode(resolveVars(String(raw), tokens), mode);
+  if (prop.startsWith('--color-')) {
+    // Rust replaces the token inside the component, before any text color is
+    // known (`ComponentStyle::scoped_tokens`).
+    if (!(prop in tokens)) throw new CssValueError(`${prop} is not a color token`);
+    const color = toComponentColor(value, notes);
+    if (color.kind !== 'color') throw new CssValueError('a scoped token cannot follow currentColor');
+    return color;
+  }
+  switch (PROPERTY_KINDS[prop]) {
     case 'color':
       return toComponentColor(value, notes);
     case 'length': {
@@ -248,11 +261,11 @@ function convertDeclaration(prop, raw, block, tokens, mode, notes, where) {
     case 'leading': {
       const size = block.fontSize === undefined
         ? undefined
-        : toPoints(valueForMode(resolveVars(String(block.fontSize), tokens, where), mode), notes);
+        : toPoints(valueForMode(resolveVars(String(block.fontSize), tokens), mode), notes);
       return {kind: 'number', value: toLeading(value, size, notes)};
     }
     default:
-      throw new Error(`${where}: ${prop} has no Rust form; add it to PROPERTY_KINDS`);
+      throw new Error(`${prop} has no Rust form; add it to PROPERTY_KINDS`);
   }
 }
 
@@ -267,7 +280,7 @@ function parseKey(key, where) {
   });
 }
 
-function componentRules(theme, mode, tokens, warnings) {
+function componentRules(theme, mode, tokens, warnings, unsupported) {
   const rules = [];
   const components = Object.keys(theme?.components ?? {}).sort();
   for (const component of components) {
@@ -290,6 +303,8 @@ function componentRules(theme, mode, tokens, warnings) {
             } else {
               warnings.push(`${where}: state ${prop} not exported`);
             }
+          } else if (typeof value === 'object' && value !== null && prop !== '@light' && prop !== '@dark') {
+            unsupported(`${where}: ${prop} is not a CSS value, a state or a mode`);
           }
         }
       }
@@ -302,7 +317,13 @@ function componentRules(theme, mode, tokens, warnings) {
             continue;
           }
           const notes = [];
-          declarations.push({property: kebab(prop), ...convertDeclaration(prop, raw, block, tokens, mode, notes, `${where} ${state ?? ''} ${prop}`)});
+          try {
+            declarations.push({property: kebab(prop), ...convertDeclaration(prop, raw, block, tokens, mode, notes)});
+          } catch (error) {
+            if (!(error instanceof CssValueError)) throw error;
+            unsupported(`${where} ${state ?? ''} ${prop} = ${raw}: ${error.message}`);
+            continue;
+          }
           for (const note of new Set(notes)) warnings.push(`${where} ${prop}: ${note}`);
         }
         if (declarations.length) rules.push({component, when, state, declarations});
@@ -378,11 +399,16 @@ function exportIcon(markup, where) {
   return {viewBox: box[2], paint, paths};
 }
 
-function exportIcons(getIcon, theme) {
+function exportIcons(getIcon, theme, unsupported) {
   return Object.fromEntries(
     ICONS.map(name => {
       const where = `${theme?.name ?? 'astryx'}: icon ${name}`;
-      return [name, exportIcon(renderToStaticMarkup(getIcon(name, theme)), where)];
+      try {
+        return [name, exportIcon(renderToStaticMarkup(getIcon(name, theme)), where)];
+      } catch (error) {
+        unsupported(error.message, "core's icon used instead");
+        return [name, exportIcon(renderToStaticMarkup(getIcon(name, null)), where)];
+      }
     }),
   );
 }
@@ -393,11 +419,11 @@ function exportIcons(getIcon, theme) {
 // overrides: its surfaces only flip. A custom property's var() resolves where
 // it is declared, so an override reads the other overrides while inherited
 // tokens keep their values.
-function resolveMedia(theme, side, raw, typed) {
+function resolveMedia(theme, side, raw, typed, unsupported) {
   const where = `${theme?.name ?? 'astryx'} on ${side}`;
   const onMedia = theme?.[side === 'dark' ? '__onDark' : '__onLight'];
   if (onMedia?.components && Object.keys(onMedia.components).length) {
-    throw new Error(`${where}: on-media component overrides are not exported`);
+    unsupported(`${where}: on-media component overrides have no Rust form`);
   }
   const overrides = Object.fromEntries(
     Object.entries(onMedia?.tokens ?? {}).filter(([token]) => token.startsWith('--')),
@@ -412,18 +438,25 @@ function resolveMedia(theme, side, raw, typed) {
   const tokens = {};
   const media = {...raw};
   for (const [token, value] of Object.entries(overrides)) {
-    if (!(token in typed)) throw new Error(`${where}: ${token} is not an exported token`);
     media[token] = valueForMode(inline(value, new Set([token])), side);
-    tokens[token] = convert(token, media[token], {...typed, ...tokens}, []);
+    if (!(token in typed)) {
+      unsupported(`${where}: ${token} is not an exported token`);
+      continue;
+    }
+    try {
+      tokens[token] = convert(token, media[token], {...typed, ...tokens}, []);
+    } catch (error) {
+      throw new Error(`${where}: ${token} = ${media[token]}: ${error.message}`);
+    }
   }
   return {tokens: Object.fromEntries(Object.entries(tokens).sort(([a], [b]) => a.localeCompare(b, 'en'))), raw: media};
 }
 function resolveMode(resolveThemeTokens, theme, mode, warnings) {
   const resolved = resolveThemeTokens(theme, {mode});
-  const defaults = theme ? resolveThemeTokens(null, {mode}) : {};
+  const defaults = resolveThemeTokens(null, {mode});
   const out = {};
   const entries = Object.entries(resolved)
-    .filter(([token, value]) => KEEP.test(token) && typeof value === 'string')
+    .filter(([token, value]) => token in defaults && KEEP.test(token) && typeof value === 'string')
     // A length line height divides by its style's size, so sizes go first.
     .sort(([a], [b]) => Number(isLeading(a)) - Number(isLeading(b)) || a.localeCompare(b, 'en'));
   for (const [token, raw] of entries) {
@@ -446,13 +479,91 @@ function resolveMode(resolveThemeTokens, theme, mode, warnings) {
   return Object.fromEntries(Object.entries(out).sort(([a], [b]) => a.localeCompare(b, 'en')));
 }
 
+// Every value of the theme in one mode as CSS, its local tokens included:
+// core leaves those out of its result, but component rules read them.
+function rawTokens(resolveThemeTokens, theme, mode) {
+  const local = theme?.localTokens ?? {};
+  const all = Object.keys(local).length
+    ? resolveThemeTokens({...theme, tokens: {...local, ...theme.tokens}, localTokens: undefined}, {mode})
+    : {};
+  const resolved = {
+    ...Object.fromEntries(Object.keys(local).map(token => [token, all[token]])),
+    ...resolveThemeTokens(theme, {mode}),
+  };
+  return Object.fromEntries(
+    Object.entries(resolved)
+      .filter(([, v]) => typeof v === 'string')
+      .map(([k, v]) => [k, valueForMode(v, mode)]),
+  );
+}
+
+/**
+ * One theme as the Rust generator reads it. `unsupported` takes a message
+ * for each part of it with no Rust form, and what is done about it unless
+ * it is left out; it throws or lets it go.
+ */
+function exportTheme({name, theme, package: pkg, version}, {resolveThemeTokens, getIcon}, warnings, unsupported) {
+  const core = resolveThemeTokens(null, {mode: 'light'});
+  for (const token of Object.keys(theme?.tokens ?? {})) {
+    // `defineTheme` keeps values of its own under `--_astryx`.
+    if (!(token in core) && !token.startsWith('--_')) unsupported(`${name}: ${token} is not an Astryx token`);
+  }
+  const light = resolveMode(resolveThemeTokens, theme, 'light', warnings);
+  const dark = resolveMode(resolveThemeTokens, theme, 'dark', warnings);
+  for (const token of new Set([...Object.keys(light), ...Object.keys(dark)])) {
+    if (!(token in light) || !(token in dark)) {
+      throw new Error(`${name}: ${token} is missing in ${token in light ? 'dark' : 'light'}`);
+    }
+  }
+  const components = {};
+  const media = {};
+  for (const mode of ['light', 'dark']) {
+    const raw = rawTokens(resolveThemeTokens, theme, mode);
+    components[mode] = componentRules(theme, mode, raw, warnings, unsupported);
+    const surface = mode === 'dark' ? 'onDark' : 'onLight';
+    const resolved = resolveMedia(theme, mode, raw, mode === 'dark' ? dark : light, unsupported);
+    media[surface] = resolved.tokens;
+    // The mode's warnings already cover these rules; rules the surface
+    // leaves as they are in its mode are not written twice.
+    const rules = componentRules(theme, mode, resolved.raw, [], () => {});
+    if (JSON.stringify(rules) !== JSON.stringify(components[mode])) components[surface] = rules;
+  }
+  const icons = exportIcons(getIcon, theme, unsupported);
+  return {name, package: pkg, version, icons, light, dark, onDark: media.onDark, onLight: media.onLight, components};
+}
+
+/** `--theme`: one theme of an app's own, without the catalog around it. */
+async function exportCustomTheme(source, out, core) {
+  const theme = await loadTheme(source);
+  const version = packageVersion('@astryxdesign/core');
+  const warnings = [];
+  const unsupported = (message, outcome = 'not exported') => warnings.push(`${message}; ${outcome}`);
+  const custom = {name: theme.name, theme, package: path.basename(source.split('#')[0]), version};
+  const exported = exportTheme(custom, core, warnings, unsupported);
+  for (const [field, what] of [['componentIcons', 'component icon slots'], ['indicators', 'indicators']]) {
+    if (Object.keys(theme[field] ?? {}).length) unsupported(`${theme.name}: ${what} have no Rust form`);
+  }
+  // What the published themes warn about too comes from the one it extends.
+  const inherited = new Set(JSON.parse(fs.readFileSync(DEFAULT_OUT, 'utf8')).warnings.map(warningMessage));
+  printWarnings(warnings.filter(warning => !inherited.has(warningMessage(warning))));
+  fs.writeFileSync(out, JSON.stringify({astryx: version, theme: exported}));
+}
+
 async function main(argv) {
   const outAt = argv.indexOf('--out');
   const out = outAt === -1 ? DEFAULT_OUT : path.resolve(argv[outAt + 1]);
   const check = argv.includes('--check');
 
-  const {resolveThemeTokens} = await import('@astryxdesign/core/theme');
+  const core = await import('@astryxdesign/core/theme');
+  // Resolves `theme.tokens`, as the web's CSS does. Core's resolver then
+  // applies `__inputTokens` over them, and those a theme inherits through
+  // `extends` undo what its own `color`, `radius` and other scales generate.
+  const resolveThemeTokens = (theme, options) =>
+    core.resolveThemeTokens(theme && {...theme, __inputTokens: undefined}, options);
   const {getIcon} = await import('@astryxdesign/core');
+  const themeAt = argv.indexOf('--theme');
+  if (themeAt !== -1) return exportCustomTheme(argv[themeAt + 1], out, {resolveThemeTokens, getIcon});
+
   const coreVersion = packageVersion('@astryxdesign/core');
   const sources = [{name: 'astryx', theme: null, package: '@astryxdesign/core'}];
   for (const dir of THEME_PACKAGES) {
@@ -464,44 +575,12 @@ async function main(argv) {
   }
 
   const warnings = [];
-  const themes = sources.map(({name, theme, package: pkg}) => {
-    const light = resolveMode(resolveThemeTokens, theme, 'light', warnings);
-    const dark = resolveMode(resolveThemeTokens, theme, 'dark', warnings);
-    for (const token of new Set([...Object.keys(light), ...Object.keys(dark)])) {
-      if (!(token in light) || !(token in dark)) {
-        throw new Error(`${name}: ${token} is missing in ${token in light ? 'dark' : 'light'}`);
-      }
-    }
-    const components = {};
-    const media = {};
-    for (const mode of ['light', 'dark']) {
-      const raw = Object.fromEntries(
-        Object.entries(resolveThemeTokens(theme, {mode}))
-          .filter(([, v]) => typeof v === 'string')
-          .map(([k, v]) => [k, valueForMode(v, mode)]),
-      );
-      components[mode] = componentRules(theme, mode, raw, warnings);
-      const surface = mode === 'dark' ? 'onDark' : 'onLight';
-      const resolved = resolveMedia(theme, mode, raw, mode === 'dark' ? dark : light);
-      media[surface] = resolved.tokens;
-      // The mode's warnings already cover these rules; rules the surface
-      // leaves as they are in its mode are not written twice.
-      const rules = componentRules(theme, mode, resolved.raw, []);
-      if (JSON.stringify(rules) !== JSON.stringify(components[mode])) components[surface] = rules;
-    }
-    const icons = exportIcons(getIcon, theme);
-    return {
-      name,
-      package: pkg,
-      version: packageVersion(pkg),
-      icons,
-      light,
-      dark,
-      onDark: media.onDark,
-      onLight: media.onLight,
-      components,
-    };
-  });
+  const unsupported = message => {
+    throw new Error(message);
+  };
+  const themes = sources.map(source =>
+    exportTheme({...source, version: packageVersion(source.package)}, {resolveThemeTokens, getIcon}, warnings, unsupported),
+  );
 
   const reference = Object.keys(themes[0].light).join();
   for (const theme of themes) {
@@ -598,13 +677,14 @@ function exportMessages(core) {
 
 // Each warning starts with its theme and mode ("butter light: ..."); the
 // same rule usually warns in several, so each message prints once.
+const warningMessage = warning => warning.slice(warning.indexOf(': ') + 2);
+
 function printWarnings(warnings) {
   const where = new Map();
   for (const warning of warnings) {
-    const at = warning.indexOf(': ');
-    const message = warning.slice(at + 2);
+    const message = warningMessage(warning);
     if (!where.has(message)) where.set(message, new Set());
-    where.get(message).add(warning.slice(0, at));
+    where.get(message).add(warning.slice(0, warning.indexOf(': ')));
   }
   for (const [message, places] of where) {
     console.error(`warning: ${message} (${[...places].join(', ')})`);

@@ -83,6 +83,29 @@ pub(super) fn struct_name(path: &[String]) -> Result<String> {
     })
 }
 
+/// The structs a `Tokens` value is made of, for a file outside the crate to
+/// import.
+pub(super) fn struct_names(
+    node: &Node,
+    path: &mut Vec<String>,
+    out: &mut Vec<String>,
+) -> Result<()> {
+    if !path.is_empty() {
+        let name = struct_name(path)?;
+        if !out.contains(&name) {
+            out.push(name);
+        }
+    }
+    for (name, child) in &node.children {
+        if child.leaf.is_none() {
+            path.push(name.clone());
+            struct_names(child, path, out)?;
+            path.pop();
+        }
+    }
+    Ok(())
+}
+
 fn is_type_style(node: &Node) -> bool {
     let keys: Vec<&str> = node.children.keys().map(String::as_str).collect();
     keys == ["leading", "size", "weight"]

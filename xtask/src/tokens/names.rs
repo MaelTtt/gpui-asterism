@@ -87,3 +87,50 @@ pub(super) fn theme_const(name: &str) -> String {
         name.replace('-', "_").to_ascii_uppercase()
     }
 }
+
+/// The static an app's own theme is generated as: its name in capitals,
+/// words apart, so that `acmeDark` and `acme-dark` are both `ACME_DARK`.
+pub(super) fn custom_theme_const(name: &str) -> Result<String> {
+    let mut out = String::new();
+    let mut after_lower = false;
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            if c.is_ascii_uppercase() && after_lower {
+                out.push('_');
+            }
+            out.push(c.to_ascii_uppercase());
+        } else if !out.is_empty() && !out.ends_with('_') {
+            out.push('_');
+        }
+        after_lower = c.is_ascii_lowercase() || c.is_ascii_digit();
+    }
+    let out = out.trim_end_matches('_');
+    if out.starts_with(|c: char| c.is_ascii_alphabetic()) {
+        Ok(out.to_owned())
+    } else {
+        Err(format!(
+            "the theme name {name:?} makes no Rust name; start it with a letter from a to z"
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn custom_theme_names_become_statics() {
+        for (name, ident) in [
+            ("acme", "ACME"),
+            ("acme-dark", "ACME_DARK"),
+            ("acmeDark2", "ACME_DARK2"),
+            ("Acme Brand!", "ACME_BRAND"),
+            ("astryx", "ASTRYX"),
+        ] {
+            assert_eq!(custom_theme_const(name).as_deref(), Ok(ident));
+        }
+        for name in ["", "2024", "--", "日本"] {
+            assert!(custom_theme_const(name).is_err(), "{name:?}");
+        }
+    }
+}

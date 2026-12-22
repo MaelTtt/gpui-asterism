@@ -117,6 +117,13 @@ fn rule_list(
     properties: &[&str],
     shared: &mut Shared,
 ) -> Result<String> {
+    // `ComponentStyle::applying` keeps one bit for each.
+    if rules.len() > 64 {
+        return Err(format!(
+            "{target} has {} rules in one mode; at most 64 fit",
+            rules.len()
+        ));
+    }
     let mut out = String::from("&[");
     for rule in rules {
         let when = rule["when"]

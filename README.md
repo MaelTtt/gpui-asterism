@@ -250,6 +250,61 @@ The default follows the system appearance; `gpui_astryx::open_window` keeps
 it in sync. Changes also reach GPUI Kit's base theme, so scrollbars and other
 foundation pieces match.
 
+### Your own theme
+
+Write it as an Astryx theme, with `defineTheme`, and generate Rust from it:
+
+```ts
+// acmeTheme.ts
+import {defineTheme} from '@astryxdesign/core/theme';
+import {neutralTheme} from '@astryxdesign/theme-neutral';
+
+export const acmeTheme = defineTheme({
+  name: 'acme',
+  extends: neutralTheme,
+  color: {accent: '#7C3AED'},
+  radius: {base: 4, multiplier: 1.5},
+  components: {button: {base: {borderRadius: 'var(--radius-full)'}}},
+});
+```
+
+```sh
+# In a checkout of this repository, at the version your app uses.
+cargo xtask theme ../my-app/acmeTheme.ts --out ../my-app/src/acme_theme.rs
+```
+
+```rust,ignore
+mod acme_theme;
+
+Theme::set_theme(&acme_theme::ACME, cx);
+```
+
+Astryx core itself resolves the theme, so its color, type, radius and motion
+scales, `themePalette()`, `[light, dark]` pairs and `var()` references give
+the values they give on the web. The command needs Node 20 or later and pnpm;
+the app needs neither. Astryx, its published themes and React come from this
+repository's pinned versions, while other packages a theme imports, such as
+an icon library, come from the `node_modules` beside it. Name the export when
+a file has several themes (`acmeTheme.ts#acmeTheme`), and run it with
+`--check` in CI to fail when the Rust is out of date. The file is generated
+for one version of gpui-astryx and says so at compile time if another needs it
+generated again.
+
+`cargo run -p gpui-astryx --example custom_theme` shows
+[an example](crates/gpui-astryx/examples/custom_theme).
+
+A theme can hold more than GPUI components here draw. The command warns about
+each of these and leaves it out: CSS properties and selectors without a Rust
+form, variants of the app's own (`variant:primary-muted`), indicators,
+component icon slots, component rules in `onDark` and `onLight`, and tokens
+Astryx does not have. An icon that is not made of paths, circles and
+rectangles in `currentColor` falls back to core's, also with a warning.
+`adaptations` (values for a touch screen or a narrow window) are left out too,
+without a warning. Themes are compiled in: an app cannot load or edit one at
+run time.
+
+### Component styles and fonts
+
 Themes also restyle single components (Astryx's `theme.components`): a
 square Button in y2k, its own Badge and Card hues, a heading font. These rules
 are exported with the tokens (`Tokens::component`) and each component applies
@@ -323,7 +378,7 @@ gpui_astryx::clock::set_now(cx, Some(std::time::SystemTime::UNIX_EPOCH));
 | `crates/parity` | the parity check against Astryx web, and `gallery-shot` (headless gallery screenshots) |
 | `parity` | parity cases and `contracts.json`, Astryx's documented props per component |
 | `tools/parity-web` | the web side of the parity check: headless Chrome and the DOM walker |
-| `xtask` | `cargo xtask tokens` (Rust codegen), `export-tokens` (Node + codegen), `parity`, `shot`, `bench`, `astryx` |
+| `xtask` | `cargo xtask tokens` (Rust codegen), `export-tokens` (Node + codegen), `theme` (an app's own theme), `parity`, `shot`, `bench`, `astryx` |
 
 ### Updating Astryx
 

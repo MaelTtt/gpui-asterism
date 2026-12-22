@@ -20,6 +20,7 @@
     "@astryxdesign/theme-neutral": "catalog:",
     "@astryxdesign/theme-stone": "catalog:",
     "@astryxdesign/theme-y2k": "catalog:",
+    "esbuild": "0.25.12",
     "react": "catalog:",
     "react-dom": "catalog:"
   }

@@ -67,6 +67,10 @@ jobs:
           path: target/parity-chrome
           key: parity-chrome-${{ hashFiles('tools/parity-web/chrome.mjs') }}
       - run: cargo xtask export-tokens --check
+      - name: The custom theme example is up to date
+        run: |
+          cd crates/gpui-astryx/examples/custom_theme
+          cargo xtask theme acmeTheme.ts --out acme_theme.rs --check
 
   parity:
     name: Parity with Astryx web

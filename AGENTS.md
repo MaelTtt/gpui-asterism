@@ -18,6 +18,7 @@ cargo clippy --workspace --all-targets -- --deny warnings
 cargo test --workspace                     # unit, headless UI (tests/ui.rs), doc
 cargo xtask tokens [--check]               # tokens.json -> generated.rs
 cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> generated.rs
+cargo xtask theme <file.ts> --out <file.rs> [--check] # an app's own defineTheme file -> Rust
 cargo xtask parity <Component|all>         # compare against Astryx web (parity/README.md)
 cargo xtask parity <Component> --case a,b  # only these cases; --fresh recaptures the web side
 cargo xtask shot [--theme a,b --mode dark] # headless gallery screenshots in target/shots
@@ -51,7 +52,10 @@ cargo deny check
   against Astryx web: use the Swift port to tell a platform difference from
   a porting mistake, and to justify a comparator rule, not as the target.
 - Never edit `crates/astryx-tokens/src/generated.rs` or `data/tokens.json` by
-  hand. Change the exporter or xtask and regenerate.
+  hand. Change the exporter or xtask and regenerate. The `custom_theme`
+  example's `acme_theme.rs` is generated too: run `cargo xtask theme` on its
+  `acmeTheme.ts` after a change to the exporter, the tokens or the ported
+  components.
 - `tools/token-export/vendor/css-values.mjs` is a verbatim copy of Astryx's
   `packages/native/scripts/css-values.mjs`; update it only by copying a newer
   upstream file.

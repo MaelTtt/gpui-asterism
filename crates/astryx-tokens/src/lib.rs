@@ -118,9 +118,11 @@ impl Mode {
 pub struct Theme {
     /// The Astryx theme name, such as `"neutral"`.
     pub name: &'static str,
-    /// The npm package the theme was resolved from.
+    /// The npm package the theme was resolved from, or an app's own theme's
+    /// file.
     pub package: &'static str,
-    /// The npm package version the theme was resolved from.
+    /// The version of that package, or the version of Astryx core that
+    /// resolved an app's own theme.
     pub version: &'static str,
     /// The icons the theme's icon registry resolves for statuses.
     pub icons: Icons,
