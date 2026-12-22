@@ -1,14 +1,34 @@
 # gpui-astryx
 
-[Astryx](https://github.com/meta/astryx), Meta's open source design system, as
-native [GPUI](https://gpui.rs) components for Rust desktop apps.
+A Rust UI component library for native desktop apps, built on
+[GPUI](https://gpui.rs): [Astryx](https://github.com/meta/astryx), Meta's open
+source design system, ported to GPUI. No webview and no HTML.
 
 > Unofficial. Not affiliated with or endorsed by Meta. Astryx is MIT licensed
 > by Meta Platforms, Inc.; see [NOTICE](NOTICE).
 
-Every bundled Astryx theme (astryx, butter, chocolate, gothic, matcha,
-neutral, stone, y2k) in light and dark, with values resolved by Astryx core's
-own resolver, so colors, spacing, radii, type and shadows match the web.
+- **More than 70 [components](#components)**: buttons, text inputs,
+  selectors, checkboxes and switches, tables, tabs, dialogs, drawers, popovers,
+  dropdown and context menus, tooltips, toasts, steppers, pagination and more.
+- **8 themes, light and dark**: astryx, butter, chocolate, gothic, matcha,
+  neutral, stone and y2k. Values are resolved by Astryx core's own resolver, so
+  colors, spacing, radii, type and shadows match the web.
+- **Checked against the original**: a [parity tool](parity/README.md) renders
+  components with Astryx web and with GPUI, then compares what they paint.
+- **Linux, macOS and Windows**, all tested in CI.
+
+Try the gallery:
+
+```sh
+git clone https://github.com/MaelTtt/gpui-astryx
+cd gpui-astryx
+cargo run
+```
+
+On Linux, install the build dependencies listed in the
+[CI workflow](.github/workflows/ci.yml) first.
+
+## Usage
 
 ```rust
 use gpui_astryx::*;
