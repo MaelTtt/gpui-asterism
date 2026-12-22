@@ -323,393 +323,420 @@ impl Render for Gallery {
         let hover_card_page = self.page == Page::Components(Some("HoverCard".into()));
         let t = cx.tokens();
         let clicks = self.clicks;
+        let shown = self.shown_demos();
 
-        let buttons = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .child(
-                        Button::new("primary", "Primary")
-                            .variant(ButtonVariant::Primary)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.clicks += 1;
-                                cx.notify();
-                            })),
-                    )
-                    .child(Button::new("secondary", "Secondary"))
-                    .child(Button::new("ghost", "Ghost").variant(ButtonVariant::Ghost))
-                    .child(Button::new("destructive", "Delete").variant(ButtonVariant::Destructive))
-                    .child(
-                        Button::new("disabled", "Disabled")
-                            .variant(ButtonVariant::Primary)
-                            .disabled(true),
-                    ),
-            )
-            .child(
-                row()
-                    .child(Button::new("sm", "Small").size(ElementSize::Sm))
-                    .child(Button::new("md", "Medium"))
-                    .child(Button::new("lg", "Large").size(ElementSize::Lg))
-                    .child(
-                        Button::new("elevated", "Elevated")
-                            .variant(ButtonVariant::Primary)
-                            .elevation(Elevation::Med),
-                    )
-                    .child(
-                        Button::new("inbox", "Inbox")
-                            .child(Badge::new(clicks.to_string()).variant(BadgeVariant::Info)),
-                    ),
-            )
-            .child(
-                row()
-                    .child(Button::new("new", "New").icon("+"))
-                    .child(IconButton::new("add", "Add", "+").tooltip("Add an item"))
-                    .child(
-                        IconButton::new("remove", "Remove", "×")
-                            .variant(ButtonVariant::Ghost)
-                            .size(ElementSize::Sm)
-                            .tooltip("Remove the item"),
-                    )
-                    .child(
-                        Button::new("source", "Astryx source")
-                            .variant(ButtonVariant::Ghost)
-                            .href("https://github.com/meta/astryx")
-                            .tooltip("Opens in your browser"),
-                    ),
-            )
-            .child(
-                row()
-                    .child(
-                        Button::new("saving", "Saving")
-                            .variant(ButtonVariant::Primary)
-                            .loading(true),
-                    )
-                    .child(Button::new("refreshing", "Refresh").icon("↻").loading(true))
-                    .child(IconButton::new("busy", "Upload", "+").loading(true)),
-            )
-            .child(
-                Text::new(format!("Primary clicked {clicks} times"))
-                    .role(TextRole::Supporting)
-                    .color(TextColor::Secondary),
-            );
-
-        let button_groups = row()
-            .items_start()
-            .child(
-                ButtonGroup::new("clipboard", "Clipboard")
-                    .child(Button::new("copy", "Copy"))
-                    .child(Button::new("cut", "Cut"))
-                    .child(Button::new("paste", "Paste")),
-            )
-            .child(
-                ButtonGroup::new("approve", "Approve")
-                    .elevation(Elevation::Low)
-                    .child(Button::new("allow", "Allow once").variant(ButtonVariant::Primary))
-                    .child(
-                        IconButton::new("allow-options", "Allow options", "▾")
-                            .variant(ButtonVariant::Primary)
-                            .tooltip("More ways to allow"),
-                    ),
-            )
-            .child(
-                ButtonGroup::new("zoom", "Zoom")
-                    .size(ElementSize::Sm)
-                    .child(IconButton::new("zoom-in", "Zoom in", "+"))
-                    .child(IconButton::new("zoom-out", "Zoom out", "−")),
-            )
-            .child(
-                ButtonGroup::new("history", "History")
-                    .orientation(Axis::Vertical)
-                    .child(Button::new("undo", "Undo").variant(ButtonVariant::Ghost))
-                    .child(Button::new("redo", "Redo").variant(ButtonVariant::Ghost)),
-            )
-            .child(
-                ButtonGroup::new("align", "Alignment")
-                    .disabled(true)
-                    .child(Button::new("left", "Left"))
-                    .child(Button::new("right", "Right")),
-            );
-
-        let toggle_buttons = row()
-            .items_start()
-            .child(
-                ToggleButton::new("pin", "Pin")
-                    .icon("☆")
-                    .pressed_icon("★")
-                    .pressed(self.pinned)
-                    .on_change(cx.listener(|this, pressed: &bool, _, cx| {
-                        this.pinned = *pressed;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                ToggleButtonGroup::new("view-mode", "View mode")
-                    .value(self.view_mode.clone())
-                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
-                        this.view_mode = value.to_vec();
-                        cx.notify();
-                    }))
-                    .child(ToggleButton::new("view-list", "List").value("list"))
-                    .child(ToggleButton::new("view-grid", "Grid").value("grid"))
-                    .child(ToggleButton::new("view-board", "Board").value("board")),
-            )
-            .child(
-                ToggleButtonGroup::new("formatting", "Formatting")
-                    .kind(ToggleButtonGroupType::Multiple)
-                    .size(ElementSize::Sm)
-                    .value(self.formatting.clone())
-                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
-                        this.formatting = value.to_vec();
-                        cx.notify();
-                    }))
-                    .children(
-                        [
-                            ("bold", "Bold", "B"),
-                            ("italic", "Italic", "I"),
-                            ("underline", "Underline", "U"),
-                        ]
-                        .map(|(value, label, icon)| {
-                            ToggleButton::new(value, label)
-                                .icon(icon)
-                                .icon_only(true)
-                                .tooltip(label)
-                                .value(value)
-                        }),
-                    ),
-            )
-            .child(
-                ToggleButtonGroup::new("align-text", "Alignment")
-                    .orientation(Axis::Vertical)
-                    .disabled(true)
-                    .value(["left"])
-                    .child(ToggleButton::new("align-left", "Left").value("left"))
-                    .child(ToggleButton::new("align-center", "Center").value("center")),
-            );
-
-        let typography = div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(Text::new("Display").role(TextRole::Display2))
-            .children((1..=6).map(|level| Heading::new(level, format!("Heading {level}"))))
-            .child(Text::new("Large text for introductions.").role(TextRole::Large))
-            .child(Text::new(
-                "Body text is the default for running copy and descriptions.",
-            ))
-            .child(
-                Text::new("Supporting text adds detail.")
-                    .role(TextRole::Supporting)
-                    .color(TextColor::Secondary),
-            )
-            .child(Text::new("Accent text").color(TextColor::Accent))
-            .child(Text::new("Disabled text").color(TextColor::Disabled))
-            .child(
-                Text::new("let tokens = themes::DEFAULT.tokens(Mode::Dark);").role(TextRole::Code),
-            )
-            .child(
-                row()
-                    .child(
-                        Text::new("Was $40")
-                            .strikethrough(true)
-                            .color(TextColor::Secondary),
-                    )
-                    .child(Text::new("$32").weight(TextWeight::Bold).size(TextSize::Lg))
-                    .child(Text::new("1,111.11").tabular_numbers(true)),
-            )
-            .child(
-                Text::new(
-                    "Long descriptions can stop after two lines and end in an ellipsis, so a \
-                     list of cards keeps an even height however much each one says.",
-                )
-                .max_lines(2)
-                .w(px(280.)),
-            );
-
-        let badges = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .child(Badge::new("Neutral"))
-                    .child(Badge::new("Info").variant(BadgeVariant::Info))
-                    .child(Badge::new("Success").variant(BadgeVariant::Success))
-                    .child(Badge::new("Warning").variant(BadgeVariant::Warning))
-                    .child(
-                        Badge::new("Syncing").variant(BadgeVariant::Info).icon(
-                            Spinner::new("badge-sync")
-                                .size(SpinnerSize::Sm)
-                                .shade(SpinnerShade::Inherit),
-                        ),
-                    )
-                    .child(Badge::new("Error").variant(BadgeVariant::Error)),
-            )
-            .child(
-                row().children(
-                    [
-                        ("Blue", BadgeVariant::Blue),
-                        ("Cyan", BadgeVariant::Cyan),
-                        ("Green", BadgeVariant::Green),
-                        ("Orange", BadgeVariant::Orange),
-                        ("Pink", BadgeVariant::Pink),
-                        ("Purple", BadgeVariant::Purple),
-                        ("Red", BadgeVariant::Red),
-                        ("Teal", BadgeVariant::Teal),
-                        ("Yellow", BadgeVariant::Yellow),
-                    ]
-                    .map(|(label, variant)| Badge::new(label).variant(variant)),
-                ),
-            );
-
-        let tokens = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .flex_wrap()
-                    .children(self.tags.iter().map(|&(id, label, color)| {
-                        Token::new(id, label).color(color).on_remove(cx.listener(
-                            move |this, _, _, cx| {
-                                this.tags.retain(|tag| tag.0 != id);
-                                cx.notify();
-                            },
-                        ))
-                    }))
-                    .when(self.tags.is_empty(), |this| {
-                        this.child(
-                            Button::new("tags-reset", "Restore tags")
-                                .size(ElementSize::Sm)
+        let buttons = shown.has("Button").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .child(
+                            Button::new("primary", "Primary")
+                                .variant(ButtonVariant::Primary)
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.tags = Gallery::TAGS.to_vec();
+                                    this.clicks += 1;
                                     cx.notify();
                                 })),
                         )
-                    }),
-            )
-            .child(
-                row()
-                    .child(Token::new("token-sm", "Small").size(ElementSize::Sm))
-                    .child(Token::new("token-md", "Medium"))
-                    .child(Token::new("token-lg", "Large").size(ElementSize::Lg))
-                    .child(
-                        Token::new("token-syncing", "Syncing")
-                            .color(TokenColor::Blue)
-                            .icon(
-                                Spinner::new("token-sync")
+                        .child(Button::new("secondary", "Secondary"))
+                        .child(Button::new("ghost", "Ghost").variant(ButtonVariant::Ghost))
+                        .child(
+                            Button::new("destructive", "Delete")
+                                .variant(ButtonVariant::Destructive),
+                        )
+                        .child(
+                            Button::new("disabled", "Disabled")
+                                .variant(ButtonVariant::Primary)
+                                .disabled(true),
+                        ),
+                )
+                .child(
+                    row()
+                        .child(Button::new("sm", "Small").size(ElementSize::Sm))
+                        .child(Button::new("md", "Medium"))
+                        .child(Button::new("lg", "Large").size(ElementSize::Lg))
+                        .child(
+                            Button::new("elevated", "Elevated")
+                                .variant(ButtonVariant::Primary)
+                                .elevation(Elevation::Med),
+                        )
+                        .child(
+                            Button::new("inbox", "Inbox")
+                                .child(Badge::new(clicks.to_string()).variant(BadgeVariant::Info)),
+                        ),
+                )
+                .child(
+                    row()
+                        .child(Button::new("new", "New").icon("+"))
+                        .child(IconButton::new("add", "Add", "+").tooltip("Add an item"))
+                        .child(
+                            IconButton::new("remove", "Remove", "×")
+                                .variant(ButtonVariant::Ghost)
+                                .size(ElementSize::Sm)
+                                .tooltip("Remove the item"),
+                        )
+                        .child(
+                            Button::new("source", "Astryx source")
+                                .variant(ButtonVariant::Ghost)
+                                .href("https://github.com/meta/astryx")
+                                .tooltip("Opens in your browser"),
+                        ),
+                )
+                .child(
+                    row()
+                        .child(
+                            Button::new("saving", "Saving")
+                                .variant(ButtonVariant::Primary)
+                                .loading(true),
+                        )
+                        .child(Button::new("refreshing", "Refresh").icon("↻").loading(true))
+                        .child(IconButton::new("busy", "Upload", "+").loading(true)),
+                )
+                .child(
+                    Text::new(format!("Primary clicked {clicks} times"))
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+        });
+
+        let button_groups = shown.has("ButtonGroup").then(|| {
+            row()
+                .items_start()
+                .child(
+                    ButtonGroup::new("clipboard", "Clipboard")
+                        .child(Button::new("copy", "Copy"))
+                        .child(Button::new("cut", "Cut"))
+                        .child(Button::new("paste", "Paste")),
+                )
+                .child(
+                    ButtonGroup::new("approve", "Approve")
+                        .elevation(Elevation::Low)
+                        .child(Button::new("allow", "Allow once").variant(ButtonVariant::Primary))
+                        .child(
+                            IconButton::new("allow-options", "Allow options", "▾")
+                                .variant(ButtonVariant::Primary)
+                                .tooltip("More ways to allow"),
+                        ),
+                )
+                .child(
+                    ButtonGroup::new("zoom", "Zoom")
+                        .size(ElementSize::Sm)
+                        .child(IconButton::new("zoom-in", "Zoom in", "+"))
+                        .child(IconButton::new("zoom-out", "Zoom out", "−")),
+                )
+                .child(
+                    ButtonGroup::new("history", "History")
+                        .orientation(Axis::Vertical)
+                        .child(Button::new("undo", "Undo").variant(ButtonVariant::Ghost))
+                        .child(Button::new("redo", "Redo").variant(ButtonVariant::Ghost)),
+                )
+                .child(
+                    ButtonGroup::new("align", "Alignment")
+                        .disabled(true)
+                        .child(Button::new("left", "Left"))
+                        .child(Button::new("right", "Right")),
+                )
+        });
+
+        let toggle_buttons = shown.has("ToggleButton").then(|| {
+            row()
+                .items_start()
+                .child(
+                    ToggleButton::new("pin", "Pin")
+                        .icon("☆")
+                        .pressed_icon("★")
+                        .pressed(self.pinned)
+                        .on_change(cx.listener(|this, pressed: &bool, _, cx| {
+                            this.pinned = *pressed;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    ToggleButtonGroup::new("view-mode", "View mode")
+                        .value(self.view_mode.clone())
+                        .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                            this.view_mode = value.to_vec();
+                            cx.notify();
+                        }))
+                        .child(ToggleButton::new("view-list", "List").value("list"))
+                        .child(ToggleButton::new("view-grid", "Grid").value("grid"))
+                        .child(ToggleButton::new("view-board", "Board").value("board")),
+                )
+                .child(
+                    ToggleButtonGroup::new("formatting", "Formatting")
+                        .kind(ToggleButtonGroupType::Multiple)
+                        .size(ElementSize::Sm)
+                        .value(self.formatting.clone())
+                        .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                            this.formatting = value.to_vec();
+                            cx.notify();
+                        }))
+                        .children(
+                            [
+                                ("bold", "Bold", "B"),
+                                ("italic", "Italic", "I"),
+                                ("underline", "Underline", "U"),
+                            ]
+                            .map(|(value, label, icon)| {
+                                ToggleButton::new(value, label)
+                                    .icon(icon)
+                                    .icon_only(true)
+                                    .tooltip(label)
+                                    .value(value)
+                            }),
+                        ),
+                )
+                .child(
+                    ToggleButtonGroup::new("align-text", "Alignment")
+                        .orientation(Axis::Vertical)
+                        .disabled(true)
+                        .value(["left"])
+                        .child(ToggleButton::new("align-left", "Left").value("left"))
+                        .child(ToggleButton::new("align-center", "Center").value("center")),
+                )
+        });
+
+        let typography = shown.has("Typography").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(Text::new("Display").role(TextRole::Display2))
+                .children((1..=6).map(|level| Heading::new(level, format!("Heading {level}"))))
+                .child(Text::new("Large text for introductions.").role(TextRole::Large))
+                .child(Text::new(
+                    "Body text is the default for running copy and descriptions.",
+                ))
+                .child(
+                    Text::new("Supporting text adds detail.")
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+                .child(Text::new("Accent text").color(TextColor::Accent))
+                .child(Text::new("Disabled text").color(TextColor::Disabled))
+                .child(
+                    Text::new("let tokens = themes::DEFAULT.tokens(Mode::Dark);")
+                        .role(TextRole::Code),
+                )
+                .child(
+                    row()
+                        .child(
+                            Text::new("Was $40")
+                                .strikethrough(true)
+                                .color(TextColor::Secondary),
+                        )
+                        .child(Text::new("$32").weight(TextWeight::Bold).size(TextSize::Lg))
+                        .child(Text::new("1,111.11").tabular_numbers(true)),
+                )
+                .child(
+                    Text::new(
+                        "Long descriptions can stop after two lines and end in an ellipsis, so a \
+                     list of cards keeps an even height however much each one says.",
+                    )
+                    .max_lines(2)
+                    .w(px(280.)),
+                )
+        });
+
+        let badges = shown.has("Badge").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .child(Badge::new("Neutral"))
+                        .child(Badge::new("Info").variant(BadgeVariant::Info))
+                        .child(Badge::new("Success").variant(BadgeVariant::Success))
+                        .child(Badge::new("Warning").variant(BadgeVariant::Warning))
+                        .child(
+                            Badge::new("Syncing").variant(BadgeVariant::Info).icon(
+                                Spinner::new("badge-sync")
                                     .size(SpinnerSize::Sm)
                                     .shade(SpinnerShade::Inherit),
                             ),
-                    )
-                    .child(
-                        Token::new("token-owners", "Owners")
-                            .end_content(Badge::new("3").variant(BadgeVariant::Info)),
+                        )
+                        .child(Badge::new("Error").variant(BadgeVariant::Error)),
+                )
+                .child(
+                    row().children(
+                        [
+                            ("Blue", BadgeVariant::Blue),
+                            ("Cyan", BadgeVariant::Cyan),
+                            ("Green", BadgeVariant::Green),
+                            ("Orange", BadgeVariant::Orange),
+                            ("Pink", BadgeVariant::Pink),
+                            ("Purple", BadgeVariant::Purple),
+                            ("Red", BadgeVariant::Red),
+                            ("Teal", BadgeVariant::Teal),
+                            ("Yellow", BadgeVariant::Yellow),
+                        ]
+                        .map(|(label, variant)| Badge::new(label).variant(variant)),
                     ),
-            )
-            .child(
-                row()
-                    .child(
-                        Token::new("token-click", format!("Clicked {}", self.token_clicks))
-                            .color(TokenColor::Purple)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.token_clicks += 1;
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Token::new("token-link", "Astryx")
-                            .color(TokenColor::Teal)
-                            .href("https://github.com/meta/astryx"),
-                    )
-                    .child(
-                        Token::new("token-disabled", "Disabled")
-                            .disabled(true)
-                            .on_click(|_, _, _| {})
-                            .on_remove(|_, _, _| {}),
-                    )
-                    .child(
-                        Token::new("token-narrow", "Infrastructure")
-                            .on_remove(|_, _, _| {})
-                            .max_w(px(96.)),
-                    ),
-            );
-        let shortcuts = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .child(Kbd::new("mod+k"))
-                    .child(Kbd::new("mod+shift+p"))
-                    .child(Kbd::new("alt+enter"))
-                    .child(Kbd::new("esc")),
-            )
-            .child(
-                row()
-                    .child(Kbd::new("up+down+left+right"))
-                    .child(Kbd::new("shift+plus"))
-                    .child(Kbd::new("ctrl+backspace"))
-                    .child(Kbd::new("tab")),
-            );
+                )
+        });
 
-        let quotes = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .max_w(px(420.0))
-            .child(Blockquote::new().child("Simplicity is prerequisite for reliability."))
-            .child(
-                Blockquote::new()
-                    .child(
-                        "Perfection is achieved not when there is nothing more to add, \
+        let tokens = shown.has("Token").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .flex_wrap()
+                        .children(self.tags.iter().map(|&(id, label, color)| {
+                            Token::new(id, label).color(color).on_remove(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.tags.retain(|tag| tag.0 != id);
+                                    cx.notify();
+                                },
+                            ))
+                        }))
+                        .when(self.tags.is_empty(), |this| {
+                            this.child(
+                                Button::new("tags-reset", "Restore tags")
+                                    .size(ElementSize::Sm)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.tags = Gallery::TAGS.to_vec();
+                                        cx.notify();
+                                    })),
+                            )
+                        }),
+                )
+                .child(
+                    row()
+                        .child(Token::new("token-sm", "Small").size(ElementSize::Sm))
+                        .child(Token::new("token-md", "Medium"))
+                        .child(Token::new("token-lg", "Large").size(ElementSize::Lg))
+                        .child(
+                            Token::new("token-syncing", "Syncing")
+                                .color(TokenColor::Blue)
+                                .icon(
+                                    Spinner::new("token-sync")
+                                        .size(SpinnerSize::Sm)
+                                        .shade(SpinnerShade::Inherit),
+                                ),
+                        )
+                        .child(
+                            Token::new("token-owners", "Owners")
+                                .end_content(Badge::new("3").variant(BadgeVariant::Info)),
+                        ),
+                )
+                .child(
+                    row()
+                        .child(
+                            Token::new("token-click", format!("Clicked {}", self.token_clicks))
+                                .color(TokenColor::Purple)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.token_clicks += 1;
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Token::new("token-link", "Astryx")
+                                .color(TokenColor::Teal)
+                                .href("https://github.com/meta/astryx"),
+                        )
+                        .child(
+                            Token::new("token-disabled", "Disabled")
+                                .disabled(true)
+                                .on_click(|_, _, _| {})
+                                .on_remove(|_, _, _| {}),
+                        )
+                        .child(
+                            Token::new("token-narrow", "Infrastructure")
+                                .on_remove(|_, _, _| {})
+                                .max_w(px(96.)),
+                        ),
+                )
+        });
+        let shortcuts = shown.has("Kbd").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .child(Kbd::new("mod+k"))
+                        .child(Kbd::new("mod+shift+p"))
+                        .child(Kbd::new("alt+enter"))
+                        .child(Kbd::new("esc")),
+                )
+                .child(
+                    row()
+                        .child(Kbd::new("up+down+left+right"))
+                        .child(Kbd::new("shift+plus"))
+                        .child(Kbd::new("ctrl+backspace"))
+                        .child(Kbd::new("tab")),
+                )
+        });
+
+        let quotes = shown.has("Blockquote").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .max_w(px(420.0))
+                .child(Blockquote::new().child("Simplicity is prerequisite for reliability."))
+                .child(
+                    Blockquote::new()
+                        .child(
+                            "Perfection is achieved not when there is nothing more to add, \
                          but when there is nothing left to take away.",
-                    )
-                    .cite("Antoine de Saint-Exupéry"),
-            );
+                        )
+                        .cite("Antoine de Saint-Exupéry"),
+                )
+        });
 
-        let codes = row()
-            .child(Code::new("cargo run"))
-            .child(Code::new("--theme matcha").color(CodeColor::Secondary))
-            .child(Code::new("fn main()").size(CodeSize::Inherit));
+        let codes = shown.has("Code").then(|| {
+            row()
+                .child(Code::new("cargo run"))
+                .child(Code::new("--theme matcha").color(CodeColor::Secondary))
+                .child(Code::new("fn main()").size(CodeSize::Inherit))
+        });
 
-        let centers = row()
-            .child(
-                Center::new()
-                    .w(px(160.0))
-                    .h(px(80.0))
-                    .bg(cx.tokens().color.background_muted.hsla())
-                    .child(Spinner::new("center-spinner")),
-            )
-            .child(
-                Center::new()
-                    .axis(CenterAxis::Vertical)
-                    .w(px(160.0))
-                    .h(px(80.0))
-                    .padding(SpacingStep::S3)
-                    .bg(cx.tokens().color.background_muted.hsla())
-                    .child(Badge::new("Vertical")),
-            );
-
-        let ratios = row()
-            .items_start()
-            .child(
-                div().w(px(200.0)).child(
-                    AspectRatio::new(16.0 / 9.0)
-                        .fit(AspectRatioFit::Center)
+        let centers = shown.has("Center").then(|| {
+            row()
+                .child(
+                    Center::new()
+                        .w(px(160.0))
+                        .h(px(80.0))
                         .bg(cx.tokens().color.background_muted.hsla())
-                        .child(Badge::new("16:9")),
-                ),
-            )
-            .child(
-                div().w(px(112.0)).child(
-                    AspectRatio::new(1.0)
-                        .fit(AspectRatioFit::Center)
+                        .child(Spinner::new("center-spinner")),
+                )
+                .child(
+                    Center::new()
+                        .axis(CenterAxis::Vertical)
+                        .w(px(160.0))
+                        .h(px(80.0))
+                        .padding(SpacingStep::S3)
                         .bg(cx.tokens().color.background_muted.hsla())
-                        .child(Badge::new("1:1")),
-                ),
-            );
+                        .child(Badge::new("Vertical")),
+                )
+        });
+
+        let ratios = shown.has("AspectRatio").then(|| {
+            row()
+                .items_start()
+                .child(
+                    div().w(px(200.0)).child(
+                        AspectRatio::new(16.0 / 9.0)
+                            .fit(AspectRatioFit::Center)
+                            .bg(cx.tokens().color.background_muted.hsla())
+                            .child(Badge::new("16:9")),
+                    ),
+                )
+                .child(
+                    div().w(px(112.0)).child(
+                        AspectRatio::new(1.0)
+                            .fit(AspectRatioFit::Center)
+                            .bg(cx.tokens().color.background_muted.hsla())
+                            .child(Badge::new("1:1")),
+                    ),
+                )
+        });
 
         let overlay_media = || {
             div()
@@ -719,981 +746,1035 @@ impl Render for Gallery {
                 .bg(cx.tokens().color.background_muted.hsla())
         };
         let overlay_radius = px(cx.tokens().radius.container);
-        let overlays = row()
-            .items_start()
-            .child(
-                Overlay::new(
-                    "overlay-always",
-                    Button::new("overlay-view", "Quick view").variant(ButtonVariant::Ghost),
+        let overlays = shown.has("Overlay").then(|| {
+            row()
+                .items_start()
+                .child(
+                    Overlay::new(
+                        "overlay-always",
+                        Button::new("overlay-view", "Quick view").variant(ButtonVariant::Ghost),
+                    )
+                    .radius(overlay_radius)
+                    .child(overlay_media()),
                 )
-                .radius(overlay_radius)
-                .child(overlay_media()),
-            )
-            .child(
-                Overlay::new("overlay-hover", Text::new("Hover or focus to see me"))
-                    .show_on(OverlayShowOn::Hover)
-                    .position(OverlayPosition::Bottom)
-                    .align(OverlayAlign::Start)
-                    .radius(overlay_radius)
-                    .child(overlay_media()),
-            )
-            .child(
-                Overlay::new("overlay-light", Text::new("Draft"))
-                    .scrim(OverlayScrim::Light)
-                    .align(OverlayAlign::Center)
-                    .radius(overlay_radius)
-                    .child(overlay_media()),
-            );
-        let empty_states = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                Card::new().child(
-                    EmptyState::new("No projects yet")
-                        .description("A project keeps your files and your team in one place.")
-                        .action(Button::new("empty-create", "Create project"))
-                        .action(
-                            Button::new("empty-import", "Import").variant(ButtonVariant::Secondary),
+                .child(
+                    Overlay::new("overlay-hover", Text::new("Hover or focus to see me"))
+                        .show_on(OverlayShowOn::Hover)
+                        .position(OverlayPosition::Bottom)
+                        .align(OverlayAlign::Start)
+                        .radius(overlay_radius)
+                        .child(overlay_media()),
+                )
+                .child(
+                    Overlay::new("overlay-light", Text::new("Draft"))
+                        .scrim(OverlayScrim::Light)
+                        .align(OverlayAlign::Center)
+                        .radius(overlay_radius)
+                        .child(overlay_media()),
+                )
+        });
+        let empty_states = shown.has("EmptyState").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    Card::new().child(
+                        EmptyState::new("No projects yet")
+                            .description("A project keeps your files and your team in one place.")
+                            .action(Button::new("empty-create", "Create project"))
+                            .action(
+                                Button::new("empty-import", "Import")
+                                    .variant(ButtonVariant::Secondary),
+                            ),
+                    ),
+                )
+                .child(
+                    Card::new().child(
+                        EmptyState::new("No results")
+                            .description("Try another search.")
+                            .compact(true),
+                    ),
+                )
+        });
+
+        let avatars = shown.has("Avatar").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .child(
+                            Avatar::new("av-xsm")
+                                .name("Ada Lovelace")
+                                .size(AvatarSize::Xsm),
+                        )
+                        .child(
+                            Avatar::new("av-sm")
+                                .name("Alan Turing")
+                                .size(AvatarSize::Sm),
+                        )
+                        .child(Avatar::new("av-md").name("Grace Hopper"))
+                        .child(
+                            Avatar::new("av-lg")
+                                .name("Linus Torvalds")
+                                .size(AvatarSize::Lg),
+                        )
+                        .child(Avatar::new("av-icon").size(AvatarSize::Lg))
+                        .child(
+                            Avatar::new("av-rounded")
+                                .name("Margaret Hamilton")
+                                .size(AvatarSize::Lg)
+                                .shape(AvatarShape::Rounded),
+                        )
+                        .child(
+                            Avatar::new("av-square")
+                                .name("Katherine Johnson")
+                                .size(AvatarSize::Lg)
+                                .shape(AvatarShape::Square),
                         ),
-                ),
-            )
-            .child(
-                Card::new().child(
-                    EmptyState::new("No results")
-                        .description("Try another search.")
-                        .compact(true),
-                ),
-            );
-
-        let avatars = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .child(
-                        Avatar::new("av-xsm")
-                            .name("Ada Lovelace")
-                            .size(AvatarSize::Xsm),
-                    )
-                    .child(
-                        Avatar::new("av-sm")
-                            .name("Alan Turing")
-                            .size(AvatarSize::Sm),
-                    )
-                    .child(Avatar::new("av-md").name("Grace Hopper"))
-                    .child(
-                        Avatar::new("av-lg")
-                            .name("Linus Torvalds")
-                            .size(AvatarSize::Lg),
-                    )
-                    .child(Avatar::new("av-icon").size(AvatarSize::Lg))
-                    .child(
-                        Avatar::new("av-rounded")
-                            .name("Margaret Hamilton")
-                            .size(AvatarSize::Lg)
-                            .shape(AvatarShape::Rounded),
-                    )
-                    .child(
-                        Avatar::new("av-square")
-                            .name("Katherine Johnson")
-                            .size(AvatarSize::Lg)
-                            .shape(AvatarShape::Square),
-                    ),
-            )
-            .child(
-                row()
-                    .child(
-                        Avatar::new("av-online")
-                            .name("Grace Hopper")
-                            .status(AvatarStatusDot::new().label("Online")),
-                    )
-                    .child(
-                        Avatar::new("av-away")
-                            .name("Alan Turing")
-                            .size(AvatarSize::Lg)
-                            .status(
-                                AvatarStatusDot::new()
-                                    .variant(AvatarStatusDotVariant::Neutral)
-                                    .label("Away"),
-                            ),
-                    )
-                    .child(
-                        Avatar::new("av-busy")
-                            .name("Ada Lovelace")
-                            .size(AvatarSize::Xl)
-                            .status(
-                                AvatarStatusDot::new()
-                                    .variant(AvatarStatusDotVariant::Error)
-                                    .label("Busy"),
-                            ),
-                    )
-                    .child(
-                        Avatar::new("av-syncing")
-                            .name("Linus Torvalds")
-                            .size(AvatarSize::Xl)
-                            .shape(AvatarShape::Rounded)
-                            .status(
-                                AvatarStatusDot::new().label("Syncing").icon(
-                                    Spinner::new("av-syncing-spinner")
-                                        .size(SpinnerSize::Sm)
-                                        .shade(SpinnerShade::Inherit),
+                )
+                .child(
+                    row()
+                        .child(
+                            Avatar::new("av-online")
+                                .name("Grace Hopper")
+                                .status(AvatarStatusDot::new().label("Online")),
+                        )
+                        .child(
+                            Avatar::new("av-away")
+                                .name("Alan Turing")
+                                .size(AvatarSize::Lg)
+                                .status(
+                                    AvatarStatusDot::new()
+                                        .variant(AvatarStatusDotVariant::Neutral)
+                                        .label("Away"),
                                 ),
-                            ),
-                    )
-                    .child(
-                        Avatar::new("av-link")
-                            .name("Astryx")
-                            .size(AvatarSize::Lg)
-                            .href("https://github.com/meta/astryx"),
-                    ),
-            )
-            .child({
-                let team = [
-                    "Ada Lovelace",
-                    "Grace Hopper",
-                    "Alan Turing",
-                    "Linus Torvalds",
-                    "Margaret Hamilton",
-                    "Katherine Johnson",
-                ];
-                row()
-                    .child(
-                        AvatarGroup::new("team")
-                            .children(team[..4].iter().map(|name| Avatar::new(*name).name(*name)))
-                            .overflow(AvatarGroupOverflow::new("team-more", team.len() - 4)),
-                    )
-                    .child(
-                        AvatarGroup::new("reviewers")
-                            .size(AvatarSize::Lg)
-                            .shape(AvatarShape::Rounded)
-                            .child(
-                                Avatar::new("reviewer-ada")
-                                    .name(team[0])
-                                    .status(AvatarStatusDot::new().label("Online"))
-                                    .on_click(|_, _, _| {}),
-                            )
-                            .children(team[1..3].iter().map(|name| {
-                                Avatar::new(SharedString::from(format!("reviewer-{name}")))
-                                    .name(*name)
-                                    .on_click(|_, _, _| {})
-                            }))
-                            .overflow(
-                                AvatarGroupOverflow::new("reviewers-more", 12)
-                                    .on_click(|_, _, _| {}),
-                            ),
-                    )
-            });
+                        )
+                        .child(
+                            Avatar::new("av-busy")
+                                .name("Ada Lovelace")
+                                .size(AvatarSize::Xl)
+                                .status(
+                                    AvatarStatusDot::new()
+                                        .variant(AvatarStatusDotVariant::Error)
+                                        .label("Busy"),
+                                ),
+                        )
+                        .child(
+                            Avatar::new("av-syncing")
+                                .name("Linus Torvalds")
+                                .size(AvatarSize::Xl)
+                                .shape(AvatarShape::Rounded)
+                                .status(
+                                    AvatarStatusDot::new().label("Syncing").icon(
+                                        Spinner::new("av-syncing-spinner")
+                                            .size(SpinnerSize::Sm)
+                                            .shade(SpinnerShade::Inherit),
+                                    ),
+                                ),
+                        )
+                        .child(
+                            Avatar::new("av-link")
+                                .name("Astryx")
+                                .size(AvatarSize::Lg)
+                                .href("https://github.com/meta/astryx"),
+                        ),
+                )
+                .child({
+                    let team = [
+                        "Ada Lovelace",
+                        "Grace Hopper",
+                        "Alan Turing",
+                        "Linus Torvalds",
+                        "Margaret Hamilton",
+                        "Katherine Johnson",
+                    ];
+                    row()
+                        .child(
+                            AvatarGroup::new("team")
+                                .children(
+                                    team[..4].iter().map(|name| Avatar::new(*name).name(*name)),
+                                )
+                                .overflow(AvatarGroupOverflow::new("team-more", team.len() - 4)),
+                        )
+                        .child(
+                            AvatarGroup::new("reviewers")
+                                .size(AvatarSize::Lg)
+                                .shape(AvatarShape::Rounded)
+                                .child(
+                                    Avatar::new("reviewer-ada")
+                                        .name(team[0])
+                                        .status(AvatarStatusDot::new().label("Online"))
+                                        .on_click(|_, _, _| {}),
+                                )
+                                .children(team[1..3].iter().map(|name| {
+                                    Avatar::new(SharedString::from(format!("reviewer-{name}")))
+                                        .name(*name)
+                                        .on_click(|_, _, _| {})
+                                }))
+                                .overflow(
+                                    AvatarGroupOverflow::new("reviewers-more", 12)
+                                        .on_click(|_, _, _| {}),
+                                ),
+                        )
+                })
+        });
 
-        let controls = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                Switch::new("notifications", "Notifications")
-                    .description("Mentions and replies")
-                    .label_tooltip("Sent to this device only.")
-                    .checked(self.notifications)
-                    .on_change(cx.listener(|this, checked, _, cx| {
-                        this.notifications = *checked;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Switch::new("compact", "Compact (small)")
-                    .size(ControlSize::Sm)
-                    .checked(self.compact)
-                    .on_change(cx.listener(|this, checked, _, cx| {
-                        this.compact = *checked;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Switch::new("backups", "Back up nightly")
-                    .label_position(SwitchLabelPosition::Start)
-                    .label_spacing(SwitchLabelSpacing::Spread)
-                    .width(px(280.0))
-                    .checked(self.backups)
-                    .when(!self.backups, |this| {
-                        this.status(InputStatus::warning("Nothing is backed up yet."))
-                    })
-                    .on_change(cx.listener(|this, checked, _, cx| {
-                        this.backups = *checked;
-                        cx.notify();
-                    })),
-            )
-            .child(Switch::new("saving", "Saving").checked(true).loading(true))
-            .child(
-                Switch::new("locked", "Disabled")
-                    .checked(true)
-                    .disabled(true)
-                    .disabled_message("Managed by your organization."),
-            )
-            .child(Divider::horizontal())
-            .child(
-                Checkbox::new("both", "Both of these")
-                    .checked(self.terms && self.newsletter)
-                    .indeterminate(self.terms != self.newsletter)
-                    .on_change(cx.listener(|this, checked, _, cx| {
-                        this.terms = *checked;
-                        this.newsletter = *checked;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Checkbox::new("terms", "I accept the terms")
-                    .checked(self.terms)
-                    .required(true)
-                    .description("You can withdraw at any time.")
-                    .when(!self.terms, |this| {
-                        this.status(InputStatus::error("Accept the terms to continue."))
-                    })
-                    .width(px(280.0))
-                    .on_change(cx.listener(|this, checked, _, cx| {
-                        this.terms = *checked;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Checkbox::new("newsletter", "Send me the newsletter (small)")
-                    .size(ControlSize::Sm)
-                    .checked(self.newsletter)
-                    .on_change(cx.listener(|this, checked, _, cx| {
-                        this.newsletter = *checked;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Checkbox::new("syncing", "Syncing")
-                    .checked(true)
-                    .loading(true),
-            )
-            .child(
-                Checkbox::new("readonly", "Disabled")
-                    .disabled(true)
-                    .disabled_message("Ask an admin to turn this on."),
-            )
-            .child(
-                Checkbox::new("locked-check", "Disabled, checked")
-                    .checked(true)
-                    .disabled(true),
-            );
+        let controls = shown.has("Switch and Checkbox").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    Switch::new("notifications", "Notifications")
+                        .description("Mentions and replies")
+                        .label_tooltip("Sent to this device only.")
+                        .checked(self.notifications)
+                        .on_change(cx.listener(|this, checked, _, cx| {
+                            this.notifications = *checked;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Switch::new("compact", "Compact (small)")
+                        .size(ControlSize::Sm)
+                        .checked(self.compact)
+                        .on_change(cx.listener(|this, checked, _, cx| {
+                            this.compact = *checked;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Switch::new("backups", "Back up nightly")
+                        .label_position(SwitchLabelPosition::Start)
+                        .label_spacing(SwitchLabelSpacing::Spread)
+                        .width(px(280.0))
+                        .checked(self.backups)
+                        .when(!self.backups, |this| {
+                            this.status(InputStatus::warning("Nothing is backed up yet."))
+                        })
+                        .on_change(cx.listener(|this, checked, _, cx| {
+                            this.backups = *checked;
+                            cx.notify();
+                        })),
+                )
+                .child(Switch::new("saving", "Saving").checked(true).loading(true))
+                .child(
+                    Switch::new("locked", "Disabled")
+                        .checked(true)
+                        .disabled(true)
+                        .disabled_message("Managed by your organization."),
+                )
+                .child(Divider::horizontal())
+                .child(
+                    Checkbox::new("both", "Both of these")
+                        .checked(self.terms && self.newsletter)
+                        .indeterminate(self.terms != self.newsletter)
+                        .on_change(cx.listener(|this, checked, _, cx| {
+                            this.terms = *checked;
+                            this.newsletter = *checked;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Checkbox::new("terms", "I accept the terms")
+                        .checked(self.terms)
+                        .required(true)
+                        .description("You can withdraw at any time.")
+                        .when(!self.terms, |this| {
+                            this.status(InputStatus::error("Accept the terms to continue."))
+                        })
+                        .width(px(280.0))
+                        .on_change(cx.listener(|this, checked, _, cx| {
+                            this.terms = *checked;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Checkbox::new("newsletter", "Send me the newsletter (small)")
+                        .size(ControlSize::Sm)
+                        .checked(self.newsletter)
+                        .on_change(cx.listener(|this, checked, _, cx| {
+                            this.newsletter = *checked;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Checkbox::new("syncing", "Syncing")
+                        .checked(true)
+                        .loading(true),
+                )
+                .child(
+                    Checkbox::new("readonly", "Disabled")
+                        .disabled(true)
+                        .disabled_message("Ask an admin to turn this on."),
+                )
+                .child(
+                    Checkbox::new("locked-check", "Disabled, checked")
+                        .checked(true)
+                        .disabled(true),
+                )
+        });
 
-        let radios = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .child(
-                RadioList::new("contact", "Contact me by")
-                    .description("We only use it for your orders.")
-                    .required(true)
-                    .when(self.contact == "sms", |this| {
-                        this.status(InputStatus::warning("Texts may cost extra."))
-                    })
-                    .width(px(280.0))
-                    .value(self.contact.clone())
-                    .item(RadioListItem::new("email", "Email").description("A daily digest"))
-                    .item(RadioListItem::new("sms", "SMS"))
-                    .item(RadioListItem::new("post", "Post").disabled(true))
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.contact = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                RadioList::new("density", "Density (small, horizontal)")
-                    .size(ControlSize::Sm)
-                    .orientation(Axis::Horizontal)
-                    .value(self.density.clone())
-                    .item(RadioListItem::new("compact", "Compact"))
-                    .item(RadioListItem::new("comfortable", "Comfortable"))
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.density = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                RadioList::new("locked-radio", "Disabled")
-                    .disabled(true)
-                    .disabled_message("Ask an admin to change this.")
-                    .value("on")
-                    .item(RadioListItem::new("on", "Chosen"))
-                    .item(RadioListItem::new("off", "Other")),
-            );
+        let radios = shown.has("RadioList").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .child(
+                    RadioList::new("contact", "Contact me by")
+                        .description("We only use it for your orders.")
+                        .required(true)
+                        .when(self.contact == "sms", |this| {
+                            this.status(InputStatus::warning("Texts may cost extra."))
+                        })
+                        .width(px(280.0))
+                        .value(self.contact.clone())
+                        .item(RadioListItem::new("email", "Email").description("A daily digest"))
+                        .item(RadioListItem::new("sms", "SMS"))
+                        .item(RadioListItem::new("post", "Post").disabled(true))
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.contact = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    RadioList::new("density", "Density (small, horizontal)")
+                        .size(ControlSize::Sm)
+                        .orientation(Axis::Horizontal)
+                        .value(self.density.clone())
+                        .item(RadioListItem::new("compact", "Compact"))
+                        .item(RadioListItem::new("comfortable", "Comfortable"))
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.density = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    RadioList::new("locked-radio", "Disabled")
+                        .disabled(true)
+                        .disabled_message("Ask an admin to change this.")
+                        .value("on")
+                        .item(RadioListItem::new("on", "Chosen"))
+                        .item(RadioListItem::new("off", "Other")),
+                )
+        });
 
         const CHANNELS: [&str; 3] = ["email", "sms", "push"];
         let all_channels = CHANNELS
             .iter()
             .all(|c| self.channels.iter().any(|v| v == c));
         let some_channels = !self.channels.is_empty() && !all_channels;
-        let checkbox_lists = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .child(
-                CheckboxList::new("channels", "Notify me by")
-                    .description("Pick any number of channels.")
-                    .width(px(280.0))
-                    .value(self.channels.clone())
-                    .item(CheckboxListItem::new("email", "Email").description("A daily digest"))
-                    .item(CheckboxListItem::new("sms", "SMS"))
-                    .item(
-                        CheckboxListItem::new("push", "Push")
-                            .end_content(Badge::new("New").variant(BadgeVariant::Info)),
-                    )
-                    .item(CheckboxListItem::new("post", "Post").disabled(true))
-                    .on_change(cx.listener(|this, values: &Vec<SharedString>, _, cx| {
-                        this.channels = values.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                CheckboxList::new("channels-all", "Select all (compact, dividers)")
-                    .density(ListDensity::Compact)
-                    .dividers(true)
-                    .width(px(280.0))
-                    .item(
-                        CheckboxListItem::new("all", "All channels")
-                            .checked(all_channels)
-                            .indeterminate(some_channels)
-                            .on_check(cx.listener(|this, checked: &bool, _, cx| {
-                                this.channels = if *checked {
-                                    CHANNELS.iter().map(|c| SharedString::from(*c)).collect()
-                                } else {
-                                    Vec::new()
-                                };
-                                cx.notify();
-                            })),
-                    ),
-            )
-            .child(
-                CheckboxList::new("locked-checkboxes", "Disabled")
-                    .disabled(true)
-                    .disabled_message("Ask an admin to change this.")
-                    .value(["on"])
-                    .item(CheckboxListItem::new("on", "Chosen"))
-                    .item(CheckboxListItem::new("off", "Other")),
-            );
-        let segmented = div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap_5()
-            .w(px(320.0))
-            .child(
-                SegmentedControl::new("view", "View")
-                    .value(self.view.clone())
-                    .item(SegmentedControlItem::new("day", "Day"))
-                    .item(SegmentedControlItem::new("week", "Week"))
-                    .item(SegmentedControlItem::new("month", "Month"))
-                    .item(SegmentedControlItem::new("year", "Year").disabled(true))
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.view = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                SegmentedControl::new("range", "Range")
-                    .size(ElementSize::Sm)
-                    .layout(SegmentedControlLayout::Fill)
-                    .w_full()
-                    .value(self.range.clone())
-                    .item(SegmentedControlItem::new("7d", "7 days"))
-                    .item(SegmentedControlItem::new("30d", "30 days"))
-                    .item(SegmentedControlItem::new("90d", "90 days"))
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.range = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                SegmentedControl::new("locked-segments", "Disabled")
-                    .size(ElementSize::Lg)
-                    .disabled(true)
-                    .value("on")
-                    .item(SegmentedControlItem::new("on", "On"))
-                    .item(SegmentedControlItem::new("off", "Off")),
-            );
-
-        let tabs = div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap_5()
-            .w(px(360.0))
-            .child(
-                TabList::new("sections")
-                    .divider(true)
-                    .value(self.section.clone())
-                    .tab(Tab::new("overview", "Overview"))
-                    .tab(
-                        Tab::new("activity", "Activity")
-                            .end_content(Badge::new("3").variant(BadgeVariant::Info)),
-                    )
-                    .tab(Tab::new("settings", "Settings"))
-                    .tab(Tab::new("billing", "Billing").disabled(true))
-                    .menu(
-                        TabMenu::new("More")
-                            .option(TabMenuOption::new("members", "Members"))
-                            .option(TabMenuOption::new("integrations", "Integrations"))
-                            .option(TabMenuOption::new("audit", "Audit log")),
-                    )
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.section = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                TabList::new("layouts")
-                    .size(ElementSize::Sm)
-                    .layout(TabListLayout::Fill)
-                    .w_full()
-                    .value(self.layout.clone())
-                    .tab(Tab::new("grid", "Grid"))
-                    .tab(Tab::new("list", "List"))
-                    .tab(Tab::new("calendar", "Calendar"))
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.layout = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                [
-                    "Overview",
-                    "Activity",
-                    "Members",
-                    "Integrations",
-                    "Security",
-                    "Notifications",
-                ]
-                .into_iter()
-                .fold(
-                    TabList::new("topics")
-                        .divider(true)
-                        .value(self.topic.clone()),
-                    |list, label| list.tab(Tab::new(label.to_lowercase(), label)),
+        let checkbox_lists = shown.has("CheckboxList").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .child(
+                    CheckboxList::new("channels", "Notify me by")
+                        .description("Pick any number of channels.")
+                        .width(px(280.0))
+                        .value(self.channels.clone())
+                        .item(CheckboxListItem::new("email", "Email").description("A daily digest"))
+                        .item(CheckboxListItem::new("sms", "SMS"))
+                        .item(
+                            CheckboxListItem::new("push", "Push")
+                                .end_content(Badge::new("New").variant(BadgeVariant::Info)),
+                        )
+                        .item(CheckboxListItem::new("post", "Post").disabled(true))
+                        .on_change(cx.listener(|this, values: &Vec<SharedString>, _, cx| {
+                            this.channels = values.clone();
+                            cx.notify();
+                        })),
                 )
-                .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                    this.topic = value.clone();
-                    cx.notify();
-                })),
-            )
-            .child(
-                Card::new().w_full().child(Heading::new(4, "Team")).child(
-                    TabList::new("team-sections")
+                .child(
+                    CheckboxList::new("channels-all", "Select all (compact, dividers)")
+                        .density(ListDensity::Compact)
+                        .dividers(true)
+                        .width(px(280.0))
+                        .item(
+                            CheckboxListItem::new("all", "All channels")
+                                .checked(all_channels)
+                                .indeterminate(some_channels)
+                                .on_check(cx.listener(|this, checked: &bool, _, cx| {
+                                    this.channels = if *checked {
+                                        CHANNELS.iter().map(|c| SharedString::from(*c)).collect()
+                                    } else {
+                                        Vec::new()
+                                    };
+                                    cx.notify();
+                                })),
+                        ),
+                )
+                .child(
+                    CheckboxList::new("locked-checkboxes", "Disabled")
+                        .disabled(true)
+                        .disabled_message("Ask an admin to change this.")
+                        .value(["on"])
+                        .item(CheckboxListItem::new("on", "Chosen"))
+                        .item(CheckboxListItem::new("off", "Other")),
+                )
+        });
+        let segmented = shown.has("SegmentedControl").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    SegmentedControl::new("view", "View")
+                        .value(self.view.clone())
+                        .item(SegmentedControlItem::new("day", "Day"))
+                        .item(SegmentedControlItem::new("week", "Week"))
+                        .item(SegmentedControlItem::new("month", "Month"))
+                        .item(SegmentedControlItem::new("year", "Year").disabled(true))
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.view = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    SegmentedControl::new("range", "Range")
+                        .size(ElementSize::Sm)
+                        .layout(SegmentedControlLayout::Fill)
+                        .w_full()
+                        .value(self.range.clone())
+                        .item(SegmentedControlItem::new("7d", "7 days"))
+                        .item(SegmentedControlItem::new("30d", "30 days"))
+                        .item(SegmentedControlItem::new("90d", "90 days"))
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.range = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    SegmentedControl::new("locked-segments", "Disabled")
+                        .size(ElementSize::Lg)
+                        .disabled(true)
+                        .value("on")
+                        .item(SegmentedControlItem::new("on", "On"))
+                        .item(SegmentedControlItem::new("off", "Off")),
+                )
+        });
+
+        let tabs = shown.has("TabList").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_5()
+                .w(px(360.0))
+                .child(
+                    TabList::new("sections")
                         .divider(true)
-                        .edge(TabListEdge::Outset)
                         .value(self.section.clone())
                         .tab(Tab::new("overview", "Overview"))
-                        .tab(Tab::new("activity", "Activity"))
+                        .tab(
+                            Tab::new("activity", "Activity")
+                                .end_content(Badge::new("3").variant(BadgeVariant::Info)),
+                        )
                         .tab(Tab::new("settings", "Settings"))
+                        .tab(Tab::new("billing", "Billing").disabled(true))
+                        .menu(
+                            TabMenu::new("More")
+                                .option(TabMenuOption::new("members", "Members"))
+                                .option(TabMenuOption::new("integrations", "Integrations"))
+                                .option(TabMenuOption::new("audit", "Audit log")),
+                        )
                         .on_change(cx.listener(|this, value: &SharedString, _, cx| {
                             this.section = value.clone();
                             cx.notify();
                         })),
-                ),
-            );
-
-        let inputs = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .w(px(320.0))
-            .child(
-                TextInput::new("name", "Name")
-                    .description("As it appears on your card.")
-                    .required(true)
-                    .has_clear(true)
-                    .value(self.name.clone())
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.name = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                TextInput::new("email", "Email")
-                    .optional(true)
-                    .label_tooltip("Receipts and sign-in links go here.")
-                    .start_icon("@")
-                    .placeholder("you@example.com")
-                    .status(InputStatus::error("Add the domain, like example.com."))
-                    .value(self.email.clone())
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.email = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                TextInput::new("password", "Password (masked, small)")
-                    .size(ElementSize::Sm)
-                    .masked(true)
-                    .status(InputStatus::new(InputStatusType::Success))
-                    .value(self.password.clone())
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.password = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                TextInput::new("search", "Search")
-                    .label_hidden(true)
-                    .size(ElementSize::Lg)
-                    .placeholder("Search (large, label hidden)"),
-            )
-            .child(
-                TextInput::new("locked-input", "Disabled")
-                    .disabled(true)
-                    .disabled_message("Only an admin can change this.")
-                    .value("Can't touch this"),
-            );
-
-        let forms = row()
-            .items_start()
-            .child(
-                div().w(px(400.0)).child(
-                    FormLayout::new("form-labels")
-                        .direction(FormLayoutDirection::HorizontalLabels)
-                        .default_optionality(FormOptionality::Required)
-                        .child(TextInput::new("form-name", "Name").value("Ada Lovelace"))
-                        .child(
-                            TextInput::new("form-handle", "Display name")
-                                .description("Shown on your profile")
-                                .optional(true),
-                        )
-                        .child(TextArea::new("form-bio", "Bio").value("Mathematician.")),
-                ),
-            )
-            .child(
-                div().w(px(360.0)).child(
-                    FormLayout::new("form-stack")
-                        .child(
-                            FormLayout::new("form-row")
-                                .direction(FormLayoutDirection::Horizontal)
-                                .child(TextInput::new("form-city", "City").value("London"))
-                                .child(TextInput::new("form-postcode", "Postcode")),
-                        )
-                        .child(TextInput::new("form-street", "Street").required(true)),
-                ),
-            );
-
-        let input_groups = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .w(px(320.0))
-            .child(
-                InputGroup::new("price-group", "Price")
-                    .description("Before tax")
-                    .child(InputGroupText::new("$"))
-                    .child(TextInput::new("price", "Amount").value("42"))
-                    .child(InputGroupText::new("USD")),
-            )
-            .child(
-                InputGroup::new("search-group", "Search")
-                    .label_hidden(true)
-                    .size(ElementSize::Sm)
-                    .child(
-                        TextInput::new("search-docs", "Query").placeholder("Search docs (small)"),
-                    )
-                    .child(Button::new("search-go", "Go")),
-            )
-            .child(
-                InputGroup::new("seats-group", "Seats")
-                    .status(InputStatus::warning("More seats than your plan has"))
-                    .child(NumberInput::new("seats-count", "Seats").value(12.0))
-                    .child(InputGroupText::new("seats")),
-            )
-            .child(
-                InputGroup::new("invite-group", "Invite link")
-                    .disabled(true)
-                    .child(Button::new("invite-copy", "Copy"))
-                    .child(TextInput::new("invite-link", "Link").value("astryx.dev/i/42")),
-            );
-
-        let scrollable_areas = div()
-            .flex()
-            .gap_5()
-            .child(
-                ScrollableArea::new("scroll-activity", "Activity")
-                    .width(px(240.0))
-                    .height(px(120.0))
-                    .padding(SpacingStep::S3)
-                    .children(
-                        (1..=10)
-                            .map(|i| Text::new(format!("Entry {i}: deployed build {}", 100 + i))),
-                    ),
-            )
-            .child(
-                ScrollableArea::new("scroll-log", "Log")
-                    .axis(ScrollAxis::Both)
-                    .width(px(240.0))
-                    .height(px(120.0))
-                    .padding(SpacingStep::S3)
-                    .children((1..=8).map(|i| {
-                        Text::new(format!(
-                            "{i:02} GET /api/builds/{} 200 in {}ms from the deploy runner",
-                            100 + i,
-                            12 * i
-                        ))
-                    })),
-            );
-
-        let metadata_lists = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .child(
-                MetadataList::new("meta-single")
-                    .max_items(3)
-                    .item(MetadataListItem::new("Status").child("Active"))
-                    .item(MetadataListItem::new("Owner").child("Design systems"))
-                    .item(MetadataListItem::new("Created").child("March 3, 2025"))
-                    .item(MetadataListItem::new("Region").child("us-east-1")),
-            )
-            .child(
-                MetadataList::new("meta-columns")
-                    .columns(MetadataListColumns::Count(2))
-                    .item(MetadataListItem::new("Plan").child("Enterprise"))
-                    .item(MetadataListItem::new("Seats").child("48 of 50"))
-                    .item(MetadataListItem::new("Renews").child("June 1, 2026"))
-                    .item(MetadataListItem::new("Billing").child("Annual")),
-            )
-            .child(
-                MetadataList::new("meta-horizontal")
-                    .orientation(Axis::Horizontal)
-                    .item(MetadataListItem::new("Build").child("#4821"))
-                    .item(MetadataListItem::new("Branch").child("main"))
-                    .item(MetadataListItem::new("Duration").child("3m 12s")),
-            );
-        let numbers = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .w(px(320.0))
-            .child(
-                NumberInput::new("seats", "Seats")
-                    .description("Whole seats, 1 to 12; Up and Down step.")
-                    .min(1.0)
-                    .max(12.0)
-                    .integer_only(true)
-                    .has_number_steppers(true)
-                    .value(self.seats)
-                    .on_change(cx.listener(|this, value: &Option<f64>, _, cx| {
-                        this.seats = *value;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                NumberInput::new("budget", "Budget")
-                    .optional(true)
-                    .has_clear(true)
-                    .step(50.0)
-                    .units("USD")
-                    .placeholder("0")
-                    .format_value(|v| format!("{v:.2}").into())
-                    .value(self.budget)
-                    .on_change(cx.listener(|this, value: &Option<f64>, _, cx| {
-                        this.budget = *value;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                NumberInput::new("opacity", "Opacity (small, warning)")
-                    .size(ElementSize::Sm)
-                    .min(0.0)
-                    .max(100.0)
-                    .units("%")
-                    .status(InputStatus::warning("Below 20% is hard to see."))
-                    .value(Some(15.0)),
-            )
-            .child(
-                NumberInput::new("locked-number", "Disabled")
-                    .disabled(true)
-                    .has_number_steppers(true)
-                    .disabled_message("Set by the plan.")
-                    .value(Some(40.0)),
-            );
-
-        let pagination = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .child(
-                Pagination::new("results-pages", self.results_page)
-                    .total_items(240)
-                    .page_size(self.results_page_size)
-                    .page_size_options([10, 25, 50])
-                    .on_page_size_change(cx.listener(|this, size: &usize, _, cx| {
-                        this.results_page_size = *size;
-                        cx.notify();
-                    }))
-                    .on_change(cx.listener(|this, page: &usize, _, cx| {
-                        this.results_page = *page;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Pagination::new("results-count", self.results_page)
-                    .variant(PaginationVariant::Count)
-                    .total_items(240)
-                    .page_size(self.results_page_size)
-                    .on_change(cx.listener(|this, page: &usize, _, cx| {
-                        this.results_page = *page;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Pagination::new("results-input", self.results_page)
-                    .variant(PaginationVariant::Input)
-                    .total_items(240)
-                    .page_size(self.results_page_size)
-                    .size(PaginationSize::Sm)
-                    .on_change(cx.listener(|this, page: &usize, _, cx| {
-                        this.results_page = *page;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Pagination::new("slides", self.slide)
-                    .variant(PaginationVariant::Dots)
-                    .total_pages(6)
-                    .on_change(cx.listener(|this, page: &usize, _, cx| {
-                        this.slide = *page;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Pagination::new("feed", self.feed_page)
-                    .variant(PaginationVariant::Compact)
-                    .has_more(self.feed_page < 4)
-                    .on_change(cx.listener(|this, page: &usize, _, cx| {
-                        this.feed_page = *page;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Pagination::new("locked-pages", 3)
-                    .total_pages(8)
-                    .disabled(true),
-            );
-
-        let areas = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .w(px(320.0))
-            .child(
-                TextArea::new("bio", "Bio")
-                    .description("A few lines about you.")
-                    .max_length(120)
-                    .value(self.bio.clone())
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.bio = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                TextArea::new("note", "Note (small, over its limit)")
-                    .size(ElementSize::Sm)
-                    .rows(2)
-                    .max_length(40)
-                    .status(InputStatus::warning("Keep it under 40 characters."))
-                    .value(self.note.clone())
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.note = value.clone();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                TextArea::new("feedback", "Feedback")
-                    .optional(true)
-                    .loading(true)
-                    .size(ElementSize::Lg)
-                    .placeholder("Tell us anything (large)"),
-            )
-            .child(
-                TextArea::new("locked-area", "Disabled")
-                    .disabled(true)
-                    .rows(1)
-                    .value("Read me, don't edit me"),
-            );
-
-        let progress = div()
-            .flex()
-            .flex_col()
-            .gap_5()
-            .w(px(320.0))
-            .child(
-                ProgressBar::new("upload", "Uploading")
-                    .value(64.0)
-                    .value_label(true)
-                    .mark(50.0, "Halfway")
-                    .mark(80.0, "Goal"),
-            )
-            .child(
-                ProgressBar::new("disk", "Disk usage")
-                    .value(3.2)
-                    .max(5.0)
-                    .value_label(true)
-                    .format_value_label(|value, max| format!("{value:.1} of {max:.0} GB").into())
-                    .variant(ProgressBarVariant::Warning),
-            )
-            .child(
-                ProgressBar::new("tests", "Tests")
-                    .value(100.0)
-                    .variant(ProgressBarVariant::Success),
-            )
-            .child(ProgressBar::new("sync", "Syncing").indeterminate(true))
-            .child(
-                ProgressBar::new("canceled", "Canceled")
-                    .value(30.0)
-                    .value_label(true)
-                    .disabled(true),
-            );
-        let timers = div()
-            .flex()
-            .items_baseline()
-            .gap_6()
-            .child(Timer::new("timer-elapsed"))
-            .child(Timer::new("timer-clock").format(TimerFormat::Clock))
-            .child(
-                Timer::new("timer-build")
-                    .start_time(self.build_started)
-                    .role(TextRole::Body)
-                    .size(TextSize::Lg)
-                    .color(TextColor::Primary)
-                    .weight(TextWeight::Semibold),
-            );
-        let hours = |n: u64| std::time::Duration::from_secs(n * 3600);
-        // 2025-03-21T20:11:53Z.
-        let released = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_742_587_913);
-        let timestamps = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .items_baseline()
-                    .child(Timestamp::new("ts-relative", self.build_started - hours(2)).live(true))
-                    .child(
-                        Timestamp::new("ts-short", self.build_started - hours(3))
-                            .format(TimestampFormat::RelativeShort),
-                    )
-                    .child(
-                        Timestamp::new("ts-future", self.build_started + hours(50))
-                            .format(TimestampFormat::Relative),
-                    ),
-            )
-            .child(
-                row()
-                    .items_baseline()
-                    .child(Timestamp::new("ts-date", released).format(TimestampFormat::DateLong))
-                    .child(
-                        Timestamp::new("ts-zone", released)
-                            .format(TimestampFormat::DateTime)
-                            .time_zone("America/New_York")
-                            .timezone_shown(true),
-                    )
-                    .child(
-                        Timestamp::new("ts-system", released)
-                            .format(TimestampFormat::SystemDateTime)
-                            .time_zone("UTC")
-                            .role(TextRole::Code),
-                    ),
-            )
-            .child(
-                row()
-                    .items_baseline()
-                    .child(
-                        Timestamp::new("ts-entries", released)
-                            .format(TimestampFormat::Date)
-                            .tooltip_entries([
-                                TimestampTooltipEntry::new().label("Your time"),
-                                TimestampTooltipEntry::new().time_zone("UTC").label("UTC"),
-                                TimestampTooltipEntry::new()
-                                    .time_zone("UTC")
-                                    .format(TimestampTooltipFormat::SystemDateTime)
-                                    .label("ISO")
-                                    .copyable(true),
-                            ]),
-                    )
-                    .child(
-                        Timestamp::new("ts-link", self.build_started - hours(26))
-                            .href("https://github.com/maelttt/gpui-astryx")
-                            .role(TextRole::Body)
-                            .color(TextColor::Primary),
-                    ),
-            );
-        let spinners = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                row()
-                    .items_center()
-                    .child(Spinner::new("spin-sm").size(SpinnerSize::Sm))
-                    .child(Spinner::new("spin-md"))
-                    .child(Spinner::new("spin-lg").size(SpinnerSize::Lg))
-                    .child(Spinner::new("spin-xl").size(SpinnerSize::Xl))
-                    .child(Spinner::new("spin-subtle").shade(SpinnerShade::Subtle))
-                    // Black, standing in for the photo or video an `onMedia`
-                    // spinner sits on, in every mode.
-                    .child(
-                        div()
-                            .flex()
-                            .p(px(t.space.s2))
-                            .rounded(px(t.radius.element))
-                            .bg(t.color.on_light.hsla())
-                            .child(Spinner::new("spin-media").shade(SpinnerShade::OnMedia)),
-                    ),
-            )
-            .child(
-                Spinner::new("spin-label")
-                    .size(SpinnerSize::Lg)
-                    .label("Loading results"),
-            );
-        let banners = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .when(!self.welcome_dismissed, |this| {
-                this.child(
-                    Banner::new("welcome", BannerStatus::Info, "Welcome back")
-                        .dismissable(true)
-                        .on_dismiss(cx.listener(|this, _, _, cx| {
-                            this.welcome_dismissed = true;
+                )
+                .child(
+                    TabList::new("layouts")
+                        .size(ElementSize::Sm)
+                        .layout(TabListLayout::Fill)
+                        .w_full()
+                        .value(self.layout.clone())
+                        .tab(Tab::new("grid", "Grid"))
+                        .tab(Tab::new("list", "List"))
+                        .tab(Tab::new("calendar", "Calendar"))
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.layout = value.clone();
                             cx.notify();
                         })),
                 )
-            })
-            .child(
-                Banner::new("storage", BannerStatus::Warning, "Storage almost full")
-                    .description("You have used 90% of your storage.")
-                    .end_content(
-                        Button::new("upgrade", "Upgrade")
-                            .variant(ButtonVariant::Ghost)
-                            .size(ElementSize::Sm),
+                .child(
+                    [
+                        "Overview",
+                        "Activity",
+                        "Members",
+                        "Integrations",
+                        "Security",
+                        "Notifications",
+                    ]
+                    .into_iter()
+                    .fold(
+                        TabList::new("topics")
+                            .divider(true)
+                            .value(self.topic.clone()),
+                        |list, label| list.tab(Tab::new(label.to_lowercase(), label)),
+                    )
+                    .on_change(cx.listener(
+                        |this, value: &SharedString, _, cx| {
+                            this.topic = value.clone();
+                            cx.notify();
+                        },
+                    )),
+                )
+                .child(
+                    Card::new().w_full().child(Heading::new(4, "Team")).child(
+                        TabList::new("team-sections")
+                            .divider(true)
+                            .edge(TabListEdge::Outset)
+                            .value(self.section.clone())
+                            .tab(Tab::new("overview", "Overview"))
+                            .tab(Tab::new("activity", "Activity"))
+                            .tab(Tab::new("settings", "Settings"))
+                            .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                                this.section = value.clone();
+                                cx.notify();
+                            })),
                     ),
-            )
-            .child(
-                Banner::new("errors", BannerStatus::Error, "Multiple errors found")
-                    .description("Fix these issues to continue.")
-                    .open(self.details_open)
-                    .on_open_change(cx.listener(|this, open: &bool, _, cx| {
-                        this.details_open = *open;
-                        cx.notify();
-                    }))
-                    .child(Text::new("The email address is invalid."))
-                    .child(Text::new("The password is too short.")),
-            )
-            .child(
-                Banner::new("deployed", BannerStatus::Success, "Deployed")
-                    .container(BannerContainer::Section)
-                    .elevation(Elevation::Med),
-            );
+                )
+        });
 
-        let comment_pins = {
+        let inputs = shown.has("TextInput").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    TextInput::new("name", "Name")
+                        .description("As it appears on your card.")
+                        .required(true)
+                        .has_clear(true)
+                        .value(self.name.clone())
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.name = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    TextInput::new("email", "Email")
+                        .optional(true)
+                        .label_tooltip("Receipts and sign-in links go here.")
+                        .start_icon("@")
+                        .placeholder("you@example.com")
+                        .status(InputStatus::error("Add the domain, like example.com."))
+                        .value(self.email.clone())
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.email = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    TextInput::new("password", "Password (masked, small)")
+                        .size(ElementSize::Sm)
+                        .masked(true)
+                        .status(InputStatus::new(InputStatusType::Success))
+                        .value(self.password.clone())
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.password = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    TextInput::new("search", "Search")
+                        .label_hidden(true)
+                        .size(ElementSize::Lg)
+                        .placeholder("Search (large, label hidden)"),
+                )
+                .child(
+                    TextInput::new("locked-input", "Disabled")
+                        .disabled(true)
+                        .disabled_message("Only an admin can change this.")
+                        .value("Can't touch this"),
+                )
+        });
+
+        let forms = shown.has("FormLayout").then(|| {
+            row()
+                .items_start()
+                .child(
+                    div().w(px(400.0)).child(
+                        FormLayout::new("form-labels")
+                            .direction(FormLayoutDirection::HorizontalLabels)
+                            .default_optionality(FormOptionality::Required)
+                            .child(TextInput::new("form-name", "Name").value("Ada Lovelace"))
+                            .child(
+                                TextInput::new("form-handle", "Display name")
+                                    .description("Shown on your profile")
+                                    .optional(true),
+                            )
+                            .child(TextArea::new("form-bio", "Bio").value("Mathematician.")),
+                    ),
+                )
+                .child(
+                    div().w(px(360.0)).child(
+                        FormLayout::new("form-stack")
+                            .child(
+                                FormLayout::new("form-row")
+                                    .direction(FormLayoutDirection::Horizontal)
+                                    .child(TextInput::new("form-city", "City").value("London"))
+                                    .child(TextInput::new("form-postcode", "Postcode")),
+                            )
+                            .child(TextInput::new("form-street", "Street").required(true)),
+                    ),
+                )
+        });
+
+        let input_groups = shown.has("InputGroup").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    InputGroup::new("price-group", "Price")
+                        .description("Before tax")
+                        .child(InputGroupText::new("$"))
+                        .child(TextInput::new("price", "Amount").value("42"))
+                        .child(InputGroupText::new("USD")),
+                )
+                .child(
+                    InputGroup::new("search-group", "Search")
+                        .label_hidden(true)
+                        .size(ElementSize::Sm)
+                        .child(
+                            TextInput::new("search-docs", "Query")
+                                .placeholder("Search docs (small)"),
+                        )
+                        .child(Button::new("search-go", "Go")),
+                )
+                .child(
+                    InputGroup::new("seats-group", "Seats")
+                        .status(InputStatus::warning("More seats than your plan has"))
+                        .child(NumberInput::new("seats-count", "Seats").value(12.0))
+                        .child(InputGroupText::new("seats")),
+                )
+                .child(
+                    InputGroup::new("invite-group", "Invite link")
+                        .disabled(true)
+                        .child(Button::new("invite-copy", "Copy"))
+                        .child(TextInput::new("invite-link", "Link").value("astryx.dev/i/42")),
+                )
+        });
+
+        let scrollable_areas =
+            shown.has("ScrollableArea").then(|| {
+                div()
+                    .flex()
+                    .gap_5()
+                    .child(
+                        ScrollableArea::new("scroll-activity", "Activity")
+                            .width(px(240.0))
+                            .height(px(120.0))
+                            .padding(SpacingStep::S3)
+                            .children((1..=10).map(|i| {
+                                Text::new(format!("Entry {i}: deployed build {}", 100 + i))
+                            })),
+                    )
+                    .child(
+                        ScrollableArea::new("scroll-log", "Log")
+                            .axis(ScrollAxis::Both)
+                            .width(px(240.0))
+                            .height(px(120.0))
+                            .padding(SpacingStep::S3)
+                            .children((1..=8).map(|i| {
+                                Text::new(format!(
+                                    "{i:02} GET /api/builds/{} 200 in {}ms from the deploy runner",
+                                    100 + i,
+                                    12 * i
+                                ))
+                            })),
+                    )
+            });
+
+        let metadata_lists = shown.has("MetadataList").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .child(
+                    MetadataList::new("meta-single")
+                        .max_items(3)
+                        .item(MetadataListItem::new("Status").child("Active"))
+                        .item(MetadataListItem::new("Owner").child("Design systems"))
+                        .item(MetadataListItem::new("Created").child("March 3, 2025"))
+                        .item(MetadataListItem::new("Region").child("us-east-1")),
+                )
+                .child(
+                    MetadataList::new("meta-columns")
+                        .columns(MetadataListColumns::Count(2))
+                        .item(MetadataListItem::new("Plan").child("Enterprise"))
+                        .item(MetadataListItem::new("Seats").child("48 of 50"))
+                        .item(MetadataListItem::new("Renews").child("June 1, 2026"))
+                        .item(MetadataListItem::new("Billing").child("Annual")),
+                )
+                .child(
+                    MetadataList::new("meta-horizontal")
+                        .orientation(Axis::Horizontal)
+                        .item(MetadataListItem::new("Build").child("#4821"))
+                        .item(MetadataListItem::new("Branch").child("main"))
+                        .item(MetadataListItem::new("Duration").child("3m 12s")),
+                )
+        });
+        let numbers = shown.has("NumberInput").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    NumberInput::new("seats", "Seats")
+                        .description("Whole seats, 1 to 12; Up and Down step.")
+                        .min(1.0)
+                        .max(12.0)
+                        .integer_only(true)
+                        .has_number_steppers(true)
+                        .value(self.seats)
+                        .on_change(cx.listener(|this, value: &Option<f64>, _, cx| {
+                            this.seats = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    NumberInput::new("budget", "Budget")
+                        .optional(true)
+                        .has_clear(true)
+                        .step(50.0)
+                        .units("USD")
+                        .placeholder("0")
+                        .format_value(|v| format!("{v:.2}").into())
+                        .value(self.budget)
+                        .on_change(cx.listener(|this, value: &Option<f64>, _, cx| {
+                            this.budget = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    NumberInput::new("opacity", "Opacity (small, warning)")
+                        .size(ElementSize::Sm)
+                        .min(0.0)
+                        .max(100.0)
+                        .units("%")
+                        .status(InputStatus::warning("Below 20% is hard to see."))
+                        .value(Some(15.0)),
+                )
+                .child(
+                    NumberInput::new("locked-number", "Disabled")
+                        .disabled(true)
+                        .has_number_steppers(true)
+                        .disabled_message("Set by the plan.")
+                        .value(Some(40.0)),
+                )
+        });
+
+        let pagination = shown.has("Pagination").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .child(
+                    Pagination::new("results-pages", self.results_page)
+                        .total_items(240)
+                        .page_size(self.results_page_size)
+                        .page_size_options([10, 25, 50])
+                        .on_page_size_change(cx.listener(|this, size: &usize, _, cx| {
+                            this.results_page_size = *size;
+                            cx.notify();
+                        }))
+                        .on_change(cx.listener(|this, page: &usize, _, cx| {
+                            this.results_page = *page;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Pagination::new("results-count", self.results_page)
+                        .variant(PaginationVariant::Count)
+                        .total_items(240)
+                        .page_size(self.results_page_size)
+                        .on_change(cx.listener(|this, page: &usize, _, cx| {
+                            this.results_page = *page;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Pagination::new("results-input", self.results_page)
+                        .variant(PaginationVariant::Input)
+                        .total_items(240)
+                        .page_size(self.results_page_size)
+                        .size(PaginationSize::Sm)
+                        .on_change(cx.listener(|this, page: &usize, _, cx| {
+                            this.results_page = *page;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Pagination::new("slides", self.slide)
+                        .variant(PaginationVariant::Dots)
+                        .total_pages(6)
+                        .on_change(cx.listener(|this, page: &usize, _, cx| {
+                            this.slide = *page;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Pagination::new("feed", self.feed_page)
+                        .variant(PaginationVariant::Compact)
+                        .has_more(self.feed_page < 4)
+                        .on_change(cx.listener(|this, page: &usize, _, cx| {
+                            this.feed_page = *page;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Pagination::new("locked-pages", 3)
+                        .total_pages(8)
+                        .disabled(true),
+                )
+        });
+
+        let areas = shown.has("TextArea").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    TextArea::new("bio", "Bio")
+                        .description("A few lines about you.")
+                        .max_length(120)
+                        .value(self.bio.clone())
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.bio = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    TextArea::new("note", "Note (small, over its limit)")
+                        .size(ElementSize::Sm)
+                        .rows(2)
+                        .max_length(40)
+                        .status(InputStatus::warning("Keep it under 40 characters."))
+                        .value(self.note.clone())
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.note = value.clone();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    TextArea::new("feedback", "Feedback")
+                        .optional(true)
+                        .loading(true)
+                        .size(ElementSize::Lg)
+                        .placeholder("Tell us anything (large)"),
+                )
+                .child(
+                    TextArea::new("locked-area", "Disabled")
+                        .disabled(true)
+                        .rows(1)
+                        .value("Read me, don't edit me"),
+                )
+        });
+
+        let progress = shown.has("ProgressBar").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    ProgressBar::new("upload", "Uploading")
+                        .value(64.0)
+                        .value_label(true)
+                        .mark(50.0, "Halfway")
+                        .mark(80.0, "Goal"),
+                )
+                .child(
+                    ProgressBar::new("disk", "Disk usage")
+                        .value(3.2)
+                        .max(5.0)
+                        .value_label(true)
+                        .format_value_label(|value, max| {
+                            format!("{value:.1} of {max:.0} GB").into()
+                        })
+                        .variant(ProgressBarVariant::Warning),
+                )
+                .child(
+                    ProgressBar::new("tests", "Tests")
+                        .value(100.0)
+                        .variant(ProgressBarVariant::Success),
+                )
+                .child(ProgressBar::new("sync", "Syncing").indeterminate(true))
+                .child(
+                    ProgressBar::new("canceled", "Canceled")
+                        .value(30.0)
+                        .value_label(true)
+                        .disabled(true),
+                )
+        });
+        let timers = shown.has("Timer").then(|| {
+            div()
+                .flex()
+                .items_baseline()
+                .gap_6()
+                .child(Timer::new("timer-elapsed"))
+                .child(Timer::new("timer-clock").format(TimerFormat::Clock))
+                .child(
+                    Timer::new("timer-build")
+                        .start_time(self.build_started)
+                        .role(TextRole::Body)
+                        .size(TextSize::Lg)
+                        .color(TextColor::Primary)
+                        .weight(TextWeight::Semibold),
+                )
+        });
+        let hours = |n: u64| std::time::Duration::from_secs(n * 3600);
+        // 2025-03-21T20:11:53Z.
+        let released = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_742_587_913);
+        let timestamps = shown.has("Timestamp").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .items_baseline()
+                        .child(
+                            Timestamp::new("ts-relative", self.build_started - hours(2)).live(true),
+                        )
+                        .child(
+                            Timestamp::new("ts-short", self.build_started - hours(3))
+                                .format(TimestampFormat::RelativeShort),
+                        )
+                        .child(
+                            Timestamp::new("ts-future", self.build_started + hours(50))
+                                .format(TimestampFormat::Relative),
+                        ),
+                )
+                .child(
+                    row()
+                        .items_baseline()
+                        .child(
+                            Timestamp::new("ts-date", released).format(TimestampFormat::DateLong),
+                        )
+                        .child(
+                            Timestamp::new("ts-zone", released)
+                                .format(TimestampFormat::DateTime)
+                                .time_zone("America/New_York")
+                                .timezone_shown(true),
+                        )
+                        .child(
+                            Timestamp::new("ts-system", released)
+                                .format(TimestampFormat::SystemDateTime)
+                                .time_zone("UTC")
+                                .role(TextRole::Code),
+                        ),
+                )
+                .child(
+                    row()
+                        .items_baseline()
+                        .child(
+                            Timestamp::new("ts-entries", released)
+                                .format(TimestampFormat::Date)
+                                .tooltip_entries([
+                                    TimestampTooltipEntry::new().label("Your time"),
+                                    TimestampTooltipEntry::new().time_zone("UTC").label("UTC"),
+                                    TimestampTooltipEntry::new()
+                                        .time_zone("UTC")
+                                        .format(TimestampTooltipFormat::SystemDateTime)
+                                        .label("ISO")
+                                        .copyable(true),
+                                ]),
+                        )
+                        .child(
+                            Timestamp::new("ts-link", self.build_started - hours(26))
+                                .href("https://github.com/maelttt/gpui-astryx")
+                                .role(TextRole::Body)
+                                .color(TextColor::Primary),
+                        ),
+                )
+        });
+        let spinners = shown.has("Spinner").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    row()
+                        .items_center()
+                        .child(Spinner::new("spin-sm").size(SpinnerSize::Sm))
+                        .child(Spinner::new("spin-md"))
+                        .child(Spinner::new("spin-lg").size(SpinnerSize::Lg))
+                        .child(Spinner::new("spin-xl").size(SpinnerSize::Xl))
+                        .child(Spinner::new("spin-subtle").shade(SpinnerShade::Subtle))
+                        // Black, standing in for the photo or video an `onMedia`
+                        // spinner sits on, in every mode.
+                        .child(
+                            div()
+                                .flex()
+                                .p(px(t.space.s2))
+                                .rounded(px(t.radius.element))
+                                .bg(t.color.on_light.hsla())
+                                .child(Spinner::new("spin-media").shade(SpinnerShade::OnMedia)),
+                        ),
+                )
+                .child(
+                    Spinner::new("spin-label")
+                        .size(SpinnerSize::Lg)
+                        .label("Loading results"),
+                )
+        });
+        let banners = shown.has("Banner").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .when(!self.welcome_dismissed, |this| {
+                    this.child(
+                        Banner::new("welcome", BannerStatus::Info, "Welcome back")
+                            .dismissable(true)
+                            .on_dismiss(cx.listener(|this, _, _, cx| {
+                                this.welcome_dismissed = true;
+                                cx.notify();
+                            })),
+                    )
+                })
+                .child(
+                    Banner::new("storage", BannerStatus::Warning, "Storage almost full")
+                        .description("You have used 90% of your storage.")
+                        .end_content(
+                            Button::new("upgrade", "Upgrade")
+                                .variant(ButtonVariant::Ghost)
+                                .size(ElementSize::Sm),
+                        ),
+                )
+                .child(
+                    Banner::new("errors", BannerStatus::Error, "Multiple errors found")
+                        .description("Fix these issues to continue.")
+                        .open(self.details_open)
+                        .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                            this.details_open = *open;
+                            cx.notify();
+                        }))
+                        .child(Text::new("The email address is invalid."))
+                        .child(Text::new("The password is too short.")),
+                )
+                .child(
+                    Banner::new("deployed", BannerStatus::Success, "Deployed")
+                        .container(BannerContainer::Section)
+                        .elevation(Elevation::Med),
+                )
+        });
+
+        let comment_pins = shown.has("CommentPin").then(|| {
             let ada = CommentUser::new("ada", "Ada Lovelace");
             let grace = CommentUser::new("grace", "Grace Hopper");
             let alan = CommentUser::new("alan", "Alan Turing");
@@ -1738,94 +1819,96 @@ impl Render for Gallery {
                     CommentPin::new("pin-resolved", "Resolved comment from Ada", [ada])
                         .disabled(true),
                 )
-        };
+        });
 
-        let toasts = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .when(self.archived_toast, |this| {
-                this.child(
-                    Toast::new("toast-archived", "Conversation archived")
-                        .auto_hide(false)
-                        .end_content(
-                            Button::new("toast-archived-undo", "Undo")
-                                .variant(ButtonVariant::Secondary)
-                                .size(ElementSize::Sm)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.archived_toast = false;
-                                    cx.notify();
-                                })),
-                        )
-                        .on_dismiss(cx.listener(|this, _: &ToastDismissReason, _, cx| {
-                            this.archived_toast = false;
-                            cx.notify();
-                        })),
-                )
-            })
-            .when(self.error_toast, |this| {
-                this.child(
-                    Toast::new("toast-error", "Couldn't send the message")
-                        .kind(ToastType::Error)
-                        .on_dismiss(cx.listener(|this, _: &ToastDismissReason, _, cx| {
-                            this.error_toast = false;
-                            cx.notify();
-                        })),
-                )
-            })
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .gap_2()
-                    .child(
-                        Button::new("toast-show", "Show a toast").on_click(|_, _, cx| {
-                            // The Undo button dismisses the toast it sits in,
-                            // whose handle exists only once it is shown.
-                            let handle =
-                                std::rc::Rc::new(std::cell::Cell::new(None::<ToastHandle>));
-                            let undo = handle.clone();
-                            let shown = show_toast(
-                                ToastOptions::new("Draft deleted").end_content(move |_, _| {
-                                    let undo = undo.clone();
-                                    Button::new("toast-show-undo", "Undo")
-                                        .variant(ButtonVariant::Secondary)
-                                        .size(ElementSize::Sm)
-                                        .on_click(move |_, _, cx| {
-                                            if let Some(handle) = undo.get() {
-                                                handle.dismiss(cx);
-                                            }
-                                        })
-                                        .into_any_element()
-                                }),
-                                cx,
-                            );
-                            handle.set(Some(shown));
-                        }),
+        let toasts = shown.has("Toast").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .when(self.archived_toast, |this| {
+                    this.child(
+                        Toast::new("toast-archived", "Conversation archived")
+                            .auto_hide(false)
+                            .end_content(
+                                Button::new("toast-archived-undo", "Undo")
+                                    .variant(ButtonVariant::Secondary)
+                                    .size(ElementSize::Sm)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.archived_toast = false;
+                                        cx.notify();
+                                    })),
+                            )
+                            .on_dismiss(cx.listener(|this, _: &ToastDismissReason, _, cx| {
+                                this.archived_toast = false;
+                                cx.notify();
+                            })),
                     )
-                    .child(
-                        Button::new("toast-show-error", "Show an error")
-                            .variant(ButtonVariant::Secondary)
-                            .on_click(|_, _, cx| {
-                                show_toast(
-                                    ToastOptions::new("Upload failed for two files")
-                                        .kind(ToastType::Error),
+                })
+                .when(self.error_toast, |this| {
+                    this.child(
+                        Toast::new("toast-error", "Couldn't send the message")
+                            .kind(ToastType::Error)
+                            .on_dismiss(cx.listener(|this, _: &ToastDismissReason, _, cx| {
+                                this.error_toast = false;
+                                cx.notify();
+                            })),
+                    )
+                })
+                .child(
+                    div()
+                        .flex()
+                        .flex_wrap()
+                        .gap_2()
+                        .child(
+                            Button::new("toast-show", "Show a toast").on_click(|_, _, cx| {
+                                // The Undo button dismisses the toast it sits in,
+                                // whose handle exists only once it is shown.
+                                let handle =
+                                    std::rc::Rc::new(std::cell::Cell::new(None::<ToastHandle>));
+                                let undo = handle.clone();
+                                let shown = show_toast(
+                                    ToastOptions::new("Draft deleted").end_content(move |_, _| {
+                                        let undo = undo.clone();
+                                        Button::new("toast-show-undo", "Undo")
+                                            .variant(ButtonVariant::Secondary)
+                                            .size(ElementSize::Sm)
+                                            .on_click(move |_, _, cx| {
+                                                if let Some(handle) = undo.get() {
+                                                    handle.dismiss(cx);
+                                                }
+                                            })
+                                            .into_any_element()
+                                    }),
                                     cx,
                                 );
+                                handle.set(Some(shown));
                             }),
-                    )
-                    .when(!self.archived_toast || !self.error_toast, |this| {
-                        this.child(
-                            Button::new("toast-reset", "Show the cards again")
-                                .variant(ButtonVariant::Ghost)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.archived_toast = true;
-                                    this.error_toast = true;
-                                    cx.notify();
-                                })),
                         )
-                    }),
-            );
+                        .child(
+                            Button::new("toast-show-error", "Show an error")
+                                .variant(ButtonVariant::Secondary)
+                                .on_click(|_, _, cx| {
+                                    show_toast(
+                                        ToastOptions::new("Upload failed for two files")
+                                            .kind(ToastType::Error),
+                                        cx,
+                                    );
+                                }),
+                        )
+                        .when(!self.archived_toast || !self.error_toast, |this| {
+                            this.child(
+                                Button::new("toast-reset", "Show the cards again")
+                                    .variant(ButtonVariant::Ghost)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.archived_toast = true;
+                                        this.error_toast = true;
+                                        cx.notify();
+                                    })),
+                            )
+                        }),
+                )
+        });
 
         let selected_list = self.list_selected.clone();
         let nav_item = |id: &'static str, label: &'static str| {
@@ -1836,71 +1919,74 @@ impl Render for Gallery {
                     cx.notify();
                 }))
         };
-        let lists = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                List::new("list-nav").items([
-                    nav_item("inbox", "Inbox")
-                        .end_content(Badge::new("12").variant(BadgeVariant::Info)),
-                    nav_item("drafts", "Drafts"),
-                    nav_item("archive", "Archive").description("Older than 30 days"),
-                    ListItem::new("trash", "Trash")
-                        .disabled(true)
-                        .end_content(Badge::new("Soon")),
-                ]),
-            )
-            .child(
-                List::new("list-shortcuts")
-                    .dividers(true)
-                    .density(ListDensity::Compact)
-                    .items([
-                        ListItem::new("search", "Search")
-                            .description("Find anything")
-                            .align(ItemAlign::FirstLine)
-                            .start_content(Kbd::new("mod+k")),
-                        ListItem::new("palette", "Command palette")
-                            .start_content(Kbd::new("mod+shift+p")),
+        let lists = shown.has("List").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    List::new("list-nav").items([
+                        nav_item("inbox", "Inbox")
+                            .end_content(Badge::new("12").variant(BadgeVariant::Info)),
+                        nav_item("drafts", "Drafts"),
+                        nav_item("archive", "Archive").description("Older than 30 days"),
+                        ListItem::new("trash", "Trash")
+                            .disabled(true)
+                            .end_content(Badge::new("Soon")),
                     ]),
-            )
-            .child(
-                List::new("list-steps")
-                    .list_style(ListStyle::Decimal)
-                    .items([
-                        ListItem::new("step-install", "Install the crate"),
-                        ListItem::new("step-init", "Call gpui_astryx::init"),
-                        ListItem::new("step-root", "Wrap the window in a Root"),
-                    ]),
-            )
-            .child(
-                List::new("list-groceries")
-                    .dividers(true)
-                    .reorderable(
-                        Reorderable::new(cx.listener(|this, step: &ReorderMove, _, cx| {
-                            let rows = &mut this.groceries;
-                            if let Some(at) = rows.iter().position(|r| *r == step.key.as_ref()) {
-                                let row = rows.remove(at);
-                                // `to` counts the header row, which stays first.
-                                rows.insert(step.to.saturating_sub(1).min(rows.len()), row);
-                                cx.notify();
-                            }
-                        }))
-                        .is_reorderable(|key| key != "header"),
-                    )
-                    .item(
-                        ListItem::new("groceries-header", "Groceries")
-                            .description(
-                                "Drag a handle, or press Enter on it and use the arrow keys",
-                            )
-                            .item_key("header"),
-                    )
-                    .items(
-                        self.groceries
-                            .iter()
-                            .map(|&key| ListItem::new(key, key).item_key(key)),
-                    ),
-            );
+                )
+                .child(
+                    List::new("list-shortcuts")
+                        .dividers(true)
+                        .density(ListDensity::Compact)
+                        .items([
+                            ListItem::new("search", "Search")
+                                .description("Find anything")
+                                .align(ItemAlign::FirstLine)
+                                .start_content(Kbd::new("mod+k")),
+                            ListItem::new("palette", "Command palette")
+                                .start_content(Kbd::new("mod+shift+p")),
+                        ]),
+                )
+                .child(
+                    List::new("list-steps")
+                        .list_style(ListStyle::Decimal)
+                        .items([
+                            ListItem::new("step-install", "Install the crate"),
+                            ListItem::new("step-init", "Call gpui_astryx::init"),
+                            ListItem::new("step-root", "Wrap the window in a Root"),
+                        ]),
+                )
+                .child(
+                    List::new("list-groceries")
+                        .dividers(true)
+                        .reorderable(
+                            Reorderable::new(cx.listener(|this, step: &ReorderMove, _, cx| {
+                                let rows = &mut this.groceries;
+                                if let Some(at) = rows.iter().position(|r| *r == step.key.as_ref())
+                                {
+                                    let row = rows.remove(at);
+                                    // `to` counts the header row, which stays first.
+                                    rows.insert(step.to.saturating_sub(1).min(rows.len()), row);
+                                    cx.notify();
+                                }
+                            }))
+                            .is_reorderable(|key| key != "header"),
+                        )
+                        .item(
+                            ListItem::new("groceries-header", "Groceries")
+                                .description(
+                                    "Drag a handle, or press Enter on it and use the arrow keys",
+                                )
+                                .item_key("header"),
+                        )
+                        .items(
+                            self.groceries
+                                .iter()
+                                .map(|&key| ListItem::new(key, key).item_key(key)),
+                        ),
+                )
+        });
 
         let file = |name: &'static str| {
             TreeListItem::new(name, name)
@@ -1910,195 +1996,203 @@ impl Render for Gallery {
                     cx.notify();
                 }))
         };
-        let trees = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                TreeList::new("tree-files").header("Files").items([
-                    TreeListItem::new("src", "src").expanded(true).items([
-                        TreeListItem::new("components", "components")
-                            .expanded(true)
-                            .items([
-                                file("button.rs"),
-                                file("tree_list.rs")
-                                    .end_content(Badge::new("New").variant(BadgeVariant::Info)),
-                            ]),
-                        TreeListItem::new("theme", "theme").items([file("mod.rs")]),
-                        file("lib.rs"),
+        let trees = shown.has("TreeList").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    TreeList::new("tree-files").header("Files").items([
+                        TreeListItem::new("src", "src").expanded(true).items([
+                            TreeListItem::new("components", "components")
+                                .expanded(true)
+                                .items([
+                                    file("button.rs"),
+                                    file("tree_list.rs")
+                                        .end_content(Badge::new("New").variant(BadgeVariant::Info)),
+                                ]),
+                            TreeListItem::new("theme", "theme").items([file("mod.rs")]),
+                            file("lib.rs"),
+                        ]),
+                        TreeListItem::new("target", "target")
+                            .description("Ignored by git")
+                            .disabled(true),
+                        file("README.md"),
                     ]),
-                    TreeListItem::new("target", "target")
-                        .description("Ignored by git")
-                        .disabled(true),
-                    file("README.md"),
-                ]),
+                )
+                .child(
+                    TreeList::new("tree-teams")
+                        .aria_label("Teams")
+                        .variant(TreeListVariant::NoGuides)
+                        .density(TreeListDensity::Compact)
+                        .item(
+                            TreeListItem::new("design", "Design")
+                                .expanded(true)
+                                .end_content(Badge::new("2"))
+                                .items([
+                                    TreeListItem::new("systems", "Systems").start_content(
+                                        StatusDot::new(
+                                            "team-systems",
+                                            StatusDotVariant::Success,
+                                            "Online",
+                                        ),
+                                    ),
+                                    TreeListItem::new("research", "Research").start_content(
+                                        StatusDot::new(
+                                            "team-research",
+                                            StatusDotVariant::Warning,
+                                            "Away",
+                                        ),
+                                    ),
+                                ]),
+                        )
+                        .item(
+                            TreeListItem::new("engineering", "Engineering")
+                                .item(TreeListItem::new("platform", "Platform")),
+                        ),
+                )
+        });
+
+        let cards = shown.has("Card").then(|| {
+            row().items_start().children(
+                [
+                    ("Default", CardVariant::Default, Elevation::None),
+                    ("Muted", CardVariant::Muted, Elevation::None),
+                    ("Blue", CardVariant::Blue, Elevation::None),
+                    ("Elevated", CardVariant::Default, Elevation::High),
+                ]
+                .map(|(title, variant, elevation)| {
+                    Card::new()
+                        .variant(variant)
+                        .elevation(elevation)
+                        .w(px(170.0))
+                        .gap_1()
+                        .child(Text::new(title).role(TextRole::Label))
+                        .child(
+                            Text::new("Cards group one item.")
+                                .role(TextRole::Supporting)
+                                .color(TextColor::Secondary),
+                        )
+                }),
             )
-            .child(
-                TreeList::new("tree-teams")
-                    .aria_label("Teams")
-                    .variant(TreeListVariant::NoGuides)
-                    .density(TreeListDensity::Compact)
-                    .item(
-                        TreeListItem::new("design", "Design")
-                            .expanded(true)
-                            .end_content(Badge::new("2"))
-                            .items([
-                                TreeListItem::new("systems", "Systems").start_content(
-                                    StatusDot::new(
-                                        "team-systems",
-                                        StatusDotVariant::Success,
-                                        "Online",
-                                    ),
-                                ),
-                                TreeListItem::new("research", "Research").start_content(
-                                    StatusDot::new(
-                                        "team-research",
-                                        StatusDotVariant::Warning,
-                                        "Away",
-                                    ),
-                                ),
-                            ]),
-                    )
-                    .item(
-                        TreeListItem::new("engineering", "Engineering")
-                            .item(TreeListItem::new("platform", "Platform")),
-                    ),
-            );
+        });
 
-        let cards = row().items_start().children(
-            [
-                ("Default", CardVariant::Default, Elevation::None),
-                ("Muted", CardVariant::Muted, Elevation::None),
-                ("Blue", CardVariant::Blue, Elevation::None),
-                ("Elevated", CardVariant::Default, Elevation::High),
-            ]
-            .map(|(title, variant, elevation)| {
-                Card::new()
-                    .variant(variant)
-                    .elevation(elevation)
-                    .w(px(170.0))
-                    .gap_1()
-                    .child(Text::new(title).role(TextRole::Label))
-                    .child(
-                        Text::new("Cards group one item.")
-                            .role(TextRole::Supporting)
-                            .color(TextColor::Secondary),
-                    )
-            }),
-        );
-
-        let clickable_cards = row().items_start().children([
-            ClickableCard::new("clickable-open", "Open project")
-                .w(px(200.0))
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.card_opens += 1;
-                    cx.notify();
-                }))
-                .child(Text::new("Open project").role(TextRole::Label))
-                .child(
-                    Text::new(format!("Opened {} times", self.card_opens))
-                        .role(TextRole::Supporting)
-                        .color(TextColor::Secondary),
-                )
-                .into_any_element(),
-            ClickableCard::new("clickable-docs", "Documentation")
-                .href("https://github.com/facebook/astryx")
-                .variant(CardVariant::Muted)
-                .w(px(200.0))
-                .child(Text::new("Documentation").role(TextRole::Label))
-                .child(
-                    Text::new("Opens in your browser")
-                        .role(TextRole::Supporting)
-                        .color(TextColor::Secondary),
-                )
-                .into_any_element(),
-            ClickableCard::new("clickable-team", "Team")
-                .elevation(Elevation::Low)
-                .w(px(200.0))
-                .gap_2()
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.card_opens += 1;
-                    cx.notify();
-                }))
-                .child(Text::new("Team").role(TextRole::Label))
-                .child(
-                    div()
-                        .flex()
-                        .child(Button::new("clickable-invite", "Invite").size(ElementSize::Sm)),
-                )
-                .into_any_element(),
-            ClickableCard::new("clickable-archived", "Archived")
-                .disabled(true)
-                .w(px(200.0))
-                .child(Text::new("Archived").role(TextRole::Label))
-                .child(
-                    Text::new("Disabled")
-                        .role(TextRole::Supporting)
-                        .color(TextColor::Secondary),
-                )
-                .into_any_element(),
-        ]);
-        let selectable_cards = row().items_start().children(
-            [
-                (
-                    "selectable-starter",
-                    "Starter",
-                    "For small teams",
-                    CardVariant::Default,
-                ),
-                (
-                    "selectable-pro",
-                    "Pro",
-                    "For growing teams",
-                    CardVariant::Default,
-                ),
-                (
-                    "selectable-muted",
-                    "Muted",
-                    "A muted card",
-                    CardVariant::Muted,
-                ),
-                (
-                    "selectable-green",
-                    "Green",
-                    "A hue's own ring",
-                    CardVariant::Green,
-                ),
-            ]
-            .map(|(id, title, note, variant)| {
-                SelectableCard::new(id, title)
-                    .variant(variant)
-                    .selected(self.selected_cards.contains(id))
-                    .on_change(cx.listener(move |this, selected: &bool, _, cx| {
-                        if *selected {
-                            this.selected_cards.insert(id);
-                        } else {
-                            this.selected_cards.remove(id);
-                        }
+        let clickable_cards = shown.has("ClickableCard").then(|| {
+            row().items_start().children([
+                ClickableCard::new("clickable-open", "Open project")
+                    .w(px(200.0))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.card_opens += 1;
                         cx.notify();
                     }))
-                    .w(px(170.0))
-                    .child(Text::new(title).role(TextRole::Label))
+                    .child(Text::new("Open project").role(TextRole::Label))
                     .child(
-                        Text::new(note)
+                        Text::new(format!("Opened {} times", self.card_opens))
                             .role(TextRole::Supporting)
                             .color(TextColor::Secondary),
                     )
-                    .into_any_element()
-            })
-            .into_iter()
-            .chain([SelectableCard::new("selectable-disabled", "Archived")
-                .selected(true)
-                .disabled(true)
-                .w(px(170.0))
-                .child(Text::new("Archived").role(TextRole::Label))
-                .child(
-                    Text::new("Disabled")
-                        .role(TextRole::Supporting)
-                        .color(TextColor::Secondary),
-                )
-                .into_any_element()]),
-        );
+                    .into_any_element(),
+                ClickableCard::new("clickable-docs", "Documentation")
+                    .href("https://github.com/facebook/astryx")
+                    .variant(CardVariant::Muted)
+                    .w(px(200.0))
+                    .child(Text::new("Documentation").role(TextRole::Label))
+                    .child(
+                        Text::new("Opens in your browser")
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                    )
+                    .into_any_element(),
+                ClickableCard::new("clickable-team", "Team")
+                    .elevation(Elevation::Low)
+                    .w(px(200.0))
+                    .gap_2()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.card_opens += 1;
+                        cx.notify();
+                    }))
+                    .child(Text::new("Team").role(TextRole::Label))
+                    .child(
+                        div()
+                            .flex()
+                            .child(Button::new("clickable-invite", "Invite").size(ElementSize::Sm)),
+                    )
+                    .into_any_element(),
+                ClickableCard::new("clickable-archived", "Archived")
+                    .disabled(true)
+                    .w(px(200.0))
+                    .child(Text::new("Archived").role(TextRole::Label))
+                    .child(
+                        Text::new("Disabled")
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                    )
+                    .into_any_element(),
+            ])
+        });
+        let selectable_cards = shown.has("SelectableCard").then(|| {
+            row().items_start().children(
+                [
+                    (
+                        "selectable-starter",
+                        "Starter",
+                        "For small teams",
+                        CardVariant::Default,
+                    ),
+                    (
+                        "selectable-pro",
+                        "Pro",
+                        "For growing teams",
+                        CardVariant::Default,
+                    ),
+                    (
+                        "selectable-muted",
+                        "Muted",
+                        "A muted card",
+                        CardVariant::Muted,
+                    ),
+                    (
+                        "selectable-green",
+                        "Green",
+                        "A hue's own ring",
+                        CardVariant::Green,
+                    ),
+                ]
+                .map(|(id, title, note, variant)| {
+                    SelectableCard::new(id, title)
+                        .variant(variant)
+                        .selected(self.selected_cards.contains(id))
+                        .on_change(cx.listener(move |this, selected: &bool, _, cx| {
+                            if *selected {
+                                this.selected_cards.insert(id);
+                            } else {
+                                this.selected_cards.remove(id);
+                            }
+                            cx.notify();
+                        }))
+                        .w(px(170.0))
+                        .child(Text::new(title).role(TextRole::Label))
+                        .child(
+                            Text::new(note)
+                                .role(TextRole::Supporting)
+                                .color(TextColor::Secondary),
+                        )
+                        .into_any_element()
+                })
+                .into_iter()
+                .chain([SelectableCard::new("selectable-disabled", "Archived")
+                    .selected(true)
+                    .disabled(true)
+                    .w(px(170.0))
+                    .child(Text::new("Archived").role(TextRole::Label))
+                    .child(
+                        Text::new("Disabled")
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                    )
+                    .into_any_element()]),
+            )
+        });
         let plan_card = |value: &'static str, title: &'static str, note: &'static str| {
             SelectableCard::new(value, title)
                 .value(value)
@@ -2109,152 +2203,172 @@ impl Render for Gallery {
                         .color(TextColor::Secondary),
                 )
         };
-        let card_groups = div()
-            .flex()
-            .flex_col()
-            .gap_6()
-            .child(
-                SelectableCardGroup::new("plan", "Plan")
-                    .description("Billed monthly; change it any time.")
-                    .value(self.plan.clone())
-                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
-                        this.plan = value.to_vec();
-                        cx.notify();
-                    }))
-                    .children(
-                        [
-                            ("starter", "Starter", "For small teams"),
-                            ("pro", "Pro", "For growing teams"),
-                            ("enterprise", "Enterprise", "Talk to sales"),
-                        ]
-                        .map(|(value, title, note)| {
-                            plan_card(value, title, note)
-                                .disabled(value == "enterprise")
-                                .w(px(170.0))
-                        }),
-                    ),
-            )
-            .child(
-                SelectableCardGroup::new("support", "Support")
-                    .description("Optional; choose it again to clear it.")
-                    .kind(SelectableCardGroupType::SingleClearable)
-                    .value(self.support.clone())
-                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
-                        this.support = value.to_vec();
-                        cx.notify();
-                    }))
-                    .children(
-                        [
-                            ("priority", "Priority", "Answers within an hour"),
-                            ("dedicated", "Dedicated", "A named engineer"),
-                        ]
-                        .map(|(value, title, note)| plan_card(value, title, note).w(px(170.0))),
-                    ),
-            )
-            .child(
-                SelectableCardGroup::new("addons", "Add-ons")
-                    .kind(SelectableCardGroupType::Multiple)
-                    .orientation(Axis::Vertical)
-                    .value(self.addons.clone())
-                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
-                        this.addons = value.to_vec();
-                        cx.notify();
-                    }))
-                    .children(
-                        [
-                            ("backups", "Backups", "Daily, kept for 30 days"),
-                            ("support", "Priority support", "Answers within an hour"),
-                        ]
-                        .map(|(value, title, note)| plan_card(value, title, note).w(px(260.0))),
-                    ),
-            );
-        let sections = row()
-            .items_start()
-            .child(
-                Card::new()
-                    .w(px(300.0))
-                    .gap_3()
-                    .child(
-                        Toolbar::new("card-toolbar", "Document")
-                            .dividers([SectionDivider::Bottom])
-                            .start(
-                                Button::new("toolbar-back", "Back").variant(ButtonVariant::Ghost),
-                            )
-                            .center(Text::new("Draft").role(TextRole::Label))
-                            .end(Button::new("toolbar-edit", "Edit").variant(ButtonVariant::Ghost))
-                            .end(Button::new("toolbar-share", "Share")),
-                    )
-                    .child(
-                        Text::new("Sections reach the card's edges.").color(TextColor::Secondary),
-                    )
-                    .child(
-                        Section::new()
-                            .variant(SectionVariant::Muted)
-                            .dividers([SectionDivider::Top])
-                            .child(Text::new("A muted footer section.").role(TextRole::Supporting)),
-                    ),
-            )
-            .child(
-                div().w(px(220.0)).child(
-                    Toolbar::new("tools", "Tools")
+        let card_groups = shown.has("SelectableCardGroup").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_6()
+                .child(
+                    SelectableCardGroup::new("plan", "Plan")
+                        .description("Billed monthly; change it any time.")
+                        .value(self.plan.clone())
+                        .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                            this.plan = value.to_vec();
+                            cx.notify();
+                        }))
+                        .children(
+                            [
+                                ("starter", "Starter", "For small teams"),
+                                ("pro", "Pro", "For growing teams"),
+                                ("enterprise", "Enterprise", "Talk to sales"),
+                            ]
+                            .map(|(value, title, note)| {
+                                plan_card(value, title, note)
+                                    .disabled(value == "enterprise")
+                                    .w(px(170.0))
+                            }),
+                        ),
+                )
+                .child(
+                    SelectableCardGroup::new("support", "Support")
+                        .description("Optional; choose it again to clear it.")
+                        .kind(SelectableCardGroupType::SingleClearable)
+                        .value(self.support.clone())
+                        .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                            this.support = value.to_vec();
+                            cx.notify();
+                        }))
+                        .children(
+                            [
+                                ("priority", "Priority", "Answers within an hour"),
+                                ("dedicated", "Dedicated", "A named engineer"),
+                            ]
+                            .map(|(value, title, note)| plan_card(value, title, note).w(px(170.0))),
+                        ),
+                )
+                .child(
+                    SelectableCardGroup::new("addons", "Add-ons")
+                        .kind(SelectableCardGroupType::Multiple)
                         .orientation(Axis::Vertical)
-                        .variant(SectionVariant::Muted)
-                        .start(Button::new("tool-select", "Select").variant(ButtonVariant::Ghost))
-                        .start(Button::new("tool-draw", "Draw").variant(ButtonVariant::Ghost))
-                        .end(Button::new("tool-erase", "Erase").variant(ButtonVariant::Secondary)),
-                ),
-            );
+                        .value(self.addons.clone())
+                        .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                            this.addons = value.to_vec();
+                            cx.notify();
+                        }))
+                        .children(
+                            [
+                                ("backups", "Backups", "Daily, kept for 30 days"),
+                                ("support", "Priority support", "Answers within an hour"),
+                            ]
+                            .map(|(value, title, note)| plan_card(value, title, note).w(px(260.0))),
+                        ),
+                )
+        });
+        let sections = shown.has("Section and Toolbar").then(|| {
+            row()
+                .items_start()
+                .child(
+                    Card::new()
+                        .w(px(300.0))
+                        .gap_3()
+                        .child(
+                            Toolbar::new("card-toolbar", "Document")
+                                .dividers([SectionDivider::Bottom])
+                                .start(
+                                    Button::new("toolbar-back", "Back")
+                                        .variant(ButtonVariant::Ghost),
+                                )
+                                .center(Text::new("Draft").role(TextRole::Label))
+                                .end(
+                                    Button::new("toolbar-edit", "Edit")
+                                        .variant(ButtonVariant::Ghost),
+                                )
+                                .end(Button::new("toolbar-share", "Share")),
+                        )
+                        .child(
+                            Text::new("Sections reach the card's edges.")
+                                .color(TextColor::Secondary),
+                        )
+                        .child(
+                            Section::new()
+                                .variant(SectionVariant::Muted)
+                                .dividers([SectionDivider::Top])
+                                .child(
+                                    Text::new("A muted footer section.").role(TextRole::Supporting),
+                                ),
+                        ),
+                )
+                .child(
+                    div().w(px(220.0)).child(
+                        Toolbar::new("tools", "Tools")
+                            .orientation(Axis::Vertical)
+                            .variant(SectionVariant::Muted)
+                            .start(
+                                Button::new("tool-select", "Select").variant(ButtonVariant::Ghost),
+                            )
+                            .start(Button::new("tool-draw", "Draw").variant(ButtonVariant::Ghost))
+                            .end(
+                                Button::new("tool-erase", "Erase")
+                                    .variant(ButtonVariant::Secondary),
+                            ),
+                    ),
+                )
+        });
 
-        let layouts = row()
-            .items_start()
-            .child(
-                Card::new().w(px(260.0)).child(
-                    Layout::new()
-                        .header(LayoutHeader::new().child(Heading::new(4, "Files")))
-                        .content(
-                            LayoutContent::new().child(
-                                Text::new(
-                                    "Without a divider the header shares one gap with the content.",
-                                )
-                                .color(TextColor::Secondary),
+        let layouts = shown.has("Layout").then(|| {
+            row()
+                .items_start()
+                .child(
+                    Card::new().w(px(260.0)).child(
+                        Layout::new()
+                            .header(LayoutHeader::new().child(Heading::new(4, "Files")))
+                            .content(
+                                LayoutContent::new().child(
+                                    Text::new(
+                                        "Without a divider the header shares one gap with \
+                                     the content.",
+                                    )
+                                    .color(TextColor::Secondary),
+                                ),
+                            )
+                            .footer(
+                                LayoutFooter::new()
+                                    .has_divider(true)
+                                    .child(row().child(Button::new("layout-add", "Add file"))),
                             ),
-                        )
-                        .footer(
-                            LayoutFooter::new()
-                                .has_divider(true)
-                                .child(row().child(Button::new("layout-add", "Add file"))),
-                        ),
-                ),
-            )
-            .child(
-                Card::new().w(px(340.0)).child(
-                    Layout::new()
-                        .header(
-                            LayoutHeader::new()
-                                .has_divider(true)
-                                .child(Heading::new(4, "Mail")),
-                        )
-                        .start(
-                            LayoutPanel::new().width(px(110.0)).has_divider(true).child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_1()
-                                    .child(Text::new("Inbox").role(TextRole::Label))
-                                    .child(Text::new("Sent").color(TextColor::Secondary))
-                                    .child(Text::new("Archive").color(TextColor::Secondary)),
+                    ),
+                )
+                .child(
+                    Card::new().w(px(340.0)).child(
+                        Layout::new()
+                            .header(
+                                LayoutHeader::new()
+                                    .has_divider(true)
+                                    .child(Heading::new(4, "Mail")),
+                            )
+                            .start(
+                                LayoutPanel::new().width(px(110.0)).has_divider(true).child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_1()
+                                        .child(Text::new("Inbox").role(TextRole::Label))
+                                        .child(Text::new("Sent").color(TextColor::Secondary))
+                                        .child(Text::new("Archive").color(TextColor::Secondary)),
+                                ),
+                            )
+                            .content(
+                                LayoutContent::new().child(
+                                    Text::new(
+                                        "Regions take the card's padding, and dividers reach \
+                                     its edges.",
+                                    )
+                                    .color(TextColor::Secondary),
+                                ),
                             ),
-                        )
-                        .content(
-                            LayoutContent::new().child(
-                                Text::new(
-                                    "Regions take the card's padding, and dividers reach its edges.",
-                                )
-                                .color(TextColor::Secondary),
-                            ),
-                        ),
-                ),
-            );
+                    ),
+                )
+        });
 
         let popover_content = |title: &'static str, body: &'static str| {
             div()
@@ -2269,163 +2383,171 @@ impl Render for Gallery {
                 )
         };
         let details = self.details;
-        let popovers = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .child(
-                        Popover::new("popover-below", Button::new("below", "Below")).content(
-                            popover_content("Below", "Lines up with the trigger's start."),
-                        ),
-                    )
-                    .child(
-                        Popover::new("popover-above", Button::new("above", "Above, centered"))
-                            .placement(PopoverPlacement::Above)
-                            .alignment(PopoverAlignment::Center)
-                            .width(px(220.0))
-                            .content(popover_content("Above", "A fixed width, centered.")),
-                    )
-                    .child(
-                        Popover::new("popover-end", Button::new("end", "Beside"))
-                            .placement(PopoverPlacement::End)
-                            .content(popover_content("Beside", "Opens at the trigger's end.")),
-                    ),
-            )
-            .child(
-                row()
-                    .child(
-                        Popover::new(
-                            "popover-details",
-                            Button::new(
-                                "details",
-                                if details { "Close details" } else { "Details" },
-                            )
-                            .variant(ButtonVariant::Primary),
+        let popovers = shown.has("Popover").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .child(
+                            Popover::new("popover-below", Button::new("below", "Below")).content(
+                                popover_content("Below", "Lines up with the trigger's start."),
+                            ),
                         )
-                        .open(details)
-                        .on_open_change(cx.listener(|this, open: &bool, _, cx| {
-                            this.details = *open;
-                            cx.notify();
-                        }))
-                        .content(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap_2()
-                                .child(popover_content(
-                                    "Controlled",
-                                    "Escape or a click outside closes it.",
-                                ))
-                                .child(Button::new("details-done", "Done").size(ElementSize::Sm)),
+                        .child(
+                            Popover::new("popover-above", Button::new("above", "Above, centered"))
+                                .placement(PopoverPlacement::Above)
+                                .alignment(PopoverAlignment::Center)
+                                .width(px(220.0))
+                                .content(popover_content("Above", "A fixed width, centered.")),
+                        )
+                        .child(
+                            Popover::new("popover-end", Button::new("end", "Beside"))
+                                .placement(PopoverPlacement::End)
+                                .content(popover_content("Beside", "Opens at the trigger's end.")),
                         ),
-                    )
-                    .child(
-                        Text::new(if details {
-                            "Details open"
-                        } else {
-                            "Details closed"
-                        })
-                        .role(TextRole::Supporting)
-                        .color(TextColor::Secondary),
-                    ),
-            );
+                )
+                .child(
+                    row()
+                        .child(
+                            Popover::new(
+                                "popover-details",
+                                Button::new(
+                                    "details",
+                                    if details { "Close details" } else { "Details" },
+                                )
+                                .variant(ButtonVariant::Primary),
+                            )
+                            .open(details)
+                            .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                                this.details = *open;
+                                cx.notify();
+                            }))
+                            .content(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(popover_content(
+                                        "Controlled",
+                                        "Escape or a click outside closes it.",
+                                    ))
+                                    .child(
+                                        Button::new("details-done", "Done").size(ElementSize::Sm),
+                                    ),
+                            ),
+                        )
+                        .child(
+                            Text::new(if details {
+                                "Details open"
+                            } else {
+                                "Details closed"
+                            })
+                            .role(TextRole::Supporting)
+                            .color(TextColor::Secondary),
+                        ),
+                )
+        });
 
-        let tooltips = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .child(
-                        Tooltip::new("tooltip-above", Button::new("tip-above", "Above"))
-                            .content("Saves a copy to your drafts"),
-                    )
-                    .child(
-                        Tooltip::new("tooltip-below", Button::new("tip-below", "Below"))
+        let tooltips = shown.has("Tooltip").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .child(
+                            Tooltip::new("tooltip-above", Button::new("tip-above", "Above"))
+                                .content("Saves a copy to your drafts"),
+                        )
+                        .child(
+                            Tooltip::new("tooltip-below", Button::new("tip-below", "Below"))
+                                .placement(PopoverPlacement::Below)
+                                .alignment(PopoverAlignment::Start)
+                                .content("Lines up with the trigger's start"),
+                        )
+                        .child(
+                            Tooltip::new("tooltip-end", Button::new("tip-end", "Beside"))
+                                .placement(PopoverPlacement::End)
+                                .content("Opens at the trigger's end"),
+                        ),
+                )
+                .child(
+                    row()
+                        .child(Text::new("Retention"))
+                        .child(InfoTip::new(
+                            "info-retention",
+                            "Kept for 30 days, then deleted.",
+                        ))
+                        .child(
+                            InfoTip::new("info-large", "Click to pin; Escape closes.")
+                                .size(InfoTipSize::Lg),
+                        ),
+                )
+                .child(
+                    row().child(Text::new("Median latency is")).child(
+                        Tooltip::text("tooltip-latency", "120 ms")
+                            .content("Measured over the last 24 hours"),
+                    ),
+                )
+                .child(
+                    row()
+                        .child(
+                            Tooltip::new("tooltip-off", Button::new("tip-off", "Disabled"))
+                                .enabled(false)
+                                .content("Never shows"),
+                        )
+                        .child(
+                            Tooltip::new(
+                                "tooltip-shown",
+                                Button::new("tip-shown", "Shown at start")
+                                    .variant(ButtonVariant::Secondary),
+                            )
+                            .placement(PopoverPlacement::End)
+                            // Only on its own page: an open tooltip escapes the
+                            // overview tile that clips its trigger.
+                            .default_open(tooltip_page)
+                            .content("Hover and leave to hide it"),
+                        ),
+                )
+        });
+
+        let hover_cards = shown.has("HoverCard").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row().child(
+                        HoverCard::new(
+                            "card-profile",
+                            Link::new("card-profile-link", "Ada Lovelace"),
+                        )
+                        // Only on its own page, as the tooltip's: an open card
+                        // escapes the overview tile that clips its trigger.
+                        .default_open(hover_card_page)
+                        .content(
+                            VStack::new()
+                                .gap(SpacingStep::S1)
+                                .child(Heading::new(4, "Ada Lovelace"))
+                                .child(
+                                    Text::new("Wrote the first published program.")
+                                        .role(TextRole::Supporting)
+                                        .color(TextColor::Secondary),
+                                ),
+                        ),
+                    ),
+                )
+                .child(
+                    row().child(Text::new("Deployed by")).child(
+                        HoverCard::text("card-deploy", "the release bot")
                             .placement(PopoverPlacement::Below)
                             .alignment(PopoverAlignment::Start)
-                            .content("Lines up with the trigger's start"),
-                    )
-                    .child(
-                        Tooltip::new("tooltip-end", Button::new("tip-end", "Beside"))
-                            .placement(PopoverPlacement::End)
-                            .content("Opens at the trigger's end"),
+                            .content("Runs every weekday at 09:00 UTC"),
                     ),
-            )
-            .child(
-                row()
-                    .child(Text::new("Retention"))
-                    .child(InfoTip::new(
-                        "info-retention",
-                        "Kept for 30 days, then deleted.",
-                    ))
-                    .child(
-                        InfoTip::new("info-large", "Click to pin; Escape closes.")
-                            .size(InfoTipSize::Lg),
-                    ),
-            )
-            .child(
-                row().child(Text::new("Median latency is")).child(
-                    Tooltip::text("tooltip-latency", "120 ms")
-                        .content("Measured over the last 24 hours"),
-                ),
-            )
-            .child(
-                row()
-                    .child(
-                        Tooltip::new("tooltip-off", Button::new("tip-off", "Disabled"))
-                            .enabled(false)
-                            .content("Never shows"),
-                    )
-                    .child(
-                        Tooltip::new(
-                            "tooltip-shown",
-                            Button::new("tip-shown", "Shown at start")
-                                .variant(ButtonVariant::Secondary),
-                        )
-                        .placement(PopoverPlacement::End)
-                        // Only on its own page: an open tooltip escapes the
-                        // overview tile that clips its trigger.
-                        .default_open(tooltip_page)
-                        .content("Hover and leave to hide it"),
-                    ),
-            );
-
-        let hover_cards = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row().child(
-                    HoverCard::new(
-                        "card-profile",
-                        Link::new("card-profile-link", "Ada Lovelace"),
-                    )
-                    // Only on its own page, as the tooltip's: an open card
-                    // escapes the overview tile that clips its trigger.
-                    .default_open(hover_card_page)
-                    .content(
-                        VStack::new()
-                            .gap(SpacingStep::S1)
-                            .child(Heading::new(4, "Ada Lovelace"))
-                            .child(
-                                Text::new("Wrote the first published program.")
-                                    .role(TextRole::Supporting)
-                                    .color(TextColor::Secondary),
-                            ),
-                    ),
-                ),
-            )
-            .child(
-                row().child(Text::new("Deployed by")).child(
-                    HoverCard::text("card-deploy", "the release bot")
-                        .placement(PopoverPlacement::Below)
-                        .alignment(PopoverAlignment::Start)
-                        .content("Runs every weekday at 09:00 UTC"),
-                ),
-            );
+                )
+        });
 
         let outline_sections = [
             ("intro", "Introduction", 2),
@@ -2436,180 +2558,192 @@ impl Render for Gallery {
             ("usage-modes", "Light and dark", 4),
             ("faq", "Questions", 2),
         ];
-        let outlines = div()
-            .flex()
-            .gap_4()
-            .h(px(240.0))
-            .child(
-                div()
-                    .id("outline-article")
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.outline_scroll)
-                    .contain_scroll(&self.outline_scroll)
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .pr_2()
-                    .children(outline_sections.iter().flat_map(|&(_, title, level)| {
-                        [
-                            Heading::new(level + 1, title).into_any_element(),
-                            Text::new(
-                                "Each section of the article scrolls under the outline, which marks \
-                                 the last heading to reach the top. Click a link to land on its \
-                                 heading.",
-                            )
-                            .color(TextColor::Secondary)
-                            .into_any_element(),
-                        ]
-                    })),
-            )
-            .child(
-                div().w(px(200.0)).flex_none().child(
-                    Outline::new(
-                        "outline-demo",
-                        outline_sections
-                            .iter()
-                            .enumerate()
-                            .map(|(ix, &(id, title, level))| {
-                                OutlineItem::new(id, title, level).target(ix * 2)
-                            }),
-                    )
-                    .scroll_handle(&self.outline_scroll),
-                ),
-            );
-
-        let links = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .child(
-                        Link::new("link-docs", "Documentation")
-                            .href("https://github.com/meta/astryx"),
-                    )
-                    .child(
-                        Link::new("link-underlined", "Underlined")
-                            .href("https://github.com/meta/astryx")
-                            .underline(true),
-                    )
-                    .child(
-                        Link::new("link-external", "Astryx on GitHub")
-                            .href("https://github.com/meta/astryx")
-                            .external(true),
+        let outlines = shown.has("Outline").then(|| {
+            div()
+                .flex()
+                .gap_4()
+                .h(px(240.0))
+                .child(
+                    div()
+                        .id("outline-article")
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&self.outline_scroll)
+                        .contain_scroll(&self.outline_scroll)
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .pr_2()
+                        .children(outline_sections.iter().flat_map(|&(_, title, level)| {
+                            [
+                                Heading::new(level + 1, title).into_any_element(),
+                                Text::new(
+                                    "Each section of the article scrolls under the outline, which \
+                                 marks the last heading to reach the top. Click a link to land \
+                                 on its heading.",
+                                )
+                                .color(TextColor::Secondary)
+                                .into_any_element(),
+                            ]
+                        })),
+                )
+                .child(
+                    div().w(px(200.0)).flex_none().child(
+                        Outline::new(
+                            "outline-demo",
+                            outline_sections
+                                .iter()
+                                .enumerate()
+                                .map(|(ix, &(id, title, level))| {
+                                    OutlineItem::new(id, title, level).target(ix * 2)
+                                }),
+                        )
+                        .scroll_handle(&self.outline_scroll),
                     ),
-            )
-            .child(
-                row()
-                    .child(
-                        Link::new("link-action", "Count a click")
-                            .tooltip("Runs an action instead of opening a URL")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.clicks += 1;
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Link::new("link-secondary", "Secondary")
-                            .href("https://github.com/meta/astryx")
-                            .color(TextColor::Secondary),
-                    )
-                    .child(
-                        Link::new("link-disabled", "Disabled")
-                            .href("https://github.com/meta/astryx")
-                            .disabled(true),
-                    ),
-            );
+                )
+        });
 
-        let field_statuses = div()
-            .flex()
-            .flex_col()
-            .gap(px(t.space.s3))
-            .max_w(px(360.0))
-            .child(
-                div()
-                    .flex()
-                    // The status comes first so the control paints over the
-                    // part of it that reaches behind; the reversed column
-                    // still shows it below.
-                    .flex_col_reverse()
-                    .child(FieldStatus::new(
-                        InputStatusType::Error,
-                        "Use an address with a domain, such as name@example.com",
-                    ))
-                    .child(
-                        div()
-                            .h(px(t.size.element_md))
-                            .px(px(t.space.s3))
-                            .flex()
-                            .items_center()
-                            .rounded(px(t.radius.element))
-                            .border_1()
-                            .border_color(t.color.error.hsla())
-                            .bg(t.color.background_surface.hsla())
-                            .child(Text::new("name@example")),
-                    ),
-            )
-            .children(
-                [
-                    (InputStatusType::Warning, "This will be visible to others"),
-                    (InputStatusType::Success, "Username is available"),
-                ]
-                .map(|(status, message)| {
-                    FieldStatus::new(status, message).placement(FieldStatusPlacement::Detached)
-                }),
-            );
+        let links = shown.has("Link").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .child(
+                            Link::new("link-docs", "Documentation")
+                                .href("https://github.com/meta/astryx"),
+                        )
+                        .child(
+                            Link::new("link-underlined", "Underlined")
+                                .href("https://github.com/meta/astryx")
+                                .underline(true),
+                        )
+                        .child(
+                            Link::new("link-external", "Astryx on GitHub")
+                                .href("https://github.com/meta/astryx")
+                                .external(true),
+                        ),
+                )
+                .child(
+                    row()
+                        .child(
+                            Link::new("link-action", "Count a click")
+                                .tooltip("Runs an action instead of opening a URL")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.clicks += 1;
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Link::new("link-secondary", "Secondary")
+                                .href("https://github.com/meta/astryx")
+                                .color(TextColor::Secondary),
+                        )
+                        .child(
+                            Link::new("link-disabled", "Disabled")
+                                .href("https://github.com/meta/astryx")
+                                .disabled(true),
+                        ),
+                )
+        });
 
-        let nav_icons = row()
-            .gap_5()
-            .items_center()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(t.space.s2))
-                    .child(NavIcon::new("✦"))
-                    .child(Heading::new(4, "Dashboard")),
-            )
-            .child(NavIcon::new(
-                Text::new("A")
-                    .weight(TextWeight::Bold)
-                    .color(TextColor::Inherit),
-            ))
-            .child(NavIcon::new(
-                Spinner::new("nav-icon-spinner")
-                    .size(SpinnerSize::Sm)
-                    .shade(SpinnerShade::Inherit),
-            ));
+        let field_statuses = shown.has("FieldStatus").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(t.space.s3))
+                .max_w(px(360.0))
+                .child(
+                    div()
+                        .flex()
+                        // The status comes first so the control paints over the
+                        // part of it that reaches behind; the reversed column
+                        // still shows it below.
+                        .flex_col_reverse()
+                        .child(FieldStatus::new(
+                            InputStatusType::Error,
+                            "Use an address with a domain, such as name@example.com",
+                        ))
+                        .child(
+                            div()
+                                .h(px(t.size.element_md))
+                                .px(px(t.space.s3))
+                                .flex()
+                                .items_center()
+                                .rounded(px(t.radius.element))
+                                .border_1()
+                                .border_color(t.color.error.hsla())
+                                .bg(t.color.background_surface.hsla())
+                                .child(Text::new("name@example")),
+                        ),
+                )
+                .children(
+                    [
+                        (InputStatusType::Warning, "This will be visible to others"),
+                        (InputStatusType::Success, "Username is available"),
+                    ]
+                    .map(|(status, message)| {
+                        FieldStatus::new(status, message).placement(FieldStatusPlacement::Detached)
+                    }),
+                )
+        });
 
-        let breadcrumbs = div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(
-                Breadcrumbs::new("breadcrumbs-default")
-                    .child(BreadcrumbItem::new("crumb-home", "Home").href("https://example.com"))
-                    .child(BreadcrumbItem::new("crumb-projects", "Projects").menu([
-                        DropdownMenuItem::new("Astryx port"),
-                        DropdownMenuItem::new("Token exporter"),
-                        DropdownMenuItem::new("Parity harness"),
-                    ]))
-                    .child(BreadcrumbItem::new("crumb-project", "Astryx port")),
-            )
-            .child(
-                Breadcrumbs::new("breadcrumbs-supporting")
-                    .variant(BreadcrumbsVariant::Supporting)
-                    .separator("›")
-                    .child(
-                        BreadcrumbItem::new("crumb-back", "Settings")
-                            .start_icon(Text::new("✦").color(TextColor::Inherit))
-                            .on_click(|_, _, _| {}),
-                    )
-                    .child(BreadcrumbItem::new("crumb-here", "Appearance")),
-            );
+        let nav_icons = shown.has("NavIcon").then(|| {
+            row()
+                .gap_5()
+                .items_center()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(t.space.s2))
+                        .child(NavIcon::new("✦"))
+                        .child(Heading::new(4, "Dashboard")),
+                )
+                .child(NavIcon::new(
+                    Text::new("A")
+                        .weight(TextWeight::Bold)
+                        .color(TextColor::Inherit),
+                ))
+                .child(NavIcon::new(
+                    Spinner::new("nav-icon-spinner")
+                        .size(SpinnerSize::Sm)
+                        .shade(SpinnerShade::Inherit),
+                ))
+        });
+
+        let breadcrumbs = shown.has("Breadcrumbs").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    Breadcrumbs::new("breadcrumbs-default")
+                        .child(
+                            BreadcrumbItem::new("crumb-home", "Home").href("https://example.com"),
+                        )
+                        .child(BreadcrumbItem::new("crumb-projects", "Projects").menu([
+                            DropdownMenuItem::new("Astryx port"),
+                            DropdownMenuItem::new("Token exporter"),
+                            DropdownMenuItem::new("Parity harness"),
+                        ]))
+                        .child(BreadcrumbItem::new("crumb-project", "Astryx port")),
+                )
+                .child(
+                    Breadcrumbs::new("breadcrumbs-supporting")
+                        .variant(BreadcrumbsVariant::Supporting)
+                        .separator("›")
+                        .child(
+                            BreadcrumbItem::new("crumb-back", "Settings")
+                                .start_icon(Text::new("✦").color(TextColor::Inherit))
+                                .on_click(|_, _, _| {}),
+                        )
+                        .child(BreadcrumbItem::new("crumb-here", "Appearance")),
+                )
+        });
 
         let steps = || {
             [
@@ -2619,133 +2753,146 @@ impl Render for Gallery {
                 Step::new("Review").optional(true),
             ]
         };
-        let steppers = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap_6()
-            .child(
-                Stepper::new("stepper-clickable", self.checkout_step)
-                    .label("Checkout")
-                    .steps(steps())
-                    .on_step_click(cx.listener(|this, step: &usize, _, cx| {
-                        this.checkout_step = *step;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Stepper::new("stepper-on-track", self.checkout_step)
-                    .indicator_position(StepIndicatorPosition::OnTrack)
-                    .density(StepperDensity::Compact)
-                    .steps(steps().map(|step| step.indicator(StepIndicator::Number))),
-            )
-            .child(
-                div().w(px(320.0)).child(
-                    Stepper::new("stepper-collapsed", self.checkout_step)
+        let steppers = shown.has("Stepper").then(|| {
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .gap_6()
+                .child(
+                    Stepper::new("stepper-clickable", self.checkout_step)
+                        .label("Checkout")
                         .steps(steps())
                         .on_step_click(cx.listener(|this, step: &usize, _, cx| {
                             this.checkout_step = *step;
                             cx.notify();
                         })),
-                ),
-            )
-            .child(
-                Stepper::new("stepper-vertical", self.checkout_step)
-                    .orientation(Axis::Vertical)
-                    .step(Step::new("Account").description("Email and password"))
-                    .step(
-                        Step::new("Profile")
-                            .description("Your name")
-                            .child(Text::new("Shown under the step it belongs to.")),
-                    )
-                    .step(Step::new("Payment").disabled(true))
-                    .step(Step::new("Review")),
-            );
-
-        let citations = div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(
-                row()
-                    .items_center()
-                    .gap_1()
-                    .child(Text::new("Revenue grew 12% year over year"))
-                    .child(
-                        Citation::new("citation-number", 1)
-                            .title("Annual report")
-                            .url("https://example.com/report")
-                            .variant(CitationVariant::Number),
-                    )
-                    .child(
-                        Citation::new("citation-number-inert", 2).variant(CitationVariant::Number),
+                )
+                .child(
+                    Stepper::new("stepper-on-track", self.checkout_step)
+                        .indicator_position(StepIndicatorPosition::OnTrack)
+                        .density(StepperDensity::Compact)
+                        .steps(steps().map(|step| step.indicator(StepIndicator::Number))),
+                )
+                .child(
+                    div().w(px(320.0)).child(
+                        Stepper::new("stepper-collapsed", self.checkout_step)
+                            .steps(steps())
+                            .on_step_click(cx.listener(|this, step: &usize, _, cx| {
+                                this.checkout_step = *step;
+                                cx.notify();
+                            })),
                     ),
-            )
-            .child(
-                row()
-                    .items_center()
-                    .gap_2()
-                    .child(Citation::new("citation-label", 1).title("Annual report"))
-                    .child(
-                        Citation::new("citation-icon", 2)
-                            .title("Design notes")
-                            .url("https://example.com/notes")
-                            .icon(Text::new("✦").color(TextColor::Inherit)),
-                    )
-                    .child(
-                        Citation::new("citation-long", 3)
-                            .title("Quarterly financial results and outlook for investors")
-                            .url("https://example.com/results"),
-                    ),
-            );
+                )
+                .child(
+                    Stepper::new("stepper-vertical", self.checkout_step)
+                        .orientation(Axis::Vertical)
+                        .step(Step::new("Account").description("Email and password"))
+                        .step(
+                            Step::new("Profile")
+                                .description("Your name")
+                                .child(Text::new("Shown under the step it belongs to.")),
+                        )
+                        .step(Step::new("Payment").disabled(true))
+                        .step(Step::new("Review")),
+                )
+        });
 
-        let status_dots = row().gap_5().children(
-            [
-                (StatusDotVariant::Success, "Online"),
-                (StatusDotVariant::Warning, "Degraded"),
-                (StatusDotVariant::Error, "Down"),
-                (StatusDotVariant::Accent, "Deploying"),
-                (StatusDotVariant::Neutral, "Paused"),
-            ]
-            .into_iter()
-            .map(|(variant, label)| {
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(px(t.space.s2))
-                    .child(
-                        StatusDot::new(SharedString::from(format!("dot-{label}")), variant, label)
+        let citations = shown.has("Citation").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    row()
+                        .items_center()
+                        .gap_1()
+                        .child(Text::new("Revenue grew 12% year over year"))
+                        .child(
+                            Citation::new("citation-number", 1)
+                                .title("Annual report")
+                                .url("https://example.com/report")
+                                .variant(CitationVariant::Number),
+                        )
+                        .child(
+                            Citation::new("citation-number-inert", 2)
+                                .variant(CitationVariant::Number),
+                        ),
+                )
+                .child(
+                    row()
+                        .items_center()
+                        .gap_2()
+                        .child(Citation::new("citation-label", 1).title("Annual report"))
+                        .child(
+                            Citation::new("citation-icon", 2)
+                                .title("Design notes")
+                                .url("https://example.com/notes")
+                                .icon(Text::new("✦").color(TextColor::Inherit)),
+                        )
+                        .child(
+                            Citation::new("citation-long", 3)
+                                .title("Quarterly financial results and outlook for investors")
+                                .url("https://example.com/results"),
+                        ),
+                )
+        });
+
+        let status_dots = shown.has("StatusDot").then(|| {
+            row().gap_5().children(
+                [
+                    (StatusDotVariant::Success, "Online"),
+                    (StatusDotVariant::Warning, "Degraded"),
+                    (StatusDotVariant::Error, "Down"),
+                    (StatusDotVariant::Accent, "Deploying"),
+                    (StatusDotVariant::Neutral, "Paused"),
+                ]
+                .into_iter()
+                .map(|(variant, label)| {
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(t.space.s2))
+                        .child(
+                            StatusDot::new(
+                                SharedString::from(format!("dot-{label}")),
+                                variant,
+                                label,
+                            )
                             .pulsing(variant == StatusDotVariant::Accent)
                             .tooltip(format!("The service is {}", label.to_lowercase())),
-                    )
-                    .child(Text::new(label))
-            }),
-        );
-
-        let skeletons = div()
-            .flex()
-            .items_center()
-            .gap(px(t.space.s3))
-            .child(
-                Skeleton::new("skeleton-avatar")
-                    .width(px(40.0))
-                    .height(px(40.0))
-                    .radius(SkeletonRadius::Rounded),
+                        )
+                        .child(Text::new(label))
+                }),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .gap(px(t.space.s2))
-                    .child(
-                        Skeleton::new("skeleton-title")
-                            .width(px(160.0))
-                            .height(px(14.0))
-                            .index(1),
-                    )
-                    .child(Skeleton::new("skeleton-line").height(px(12.0)).index(2)),
-            );
+        });
+
+        let skeletons = shown.has("Skeleton").then(|| {
+            div()
+                .flex()
+                .items_center()
+                .gap(px(t.space.s3))
+                .child(
+                    Skeleton::new("skeleton-avatar")
+                        .width(px(40.0))
+                        .height(px(40.0))
+                        .radius(SkeletonRadius::Rounded),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_1()
+                        .gap(px(t.space.s2))
+                        .child(
+                            Skeleton::new("skeleton-title")
+                                .width(px(160.0))
+                                .height(px(14.0))
+                                .index(1),
+                        )
+                        .child(Skeleton::new("skeleton-line").height(px(12.0)).index(2)),
+                )
+        });
 
         let tile = |label: &'static str| {
             div()
@@ -2755,97 +2902,105 @@ impl Render for Gallery {
                 .bg(t.color.background_muted.hsla())
                 .child(Text::new(label))
         };
-        let stacks = VStack::new()
-            .gap(SpacingStep::S3)
-            .child(
-                HStack::new()
-                    .gap(SpacingStep::S2)
-                    .child(tile("One"))
-                    .child(tile("Two"))
-                    .child(tile("Three")),
-            )
-            .child(
-                HStack::new()
-                    .justify(StackAlign::Between)
-                    .v_align(StackAlign::Center)
-                    .child(Text::new("Spread to the edges"))
-                    .child(Button::new("stack-action", "Action").size(ElementSize::Sm)),
-            )
-            .child(
-                HStack::new()
-                    .gap(SpacingStep::S2)
-                    .child(tile("Static"))
-                    .child(
-                        StackItem::new()
-                            .size(StackItemSize::Fill)
-                            .child(tile("Fills the rest")),
-                    )
-                    .child(tile("Static")),
-            );
+        let stacks = shown.has("Stack").then(|| {
+            VStack::new()
+                .gap(SpacingStep::S3)
+                .child(
+                    HStack::new()
+                        .gap(SpacingStep::S2)
+                        .child(tile("One"))
+                        .child(tile("Two"))
+                        .child(tile("Three")),
+                )
+                .child(
+                    HStack::new()
+                        .justify(StackAlign::Between)
+                        .v_align(StackAlign::Center)
+                        .child(Text::new("Spread to the edges"))
+                        .child(Button::new("stack-action", "Action").size(ElementSize::Sm)),
+                )
+                .child(
+                    HStack::new()
+                        .gap(SpacingStep::S2)
+                        .child(tile("Static"))
+                        .child(
+                            StackItem::new()
+                                .size(StackItemSize::Fill)
+                                .child(tile("Fills the rest")),
+                        )
+                        .child(tile("Static")),
+                )
+        });
 
-        let grids = VStack::new()
-            .w(px(440.0))
-            .gap(SpacingStep::S3)
-            .child(
-                Grid::new("grid-responsive")
-                    .columns(GridColumns::min_width(120.0).max(4))
-                    .gap(SpacingStep::S2)
-                    .children(["One", "Two", "Three", "Four", "Five", "Six"].map(tile)),
-            )
-            .child(
-                Grid::new("grid-masonry")
-                    .columns(3)
-                    .gap(SpacingStep::S2)
-                    .row_height(44.0)
-                    .span(GridSpan::new().rows(2).child(tile("Two rows").h_full()))
-                    .child(tile("One"))
-                    .child(tile("Two"))
-                    .span(GridSpan::new().columns(2).child(tile("Two columns"))),
-            );
+        let grids = shown.has("Grid").then(|| {
+            VStack::new()
+                .w(px(440.0))
+                .gap(SpacingStep::S3)
+                .child(
+                    Grid::new("grid-responsive")
+                        .columns(GridColumns::min_width(120.0).max(4))
+                        .gap(SpacingStep::S2)
+                        .children(["One", "Two", "Three", "Four", "Five", "Six"].map(tile)),
+                )
+                .child(
+                    Grid::new("grid-masonry")
+                        .columns(3)
+                        .gap(SpacingStep::S2)
+                        .row_height(44.0)
+                        .span(GridSpan::new().rows(2).child(tile("Two rows").h_full()))
+                        .child(tile("One"))
+                        .child(tile("Two"))
+                        .span(GridSpan::new().columns(2).child(tile("Two columns"))),
+                )
+        });
 
-        let collapsibles = VStack::new()
-            .gap(SpacingStep::S5)
-            .child(
-                CollapsibleGroup::new("faq")
-                    .dividers(true)
-                    .default_value(["shipping"])
-                    .child(
-                        Collapsible::new("faq-shipping", "Shipping")
-                            .value("shipping")
-                            .child(Text::new("Orders ship in two business days.")),
-                    )
-                    .child(
-                        Collapsible::new("faq-returns", "Returns")
-                            .value("returns")
-                            .child(Text::new("Return anything within thirty days, free.")),
-                    )
-                    .child(
-                        Collapsible::new("faq-warranty", "Warranty")
-                            .value("warranty")
-                            .child(Text::new("Every product carries a one-year warranty.")),
-                    ),
-            )
-            .child(
-                Collapsible::new("collapsible-start", "Chevron at the start")
-                    .chevron_position(CollapsibleChevronPosition::Start)
-                    .default_open(false)
-                    .child(Text::new("Opens and closes on its own.")),
-            );
-        let dividers = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(Divider::horizontal())
-            .child(Divider::horizontal().variant(DividerVariant::Strong))
-            .child(Divider::horizontal().label("or"))
-            .child(Divider::horizontal().full_bleed(true))
-            .child(
-                row()
-                    .h(px(40.0))
-                    .child(Text::new("Left"))
-                    .child(Divider::vertical())
-                    .child(Text::new("Right")),
-            );
+        let collapsibles = shown.has("Collapsible").then(|| {
+            VStack::new()
+                .gap(SpacingStep::S5)
+                .child(
+                    CollapsibleGroup::new("faq")
+                        .dividers(true)
+                        .default_value(["shipping"])
+                        .child(
+                            Collapsible::new("faq-shipping", "Shipping")
+                                .value("shipping")
+                                .child(Text::new("Orders ship in two business days.")),
+                        )
+                        .child(
+                            Collapsible::new("faq-returns", "Returns")
+                                .value("returns")
+                                .child(Text::new("Return anything within thirty days, free.")),
+                        )
+                        .child(
+                            Collapsible::new("faq-warranty", "Warranty")
+                                .value("warranty")
+                                .child(Text::new("Every product carries a one-year warranty.")),
+                        ),
+                )
+                .child(
+                    Collapsible::new("collapsible-start", "Chevron at the start")
+                        .chevron_position(CollapsibleChevronPosition::Start)
+                        .default_open(false)
+                        .child(Text::new("Opens and closes on its own.")),
+                )
+        });
+        let dividers = shown.has("Divider").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(Divider::horizontal())
+                .child(Divider::horizontal().variant(DividerVariant::Strong))
+                .child(Divider::horizontal().label("or"))
+                .child(Divider::horizontal().full_bleed(true))
+                .child(
+                    row()
+                        .h(px(40.0))
+                        .child(Text::new("Left"))
+                        .child(Divider::vertical())
+                        .child(Text::new("Right")),
+                )
+        });
 
         // Records which action of the actions menu ran.
         let act = |action: &'static str| {
@@ -2854,93 +3009,98 @@ impl Render for Gallery {
                 cx.notify();
             })
         };
-        let selectors = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .w(px(320.0))
-            .child(
-                Selector::new("sel-fruit", "Favorite food")
-                    .description("Sections, descriptions and a clear button.")
-                    .has_clear(true)
-                    .when_some(self.fruit.clone(), Selector::value)
-                    .options([
-                        SelectorEntry::Section(SelectorSection::new().title("Fruit").options([
-                            SelectorOption::new("apple", "Apple").description("Crisp and sweet"),
-                            SelectorOption::new("banana", "Banana"),
-                            SelectorOption::new("pear", "Pear").disabled(true),
-                        ])),
-                        SelectorEntry::Divider,
-                        SelectorEntry::Section(
-                            SelectorSection::new()
-                                .title("Grain")
-                                .options([SelectorOption::new("oats", "Oats")]),
+        let selectors = shown.has("Selector").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .w(px(320.0))
+                .child(
+                    Selector::new("sel-fruit", "Favorite food")
+                        .description("Sections, descriptions and a clear button.")
+                        .has_clear(true)
+                        .when_some(self.fruit.clone(), Selector::value)
+                        .options([
+                            SelectorEntry::Section(
+                                SelectorSection::new().title("Fruit").options([
+                                    SelectorOption::new("apple", "Apple")
+                                        .description("Crisp and sweet"),
+                                    SelectorOption::new("banana", "Banana"),
+                                    SelectorOption::new("pear", "Pear").disabled(true),
+                                ]),
+                            ),
+                            SelectorEntry::Divider,
+                            SelectorEntry::Section(
+                                SelectorSection::new()
+                                    .title("Grain")
+                                    .options([SelectorOption::new("oats", "Oats")]),
+                            ),
+                        ])
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.fruit = Some(value.clone());
+                            cx.notify();
+                        }))
+                        .on_clear(cx.listener(|this, _, _, cx| {
+                            this.fruit = None;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Selector::new("sel-tz", "Timezone (searchable)")
+                        .has_search(true)
+                        .when_some(self.timezone.clone(), Selector::value)
+                        .options([
+                            SelectorOption::new("utc", "UTC"),
+                            SelectorOption::new("est", "Eastern (US)"),
+                            SelectorOption::new("pst", "Pacific (US)"),
+                            SelectorOption::new("cet", "Central European"),
+                            SelectorOption::new("jst", "Japan Standard"),
+                        ])
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.timezone = Some(value.clone());
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    row()
+                        .child(
+                            Selector::new("sel-sort", "Sort")
+                                .label_hidden(true)
+                                .variant(SelectorVariant::Secondary)
+                                .value(self.sort_by.clone())
+                                .options(["Newest", "Oldest", "Name"])
+                                .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                                    this.sort_by = value.clone();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Selector::new("sel-sort-ghost", "Sort ghost")
+                                .label_hidden(true)
+                                .variant(SelectorVariant::Ghost)
+                                .value(self.sort_by.clone())
+                                .options(["Newest", "Oldest", "Name"])
+                                .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                                    this.sort_by = value.clone();
+                                    cx.notify();
+                                })),
                         ),
-                    ])
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.fruit = Some(value.clone());
-                        cx.notify();
-                    }))
-                    .on_clear(cx.listener(|this, _, _, cx| {
-                        this.fruit = None;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Selector::new("sel-tz", "Timezone (searchable)")
-                    .has_search(true)
-                    .when_some(self.timezone.clone(), Selector::value)
-                    .options([
-                        SelectorOption::new("utc", "UTC"),
-                        SelectorOption::new("est", "Eastern (US)"),
-                        SelectorOption::new("pst", "Pacific (US)"),
-                        SelectorOption::new("cet", "Central European"),
-                        SelectorOption::new("jst", "Japan Standard"),
-                    ])
-                    .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                        this.timezone = Some(value.clone());
-                        cx.notify();
-                    })),
-            )
-            .child(
-                row()
-                    .child(
-                        Selector::new("sel-sort", "Sort")
-                            .label_hidden(true)
-                            .variant(SelectorVariant::Secondary)
-                            .value(self.sort_by.clone())
-                            .options(["Newest", "Oldest", "Name"])
-                            .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                                this.sort_by = value.clone();
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Selector::new("sel-sort-ghost", "Sort ghost")
-                            .label_hidden(true)
-                            .variant(SelectorVariant::Ghost)
-                            .value(self.sort_by.clone())
-                            .options(["Newest", "Oldest", "Name"])
-                            .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                                this.sort_by = value.clone();
-                                cx.notify();
-                            })),
-                    ),
-            )
-            .child(
-                Selector::new("sel-status", "Workspace")
-                    .size(ElementSize::Sm)
-                    .status(InputStatus::error("Pick a workspace."))
-                    .options(["Design", "Core"]),
-            )
-            .child(
-                Selector::new("sel-region", "Region")
-                    .size(ElementSize::Sm)
-                    .disabled(true)
-                    .disabled_message("Set by your organization's admin")
-                    .options(["Europe", "Americas"])
-                    .value("Europe"),
-            );
+                )
+                .child(
+                    Selector::new("sel-status", "Workspace")
+                        .size(ElementSize::Sm)
+                        .status(InputStatus::error("Pick a workspace."))
+                        .options(["Design", "Core"]),
+                )
+                .child(
+                    Selector::new("sel-region", "Region")
+                        .size(ElementSize::Sm)
+                        .disabled(true)
+                        .disabled_message("Set by your organization's admin")
+                        .options(["Europe", "Americas"])
+                        .value("Europe"),
+                )
+        });
 
         let pick_teams = || {
             cx.listener(|this, value: &[SharedString], _, cx| {
@@ -2948,261 +3108,278 @@ impl Render for Gallery {
                 cx.notify();
             })
         };
-        let multi_selectors = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .w(px(320.0))
-            .child(
-                MultiSelector::new("multi-teams", "Teams")
-                    .description("Search, select all, or type a new name to add it.")
-                    .has_search(true)
-                    .has_select_all(true)
-                    .has_clear(true)
-                    .has_create(true)
-                    .value(self.teams.clone())
-                    .options(self.team_options.clone())
-                    .on_create(cx.listener(|this, name: &SharedString, _, cx| {
-                        this.team_options.push(name.clone());
-                        cx.notify();
-                    }))
-                    .on_change(pick_teams()),
-            )
-            .child(
-                MultiSelector::new("multi-badges", "Teams as badges")
-                    .trigger_display(MultiSelectorTriggerDisplay::Badges)
-                    .max_badges(2)
-                    .value(self.teams.clone())
-                    .options(self.team_options.clone())
-                    .on_change(pick_teams()),
-            )
-            .child(
-                row()
-                    .child(
-                        MultiSelector::new("multi-labels", "Teams by name")
-                            .label_hidden(true)
-                            .variant(SelectorVariant::Secondary)
-                            .trigger_display(MultiSelectorTriggerDisplay::Labels)
-                            .value(self.teams.clone())
-                            .options(self.team_options.clone())
-                            .on_change(pick_teams()),
-                    )
-                    .child(
-                        MultiSelector::new("multi-ghost", "Teams, ghost")
-                            .label_hidden(true)
-                            .variant(SelectorVariant::Ghost)
-                            .value(self.teams.clone())
-                            .options(self.team_options.clone())
-                            .on_change(pick_teams()),
-                    ),
-            )
-            .child(
-                MultiSelector::new("multi-disabled", "Regions")
-                    .size(ElementSize::Sm)
-                    .disabled(true)
-                    .disabled_message("Set by your organization's admin")
-                    .value(["Europe", "Asia"])
-                    .options(["Europe", "Americas", "Asia"]),
-            );
+        let multi_selectors = shown.has("MultiSelector").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .w(px(320.0))
+                .child(
+                    MultiSelector::new("multi-teams", "Teams")
+                        .description("Search, select all, or type a new name to add it.")
+                        .has_search(true)
+                        .has_select_all(true)
+                        .has_clear(true)
+                        .has_create(true)
+                        .value(self.teams.clone())
+                        .options(self.team_options.clone())
+                        .on_create(cx.listener(|this, name: &SharedString, _, cx| {
+                            this.team_options.push(name.clone());
+                            cx.notify();
+                        }))
+                        .on_change(pick_teams()),
+                )
+                .child(
+                    MultiSelector::new("multi-badges", "Teams as badges")
+                        .trigger_display(MultiSelectorTriggerDisplay::Badges)
+                        .max_badges(2)
+                        .value(self.teams.clone())
+                        .options(self.team_options.clone())
+                        .on_change(pick_teams()),
+                )
+                .child(
+                    row()
+                        .child(
+                            MultiSelector::new("multi-labels", "Teams by name")
+                                .label_hidden(true)
+                                .variant(SelectorVariant::Secondary)
+                                .trigger_display(MultiSelectorTriggerDisplay::Labels)
+                                .value(self.teams.clone())
+                                .options(self.team_options.clone())
+                                .on_change(pick_teams()),
+                        )
+                        .child(
+                            MultiSelector::new("multi-ghost", "Teams, ghost")
+                                .label_hidden(true)
+                                .variant(SelectorVariant::Ghost)
+                                .value(self.teams.clone())
+                                .options(self.team_options.clone())
+                                .on_change(pick_teams()),
+                        ),
+                )
+                .child(
+                    MultiSelector::new("multi-disabled", "Regions")
+                        .size(ElementSize::Sm)
+                        .disabled(true)
+                        .disabled_message("Set by your organization's admin")
+                        .value(["Europe", "Asia"])
+                        .options(["Europe", "Americas", "Asia"]),
+                )
+        });
 
-        let context_menus = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                ContextMenu::new("context-file")
-                    .label("File actions")
-                    .item(ContextMenuItem::new("Open").on_click(act("Open")))
-                    .item(
-                        ContextMenuItem::new("Rename")
-                            .end_content(Kbd::new("F2"))
-                            .on_click(act("Rename")),
-                    )
-                    .item(
-                        ContextMenuSubMenu::new("Move to")
-                            .child(ContextMenuItem::new("Inbox").on_click(act("Move to Inbox")))
-                            .child(
-                                ContextMenuItem::new("Archive").on_click(act("Move to Archive")),
-                            ),
-                    )
-                    .item(ContextMenuItem::new("Share").disabled(true))
-                    .item(ContextMenuDivider::new())
-                    .item(
-                        ContextMenuItem::new("Delete")
-                            .variant(DropdownMenuItemVariant::Destructive)
-                            .on_click(act("Delete")),
-                    )
-                    .w_full()
-                    .child(
-                        Card::new().child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .items_start()
-                                .gap_2()
-                                .child(Text::new("report-final.pdf"))
+        let context_menus = shown.has("ContextMenu").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    ContextMenu::new("context-file")
+                        .label("File actions")
+                        .item(ContextMenuItem::new("Open").on_click(act("Open")))
+                        .item(
+                            ContextMenuItem::new("Rename")
+                                .end_content(Kbd::new("F2"))
+                                .on_click(act("Rename")),
+                        )
+                        .item(
+                            ContextMenuSubMenu::new("Move to")
+                                .child(ContextMenuItem::new("Inbox").on_click(act("Move to Inbox")))
                                 .child(
-                                    Text::new(
-                                        "Right-click anywhere on this card, or focus the button and press Shift-F10.",
+                                    ContextMenuItem::new("Archive")
+                                        .on_click(act("Move to Archive")),
+                                ),
+                        )
+                        .item(ContextMenuItem::new("Share").disabled(true))
+                        .item(ContextMenuDivider::new())
+                        .item(
+                            ContextMenuItem::new("Delete")
+                                .variant(DropdownMenuItemVariant::Destructive)
+                                .on_click(act("Delete")),
+                        )
+                        .w_full()
+                        .child(
+                            Card::new().child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .items_start()
+                                    .gap_2()
+                                    .child(Text::new("report-final.pdf"))
+                                    .child(
+                                        Text::new(
+                                            "Right-click anywhere on this card, or focus the \
+                                         button and press Shift-F10.",
+                                        )
+                                        .color(TextColor::Secondary),
                                     )
-                                    .color(TextColor::Secondary),
+                                    .child(
+                                        Button::new("context-file-button", "Details")
+                                            .variant(ButtonVariant::Secondary)
+                                            .size(ElementSize::Sm)
+                                            .on_click(act("Details")),
+                                    ),
+                            ),
+                        ),
+                )
+                .child(
+                    Text::new(SharedString::from(format!(
+                        "Last action: {}.",
+                        self.last_action
+                    )))
+                    .color(TextColor::Secondary),
+                )
+        });
+        let menus = shown.has("DropdownMenu").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    row()
+                        .child(
+                            DropdownMenu::new("menu-actions")
+                                .button(Button::new("menu-actions-button", "Actions"))
+                                .child(DropdownMenuItem::new("Edit").on_click(act("Edit")))
+                                .child(
+                                    DropdownMenuItem::new("Duplicate")
+                                        .description("Makes a copy beside it")
+                                        .on_click(act("Duplicate")),
+                                )
+                                .child(DropdownMenuItem::new("Share").disabled(true))
+                                .child(
+                                    DropdownMenuSubMenu::new("Move to")
+                                        .child(
+                                            DropdownMenuItem::new("Inbox")
+                                                .on_click(act("Move to Inbox")),
+                                        )
+                                        .child(
+                                            DropdownMenuItem::new("Archive")
+                                                .on_click(act("Move to Archive")),
+                                        )
+                                        .child(
+                                            DropdownMenuSubMenu::new("Project")
+                                                .child(
+                                                    DropdownMenuItem::new("Design")
+                                                        .on_click(act("Move to Design")),
+                                                )
+                                                .child(
+                                                    DropdownMenuItem::new("Core")
+                                                        .on_click(act("Move to Core")),
+                                                ),
+                                        ),
+                                )
+                                .child(DropdownMenuDivider::new())
+                                .child(
+                                    DropdownMenuItem::new("Delete")
+                                        .variant(DropdownMenuItemVariant::Destructive)
+                                        .on_click(act("Delete")),
+                                ),
+                        )
+                        .child(
+                            DropdownMenu::new("menu-columns")
+                                .button(
+                                    Button::new("menu-columns-button", "Columns")
+                                        .variant(ButtonVariant::Ghost),
                                 )
                                 .child(
-                                    Button::new("context-file-button", "Details")
-                                        .variant(ButtonVariant::Secondary)
+                                    DropdownMenuCheckboxItem::new("Owner")
+                                        .checked(self.show_owner)
+                                        .on_change(cx.listener(|this, show: &bool, _, cx| {
+                                            this.show_owner = *show;
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(
+                                    DropdownMenuCheckboxItem::new("Size")
+                                        .description("In bytes")
+                                        .checked(self.show_size)
+                                        .on_change(cx.listener(|this, show: &bool, _, cx| {
+                                            this.show_size = *show;
+                                            cx.notify();
+                                        })),
+                                ),
+                        )
+                        .child(
+                            DropdownMenu::new("menu-sort")
+                                .button(
+                                    Button::new("menu-sort-button", "Sort")
                                         .size(ElementSize::Sm)
-                                        .on_click(act("Details")),
+                                        .variant(ButtonVariant::Primary),
+                                )
+                                .child(
+                                    DropdownMenuGroup::new().title("Order").child(
+                                        DropdownMenuRadioGroup::new("Order")
+                                            .value(self.sort.clone())
+                                            .on_change(cx.listener(
+                                                |this, sort: &SharedString, _, cx| {
+                                                    this.sort = sort.clone();
+                                                    cx.notify();
+                                                },
+                                            ))
+                                            .child(DropdownMenuRadioItem::new(
+                                                "newest",
+                                                "Newest first",
+                                            ))
+                                            .child(DropdownMenuRadioItem::new(
+                                                "oldest",
+                                                "Oldest first",
+                                            ))
+                                            .child(DropdownMenuRadioItem::new("name", "By name")),
+                                    ),
+                                ),
+                        )
+                        .child(
+                            DropdownMenu::new("menu-more")
+                                .button(
+                                    Button::new("menu-more-button", "More")
+                                        .icon("⋯")
+                                        .icon_only(true)
+                                        .variant(ButtonVariant::Ghost),
+                                )
+                                .alignment(PopoverAlignment::End)
+                                .menu_width(px(200.0))
+                                .footer(Text::new("Version 0.7").color(TextColor::Secondary))
+                                .child(DropdownMenuItem::new("Docs").href("https://astryx.design"))
+                                .child(
+                                    DropdownMenuSubMenu::new("Language")
+                                        .presentation(DropdownMenuSubMenuPresentation::DrillIn)
+                                        .child(
+                                            DropdownMenuItem::new("English")
+                                                .on_click(act("English")),
+                                        )
+                                        .child(
+                                            DropdownMenuItem::new("Français")
+                                                .on_click(act("Français")),
+                                        ),
+                                )
+                                .child(
+                                    DropdownMenuItem::new("Report an issue")
+                                        .on_click(act("Report")),
+                                ),
+                        )
+                        .child(
+                            MoreMenu::new("menu-overflow")
+                                .child(DropdownMenuItem::new("Rename").on_click(act("Rename")))
+                                .child(DropdownMenuItem::new("Pin").on_click(act("Pin")))
+                                .child(DropdownMenuDivider::new())
+                                .child(
+                                    DropdownMenuItem::new("Remove")
+                                        .variant(DropdownMenuItemVariant::Destructive)
+                                        .on_click(act("Remove")),
                                 ),
                         ),
-                    ),
-            )
-            .child(
-                Text::new(SharedString::from(format!(
-                    "Last action: {}.",
-                    self.last_action
-                )))
-                .color(TextColor::Secondary),
-            );
-        let menus = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                row()
-                    .child(
-                        DropdownMenu::new("menu-actions")
-                            .button(Button::new("menu-actions-button", "Actions"))
-                            .child(DropdownMenuItem::new("Edit").on_click(act("Edit")))
-                            .child(
-                                DropdownMenuItem::new("Duplicate")
-                                    .description("Makes a copy beside it")
-                                    .on_click(act("Duplicate")),
-                            )
-                            .child(DropdownMenuItem::new("Share").disabled(true))
-                            .child(
-                                DropdownMenuSubMenu::new("Move to")
-                                    .child(
-                                        DropdownMenuItem::new("Inbox")
-                                            .on_click(act("Move to Inbox")),
-                                    )
-                                    .child(
-                                        DropdownMenuItem::new("Archive")
-                                            .on_click(act("Move to Archive")),
-                                    )
-                                    .child(
-                                        DropdownMenuSubMenu::new("Project")
-                                            .child(
-                                                DropdownMenuItem::new("Design")
-                                                    .on_click(act("Move to Design")),
-                                            )
-                                            .child(
-                                                DropdownMenuItem::new("Core")
-                                                    .on_click(act("Move to Core")),
-                                            ),
-                                    ),
-                            )
-                            .child(DropdownMenuDivider::new())
-                            .child(
-                                DropdownMenuItem::new("Delete")
-                                    .variant(DropdownMenuItemVariant::Destructive)
-                                    .on_click(act("Delete")),
-                            ),
-                    )
-                    .child(
-                        DropdownMenu::new("menu-columns")
-                            .button(
-                                Button::new("menu-columns-button", "Columns")
-                                    .variant(ButtonVariant::Ghost),
-                            )
-                            .child(
-                                DropdownMenuCheckboxItem::new("Owner")
-                                    .checked(self.show_owner)
-                                    .on_change(cx.listener(|this, show: &bool, _, cx| {
-                                        this.show_owner = *show;
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                DropdownMenuCheckboxItem::new("Size")
-                                    .description("In bytes")
-                                    .checked(self.show_size)
-                                    .on_change(cx.listener(|this, show: &bool, _, cx| {
-                                        this.show_size = *show;
-                                        cx.notify();
-                                    })),
-                            ),
-                    )
-                    .child(
-                        DropdownMenu::new("menu-sort")
-                            .button(
-                                Button::new("menu-sort-button", "Sort")
-                                    .size(ElementSize::Sm)
-                                    .variant(ButtonVariant::Primary),
-                            )
-                            .child(
-                                DropdownMenuGroup::new().title("Order").child(
-                                    DropdownMenuRadioGroup::new("Order")
-                                        .value(self.sort.clone())
-                                        .on_change(cx.listener(
-                                            |this, sort: &SharedString, _, cx| {
-                                                this.sort = sort.clone();
-                                                cx.notify();
-                                            },
-                                        ))
-                                        .child(DropdownMenuRadioItem::new("newest", "Newest first"))
-                                        .child(DropdownMenuRadioItem::new("oldest", "Oldest first"))
-                                        .child(DropdownMenuRadioItem::new("name", "By name")),
-                                ),
-                            ),
-                    )
-                    .child(
-                        DropdownMenu::new("menu-more")
-                            .button(
-                                Button::new("menu-more-button", "More")
-                                    .icon("⋯")
-                                    .icon_only(true)
-                                    .variant(ButtonVariant::Ghost),
-                            )
-                            .alignment(PopoverAlignment::End)
-                            .menu_width(px(200.0))
-                            .footer(Text::new("Version 0.7").color(TextColor::Secondary))
-                            .child(DropdownMenuItem::new("Docs").href("https://astryx.design"))
-                            .child(
-                                DropdownMenuSubMenu::new("Language")
-                                    .presentation(DropdownMenuSubMenuPresentation::DrillIn)
-                                    .child(
-                                        DropdownMenuItem::new("English").on_click(act("English")),
-                                    )
-                                    .child(
-                                        DropdownMenuItem::new("Français").on_click(act("Français")),
-                                    ),
-                            )
-                            .child(
-                                DropdownMenuItem::new("Report an issue").on_click(act("Report")),
-                            ),
-                    )
-                    .child(
-                        MoreMenu::new("menu-overflow")
-                            .child(DropdownMenuItem::new("Rename").on_click(act("Rename")))
-                            .child(DropdownMenuItem::new("Pin").on_click(act("Pin")))
-                            .child(DropdownMenuDivider::new())
-                            .child(
-                                DropdownMenuItem::new("Remove")
-                                    .variant(DropdownMenuItemVariant::Destructive)
-                                    .on_click(act("Remove")),
-                            ),
-                    ),
-            )
-            .child(
-                Text::new(SharedString::from(format!(
-                    "Last action: {}. Columns: owner {}, size {}. Sort: {}.",
-                    self.last_action,
-                    if self.show_owner { "on" } else { "off" },
-                    if self.show_size { "on" } else { "off" },
-                    self.sort,
-                )))
-                .color(TextColor::Secondary),
-            );
+                )
+                .child(
+                    Text::new(SharedString::from(format!(
+                        "Last action: {}. Columns: owner {}, size {}. Sort: {}.",
+                        self.last_action,
+                        if self.show_owner { "on" } else { "off" },
+                        if self.show_size { "on" } else { "off" },
+                        self.sort,
+                    )))
+                    .color(TextColor::Secondary),
+                )
+        });
 
         let delete_dialog = self.delete_dialog;
         let rename_dialog = self.rename_dialog;
@@ -3246,45 +3423,49 @@ impl Render for Gallery {
             let open = set_dialog(delete);
             Button::new(id, label).on_click(move |_, window, cx| open(&true, window, cx))
         };
-        let dialogs = row()
-            .child(opener("open-delete", "Delete file", true).variant(ButtonVariant::Destructive))
-            .child(opener("open-rename", "Rename", false))
-            .child(
-                Dialog::new("delete-dialog")
-                    .open(delete_dialog)
-                    .on_open_change(set_dialog(true))
-                    .aria_label("Delete file?")
-                    .child(dialog_layout(
-                        DialogHeader::new("delete-header", "Delete file?")
-                            .subtitle("report-final.pdf")
-                            .on_open_change(set_dialog(true)),
-                        "The file moves to the trash, where it stays for 30 days.",
-                        LayoutFooter::new().child(dialog_actions(
-                            true,
-                            "Delete",
-                            ButtonVariant::Destructive,
+        let dialogs = shown.has("Dialog").then(|| {
+            row()
+                .child(
+                    opener("open-delete", "Delete file", true).variant(ButtonVariant::Destructive),
+                )
+                .child(opener("open-rename", "Rename", false))
+                .child(
+                    Dialog::new("delete-dialog")
+                        .open(delete_dialog)
+                        .on_open_change(set_dialog(true))
+                        .aria_label("Delete file?")
+                        .child(dialog_layout(
+                            DialogHeader::new("delete-header", "Delete file?")
+                                .subtitle("report-final.pdf")
+                                .on_open_change(set_dialog(true)),
+                            "The file moves to the trash, where it stays for 30 days.",
+                            LayoutFooter::new().child(dialog_actions(
+                                true,
+                                "Delete",
+                                ButtonVariant::Destructive,
+                            )),
                         )),
-                    )),
-            )
-            .child(
-                Dialog::new("rename-dialog")
-                    .open(rename_dialog)
-                    .purpose(DialogPurpose::Form)
-                    .width(px(360.0))
-                    .on_open_change(set_dialog(false))
-                    .aria_label("Rename")
-                    .child(dialog_layout(
-                        DialogHeader::new("rename-header", "Rename")
-                            .on_open_change(set_dialog(false))
-                            .has_divider(true),
-                        "Escape closes this one; a click outside does not.",
-                        LayoutFooter::new().has_divider(true).child(dialog_actions(
-                            false,
-                            "Save",
-                            ButtonVariant::Primary,
+                )
+                .child(
+                    Dialog::new("rename-dialog")
+                        .open(rename_dialog)
+                        .purpose(DialogPurpose::Form)
+                        .width(px(360.0))
+                        .on_open_change(set_dialog(false))
+                        .aria_label("Rename")
+                        .child(dialog_layout(
+                            DialogHeader::new("rename-header", "Rename")
+                                .on_open_change(set_dialog(false))
+                                .has_divider(true),
+                            "Escape closes this one; a click outside does not.",
+                            LayoutFooter::new().has_divider(true).child(dialog_actions(
+                                false,
+                                "Save",
+                                ButtonVariant::Primary,
+                            )),
                         )),
-                    )),
-            );
+                )
+        });
         let set_alert = || {
             cx.listener(|this, open: &bool, _, cx| {
                 this.alert_open = *open;
@@ -3292,52 +3473,54 @@ impl Render for Gallery {
             })
         };
         let open_alert = set_alert();
-        let alerts = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                row()
-                    .items_center()
-                    .child(
-                        Button::new("open-alert", "Delete project")
-                            .variant(ButtonVariant::Destructive)
-                            .on_click(move |_, window, cx| open_alert(&true, window, cx)),
+        let alerts = shown.has("AlertDialog").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    row()
+                        .items_center()
+                        .child(
+                            Button::new("open-alert", "Delete project")
+                                .variant(ButtonVariant::Destructive)
+                                .on_click(move |_, window, cx| open_alert(&true, window, cx)),
+                        )
+                        .child(
+                            Text::new(match self.alert_deletes {
+                                0 => "Nothing deleted yet.".to_owned(),
+                                n => format!("Deleted {n} time(s)."),
+                            })
+                            .color(TextColor::Secondary),
+                        ),
+                )
+                .child(
+                    AlertDialog::new(
+                        "alert",
+                        "Delete project?",
+                        "Its files and history are removed. This cannot be undone.",
+                        "Delete",
                     )
-                    .child(
-                        Text::new(match self.alert_deletes {
-                            0 => "Nothing deleted yet.".to_owned(),
-                            n => format!("Deleted {n} time(s)."),
-                        })
-                        .color(TextColor::Secondary),
-                    ),
-            )
-            .child(
-                AlertDialog::new(
-                    "alert",
-                    "Delete project?",
-                    "Its files and history are removed. This cannot be undone.",
-                    "Delete",
+                    .open(self.alert_open)
+                    .on_open_change(set_alert())
+                    .on_action(cx.listener(|this, _, _, cx| {
+                        this.alert_deletes += 1;
+                        this.alert_open = false;
+                        cx.notify();
+                    })),
                 )
-                .open(self.alert_open)
-                .on_open_change(set_alert())
-                .on_action(cx.listener(|this, _, _, cx| {
-                    this.alert_deletes += 1;
-                    this.alert_open = false;
-                    cx.notify();
-                })),
-            )
-            .child(
-                AlertDialog::new(
-                    "alert-preview",
-                    "Discard changes?",
-                    "Your edits since the last save are lost.",
-                    "Discard",
+                .child(
+                    AlertDialog::new(
+                        "alert-preview",
+                        "Discard changes?",
+                        "Your edits since the last save are lost.",
+                        "Discard",
+                    )
+                    .cancel_label("Keep editing")
+                    .open(true)
+                    .inline(true),
                 )
-                .cancel_label("Keep editing")
-                .open(true)
-                .inline(true),
-            );
+        });
         let commands = || {
             [
                 SearchableItem::new("New file", "New file").group("File"),
@@ -3349,62 +3532,64 @@ impl Render for Gallery {
                 SearchableItem::new("Change theme", "Change theme"),
             ]
         };
-        let palettes = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                row()
-                    .items_center()
-                    .child(
-                        Button::new("open-palette", "Search commands")
-                            .variant(ButtonVariant::Secondary)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.palette_open = true;
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Text::new(match &self.palette_ran {
-                            None => "No command run yet.".to_owned(),
-                            Some(command) => format!("Ran “{command}”."),
-                        })
-                        .color(TextColor::Secondary),
-                    ),
-            )
-            .child(
-                CommandPalette::new("palette", commands())
-                    .open(self.palette_open)
-                    .on_value_change(cx.listener(|this, command: &SharedString, _, cx| {
-                        this.palette_ran = Some(command.clone());
-                        cx.notify();
-                    }))
-                    .on_open_change(cx.listener(|this, open: &bool, _, cx| {
-                        this.palette_open = *open;
-                        cx.notify();
-                    })),
-            )
-            .child(
-                CommandPalette::new("palette-preview", commands())
-                    .open(true)
-                    .inline(true)
-                    .value("Open settings")
-                    .width(px(420.0))
-                    .render_item(|item, _, _, _| {
-                        let keys = match item.id().as_ref() {
-                            "New file" => Some("mod+n"),
-                            "Open file" => Some("mod+o"),
-                            _ => None,
-                        };
-                        div()
-                            .flex()
-                            .flex_1()
-                            .items_center()
-                            .justify_between()
-                            .child(item.label().clone())
-                            .children(keys.map(Kbd::new))
-                    }),
-            );
+        let palettes = shown.has("CommandPalette").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    row()
+                        .items_center()
+                        .child(
+                            Button::new("open-palette", "Search commands")
+                                .variant(ButtonVariant::Secondary)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.palette_open = true;
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Text::new(match &self.palette_ran {
+                                None => "No command run yet.".to_owned(),
+                                Some(command) => format!("Ran “{command}”."),
+                            })
+                            .color(TextColor::Secondary),
+                        ),
+                )
+                .child(
+                    CommandPalette::new("palette", commands())
+                        .open(self.palette_open)
+                        .on_value_change(cx.listener(|this, command: &SharedString, _, cx| {
+                            this.palette_ran = Some(command.clone());
+                            cx.notify();
+                        }))
+                        .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                            this.palette_open = *open;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    CommandPalette::new("palette-preview", commands())
+                        .open(true)
+                        .inline(true)
+                        .value("Open settings")
+                        .width(px(420.0))
+                        .render_item(|item, _, _, _| {
+                            let keys = match item.id().as_ref() {
+                                "New file" => Some("mod+n"),
+                                "Open file" => Some("mod+o"),
+                                _ => None,
+                            };
+                            div()
+                                .flex()
+                                .flex_1()
+                                .items_center()
+                                .justify_between()
+                                .child(item.label().clone())
+                                .children(keys.map(Kbd::new))
+                        }),
+                )
+        });
         let open_host = |host: usize| {
             cx.listener(move |this, _, _, cx| {
                 this.drawer_host = host;
@@ -3419,216 +3604,222 @@ impl Render for Gallery {
             })
         };
         let (name, region, status, uptime) = HOSTS[self.drawer_host];
-        let drawers = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                row().children(HOSTS.iter().enumerate().map(|(i, (name, ..))| {
-                    Button::new(("open-host", i), *name)
-                        .variant(ButtonVariant::Secondary)
-                        .on_click(open_host(i))
-                })),
-            )
-            .child(
-                row()
-                    .child(
-                        Switch::new("drawer-start", "From the start edge")
-                            .checked(self.drawer_start)
-                            .on_change(cx.listener(|this, checked: &bool, _, cx| {
-                                this.drawer_start = *checked;
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Switch::new("drawer-scrim", "Dim the page")
-                            .checked(self.drawer_scrim)
-                            .on_change(cx.listener(|this, checked: &bool, _, cx| {
-                                this.drawer_scrim = *checked;
-                                cx.notify();
-                            })),
-                    ),
-            )
-            .child(
-                Drawer::new("host-drawer", format!("Details: {name}"))
-                    .open(self.drawer_open)
-                    .on_open_change(set_drawer())
-                    .side(if self.drawer_start {
-                        DrawerSide::Start
-                    } else {
-                        DrawerSide::End
-                    })
-                    .has_scrim(self.drawer_scrim)
-                    .child(
-                        Layout::new()
-                            .header(
-                                DrawerHeader::new("host-header", name)
-                                    .subtitle(region)
-                                    .on_open_change(set_drawer())
-                                    .has_divider(true),
-                            )
-                            .content(
-                                LayoutContent::new().child(
-                                    MetadataList::new("host-details")
-                                        .item(MetadataListItem::new("Status").child(status))
-                                        .item(MetadataListItem::new("Region").child(region))
-                                        .item(MetadataListItem::new("Uptime").child(uptime)),
-                                ),
-                            )
-                            .footer(
-                                LayoutFooter::new().has_divider(true).child(
-                                    row()
-                                        .child(
-                                            Button::new("host-restart", "Restart")
-                                                .variant(ButtonVariant::Secondary),
-                                        )
-                                        .child(Button::new("host-done", "Done").on_click(
-                                            cx.listener(|this, _, _, cx| {
-                                                this.drawer_open = false;
-                                                cx.notify();
-                                            }),
-                                        )),
-                                ),
-                            ),
-                    ),
-            );
-        let thumbnails = div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(
-                row()
-                    .items_center()
-                    .children(self.thumbnails.iter().map(|&i| {
-                        let (name, alt, svg) = PICTURES[i];
-                        Thumbnail::new(("thumbnail", i))
-                            .src(picture(svg))
-                            .alt(alt)
-                            .label(name)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.thumbnail_opened = Some(name);
-                                cx.notify();
-                            }))
-                            .on_remove(cx.listener(move |this, _, _, cx| {
-                                this.thumbnails.retain(|&kept| kept != i);
-                                cx.notify();
-                            }))
-                    }))
-                    .when(self.thumbnails.len() < PICTURES.len(), |this| {
-                        this.child(
-                            Button::new("thumbnails-restore", "Restore")
-                                .variant(ButtonVariant::Ghost)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.thumbnails = (0..PICTURES.len()).collect();
+        let drawers = shown.has("Drawer").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    row().children(HOSTS.iter().enumerate().map(|(i, (name, ..))| {
+                        Button::new(("open-host", i), *name)
+                            .variant(ButtonVariant::Secondary)
+                            .on_click(open_host(i))
+                    })),
+                )
+                .child(
+                    row()
+                        .child(
+                            Switch::new("drawer-start", "From the start edge")
+                                .checked(self.drawer_start)
+                                .on_change(cx.listener(|this, checked: &bool, _, cx| {
+                                    this.drawer_start = *checked;
                                     cx.notify();
                                 })),
                         )
-                    }),
-            )
-            .child(
-                Text::new(match self.thumbnail_opened {
-                    Some(name) => format!("Opened {name}."),
-                    None => "Click a picture to open it; hover it to remove it.".to_owned(),
-                })
-                .color(TextColor::Secondary),
-            )
-            .child(
-                row()
-                    .items_center()
-                    .child(
-                        Thumbnail::new("thumbnail-uploading")
-                            .src(picture(PICTURES[1].2))
-                            .alt("Uploading")
-                            .loading(true),
-                    )
-                    .child(Thumbnail::new("thumbnail-skeleton").loading(true))
-                    .child(Thumbnail::new("thumbnail-empty").label("No preview"))
-                    .child(
-                        Thumbnail::new("thumbnail-always")
-                            .src(picture(PICTURES[2].2))
-                            .label("Pinned")
-                            .show_remove_on(ThumbnailShowRemoveOn::Always)
-                            .on_remove(|_, _, _| {}),
-                    )
-                    .child(
-                        Thumbnail::new("thumbnail-disabled")
-                            .src(picture(PICTURES[0].2))
-                            .label("Disabled")
-                            .disabled(true)
-                            .show_remove_on(ThumbnailShowRemoveOn::Always)
-                            .on_click(|_, _, _| {})
-                            .on_remove(|_, _, _| {}),
-                    ),
-            );
+                        .child(
+                            Switch::new("drawer-scrim", "Dim the page")
+                                .checked(self.drawer_scrim)
+                                .on_change(cx.listener(|this, checked: &bool, _, cx| {
+                                    this.drawer_scrim = *checked;
+                                    cx.notify();
+                                })),
+                        ),
+                )
+                .child(
+                    Drawer::new("host-drawer", format!("Details: {name}"))
+                        .open(self.drawer_open)
+                        .on_open_change(set_drawer())
+                        .side(if self.drawer_start {
+                            DrawerSide::Start
+                        } else {
+                            DrawerSide::End
+                        })
+                        .has_scrim(self.drawer_scrim)
+                        .child(
+                            Layout::new()
+                                .header(
+                                    DrawerHeader::new("host-header", name)
+                                        .subtitle(region)
+                                        .on_open_change(set_drawer())
+                                        .has_divider(true),
+                                )
+                                .content(
+                                    LayoutContent::new().child(
+                                        MetadataList::new("host-details")
+                                            .item(MetadataListItem::new("Status").child(status))
+                                            .item(MetadataListItem::new("Region").child(region))
+                                            .item(MetadataListItem::new("Uptime").child(uptime)),
+                                    ),
+                                )
+                                .footer(
+                                    LayoutFooter::new().has_divider(true).child(
+                                        row()
+                                            .child(
+                                                Button::new("host-restart", "Restart")
+                                                    .variant(ButtonVariant::Secondary),
+                                            )
+                                            .child(Button::new("host-done", "Done").on_click(
+                                                cx.listener(|this, _, _, cx| {
+                                                    this.drawer_open = false;
+                                                    cx.notify();
+                                                }),
+                                            )),
+                                    ),
+                                ),
+                        ),
+                )
+        });
+        let thumbnails = shown.has("Thumbnail").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    row()
+                        .items_center()
+                        .children(self.thumbnails.iter().map(|&i| {
+                            let (name, alt, svg) = PICTURES[i];
+                            Thumbnail::new(("thumbnail", i))
+                                .src(picture(svg))
+                                .alt(alt)
+                                .label(name)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.thumbnail_opened = Some(name);
+                                    cx.notify();
+                                }))
+                                .on_remove(cx.listener(move |this, _, _, cx| {
+                                    this.thumbnails.retain(|&kept| kept != i);
+                                    cx.notify();
+                                }))
+                        }))
+                        .when(self.thumbnails.len() < PICTURES.len(), |this| {
+                            this.child(
+                                Button::new("thumbnails-restore", "Restore")
+                                    .variant(ButtonVariant::Ghost)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.thumbnails = (0..PICTURES.len()).collect();
+                                        cx.notify();
+                                    })),
+                            )
+                        }),
+                )
+                .child(
+                    Text::new(match self.thumbnail_opened {
+                        Some(name) => format!("Opened {name}."),
+                        None => "Click a picture to open it; hover it to remove it.".to_owned(),
+                    })
+                    .color(TextColor::Secondary),
+                )
+                .child(
+                    row()
+                        .items_center()
+                        .child(
+                            Thumbnail::new("thumbnail-uploading")
+                                .src(picture(PICTURES[1].2))
+                                .alt("Uploading")
+                                .loading(true),
+                        )
+                        .child(Thumbnail::new("thumbnail-skeleton").loading(true))
+                        .child(Thumbnail::new("thumbnail-empty").label("No preview"))
+                        .child(
+                            Thumbnail::new("thumbnail-always")
+                                .src(picture(PICTURES[2].2))
+                                .label("Pinned")
+                                .show_remove_on(ThumbnailShowRemoveOn::Always)
+                                .on_remove(|_, _, _| {}),
+                        )
+                        .child(
+                            Thumbnail::new("thumbnail-disabled")
+                                .src(picture(PICTURES[0].2))
+                                .label("Disabled")
+                                .disabled(true)
+                                .show_remove_on(ThumbnailShowRemoveOn::Always)
+                                .on_click(|_, _, _| {})
+                                .on_remove(|_, _, _| {}),
+                        ),
+                )
+        });
         let volume = self.slider_volume;
         let price_range = self.slider_range;
         let gain = self.slider_gain;
-        let sliders = div()
-            .flex()
-            .flex_col()
-            .gap(px(t.space.s4))
-            .child(
-                Slider::new("gallery-volume", "Volume")
-                    .description("Tooltip on hover, focus, or drag")
-                    .value(volume)
-                    .width(px(300.0))
-                    .format_value(|v| SharedString::from(format!("{v:.0}%")))
-                    .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
-                        this.slider_volume = next.end();
-                        cx.notify();
-                    })),
-            )
-            .child(
-                Slider::new("gallery-range", "Price range")
-                    .value(price_range)
-                    .min(0.0)
-                    .max(100.0)
-                    .step(5.0)
-                    .min_steps_between_thumbs(2)
-                    .value_display(SliderValueDisplay::Text)
-                    .format_value(|v| SharedString::from(format!("${v:.0}")))
-                    .marks([
-                        SliderMark::new(0.0).label("$0"),
-                        SliderMark::new(50.0).label("$50"),
-                        SliderMark::new(100.0).label("$100"),
-                    ])
-                    .width(px(300.0))
-                    .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
-                        this.slider_range = (next.start(), next.end());
-                        cx.notify();
-                    })),
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_start()
-                    .gap(px(t.space.s6))
-                    .child(
-                        Slider::new("gallery-gain", "Gain")
-                            .vertical()
-                            .value(gain)
-                            .value_display(SliderValueDisplay::Text)
-                            .marks([
-                                SliderMark::new(0.0).label("0"),
-                                SliderMark::new(50.0).label("50"),
-                                SliderMark::new(100.0).label("100"),
-                            ])
-                            .width(px(90.0))
-                            .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
-                                this.slider_gain = next.end();
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Slider::new("gallery-locked", "Output limit")
-                            .value(75.0)
-                            .disabled(true)
-                            .disabled_message("Locked while sharing audio")
-                            .value_display(SliderValueDisplay::Text)
-                            .width(px(180.0)),
-                    ),
-            );
-        let resizables = {
+        let sliders = shown.has("Slider").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(t.space.s4))
+                .child(
+                    Slider::new("gallery-volume", "Volume")
+                        .description("Tooltip on hover, focus, or drag")
+                        .value(volume)
+                        .width(px(300.0))
+                        .format_value(|v| SharedString::from(format!("{v:.0}%")))
+                        .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
+                            this.slider_volume = next.end();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    Slider::new("gallery-range", "Price range")
+                        .value(price_range)
+                        .min(0.0)
+                        .max(100.0)
+                        .step(5.0)
+                        .min_steps_between_thumbs(2)
+                        .value_display(SliderValueDisplay::Text)
+                        .format_value(|v| SharedString::from(format!("${v:.0}")))
+                        .marks([
+                            SliderMark::new(0.0).label("$0"),
+                            SliderMark::new(50.0).label("$50"),
+                            SliderMark::new(100.0).label("$100"),
+                        ])
+                        .width(px(300.0))
+                        .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
+                            this.slider_range = (next.start(), next.end());
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .items_start()
+                        .gap(px(t.space.s6))
+                        .child(
+                            Slider::new("gallery-gain", "Gain")
+                                .vertical()
+                                .value(gain)
+                                .value_display(SliderValueDisplay::Text)
+                                .marks([
+                                    SliderMark::new(0.0).label("0"),
+                                    SliderMark::new(50.0).label("50"),
+                                    SliderMark::new(100.0).label("100"),
+                                ])
+                                .width(px(90.0))
+                                .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
+                                    this.slider_gain = next.end();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Slider::new("gallery-locked", "Output limit")
+                                .value(75.0)
+                                .disabled(true)
+                                .disabled_message("Locked while sharing audio")
+                                .value_display(SliderValueDisplay::Text)
+                                .width(px(180.0)),
+                        ),
+                )
+        });
+        let resizables = shown.has("Resizable").then(|| {
             let pane = |region: &Resizable| {
                 LayoutPanel::new().resizable(region).child(
                     Text::new(if region.is_collapsed() {
@@ -3706,7 +3897,7 @@ impl Render for Gallery {
                         .always_visible(false),
                 )
                 .child(pane(&inspector))
-        };
+        });
         let nav_selected = self.nav_selected.clone();
         let nav_collapsed = self.nav_collapsed;
         let pick_nav = |key: &'static str| {
@@ -3715,650 +3906,665 @@ impl Render for Gallery {
                 cx.notify();
             })
         };
-        let side_navs = div().flex().gap(px(t.space.s3)).child(
-            div()
-                .h(px(340.0))
-                .rounded(px(t.radius.container))
-                .border(px(t.size.border_width))
-                .border_color(t.color.border.hsla())
-                .bg(t.color.background_surface.hsla())
-                .overflow_hidden()
-                .child(
-                    SideNav::new("gallery-sidenav")
-                        .collapsible(true)
-                        .collapsed(nav_collapsed)
-                        .on_collapsed_change(cx.listener(|this, collapsed: &bool, _, cx| {
-                            this.nav_collapsed = *collapsed;
-                            cx.notify();
-                        }))
-                        .header(
-                            SideNavHeading::new("gallery-nav-head", "Astryx")
-                                .superheading("Workspace")
-                                .icon(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .size(px(24.0))
-                                        .rounded(px(t.radius.element))
-                                        .bg(t.color.accent.hsla())
-                                        .text_color(t.color.on_accent.hsla())
-                                        .child("A"),
-                                ),
-                        )
-                        .child(
-                            SideNavSection::new("Main")
-                                .child(
-                                    SideNavItem::new("nav-dash", "Dashboard")
-                                        .icon_named("search")
-                                        .selected(nav_selected == "dashboard")
-                                        .on_click(pick_nav("dashboard")),
-                                )
-                                .child(
-                                    SideNavItem::new("nav-projects", "Projects")
-                                        .icon_named("info")
-                                        .selected(nav_selected == "projects")
-                                        .on_click(pick_nav("projects"))
-                                        .end_content(Badge::new("3"))
-                                        .child(
-                                            SideNavItem::new("nav-alpha", "Alpha")
-                                                .selected(nav_selected == "alpha")
-                                                .on_click(pick_nav("alpha")),
-                                        )
-                                        .child(
-                                            SideNavItem::new("nav-beta", "Beta")
-                                                .selected(nav_selected == "beta")
-                                                .on_click(pick_nav("beta")),
-                                        ),
-                                )
-                                .child(
-                                    SideNavItem::new("nav-done", "Archived")
-                                        .icon_named("check")
-                                        .disabled(true),
-                                ),
-                        )
-                        .footer_icon(
-                            IconButton::new("nav-help", "Help", "?").variant(ButtonVariant::Ghost),
-                        ),
-                ),
-        );
+        let side_navs = shown.has("SideNav").then(|| {
+            div().flex().gap(px(t.space.s3)).child(
+                div()
+                    .h(px(340.0))
+                    .rounded(px(t.radius.container))
+                    .border(px(t.size.border_width))
+                    .border_color(t.color.border.hsla())
+                    .bg(t.color.background_surface.hsla())
+                    .overflow_hidden()
+                    .child(
+                        SideNav::new("gallery-sidenav")
+                            .collapsible(true)
+                            .collapsed(nav_collapsed)
+                            .on_collapsed_change(cx.listener(|this, collapsed: &bool, _, cx| {
+                                this.nav_collapsed = *collapsed;
+                                cx.notify();
+                            }))
+                            .header(
+                                SideNavHeading::new("gallery-nav-head", "Astryx")
+                                    .superheading("Workspace")
+                                    .icon(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .size(px(24.0))
+                                            .rounded(px(t.radius.element))
+                                            .bg(t.color.accent.hsla())
+                                            .text_color(t.color.on_accent.hsla())
+                                            .child("A"),
+                                    ),
+                            )
+                            .child(
+                                SideNavSection::new("Main")
+                                    .child(
+                                        SideNavItem::new("nav-dash", "Dashboard")
+                                            .icon_named("search")
+                                            .selected(nav_selected == "dashboard")
+                                            .on_click(pick_nav("dashboard")),
+                                    )
+                                    .child(
+                                        SideNavItem::new("nav-projects", "Projects")
+                                            .icon_named("info")
+                                            .selected(nav_selected == "projects")
+                                            .on_click(pick_nav("projects"))
+                                            .end_content(Badge::new("3"))
+                                            .child(
+                                                SideNavItem::new("nav-alpha", "Alpha")
+                                                    .selected(nav_selected == "alpha")
+                                                    .on_click(pick_nav("alpha")),
+                                            )
+                                            .child(
+                                                SideNavItem::new("nav-beta", "Beta")
+                                                    .selected(nav_selected == "beta")
+                                                    .on_click(pick_nav("beta")),
+                                            ),
+                                    )
+                                    .child(
+                                        SideNavItem::new("nav-done", "Archived")
+                                            .icon_named("check")
+                                            .disabled(true),
+                                    ),
+                            )
+                            .footer_icon(
+                                IconButton::new("nav-help", "Help", "?")
+                                    .variant(ButtonVariant::Ghost),
+                            ),
+                    ),
+            )
+        });
 
-        let table_density = self.table_density;
-        let table_sort = self.table_sort.clone();
-        let table_selected = self.table_selected.clone();
-        let selected_count = table_selected.len();
-        let table_expanded = self.table_expanded.clone();
-        let mut people = [
-            (
-                "ada",
-                "Ada Lovelace",
-                "Engineer",
-                "Core",
-                98_u32,
-                TableRowStatus::Success,
-                "Published the first algorithm intended for the Analytical Engine.",
-            ),
-            (
-                "alan",
-                "Alan Turing",
-                "Researcher",
-                "Foundations",
-                94_u32,
-                TableRowStatus::Info,
-                "Formalized computation and the Entscheidungsproblem.",
-            ),
-            (
-                "grace",
-                "Grace Hopper",
-                "Architect",
-                "Compilers",
-                91_u32,
-                TableRowStatus::Accent,
-                "Pioneered machine-independent programming languages and COBOL.",
-            ),
-            (
-                "donald",
-                "Donald Knuth",
-                "Author",
-                "Algorithms",
-                89_u32,
-                TableRowStatus::Warning,
-                "Created TeX and The Art of Computer Programming.",
-            ),
-        ];
-        for entry in table_sort.iter().rev() {
-            let asc = entry.direction == TableSortDirection::Ascending;
-            people.sort_by(|a, b| {
-                let ord = match entry.sort_key.as_ref() {
-                    "name" => a.1.cmp(b.1),
-                    "role" => a.2.cmp(b.2),
-                    "score" => a.4.cmp(&b.4),
-                    _ => std::cmp::Ordering::Equal,
-                };
-                if asc { ord } else { ord.reverse() }
-            });
-        }
-        let table_rows: Vec<TableRow> = people
-            .iter()
-            .map(|(key, name, role, _team, score, status, bio)| {
-                let is_sel = table_selected.iter().any(|k| k == *key);
-                let is_exp = table_expanded.iter().any(|k| k == *key);
-                TableRow::new(*key)
-                    .selected(is_sel)
-                    .expanded(is_exp)
-                    .status(*status)
-                    .label(*name)
-                    .detail(Text::new(*bio).color(TextColor::Secondary))
-                    .cells([
-                        TableCell::text(*name),
-                        TableCell::text(*role),
-                        TableCell::text(format!("{score}")),
-                    ])
-            })
-            .collect();
-        let all_keys: Vec<SharedString> = people.iter().map(|p| SharedString::from(p.0)).collect();
-        let column_settings = TableColumnSettings::new(
-            [
-                TableColumnOption::new("name", "Name").always_visible(true),
-                TableColumnOption::new("role", "Role"),
-                TableColumnOption::new("score", "Score"),
-            ],
-            self.table_columns.clone(),
-        );
-        let column_toggles = column_settings
-            .options()
-            .iter()
-            .map(|option| {
-                let key = option.key.clone();
-                Checkbox::new(
-                    SharedString::from(format!("tbl-col-{key}")),
-                    option.label.clone(),
-                )
-                .size(ControlSize::Sm)
-                .checked(column_settings.is_active(&key))
-                .disabled(!column_settings.is_toggleable(&key))
-                .on_change({
-                    let next = column_settings.toggled(&key);
-                    cx.listener(move |this, _, _, cx| {
-                        this.table_columns = next.clone();
-                        cx.notify();
+        let tables = shown.has("Table").then(|| {
+            let table_density = self.table_density;
+            let table_sort = self.table_sort.clone();
+            let table_selected = self.table_selected.clone();
+            let selected_count = table_selected.len();
+            let table_expanded = self.table_expanded.clone();
+            let mut people = [
+                (
+                    "ada",
+                    "Ada Lovelace",
+                    "Engineer",
+                    "Core",
+                    98_u32,
+                    TableRowStatus::Success,
+                    "Published the first algorithm intended for the Analytical Engine.",
+                ),
+                (
+                    "alan",
+                    "Alan Turing",
+                    "Researcher",
+                    "Foundations",
+                    94_u32,
+                    TableRowStatus::Info,
+                    "Formalized computation and the Entscheidungsproblem.",
+                ),
+                (
+                    "grace",
+                    "Grace Hopper",
+                    "Architect",
+                    "Compilers",
+                    91_u32,
+                    TableRowStatus::Accent,
+                    "Pioneered machine-independent programming languages and COBOL.",
+                ),
+                (
+                    "donald",
+                    "Donald Knuth",
+                    "Author",
+                    "Algorithms",
+                    89_u32,
+                    TableRowStatus::Warning,
+                    "Created TeX and The Art of Computer Programming.",
+                ),
+            ];
+            for entry in table_sort.iter().rev() {
+                let asc = entry.direction == TableSortDirection::Ascending;
+                people.sort_by(|a, b| {
+                    let ord = match entry.sort_key.as_ref() {
+                        "name" => a.1.cmp(b.1),
+                        "role" => a.2.cmp(b.2),
+                        "score" => a.4.cmp(&b.4),
+                        _ => std::cmp::Ordering::Equal,
+                    };
+                    if asc { ord } else { ord.reverse() }
+                });
+            }
+            let table_rows: Vec<TableRow> = people
+                .iter()
+                .map(|(key, name, role, _team, score, status, bio)| {
+                    let is_sel = table_selected.iter().any(|k| k == *key);
+                    let is_exp = table_expanded.iter().any(|k| k == *key);
+                    TableRow::new(*key)
+                        .selected(is_sel)
+                        .expanded(is_exp)
+                        .status(*status)
+                        .label(*name)
+                        .detail(Text::new(*bio).color(TextColor::Secondary))
+                        .cells([
+                            TableCell::text(*name),
+                            TableCell::text(*role),
+                            TableCell::text(format!("{score}")),
+                        ])
+                })
+                .collect();
+            let all_keys: Vec<SharedString> =
+                people.iter().map(|p| SharedString::from(p.0)).collect();
+            let column_settings = TableColumnSettings::new(
+                [
+                    TableColumnOption::new("name", "Name").always_visible(true),
+                    TableColumnOption::new("role", "Role"),
+                    TableColumnOption::new("score", "Score"),
+                ],
+                self.table_columns.clone(),
+            );
+            let column_toggles = column_settings
+                .options()
+                .iter()
+                .map(|option| {
+                    let key = option.key.clone();
+                    Checkbox::new(
+                        SharedString::from(format!("tbl-col-{key}")),
+                        option.label.clone(),
+                    )
+                    .size(ControlSize::Sm)
+                    .checked(column_settings.is_active(&key))
+                    .disabled(!column_settings.is_toggleable(&key))
+                    .on_change({
+                        let next = column_settings.toggled(&key);
+                        cx.listener(move |this, _, _, cx| {
+                            this.table_columns = next.clone();
+                            cx.notify();
+                        })
                     })
                 })
-            })
-            .collect::<Vec<_>>();
-        let file =
-            |key: &'static str, name: &'static str, kind: &'static str, size: &'static str| {
-                TableRow::new(key).label(name).cells([
-                    TableCell::text(name),
-                    TableCell::text(kind),
-                    TableCell::text(size),
-                ])
-            };
-        let tree_table = Card::new().child(
-            Table::new("gallery-table-tree")
-                .density(TableDensity::Compact)
-                .hover(true)
-                .tree_row_click(true)
-                .expanded_tree_rows(self.tree_expanded.clone())
-                .on_toggle_tree_row(cx.listener(
-                    |this, (key, open): &(SharedString, bool), _, cx| {
-                        this.tree_expanded.retain(|k| k != key);
-                        if *open {
-                            this.tree_expanded.push(key.clone());
-                        }
-                        cx.notify();
-                    },
-                ))
-                .on_expand_all_tree_rows(cx.listener(|this, next: &[SharedString], _, cx| {
-                    this.tree_expanded = next.to_vec();
-                    cx.notify();
-                }))
-                .columns([
-                    TableColumn::new("name", "Name"),
-                    TableColumn::new("kind", "Kind"),
-                    TableColumn::new("size", "Size").align(TableColumnAlign::End),
-                ])
-                .rows([
-                    file("src", "src", "Folder", "3 items").sub_rows([
-                        file("components", "components", "Folder", "2 items").sub_rows([
-                            file("button", "Button.rs", "Rust", "3 KB"),
-                            file("table", "Table.rs", "Rust", "96 KB"),
-                        ]),
-                        file("lib", "lib.rs", "Rust", "2 KB"),
-                    ]),
-                    file("docs", "docs", "Folder", "1 item").sub_rows([file(
-                        "readme",
-                        "README.md",
-                        "Markdown",
-                        "4 KB",
-                    )]),
-                    file("cargo", "Cargo.toml", "TOML", "1 KB"),
-                ]),
-        );
-        let events = [
-            ("Deploy", "web", "2 min ago"),
-            ("Build", "api", "8 min ago"),
-            ("Review", "docs", "21 min ago"),
-            ("Deploy", "api", "1 h ago"),
-            ("Rollback", "web", "2 h ago"),
-            ("Build", "web", "3 h ago"),
-            ("Review", "api", "5 h ago"),
-            ("Deploy", "docs", "1 day ago"),
-            ("Build", "docs", "2 days ago"),
-        ];
-        let load_more_table = Card::new().child(
-            Table::new("gallery-table-load-more")
-                .density(TableDensity::Compact)
-                .columns([
-                    TableColumn::new("event", "Event"),
-                    TableColumn::new("service", "Service"),
-                    TableColumn::new("when", "When").align(TableColumnAlign::End),
-                ])
-                .rows(events.iter().take(self.load_shown).enumerate().map(
-                    |(i, (event, service, when))| {
-                        TableRow::new(SharedString::from(format!("event-{i}"))).cells([
-                            TableCell::text(*event),
-                            TableCell::text(*service),
-                            TableCell::text(*when),
-                        ])
-                    },
-                ))
-                .has_more(self.load_shown < events.len())
-                .loading_more(self.load_busy)
-                .on_load_more(cx.listener(|this, _, window, cx| {
-                    // A stand-in for a request: the next batch arrives later.
-                    this.load_busy = true;
-                    cx.notify();
-                    cx.spawn_in(window, async move |this, cx| {
-                        cx.background_executor()
-                            .timer(std::time::Duration::from_millis(700))
-                            .await;
-                        let _ = this.update(cx, |this, cx| {
-                            this.load_shown += 3;
-                            this.load_busy = false;
+                .collect::<Vec<_>>();
+            let file =
+                |key: &'static str, name: &'static str, kind: &'static str, size: &'static str| {
+                    TableRow::new(key).label(name).cells([
+                        TableCell::text(name),
+                        TableCell::text(kind),
+                        TableCell::text(size),
+                    ])
+                };
+            let tree_table = Card::new().child(
+                Table::new("gallery-table-tree")
+                    .density(TableDensity::Compact)
+                    .hover(true)
+                    .tree_row_click(true)
+                    .expanded_tree_rows(self.tree_expanded.clone())
+                    .on_toggle_tree_row(cx.listener(
+                        |this, (key, open): &(SharedString, bool), _, cx| {
+                            this.tree_expanded.retain(|k| k != key);
+                            if *open {
+                                this.tree_expanded.push(key.clone());
+                            }
                             cx.notify();
-                        });
-                    })
-                    .detach();
-                })),
-        );
-        let paged_table = Card::new().child(
-            Table::new("gallery-table-paged")
-                .density(TableDensity::Compact)
-                .columns([
-                    TableColumn::new("event", "Event"),
-                    TableColumn::new("service", "Service"),
-                    TableColumn::new("when", "When").align(TableColumnAlign::End),
-                ])
-                .rows(
-                    paginate(&events, self.events_page, 3)
-                        .iter()
-                        .enumerate()
-                        .map(|(i, (event, service, when))| {
-                            let key = (self.events_page - 1) * 3 + i;
-                            TableRow::new(SharedString::from(format!("event-{key}"))).cells([
+                        },
+                    ))
+                    .on_expand_all_tree_rows(cx.listener(|this, next: &[SharedString], _, cx| {
+                        this.tree_expanded = next.to_vec();
+                        cx.notify();
+                    }))
+                    .columns([
+                        TableColumn::new("name", "Name"),
+                        TableColumn::new("kind", "Kind"),
+                        TableColumn::new("size", "Size").align(TableColumnAlign::End),
+                    ])
+                    .rows([
+                        file("src", "src", "Folder", "3 items").sub_rows([
+                            file("components", "components", "Folder", "2 items").sub_rows([
+                                file("button", "Button.rs", "Rust", "3 KB"),
+                                file("table", "Table.rs", "Rust", "96 KB"),
+                            ]),
+                            file("lib", "lib.rs", "Rust", "2 KB"),
+                        ]),
+                        file("docs", "docs", "Folder", "1 item").sub_rows([file(
+                            "readme",
+                            "README.md",
+                            "Markdown",
+                            "4 KB",
+                        )]),
+                        file("cargo", "Cargo.toml", "TOML", "1 KB"),
+                    ]),
+            );
+            let events = [
+                ("Deploy", "web", "2 min ago"),
+                ("Build", "api", "8 min ago"),
+                ("Review", "docs", "21 min ago"),
+                ("Deploy", "api", "1 h ago"),
+                ("Rollback", "web", "2 h ago"),
+                ("Build", "web", "3 h ago"),
+                ("Review", "api", "5 h ago"),
+                ("Deploy", "docs", "1 day ago"),
+                ("Build", "docs", "2 days ago"),
+            ];
+            let load_more_table = Card::new().child(
+                Table::new("gallery-table-load-more")
+                    .density(TableDensity::Compact)
+                    .columns([
+                        TableColumn::new("event", "Event"),
+                        TableColumn::new("service", "Service"),
+                        TableColumn::new("when", "When").align(TableColumnAlign::End),
+                    ])
+                    .rows(events.iter().take(self.load_shown).enumerate().map(
+                        |(i, (event, service, when))| {
+                            TableRow::new(SharedString::from(format!("event-{i}"))).cells([
                                 TableCell::text(*event),
                                 TableCell::text(*service),
                                 TableCell::text(*when),
                             ])
-                        }),
-                )
-                .row_index_start((self.events_page - 1) * 3 + 1)
-                .row_count(events.len() + 1)
-                .pagination(
-                    TablePagination::new(self.events_page)
-                        .total_items(events.len())
-                        .page_size(3)
-                        .variant(TablePaginationVariant::Count)
-                        .align(TablePaginationAlign::End)
-                        .on_change(cx.listener(|this, page: &usize, _, cx| {
-                            this.events_page = *page;
-                            cx.notify();
-                        })),
-                ),
-        );
-        let resize_table = Card::new().child(
-            Table::new("gallery-table-resize")
-                .density(TableDensity::Compact)
-                .dividers(TableDividers::Grid)
-                .columns([
-                    TableColumn::new("service", "Service")
-                        .width(ColumnWidth::proportional_min(1.0, 100.0)),
-                    TableColumn::new("owner", "Owner"),
-                    TableColumn::new("region", "Region").resizable(false),
-                    TableColumn::new("uptime", "Uptime").align(TableColumnAlign::End),
-                ])
-                .rows(
-                    [
-                        ("web", "Frontend", "iad", "99.98%"),
-                        ("api", "Platform", "sjc", "99.95%"),
-                        ("docs", "Developer relations", "fra", "99.99%"),
-                    ]
-                    .map(|(service, owner, region, uptime)| {
-                        TableRow::new(service).cells([service, owner, region, uptime])
-                    }),
-                )
-                .column_widths(self.column_widths.clone())
-                .on_column_resize_end(cx.listener(
-                    |this, updates: &[(SharedString, f32)], _, cx| {
-                        for (key, width) in updates {
-                            match this.column_widths.iter_mut().find(|(k, _)| k == key) {
-                                Some(entry) => entry.1 = *width,
-                                None => this.column_widths.push((key.clone(), *width)),
-                            }
-                        }
+                        },
+                    ))
+                    .has_more(self.load_shown < events.len())
+                    .loading_more(self.load_busy)
+                    .on_load_more(cx.listener(|this, _, window, cx| {
+                        // A stand-in for a request: the next batch arrives later.
+                        this.load_busy = true;
                         cx.notify();
-                    },
-                )),
-        );
-        let sticky_table = div().max_w(px(420.0)).child(
-            Card::new().child(
-                Table::new("gallery-table-sticky")
-                    .striped(true)
-                    .hover(true)
+                        cx.spawn_in(window, async move |this, cx| {
+                            cx.background_executor()
+                                .timer(std::time::Duration::from_millis(700))
+                                .await;
+                            let _ = this.update(cx, |this, cx| {
+                                this.load_shown += 3;
+                                this.load_busy = false;
+                                cx.notify();
+                            });
+                        })
+                        .detach();
+                    })),
+            );
+            let paged_table = Card::new().child(
+                Table::new("gallery-table-paged")
+                    .density(TableDensity::Compact)
                     .columns([
-                        TableColumn::new("host", "Host").width(ColumnWidth::pixel(120.0)),
-                        TableColumn::new("cpu", "CPU").width(ColumnWidth::pixel(110.0)),
-                        TableColumn::new("memory", "Memory").width(ColumnWidth::pixel(110.0)),
-                        TableColumn::new("disk", "Disk").width(ColumnWidth::pixel(110.0)),
-                        TableColumn::new("status", "Status").width(ColumnWidth::pixel(100.0)),
+                        TableColumn::new("event", "Event"),
+                        TableColumn::new("service", "Service"),
+                        TableColumn::new("when", "When").align(TableColumnAlign::End),
+                    ])
+                    .rows(
+                        paginate(&events, self.events_page, 3)
+                            .iter()
+                            .enumerate()
+                            .map(|(i, (event, service, when))| {
+                                let key = (self.events_page - 1) * 3 + i;
+                                TableRow::new(SharedString::from(format!("event-{key}"))).cells([
+                                    TableCell::text(*event),
+                                    TableCell::text(*service),
+                                    TableCell::text(*when),
+                                ])
+                            }),
+                    )
+                    .row_index_start((self.events_page - 1) * 3 + 1)
+                    .row_count(events.len() + 1)
+                    .pagination(
+                        TablePagination::new(self.events_page)
+                            .total_items(events.len())
+                            .page_size(3)
+                            .variant(TablePaginationVariant::Count)
+                            .align(TablePaginationAlign::End)
+                            .on_change(cx.listener(|this, page: &usize, _, cx| {
+                                this.events_page = *page;
+                                cx.notify();
+                            })),
+                    ),
+            );
+            let resize_table = Card::new().child(
+                Table::new("gallery-table-resize")
+                    .density(TableDensity::Compact)
+                    .dividers(TableDividers::Grid)
+                    .columns([
+                        TableColumn::new("service", "Service")
+                            .width(ColumnWidth::proportional_min(1.0, 100.0)),
+                        TableColumn::new("owner", "Owner"),
+                        TableColumn::new("region", "Region").resizable(false),
+                        TableColumn::new("uptime", "Uptime").align(TableColumnAlign::End),
                     ])
                     .rows(
                         [
-                            ("web-1", "42%", "6.1 GB", "120 GB", "Healthy"),
-                            ("web-2", "77%", "7.4 GB", "98 GB", "Busy"),
-                            ("db-1", "31%", "28 GB", "1.2 TB", "Healthy"),
+                            ("web", "Frontend", "iad", "99.98%"),
+                            ("api", "Platform", "sjc", "99.95%"),
+                            ("docs", "Developer relations", "fra", "99.99%"),
                         ]
-                        .map(|(host, cpu, memory, disk, status)| {
-                            TableRow::new(host).cells([host, cpu, memory, disk, status])
+                        .map(|(service, owner, region, uptime)| {
+                            TableRow::new(service).cells([service, owner, region, uptime])
                         }),
                     )
-                    .sticky_start_columns(["host"])
-                    .sticky_end_columns(["status"]),
-            ),
-        );
-        let crew = [
-            ("ada", "Ada Lovelace", "Engineer", 98_u32, "Core"),
-            ("alan", "Alan Turing", "Researcher", 94, "Research"),
-            ("grace", "Grace Hopper", "Architect", 91, "Core"),
-            ("edsger", "Edsger Dijkstra", "Researcher", 90, "Research"),
-            ("barbara", "Barbara Liskov", "Engineer", 93, "Core"),
-        ];
-        let grouped_table = div()
-            .flex()
-            .flex_col()
-            .gap(px(t.space.s2))
-            .child(row().children(column_toggles))
-            .child(
-                Card::new().child(
-                    Table::new("gallery-table-grouped")
-                        .active_columns(column_settings.active_keys().to_vec())
-                        .collapsed_groups(self.table_collapsed.clone())
-                        .on_toggle_group(cx.listener(|this, group: &SharedString, _, cx| {
-                            if let Some(i) = this.table_collapsed.iter().position(|g| g == group) {
-                                this.table_collapsed.remove(i);
-                            } else {
-                                this.table_collapsed.push(group.clone());
+                    .column_widths(self.column_widths.clone())
+                    .on_column_resize_end(cx.listener(
+                        |this, updates: &[(SharedString, f32)], _, cx| {
+                            for (key, width) in updates {
+                                match this.column_widths.iter_mut().find(|(k, _)| k == key) {
+                                    Some(entry) => entry.1 = *width,
+                                    None => this.column_widths.push((key.clone(), *width)),
+                                }
                             }
                             cx.notify();
-                        }))
-                        .columns([
-                            TableColumn::new("name", "Name"),
-                            TableColumn::new("role", "Role"),
-                            TableColumn::new("score", "Score").align(TableColumnAlign::End),
-                        ])
-                        .rows(crew.iter().map(|(key, name, role, score, team)| {
-                            TableRow::new(*key).group(*team).cells([
-                                TableCell::text(*name),
-                                TableCell::text(*role),
-                                TableCell::text(format!("{score}")),
-                            ])
-                        })),
-                ),
+                        },
+                    )),
             );
-        let orders = [
-            ("o1", "Ada Lovelace", 1500.0, "paid", "Paid"),
-            ("o2", "Alan Turing", 320.0, "pending", "Pending"),
-            ("o3", "Grace Hopper", 2750.0, "paid", "Paid"),
-            ("o4", "Edsger Dijkstra", 90.0, "refunded", "Refunded"),
-        ];
-        let filter_of = |key: &str| {
-            self.table_filters
-                .iter()
-                .find(|(k, _)| k == key)
-                .map(|(_, v)| v.clone())
-        };
-        let (name_filter, amount_filter, status_filter) =
-            (filter_of("name"), filter_of("amount"), filter_of("status"));
-        let filtered_table = div()
-            .flex()
-            .flex_col()
-            .gap(px(t.space.s2))
-            .child(
-                row().child(
-                    SegmentedControl::new("tbl-filter-variant", "Filter placement")
-                        .size(ElementSize::Sm)
-                        .value(match self.filter_variant {
-                            TableFilterVariant::Popover => "popover",
-                            TableFilterVariant::Inline => "inline",
-                            TableFilterVariant::InlineCompact => "inline-compact",
-                        })
-                        .item(SegmentedControlItem::new("popover", "Popover"))
-                        .item(SegmentedControlItem::new("inline", "Inline"))
-                        .item(SegmentedControlItem::new(
-                            "inline-compact",
-                            "Inline compact",
-                        ))
-                        .on_change(cx.listener(|this, v: &SharedString, _, cx| {
-                            this.filter_variant = match v.as_ref() {
-                                "inline" => TableFilterVariant::Inline,
-                                "inline-compact" => TableFilterVariant::InlineCompact,
-                                _ => TableFilterVariant::Popover,
-                            };
-                            cx.notify();
-                        })),
-                ),
-            )
-            .child(
+            let sticky_table = div().max_w(px(420.0)).child(
                 Card::new().child(
-                    Table::new("gallery-table-filtered")
-                        .filter_variant(self.filter_variant)
-                        .filters(self.table_filters.clone())
-                        .on_filter_change(cx.listener(
-                            |this,
-                             (key, next): &(SharedString, Option<TableFilterValue>),
-                             _,
-                             cx| {
-                                this.table_filters.retain(|(k, _)| k != key);
-                                if let Some(next) = next {
-                                    this.table_filters.push((key.clone(), next.clone()));
-                                }
-                                cx.notify();
-                            },
-                        ))
+                    Table::new("gallery-table-sticky")
+                        .striped(true)
+                        .hover(true)
                         .columns([
-                            TableColumn::new("name", "Customer").filter(TableFilter::text()),
-                            TableColumn::new("amount", "Min amount")
-                                .align(TableColumnAlign::End)
-                                .filter(TableFilter::integer().min(0.0)),
-                            TableColumn::new("status", "Status").filter(TableFilter::choices([
-                                ("paid", "Paid"),
-                                ("pending", "Pending"),
-                                ("refunded", "Refunded"),
-                            ])),
+                            TableColumn::new("host", "Host").width(ColumnWidth::pixel(120.0)),
+                            TableColumn::new("cpu", "CPU").width(ColumnWidth::pixel(110.0)),
+                            TableColumn::new("memory", "Memory").width(ColumnWidth::pixel(110.0)),
+                            TableColumn::new("disk", "Disk").width(ColumnWidth::pixel(110.0)),
+                            TableColumn::new("status", "Status").width(ColumnWidth::pixel(100.0)),
                         ])
                         .rows(
-                            orders
-                                .iter()
-                                .filter(|(_, name, amount, status, _)| {
-                                    let name_ok = match &name_filter {
-                                        Some(TableFilterValue::Text(s)) => {
-                                            name.to_lowercase().contains(&s.to_lowercase())
-                                        }
-                                        _ => true,
-                                    };
-                                    let amount_ok = match &amount_filter {
-                                        Some(TableFilterValue::Number(min)) => amount >= min,
-                                        _ => true,
-                                    };
-                                    let status_ok = match &status_filter {
-                                        Some(TableFilterValue::Choices(chosen)) => {
-                                            chosen.iter().any(|s| s.as_ref() == *status)
-                                        }
-                                        _ => true,
-                                    };
-                                    name_ok && amount_ok && status_ok
-                                })
-                                .map(|(key, name, amount, _, label)| {
-                                    TableRow::new(*key).cells([
-                                        TableCell::text(*name),
-                                        TableCell::text(format!("{amount:.0}")),
-                                        TableCell::text(*label),
-                                    ])
-                                }),
-                        ),
+                            [
+                                ("web-1", "42%", "6.1 GB", "120 GB", "Healthy"),
+                                ("web-2", "77%", "7.4 GB", "98 GB", "Busy"),
+                                ("db-1", "31%", "28 GB", "1.2 TB", "Healthy"),
+                            ]
+                            .map(
+                                |(host, cpu, memory, disk, status)| {
+                                    TableRow::new(host).cells([host, cpu, memory, disk, status])
+                                },
+                            ),
+                        )
+                        .sticky_start_columns(["host"])
+                        .sticky_end_columns(["status"]),
                 ),
             );
-        let tables = div()
-            .flex()
-            .flex_col()
-            .gap(px(t.space.s4))
-            .w_full()
-            .child(
-                row().child(
-                    SegmentedControl::new("tbl-density", "Table density")
-                        .size(ElementSize::Sm)
-                        .value(match table_density {
-                            TableDensity::Compact => "compact",
-                            TableDensity::Balanced => "balanced",
-                            TableDensity::Spacious => "spacious",
-                        })
-                        .item(SegmentedControlItem::new("compact", "Compact"))
-                        .item(SegmentedControlItem::new("balanced", "Balanced"))
-                        .item(SegmentedControlItem::new("spacious", "Spacious"))
-                        .on_change(cx.listener(|this, v: &SharedString, _, cx| {
-                            this.table_density = match v.as_ref() {
-                                "compact" => TableDensity::Compact,
-                                "spacious" => TableDensity::Spacious,
-                                _ => TableDensity::Balanced,
-                            };
-                            cx.notify();
-                        })),
-                ),
-            )
-            .child(
-                Card::new()
-                    .child(
-                        TableSelectionToolbar::new("gallery-bulk", selected_count)
-                            .dividers([SectionDivider::Bottom])
-                            .start(
-                                Button::new("bulk-archive", "Archive")
-                                    .variant(ButtonVariant::Ghost),
-                            )
-                            .start(
-                                Button::new("bulk-export", "Export").variant(ButtonVariant::Ghost),
-                            )
-                            .on_clear(cx.listener(|this, _, _, cx| {
-                                this.table_selected.clear();
-                                cx.notify();
-                            })),
-                    )
-                    .child(
-                        Table::new("gallery-table")
-                            .density(table_density)
-                            .striped(true)
-                            .hover(true)
-                            .selectable(true)
-                            .expandable(true)
-                            .multi_sort(true)
-                            .sort(table_sort)
-                            .on_sort_change(cx.listener(|this, next: &[TableSortEntry], _, cx| {
-                                this.table_sort = next.to_vec();
-                                cx.notify();
-                            }))
-                            .on_select_row(cx.listener(
-                                |this, (key, next): &(SharedString, bool), _, cx| {
-                                    if *next {
-                                        if !this.table_selected.contains(key) {
-                                            this.table_selected.push(key.clone());
-                                        }
-                                    } else {
-                                        this.table_selected.retain(|k| k != key);
-                                    }
-                                    cx.notify();
-                                },
-                            ))
-                            .on_select_all(cx.listener(move |this, next_all: &bool, _, cx| {
-                                if *next_all {
-                                    this.table_selected = all_keys.clone();
+            let crew = [
+                ("ada", "Ada Lovelace", "Engineer", 98_u32, "Core"),
+                ("alan", "Alan Turing", "Researcher", 94, "Research"),
+                ("grace", "Grace Hopper", "Architect", 91, "Core"),
+                ("edsger", "Edsger Dijkstra", "Researcher", 90, "Research"),
+                ("barbara", "Barbara Liskov", "Engineer", 93, "Core"),
+            ];
+            let grouped_table = div()
+                .flex()
+                .flex_col()
+                .gap(px(t.space.s2))
+                .child(row().children(column_toggles))
+                .child(
+                    Card::new().child(
+                        Table::new("gallery-table-grouped")
+                            .active_columns(column_settings.active_keys().to_vec())
+                            .collapsed_groups(self.table_collapsed.clone())
+                            .on_toggle_group(cx.listener(|this, group: &SharedString, _, cx| {
+                                if let Some(i) =
+                                    this.table_collapsed.iter().position(|g| g == group)
+                                {
+                                    this.table_collapsed.remove(i);
                                 } else {
-                                    this.table_selected.clear();
+                                    this.table_collapsed.push(group.clone());
                                 }
                                 cx.notify();
                             }))
-                            .on_toggle_expand(cx.listener(
-                                |this, (key, next): &(SharedString, bool), _, cx| {
-                                    if *next {
-                                        if !this.table_expanded.contains(key) {
-                                            this.table_expanded.push(key.clone());
-                                        }
-                                    } else {
-                                        this.table_expanded.retain(|k| k != key);
+                            .columns([
+                                TableColumn::new("name", "Name"),
+                                TableColumn::new("role", "Role"),
+                                TableColumn::new("score", "Score").align(TableColumnAlign::End),
+                            ])
+                            .rows(crew.iter().map(|(key, name, role, score, team)| {
+                                TableRow::new(*key).group(*team).cells([
+                                    TableCell::text(*name),
+                                    TableCell::text(*role),
+                                    TableCell::text(format!("{score}")),
+                                ])
+                            })),
+                    ),
+                );
+            let orders = [
+                ("o1", "Ada Lovelace", 1500.0, "paid", "Paid"),
+                ("o2", "Alan Turing", 320.0, "pending", "Pending"),
+                ("o3", "Grace Hopper", 2750.0, "paid", "Paid"),
+                ("o4", "Edsger Dijkstra", 90.0, "refunded", "Refunded"),
+            ];
+            let filter_of = |key: &str| {
+                self.table_filters
+                    .iter()
+                    .find(|(k, _)| k == key)
+                    .map(|(_, v)| v.clone())
+            };
+            let (name_filter, amount_filter, status_filter) =
+                (filter_of("name"), filter_of("amount"), filter_of("status"));
+            let filtered_table = div()
+                .flex()
+                .flex_col()
+                .gap(px(t.space.s2))
+                .child(
+                    row().child(
+                        SegmentedControl::new("tbl-filter-variant", "Filter placement")
+                            .size(ElementSize::Sm)
+                            .value(match self.filter_variant {
+                                TableFilterVariant::Popover => "popover",
+                                TableFilterVariant::Inline => "inline",
+                                TableFilterVariant::InlineCompact => "inline-compact",
+                            })
+                            .item(SegmentedControlItem::new("popover", "Popover"))
+                            .item(SegmentedControlItem::new("inline", "Inline"))
+                            .item(SegmentedControlItem::new(
+                                "inline-compact",
+                                "Inline compact",
+                            ))
+                            .on_change(cx.listener(|this, v: &SharedString, _, cx| {
+                                this.filter_variant = match v.as_ref() {
+                                    "inline" => TableFilterVariant::Inline,
+                                    "inline-compact" => TableFilterVariant::InlineCompact,
+                                    _ => TableFilterVariant::Popover,
+                                };
+                                cx.notify();
+                            })),
+                    ),
+                )
+                .child(
+                    Card::new().child(
+                        Table::new("gallery-table-filtered")
+                            .filter_variant(self.filter_variant)
+                            .filters(self.table_filters.clone())
+                            .on_filter_change(cx.listener(
+                                |this,
+                                 (key, next): &(SharedString, Option<TableFilterValue>),
+                                 _,
+                                 cx| {
+                                    this.table_filters.retain(|(k, _)| k != key);
+                                    if let Some(next) = next {
+                                        this.table_filters.push((key.clone(), next.clone()));
                                     }
                                     cx.notify();
                                 },
                             ))
                             .columns([
-                                TableColumn::new("name", "Name")
-                                    .width(ColumnWidth::proportional_min(2.0, 140.0))
-                                    .sortable(true),
-                                TableColumn::new("role", "Role")
-                                    .width(ColumnWidth::proportional_min(1.0, 100.0))
-                                    .sortable(true),
-                                TableColumn::new("score", "Score")
-                                    .width(ColumnWidth::pixel(96.0))
+                                TableColumn::new("name", "Customer").filter(TableFilter::text()),
+                                TableColumn::new("amount", "Min amount")
                                     .align(TableColumnAlign::End)
-                                    .sortable(true),
+                                    .filter(TableFilter::integer().min(0.0)),
+                                TableColumn::new("status", "Status").filter(TableFilter::choices(
+                                    [
+                                        ("paid", "Paid"),
+                                        ("pending", "Pending"),
+                                        ("refunded", "Refunded"),
+                                    ],
+                                )),
                             ])
-                            .rows(table_rows),
+                            .rows(
+                                orders
+                                    .iter()
+                                    .filter(|(_, name, amount, status, _)| {
+                                        let name_ok = match &name_filter {
+                                            Some(TableFilterValue::Text(s)) => {
+                                                name.to_lowercase().contains(&s.to_lowercase())
+                                            }
+                                            _ => true,
+                                        };
+                                        let amount_ok = match &amount_filter {
+                                            Some(TableFilterValue::Number(min)) => amount >= min,
+                                            _ => true,
+                                        };
+                                        let status_ok = match &status_filter {
+                                            Some(TableFilterValue::Choices(chosen)) => {
+                                                chosen.iter().any(|s| s.as_ref() == *status)
+                                            }
+                                            _ => true,
+                                        };
+                                        name_ok && amount_ok && status_ok
+                                    })
+                                    .map(|(key, name, amount, _, label)| {
+                                        TableRow::new(*key).cells([
+                                            TableCell::text(*name),
+                                            TableCell::text(format!("{amount:.0}")),
+                                            TableCell::text(*label),
+                                        ])
+                                    }),
+                            ),
                     ),
-            )
-            .child(grouped_table)
-            .child(tree_table)
-            .child(load_more_table)
-            .child(paged_table)
-            .child(resize_table)
-            .child(sticky_table)
-            .child(filtered_table)
-            .child(
-                Table::new("gallery-table-children")
-                    .density(TableDensity::Compact)
-                    .dividers(TableDividers::Grid)
-                    .header(
-                        TableHeader::new().row(TableRow::new("h").header_row(true).cells([
-                            TableHeaderCell::text("Quarter"),
-                            TableHeaderCell::text("Revenue"),
-                            TableHeaderCell::text("Net"),
-                        ])),
-                    )
-                    .body(TableBody::new().rows([
-                        TableRow::new("q1").cells([
-                            TableCell::text("Q1"),
-                            TableCell::text("$120k"),
-                            TableCell::text("$40k"),
-                        ]),
-                        TableRow::new("q2").cells([
-                            TableCell::text("Q2"),
-                            TableCell::text("$145k"),
-                            TableCell::text("$57k"),
-                        ]),
-                    ]))
-                    .footer(TableFooter::new().row(TableRow::new("tot").cells([
-                        TableCell::text("Total"),
-                        TableCell::text("$265k"),
-                        TableCell::text("$97k"),
-                    ]))),
-            );
+                );
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(t.space.s4))
+                .w_full()
+                .child(
+                    row().child(
+                        SegmentedControl::new("tbl-density", "Table density")
+                            .size(ElementSize::Sm)
+                            .value(match table_density {
+                                TableDensity::Compact => "compact",
+                                TableDensity::Balanced => "balanced",
+                                TableDensity::Spacious => "spacious",
+                            })
+                            .item(SegmentedControlItem::new("compact", "Compact"))
+                            .item(SegmentedControlItem::new("balanced", "Balanced"))
+                            .item(SegmentedControlItem::new("spacious", "Spacious"))
+                            .on_change(cx.listener(|this, v: &SharedString, _, cx| {
+                                this.table_density = match v.as_ref() {
+                                    "compact" => TableDensity::Compact,
+                                    "spacious" => TableDensity::Spacious,
+                                    _ => TableDensity::Balanced,
+                                };
+                                cx.notify();
+                            })),
+                    ),
+                )
+                .child(
+                    Card::new()
+                        .child(
+                            TableSelectionToolbar::new("gallery-bulk", selected_count)
+                                .dividers([SectionDivider::Bottom])
+                                .start(
+                                    Button::new("bulk-archive", "Archive")
+                                        .variant(ButtonVariant::Ghost),
+                                )
+                                .start(
+                                    Button::new("bulk-export", "Export")
+                                        .variant(ButtonVariant::Ghost),
+                                )
+                                .on_clear(cx.listener(|this, _, _, cx| {
+                                    this.table_selected.clear();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(
+                            Table::new("gallery-table")
+                                .density(table_density)
+                                .striped(true)
+                                .hover(true)
+                                .selectable(true)
+                                .expandable(true)
+                                .multi_sort(true)
+                                .sort(table_sort)
+                                .on_sort_change(cx.listener(
+                                    |this, next: &[TableSortEntry], _, cx| {
+                                        this.table_sort = next.to_vec();
+                                        cx.notify();
+                                    },
+                                ))
+                                .on_select_row(cx.listener(
+                                    |this, (key, next): &(SharedString, bool), _, cx| {
+                                        if *next {
+                                            if !this.table_selected.contains(key) {
+                                                this.table_selected.push(key.clone());
+                                            }
+                                        } else {
+                                            this.table_selected.retain(|k| k != key);
+                                        }
+                                        cx.notify();
+                                    },
+                                ))
+                                .on_select_all(cx.listener(move |this, next_all: &bool, _, cx| {
+                                    if *next_all {
+                                        this.table_selected = all_keys.clone();
+                                    } else {
+                                        this.table_selected.clear();
+                                    }
+                                    cx.notify();
+                                }))
+                                .on_toggle_expand(cx.listener(
+                                    |this, (key, next): &(SharedString, bool), _, cx| {
+                                        if *next {
+                                            if !this.table_expanded.contains(key) {
+                                                this.table_expanded.push(key.clone());
+                                            }
+                                        } else {
+                                            this.table_expanded.retain(|k| k != key);
+                                        }
+                                        cx.notify();
+                                    },
+                                ))
+                                .columns([
+                                    TableColumn::new("name", "Name")
+                                        .width(ColumnWidth::proportional_min(2.0, 140.0))
+                                        .sortable(true),
+                                    TableColumn::new("role", "Role")
+                                        .width(ColumnWidth::proportional_min(1.0, 100.0))
+                                        .sortable(true),
+                                    TableColumn::new("score", "Score")
+                                        .width(ColumnWidth::pixel(96.0))
+                                        .align(TableColumnAlign::End)
+                                        .sortable(true),
+                                ])
+                                .rows(table_rows),
+                        ),
+                )
+                .child(grouped_table)
+                .child(tree_table)
+                .child(load_more_table)
+                .child(paged_table)
+                .child(resize_table)
+                .child(sticky_table)
+                .child(filtered_table)
+                .child(
+                    Table::new("gallery-table-children")
+                        .density(TableDensity::Compact)
+                        .dividers(TableDividers::Grid)
+                        .header(
+                            TableHeader::new().row(TableRow::new("h").header_row(true).cells([
+                                TableHeaderCell::text("Quarter"),
+                                TableHeaderCell::text("Revenue"),
+                                TableHeaderCell::text("Net"),
+                            ])),
+                        )
+                        .body(TableBody::new().rows([
+                            TableRow::new("q1").cells([
+                                TableCell::text("Q1"),
+                                TableCell::text("$120k"),
+                                TableCell::text("$40k"),
+                            ]),
+                            TableRow::new("q2").cells([
+                                TableCell::text("Q2"),
+                                TableCell::text("$145k"),
+                                TableCell::text("$57k"),
+                            ]),
+                        ]))
+                        .footer(TableFooter::new().row(TableRow::new("tot").cells([
+                            TableCell::text("Total"),
+                            TableCell::text("$265k"),
+                            TableCell::text("$97k"),
+                        ]))),
+                )
+        });
         let demos = vec![
             Demo::new(
                 "Button",

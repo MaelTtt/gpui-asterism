@@ -113,13 +113,13 @@ Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
 
 | Scenario | What a frame does | Median |
 | --- | --- | --- |
-| `overview_idle` | nothing: the overview's running animations | 2.5 ms |
-| `overview_swipe`, `overview_wheel` | scrolls the overview, by touchpad or wheel | 2.6 ms, 2.5 ms |
-| `overview_hover` | moves the pointer over it | 2.5 ms |
-| `overview_theme` | switches it between light and dark | 3.9 ms |
-| `table_page_swipe` | scrolls the Table page | 2.5 ms |
+| `overview_idle` | nothing: the overview's running animations | 2.3 ms |
+| `overview_swipe`, `overview_wheel` | scrolls the overview, by touchpad or wheel | 2.4 ms, 2.3 ms |
+| `overview_hover` | moves the pointer over it | 2.3 ms |
+| `overview_theme` | switches it between light and dark | 3.6 ms |
+| `table_page_swipe` | scrolls the Table page | 2.3 ms |
 | `list_500_swipe` | scrolls a `List` of 500 items | 7.6 ms |
-| `table_500_swipe` | scrolls a `Table` of 500 rows of four cells | 10.7 ms |
+| `table_500_swipe` | scrolls a `Table` of 500 rows of four cells | 10.5 ms |
 | `form_typing` | types or deletes a character | 0.6 ms |
 
 A frame rebuilds everything in its view, whatever changed, so an animation

@@ -91,19 +91,56 @@ fn usage(title: &str) -> String {
 pub(crate) struct Demo {
     title: &'static str,
     description: &'static str,
-    element: AnyElement,
+    /// The example, when the page shows it.
+    element: Option<AnyElement>,
 }
 
 impl Demo {
     pub(crate) fn new(
         title: &'static str,
         description: &'static str,
-        element: impl IntoElement,
+        element: Option<impl IntoElement>,
     ) -> Self {
         Self {
             title,
             description,
-            element: element.into_any_element(),
+            element: element.map(IntoElement::into_any_element),
+        }
+    }
+}
+
+/// Which demos the page shows, so that a frame builds no others.
+pub(crate) enum ShownDemos {
+    None,
+    One(SharedString),
+    /// The overview's tiles in view.
+    InView {
+        tiles: TileBounds,
+        viewport: Bounds<Pixels>,
+        scroll_y: Pixels,
+    },
+}
+
+impl ShownDemos {
+    pub(crate) fn has(&self, title: &str) -> bool {
+        match self {
+            Self::None => false,
+            Self::One(shown) => shown == title,
+            // A tile shows its example when its preview has not been painted
+            // yet or, moved by the scroll since, is in view. One that a
+            // resize brings into view asks for another frame when painted.
+            Self::InView {
+                tiles,
+                viewport,
+                scroll_y,
+            } => {
+                let Some(&(bounds, at)) = tiles.borrow().get(title) else {
+                    return true;
+                };
+                let top = bounds.top() + (*scroll_y - at);
+                viewport.size.height <= Pixels::ZERO
+                    || (top < viewport.bottom() && top + bounds.size.height > viewport.top())
+            }
         }
     }
 }
@@ -340,6 +377,18 @@ impl Gallery {
         cx.notify();
     }
 
+    pub(crate) fn shown_demos(&self) -> ShownDemos {
+        match &self.page {
+            Page::Components(Some(title)) => ShownDemos::One(title.clone()),
+            Page::Components(None) => ShownDemos::InView {
+                tiles: self.tile_bounds.clone(),
+                viewport: self.overview_scroll.bounds(),
+                scroll_y: self.overview_scroll.offset().y,
+            },
+            Page::Templates(_) => ShownDemos::None,
+        }
+    }
+
     /// Redraws the sidebar, which does not follow the gallery's own redraws.
     fn nav_changed(&self, cx: &mut App) {
         if let Some(nav) = &self.nav {
@@ -501,19 +550,6 @@ impl Gallery {
 
     fn overview(&self, demos: Vec<Demo>, cx: &mut Context<'_, Self>) -> AnyElement {
         let t = cx.tokens();
-        let viewport = self.overview_scroll.bounds();
-        let scroll_y = self.overview_scroll.offset().y;
-        // A tile shows its example when its preview has not been painted
-        // yet or, moved by the scroll since, is in view. One that a resize
-        // brings into view asks for another frame when painted.
-        let in_view = |title: &str| {
-            let Some(&(bounds, at)) = self.tile_bounds.borrow().get(title) else {
-                return true;
-            };
-            let top = bounds.top() + (scroll_y - at);
-            viewport.size.height <= Pixels::ZERO
-                || (top < viewport.bottom() && top + bounds.size.height > viewport.top())
-        };
         let query = self.component_query.to_lowercase();
         let mut groups: Vec<(&'static str, Vec<Demo>)> =
             CATEGORIES.iter().map(|&name| (name, Vec::new())).collect();
@@ -537,7 +573,7 @@ impl Gallery {
                     .into_iter()
                     .map(|demo| {
                         let open = Self::go(Page::Components(Some(demo.title.into())), cx);
-                        let shown = in_view(demo.title);
+                        let shown = demo.element.is_some();
                         let (tile_bounds, scroll, title) = (
                             self.tile_bounds.clone(),
                             self.overview_scroll.clone(),
@@ -559,8 +595,8 @@ impl Gallery {
                                     .items_center()
                                     .justify_center()
                                     .p(px(t.space.s5))
-                                    .when(shown, |this| {
-                                        this.child(div().max_w_full().child(demo.element))
+                                    .when_some(demo.element, |this, example| {
+                                        this.child(div().max_w_full().child(example))
                                     })
                                     .child(
                                         canvas(
@@ -743,7 +779,7 @@ impl Gallery {
                                     .p(px(t.space.s8))
                                     .rounded(px(t.radius.container))
                                     .bg(t.color.background_body.hsla())
-                                    .child(div().max_w_full().child(demo.element)),
+                                    .child(div().max_w_full().children(demo.element)),
                             )
                             .child(Heading::new(2, "Usage"))
                             .child(Text::new(demo.description))
