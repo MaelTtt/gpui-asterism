@@ -138,6 +138,26 @@ jobs:
             target/parity/*/report.md
             target/parity/*/*/*.png
 
+  frames:
+    name: Work per frame
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      # As for parity: lavapipe to render on, and the themes' fonts, since
+      # how text wraps changes what a frame builds.
+      - name: Install build dependencies, lavapipe and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake libasound2-dev libfontconfig1-dev libfreetype6-dev \
+            libssl-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev \
+            libxkbcommon-x11-dev pkg-config mesa-vulkan-drivers \
+            fonts-liberation fonts-jetbrains-mono fonts-noto-core fonts-noto-mono
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo xtask bench --check
+
   deny:
     name: Dependencies (cargo-deny)
     runs-on: ubuntu-24.04

@@ -29,6 +29,8 @@ gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-pre
 # feature (`Window::rendered_scene`) in tests and the parity check. Keep it
 # equal to GPUI Kit's own `gpui` pin.
 gpui = "=0.3.0"
+# Its benchmark harness needs the platform crate too, under the same pin.
+gpui_platform = { version = "=0.3.0", default-features = false }
 # Linux only, and already linked by GPUI's font loader (through
 # yeslogic-fontconfig-sys): this is its safe wrapper.
 fontconfig = "0.11.0"

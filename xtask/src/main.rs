@@ -10,6 +10,9 @@
 //!   paints what Astryx web paints (see `parity/README.md`).
 //! - `shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]`: screenshots of
 //!   the gallery in each theme and mode, rendered headless.
+//! - `bench [name...] [--check | --save]`: how long the gallery's frames take;
+//!   `--check` fails when a frame makes over 10% more heap allocations than
+//!   `crates/bench/allocations.json` records, which `--save` rewrites.
 //! - `astryx [Component]`: what Astryx documents for a component (props,
 //!   theme targets) and which props its parity cases exercise.
 //!
@@ -19,6 +22,7 @@
 #![allow(clippy::print_stdout)]
 
 mod astryx;
+mod bench;
 mod parity;
 mod shot;
 mod tokens;
@@ -36,6 +40,7 @@ const USAGE: &str = "usage: cargo xtask <command>
   export-tokens [--check]          Astryx packages -> tokens.json -> generated.rs
   parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh]
   shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]
+  bench [name...] [--check | --save]
   astryx [Component]";
 
 fn main() -> ExitCode {
@@ -68,6 +73,7 @@ fn run() -> Result<()> {
         }
         "parity" => parity::run(&parity::Args::parse(&mut parser)?),
         "shot" => shot::run(&shot::Args::parse(&mut parser)?),
+        "bench" => bench::run(&bench::Args::parse(&mut parser)?),
         "astryx" => {
             let component = match parser.next()? {
                 Some(Arg::Value(value)) => Some(value.string()?),

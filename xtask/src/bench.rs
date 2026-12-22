@@ -1,0 +1,219 @@
+//! `cargo xtask bench`: how long the frames of `crates/bench` take, and
+//! whether they do more work than they did.
+
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    process::Command,
+    time::SystemTime,
+};
+
+use lexopt::{Arg, Parser, ValueExt as _};
+use serde_json::{Value, json};
+
+use crate::util::{self, Result, read_json, repo_root};
+
+/// The recorded heap allocations per frame, by scenario.
+const RECORDED: &str = "crates/bench/allocations.json";
+
+/// How far a frame's allocations may exceed the recorded ones. Runs of
+/// `form_typing` differ by about 3%, as each stops at another length of text;
+/// the others by under 1%.
+const TOLERANCE: f64 = 0.10;
+
+/// `bench [name...] [--check | --save]`
+pub(crate) struct Args {
+    names: Vec<String>,
+    mode: Mode,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Time,
+    Check,
+    Save,
+}
+
+impl Args {
+    pub(crate) fn parse(parser: &mut Parser) -> Result<Self> {
+        let mut names = Vec::new();
+        let mut mode = Mode::Time;
+        while let Some(arg) = parser.next()? {
+            let chosen = match arg {
+                Arg::Long("check") => Mode::Check,
+                Arg::Long("save") => Mode::Save,
+                Arg::Value(name) => {
+                    names.push(name.string()?);
+                    continue;
+                }
+                _ => return Err(arg.unexpected().into()),
+            };
+            if mode != Mode::Time {
+                return Err("--check and --save exclude each other".into());
+            }
+            mode = chosen;
+        }
+        Ok(Self { names, mode })
+    }
+}
+
+/// `cargo xtask bench [name...] [--check | --save]`
+///
+/// Times each scenario's frames in a release build. `--check` instead counts
+/// the heap allocations in a frame and fails when a scenario makes over 10%
+/// more than `crates/bench/allocations.json` records; `--save` records them.
+/// Allocations follow how many elements a frame builds and, unlike times,
+/// come out the same on any machine and in a debug build, which compiles
+/// faster.
+pub(crate) fn run(args: &Args) -> Result<()> {
+    let root = repo_root();
+    let recorded = recorded(&root)?;
+    if args.mode != Mode::Save
+        && let Some(unknown) = args.names.iter().find(|n| !recorded.contains_key(*n))
+    {
+        let known: Vec<_> = recorded.keys().map(String::as_str).collect();
+        return Err(format!(
+            "unknown scenario `{unknown}`; scenarios: {}",
+            known.join(", ")
+        )
+        .into());
+    }
+    let started = SystemTime::now();
+    let results = match args.mode {
+        Mode::Time => root.join("target/criterion"),
+        Mode::Check | Mode::Save => root.join("target/criterion-allocations"),
+    };
+    let mut command = Command::new(env!("CARGO"));
+    command
+        .args(["bench", "--package", "astryx-bench", "--bench", "frames"])
+        .env("CRITERION_HOME", &results)
+        .current_dir(&root);
+    if args.mode == Mode::Time {
+        command.arg("--");
+    } else {
+        command
+            .env("BENCH_MEASUREMENT", "foreground-allocations")
+            .args(["--profile", "dev", "--", "--sample-size", "20"])
+            .args(["--warm-up-time", "1", "--measurement-time", "2"]);
+    }
+    if !args.names.is_empty() {
+        command.arg(format!("^({})$", args.names.join("|")));
+    }
+    util::run(&mut command)?;
+
+    let measured = medians(&results, started)?;
+    if measured.is_empty() {
+        return Err("no scenario ran".into());
+    }
+    println!();
+    match args.mode {
+        Mode::Time => {
+            println!("{:<20}{:>12}{:>16}", "frame", "median", "keeps up with");
+            for (name, nanos) in &measured {
+                let millis = format!("{:.2} ms", nanos / 1e6);
+                let rate = format!("{:.0} Hz", (1e9 / nanos).floor());
+                println!("{name:<20}{millis:>12}{rate:>16}");
+            }
+            Ok(())
+        }
+        Mode::Check => check(&args.names, &recorded, &measured),
+        Mode::Save => save(&root, recorded, &measured, args.names.is_empty()),
+    }
+}
+
+fn recorded(root: &Path) -> Result<BTreeMap<String, f64>> {
+    let path = root.join(RECORDED);
+    if !path.exists() {
+        return Ok(BTreeMap::new());
+    }
+    read_json(&path)?
+        .as_object()
+        .ok_or_else(|| format!("{RECORDED} is not an object"))?
+        .iter()
+        .map(|(name, count)| {
+            let count = count
+                .as_f64()
+                .ok_or_else(|| format!("{RECORDED}: {name} is not a number"))?;
+            Ok((name.clone(), count))
+        })
+        .collect()
+}
+
+/// The median each scenario run since `started` measured.
+fn medians(results: &Path, started: SystemTime) -> Result<BTreeMap<String, f64>> {
+    let mut medians = BTreeMap::new();
+    for entry in std::fs::read_dir(results)? {
+        let entry = entry?;
+        let path: PathBuf = entry.path().join("new/estimates.json");
+        // Criterion keeps the results of scenarios this run left out.
+        let Ok(modified) = path.metadata().and_then(|m| m.modified()) else {
+            continue;
+        };
+        if modified < started {
+            continue;
+        }
+        let median = read_json(&path)?["median"]["point_estimate"]
+            .as_f64()
+            .ok_or_else(|| format!("{}: no median", path.display()))?;
+        medians.insert(entry.file_name().to_string_lossy().into_owned(), median);
+    }
+    Ok(medians)
+}
+
+fn check(
+    names: &[String],
+    recorded: &BTreeMap<String, f64>,
+    measured: &BTreeMap<String, f64>,
+) -> Result<()> {
+    println!(
+        "{:<20}{:>10}{:>10}{:>9}",
+        "allocations a frame", "recorded", "now", "change"
+    );
+    let mut failures = Vec::new();
+    for (name, &now) in measured {
+        let Some(&before) = recorded.get(name) else {
+            failures.push(format!("{name} is not in {RECORDED}"));
+            continue;
+        };
+        let change = now / before - 1.0;
+        println!(
+            "{name:<20}{before:>10.0}{now:>10.0}{:>+8.1}%",
+            change * 100.0
+        );
+        if change > TOLERANCE {
+            failures.push(format!("{name} allocates {:.0}% more", change * 100.0));
+        }
+    }
+    if names.is_empty() {
+        for name in recorded.keys().filter(|n| !measured.contains_key(*n)) {
+            failures.push(format!("{name} is in {RECORDED} but did not run"));
+        }
+    }
+    if failures.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "{}\nIf that is intended, record it with `cargo xtask bench --save`.",
+        failures.join("\n")
+    )
+    .into())
+}
+
+/// Records `measured`, over `recorded` when only some scenarios ran.
+fn save(
+    root: &Path,
+    recorded: BTreeMap<String, f64>,
+    measured: &BTreeMap<String, f64>,
+    all: bool,
+) -> Result<()> {
+    let mut counts = if all { BTreeMap::new() } else { recorded };
+    counts.extend(measured.iter().map(|(name, count)| (name.clone(), *count)));
+    let counts: serde_json::Map<String, Value> = counts
+        .into_iter()
+        .map(|(name, count)| (name, json!(count.round() as u64)))
+        .collect();
+    let text = serde_json::to_string_pretty(&counts)?;
+    std::fs::write(root.join(RECORDED), text + "\n")?;
+    println!("recorded {} scenarios in {RECORDED}", measured.len());
+    Ok(())
+}

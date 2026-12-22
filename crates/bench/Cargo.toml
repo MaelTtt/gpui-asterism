@@ -1,0 +1,26 @@
+[package]
+name = "astryx-bench"
+description = "Measures how long gpui-astryx takes to draw a frame."
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+# A crate of its own: the other crates' tests turn on GPUI's `test-support`,
+# which apps do not run with.
+[dev-dependencies]
+gallery = { path = "../gallery" }
+gpui-astryx.workspace = true
+gpui-kit.workspace = true
+# GPUI's benchmark harness. `gpui::bench` names all three crates.
+criterion = { version = "0.8.2", default-features = false }
+gpui = { workspace = true, features = ["bench-support"] }
+gpui_platform = { workspace = true, features = ["bench-support"] }
+
+[[bench]]
+name = "frames"
+harness = false
+
+[lints]
+workspace = true

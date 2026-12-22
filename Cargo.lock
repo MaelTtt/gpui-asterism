@@ -433,6 +433,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "astryx-bench"
+version = "0.0.0"
+dependencies = [
+ "criterion",
+ "gallery",
+ "gpui",
+ "gpui-astryx",
+ "gpui-kit",
+ "gpui_platform",
+]
+
+[[package]]
 name = "astryx-parity"
 version = "0.0.0"
 dependencies = [

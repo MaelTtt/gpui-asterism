@@ -103,10 +103,11 @@ impl Timer {
     }
 }
 
-/// When a timer was first drawn, and the wake-up for its next change.
+/// When a timer was first drawn, and the wake-up for its next change, kept
+/// across frames until it fires or the start or format it waits for changes.
 struct Clock {
     mounted: SystemTime,
-    tick: Option<Task<()>>,
+    tick: Option<(SystemTime, TimerFormat, Task<()>)>,
 }
 
 /// The text `elapsed` milliseconds show in `format`, as Astryx's
@@ -177,12 +178,23 @@ impl RenderOnce for Timer {
         });
         let start = self.start.unwrap_or(clock.read(cx).mounted);
         let (elapsed, wait) = next_change(crate::clock::now(cx), start, self.format);
-        clock.update(cx, |clock, cx| {
-            clock.tick = Some(cx.spawn(async move |clock, cx| {
-                cx.background_executor().timer(wait).await;
-                let _ = clock.update(cx, |_, cx| cx.notify());
-            }));
-        });
+        let waiting = clock
+            .read(cx)
+            .tick
+            .as_ref()
+            .is_some_and(|(from, format, _)| *from == start && *format == self.format);
+        if !waiting {
+            clock.update(cx, |clock, cx| {
+                let task = cx.spawn(async move |clock, cx| {
+                    cx.background_executor().timer(wait).await;
+                    let _ = clock.update(cx, |clock, cx| {
+                        clock.tick = None;
+                        cx.notify();
+                    });
+                });
+                clock.tick = Some((start, self.format, task));
+            });
+        }
         let text = presentation(elapsed, self.format, i18n::locale(cx));
         Text::new(text)
             .role(self.role)

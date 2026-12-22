@@ -22,6 +22,7 @@ cargo xtask parity <Component|all>         # compare against Astryx web (parity/
 cargo xtask parity <Component> --case a,b  # only these cases; --fresh recaptures the web side
 cargo xtask shot [--theme a,b --mode dark] # headless gallery screenshots in target/shots
 cargo xtask shot --page templates/login    # a gallery page: components[/<Title>], templates[/<slug>]
+cargo xtask bench [name...]                # time frames (scrolling, typing...); --check compares allocations as CI does
 cargo xtask astryx <Component>             # Astryx's props, theme targets and the rules read, parity coverage
 cargo deny check
 ```

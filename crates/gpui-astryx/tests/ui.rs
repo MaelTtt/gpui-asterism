@@ -39,7 +39,7 @@ use gpui_astryx::{
     TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
     TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, Thumbnail, ThumbnailShowRemoveOn, Timer, Timestamp,
+    TextInput, TextRole, Theme, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp,
     TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, ToggleButton,
     ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, TreeList, TreeListItem,
     VStack, VisualTestContext, Window,
@@ -1191,6 +1191,42 @@ fn a_timer_redraws_when_its_text_changes(cx: &mut TestAppContext) {
     cx.executor().advance_clock(Duration::from_secs(60));
     cx.run_until_parked();
     assert!(builds.get() > drawn, "the next minute redraws");
+}
+#[gpui::test]
+fn a_timer_keeps_its_wake_up_across_frames(cx: &mut TestAppContext) {
+    let format = Rc::new(Cell::new(TimerFormat::Elapsed));
+    let builds = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let (format, builds) = (format.clone(), builds.clone());
+        let start = std::time::SystemTime::now() - Duration::from_secs(3600);
+        move || {
+            builds.set(builds.get() + 1);
+            Timer::new("wait")
+                .start_time(start)
+                .format(format.get())
+                .into_any_element()
+        }
+    });
+    cx.run_until_parked();
+    // Only a new task is ready to run: an armed wake-up is not.
+    for _ in 0..3 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        assert!(!cx.executor().tick(), "a redraw starts no other wake-up");
+    }
+    // The clock format changes each second, sooner than the minute the
+    // elapsed one waits for, and goes on changing.
+    format.set(TimerFormat::Clock);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    for _ in 0..2 {
+        let drawn = builds.get();
+        cx.executor().advance_clock(Duration::from_millis(1100));
+        cx.run_until_parked();
+        assert!(builds.get() > drawn, "the next second redraws");
+    }
 }
 #[gpui::test]
 fn a_live_timestamp_redraws_and_a_still_one_does_not(cx: &mut TestAppContext) {

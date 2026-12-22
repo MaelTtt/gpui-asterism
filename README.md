@@ -93,6 +93,45 @@ printf 'wait 500\nfind role:button\nquit\n' |
   GPUI_KIT_DRIVER=stdin cargo run --features driver -- --page components/Dialog
 ```
 
+## Performance
+
+`cargo xtask bench` times the frames of `crates/bench`: scrolling, hovering
+and switching the theme of the gallery, scrolling a list and a table of 500
+rows, and typing in a form. Each frame sends one input the way the platform
+does and draws what it asks for, in a release build and without a window, so
+it measures the work in a frame, not when the frame reaches the screen.
+
+```sh
+cargo xtask bench                    # every scenario
+cargo xtask bench overview_swipe     # only these scenarios
+cargo xtask bench --check            # fail if frames do over 10% more work
+cargo xtask bench --save             # record that work after a change meant to alter it
+```
+
+A frame has 16.7 ms on a 60 Hz display, 8.3 ms at 120 Hz and 4.2 ms at 240 Hz.
+Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
+
+| Scenario | What a frame does | Median |
+| --- | --- | --- |
+| `overview_idle` | nothing: the overview's running animations | 3.4 ms |
+| `overview_swipe`, `overview_wheel` | scrolls the overview, by touchpad or wheel | 3.5 ms, 3.4 ms |
+| `overview_hover` | moves the pointer over it | 3.4 ms |
+| `overview_theme` | switches it between light and dark | 4.0 ms |
+| `table_page_swipe` | scrolls the Table page | 3.4 ms |
+| `list_500_swipe` | scrolls a `List` of 500 items | 7.6 ms |
+| `table_500_swipe` | scrolls a `Table` of 500 rows of four cells | 10.8 ms |
+| `form_typing` | types a character | 0.5 ms |
+
+A frame rebuilds everything in its view, whatever changed, so an animation
+costs as much as scrolling, and `List` and `Table` build every row, on screen
+or not. `cargo run` is a debug build, whose frames take about 2.5 times as
+long; judge smoothness with `cargo run --release`.
+
+Times depend on the machine, so CI runs `--check`, which counts each frame's
+heap allocations against `crates/bench/allocations.json`. They follow how
+much a frame builds, but not how long layout or painting take, which only the
+timed run shows.
+
 ## Components
 
 | Component | Astryx options |
@@ -261,12 +300,13 @@ gpui_astryx::clock::set_now(cx, Some(std::time::SystemTime::UNIX_EPOCH));
 | `crates/astryx-tokens` | `no_std`, zero-dependency typed tokens for every theme and mode, usable without GPUI |
 | `crates/gpui-astryx` | the theme global and components |
 | `crates/gallery` | the showcase app (`cargo run`) |
+| `crates/bench` | how long frames take (`cargo xtask bench`) |
 | `tools` | the Node tools, one pnpm workspace with one lockfile; the pinned `@astryxdesign/*` versions are its catalog (`pnpm-workspace.yaml`) |
 | `tools/token-export` | Node exporter: Astryx core's resolver |
 | `crates/parity` | the parity check against Astryx web, and `gallery-shot` (headless gallery screenshots) |
 | `parity` | parity cases and `contracts.json`, Astryx's documented props per component |
 | `tools/parity-web` | the web side of the parity check: headless Chrome and the DOM walker |
-| `xtask` | `cargo xtask tokens` (Rust codegen), `export-tokens` (Node + codegen), `parity`, `shot`, `astryx` |
+| `xtask` | `cargo xtask tokens` (Rust codegen), `export-tokens` (Node + codegen), `parity`, `shot`, `bench`, `astryx` |
 
 ### Updating Astryx
 

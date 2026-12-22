@@ -291,6 +291,17 @@ impl Gallery {
         &self.page
     }
 
+    /// Where the page shown is scrolled to.
+    #[must_use]
+    pub fn scroll(&self) -> &ScrollHandle {
+        match self.page {
+            Page::Components(None) => &self.overview_scroll,
+            Page::Components(Some(_)) => &self.page_scroll,
+            Page::Templates(Some(Template::Dashboard)) => &self.dash_scroll,
+            Page::Templates(_) => &self.templates_scroll,
+        }
+    }
+
     /// The gallery opened on `page`.
     #[must_use]
     pub fn with_page(mut self, page: Page) -> Self {

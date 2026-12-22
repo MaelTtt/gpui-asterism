@@ -1,0 +1,343 @@
+//! How long one frame takes, for what people do most in an app: scroll, type,
+//! move the pointer, switch the theme. Each iteration sends one input the way
+//! the platform does and draws the frame it asks for.
+//!
+//! `cargo xtask bench` runs it; the README's Performance section says how to
+//! read it.
+//!
+//! Frames are drawn as fast as they can be, without a display, so this
+//! measures the work in a frame and not when it reaches the screen.
+
+use gallery::{Gallery, Page};
+use gpui::{
+    AppContext as _, BenchAppContext, BenchWindowContext, Context, Entity, InputEvent,
+    InteractiveElement as _, IntoElement, Keystroke, Modifiers, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement as _, Render, ScrollDelta, ScrollEvent, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, point, px, size,
+};
+use gpui_astryx::{
+    Button, ButtonVariant, Checkbox, ContainScroll as _, FormLayout, List, ListItem, Table,
+    TableColumn, TableRow, TextArea, TextInput, Theme,
+    tokens::{Mode, themes},
+};
+use gpui_kit::base::Root;
+
+/// The gallery's window size.
+const WIDTH: f32 = 1280.0;
+const HEIGHT: f32 = 860.0;
+
+/// What a touchpad swipe moves in a frame.
+const SWIPE: f32 = 40.0;
+
+/// Opens a window on `build`'s view, as [`gpui_astryx::open_window`] does, and
+/// draws it until it settles.
+fn open<'a, 'm, V: Render>(
+    cx: &mut BenchAppContext<'a, 'm>,
+    build: impl FnOnce(&mut Context<'_, V>) -> V,
+) -> (BenchWindowContext<'a, 'm>, Entity<V>) {
+    cx.update(|cx| {
+        gpui_astryx::init(cx);
+        Theme::set_theme(&themes::DEFAULT, cx);
+        Theme::set_mode(Mode::Light, cx);
+    });
+    let mut window = cx.add_empty_window();
+    window.simulate_resize(size(px(WIDTH), px(HEIGHT)));
+    let view = window.update(|window, cx| {
+        let view = cx.new(build);
+        let content = view.clone();
+        window.replace_root(cx, |window, cx| Root::new(content, window, cx));
+        view
+    });
+    // The first frames measure what the later ones place.
+    for _ in 0..5 {
+        window.update(|window, _| window.refresh());
+        cx.run_until_idle();
+    }
+    let glyphs = window.update(|window, _| {
+        let scene = window.rendered_scene();
+        scene.monochrome_sprites.len() + scene.subpixel_sprites.len()
+    });
+    assert!(glyphs > 50, "the window shows no text ({glyphs} glyphs)");
+    (window, view)
+}
+
+fn send(window: &mut BenchWindowContext<'_, '_>, event: impl InputEvent) {
+    window.update(|window, cx| {
+        window.dispatch_event(event.to_platform_input(), cx);
+    });
+}
+
+fn scroll_by(delta: ScrollDelta) -> ScrollEvent {
+    ScrollEvent {
+        position: point(px(WIDTH * 0.6), px(HEIGHT * 0.6)),
+        delta,
+        ..Default::default()
+    }
+}
+
+/// Swipes `handle`'s container to its end and back, a frame at a time.
+fn swipe(window: &mut BenchWindowContext<'_, '_>, handle: &ScrollHandle) {
+    let max = f32::from(handle.max_offset().y);
+    assert!(max > SWIPE * 4.0, "the content scrolls ({max}px)");
+    let mut direction = -1.0;
+    let mut moved = 0.0_f32;
+    window.bench_window(|window| {
+        let before = f32::from(handle.offset().y);
+        if before <= -max + 0.5 {
+            direction = 1.0;
+        } else if before >= -0.5 {
+            direction = -1.0;
+        }
+        send(
+            window,
+            scroll_by(ScrollDelta::Pixels(point(px(0.0), px(SWIPE * direction)))),
+        );
+        moved = moved.max((f32::from(handle.offset().y) - before).abs());
+    });
+    assert!(moved > SWIPE * 0.9, "the swipe scrolled ({moved}px)");
+}
+
+fn gallery<'a, 'm>(
+    page: &str,
+    cx: &mut BenchAppContext<'a, 'm>,
+) -> (BenchWindowContext<'a, 'm>, ScrollHandle) {
+    let page = Page::parse(page).expect("a gallery page");
+    let (window, gallery) = open(cx, |_| Gallery::new().with_page(page));
+    let handle = cx.read(|cx| gallery.read(cx).scroll().clone());
+    (window, handle)
+}
+
+/// The library's overview: a live preview of every component.
+#[gpui::bench]
+fn overview_swipe(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, handle) = gallery("components", cx);
+    swipe(&mut window, &handle);
+}
+
+/// One component's page, whose example is the largest.
+#[gpui::bench]
+fn table_page_swipe(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, handle) = gallery("components/Table", cx);
+    swipe(&mut window, &handle);
+}
+
+/// The overview under a mouse wheel: a step every eight frames, gliding.
+#[gpui::bench]
+fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, handle) = gallery("components", cx);
+    let mut frame = 0_usize;
+    let mut lowest = 0.0_f32;
+    window.bench_window(|window| {
+        lowest = lowest.min(f32::from(handle.offset().y));
+        if frame.is_multiple_of(8) {
+            // Ten steps down, ten back up.
+            let lines = if (frame / 80).is_multiple_of(2) {
+                -3.0
+            } else {
+                3.0
+            };
+            send(window, scroll_by(ScrollDelta::Lines(point(0.0, lines))));
+        }
+        frame += 1;
+    });
+    // The first passes are a frame or two, before the glide gets anywhere.
+    assert!(
+        frame < 32 || lowest < -SWIPE,
+        "the wheel scrolled ({lowest}px in {frame} frames)"
+    );
+}
+
+/// The pointer crossing the overview.
+#[gpui::bench]
+fn overview_hover(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, _) = gallery("components", cx);
+    let mut frame = 0_usize;
+    window.bench_window(|window| {
+        frame += 1;
+        let along = (frame * 7 % 600) as f32;
+        send(
+            window,
+            MouseMoveEvent {
+                position: point(px(300.0 + along), px(150.0 + along)),
+                pressed_button: None,
+                modifiers: Modifiers::default(),
+            },
+        );
+    });
+}
+
+/// The overview left alone: what its running animations cost.
+#[gpui::bench]
+fn overview_idle(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, _) = gallery("components", cx);
+    window.bench_window(|_| {});
+}
+
+/// The whole overview in another theme.
+#[gpui::bench]
+fn overview_theme(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, _) = gallery("components", cx);
+    let mut dark = false;
+    window.bench_window(|window| {
+        dark = !dark;
+        let mode = if dark { Mode::Dark } else { Mode::Light };
+        window.update(|_, cx| Theme::set_mode(mode, cx));
+    });
+}
+
+const PEOPLE: [&str; 4] = [
+    "Ada Lovelace",
+    "Grace Hopper",
+    "Alan Turing",
+    "Edsger Dijkstra",
+];
+const TEAMS: [&str; 3] = ["Design", "Engineering", "Research"];
+
+/// A long list or table that fills the window.
+struct Rows {
+    count: usize,
+    table: bool,
+    scroll: ScrollHandle,
+}
+
+impl Render for Rows {
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
+        let rows = 0..self.count;
+        div()
+            .id("rows")
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .contain_scroll(&self.scroll)
+            .child(if self.table {
+                Table::new("people")
+                    .columns([
+                        TableColumn::new("name", "Name"),
+                        TableColumn::new("team", "Team"),
+                        TableColumn::new("email", "Email"),
+                        TableColumn::new("score", "Score"),
+                    ])
+                    .rows(rows.map(|row| {
+                        TableRow::new(format!("row-{row}")).cells([
+                            PEOPLE[row % PEOPLE.len()].to_owned(),
+                            TEAMS[row % TEAMS.len()].to_owned(),
+                            format!("person{row}@acme.dev"),
+                            (row * 37 % 1000).to_string(),
+                        ])
+                    }))
+                    .into_any_element()
+            } else {
+                List::new("people")
+                    .dividers(true)
+                    .items(rows.map(|row| {
+                        ListItem::new(("row", row), PEOPLE[row % PEOPLE.len()])
+                            .description(format!("{}, #{row}", TEAMS[row % TEAMS.len()]))
+                            .on_click(|_, _, _| {})
+                    }))
+                    .into_any_element()
+            })
+    }
+}
+
+fn rows_swipe(count: usize, table: bool, cx: &mut BenchAppContext<'_, '_>) {
+    let scroll = ScrollHandle::new();
+    let (mut window, _) = open(cx, |_| Rows {
+        count,
+        table,
+        scroll: scroll.clone(),
+    });
+    swipe(&mut window, &scroll);
+}
+
+/// A list of 500 rows, all of them in the element tree.
+#[gpui::bench]
+fn list_500_swipe(cx: &mut BenchAppContext<'_, '_>) {
+    rows_swipe(500, false, cx);
+}
+
+/// A table of 500 rows of four cells.
+#[gpui::bench]
+fn table_500_swipe(cx: &mut BenchAppContext<'_, '_>) {
+    rows_swipe(500, true, cx);
+}
+
+/// A sign-up form, whose first field is typed in.
+#[derive(Default)]
+struct Form {
+    name: SharedString,
+    edits: usize,
+}
+
+impl Render for Form {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div().size_full().p(px(20.0)).child(
+            FormLayout::new("sign-up")
+                .child(
+                    TextInput::new("name", "Name")
+                        .value(self.name.clone())
+                        .on_change(cx.listener(|this, name: &SharedString, _, cx| {
+                            this.name = name.clone();
+                            this.edits += 1;
+                            cx.notify();
+                        })),
+                )
+                .child(TextInput::new("email", "Email").value("ada@acme.dev"))
+                .child(TextInput::new("team", "Team").value("Engineering"))
+                .child(TextArea::new("bio", "Bio").value("Mathematician and writer."))
+                .child(Checkbox::new("terms", "Accept the terms"))
+                .child(Button::new("save", "Save").variant(ButtonVariant::Primary)),
+        )
+    }
+}
+
+/// A character typed into, or deleted from, a form's field.
+#[gpui::bench]
+fn form_typing(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, form) = open(cx, |_| Form::default());
+    let field = point(px(100.0), px(62.0));
+    send(
+        &mut window,
+        MouseDownEvent {
+            position: field,
+            click_count: 1,
+            ..Default::default()
+        },
+    );
+    send(
+        &mut window,
+        MouseUpEvent {
+            position: field,
+            click_count: 1,
+            ..Default::default()
+        },
+    );
+    cx.run_until_idle();
+
+    let mut keys = 0_usize;
+    window.bench_window(|window| {
+        let deleting = (keys / 40) % 2 == 1;
+        keys += 1;
+        let mut key =
+            Keystroke::parse(if deleting { "backspace" } else { "a" }).expect("a keystroke");
+        if !deleting {
+            key.key_char = Some("a".into());
+        }
+        window.update(|window, cx| window.dispatch_keystroke(key, cx));
+    });
+    let edits = cx.read(|cx| form.read(cx).edits);
+    assert!(edits > keys / 2, "{edits} edits for {keys} keys");
+}
+
+gpui::bench_group!(
+    benches,
+    overview_swipe,
+    overview_wheel,
+    overview_hover,
+    overview_idle,
+    overview_theme,
+    table_page_swipe,
+    list_500_swipe,
+    table_500_swipe,
+    form_typing,
+);
+gpui::bench_main!(benches);
