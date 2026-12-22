@@ -7,6 +7,8 @@ source design system, ported to GPUI. No webview and no HTML.
 > Unofficial. Not affiliated with or endorsed by Meta. Astryx is MIT licensed
 > by Meta Platforms, Inc.; see [NOTICE](NOTICE).
 
+![The gallery's dashboard template in the neutral, gothic, y2k and matcha themes](docs/themes.png)
+
 - **More than 70 [components](#components)**: buttons, text inputs,
   selectors, checkboxes and switches, tables, tabs, dialogs, drawers, popovers,
   dropdown and context menus, tooltips, toasts, steppers, pagination and more.
@@ -27,6 +29,8 @@ cargo run
 
 On Linux, install the build dependencies listed in the
 [CI workflow](.github/workflows/ci.yml) first.
+
+![The gallery's component overview in the butter theme](docs/components.png)
 
 ## Usage
 
