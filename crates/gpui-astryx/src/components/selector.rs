@@ -14,7 +14,7 @@ use gpui::{
 
 use super::{
     AstryxValue as _, ElementSize, InputStatus, PopoverAlignment, PopoverPlacement, astryx_values,
-    field::{Field, FieldStatusVariant, Optionality, clear_button},
+    field::{Field, FieldStatusVariant, Optionality, clear_button, described_by},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, icon},
     popover::{anchor, place},
@@ -1000,6 +1000,11 @@ impl RenderOnce for Selector {
         let trigger_box = TriggerBox {
             id: &id,
             label: self.label.clone(),
+            description: described_by([
+                self.description.as_ref(),
+                self.status.as_ref().and_then(InputStatus::message_text),
+                self.disabled_message.as_ref().filter(|_| disabled),
+            ]),
             variant: self.variant,
             size: self.size,
             fixed_height: false,

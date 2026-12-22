@@ -20,6 +20,10 @@ gpui-fast = ["gpui-kit/gpui-fast"]
 # GPUI's headless test harness, for UI tests in this crate and in apps.
 test-support = ["gpui-kit/test-support"]
 inspector = ["gpui-kit/inspector"]
+# Drive the app's real windows from a script (`GPUI_KIT_DRIVER`): clicks, keys,
+# element queries, screenshots and recordings (not on Linux).
+# Debug builds only.
+driver = ["gpui-kit/driver"]
 
 [dependencies]
 astryx-tokens.workspace = true
@@ -39,7 +43,7 @@ fontconfig.workspace = true
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
 # `Window::rendered_scene`, for tests that read what an animation painted.
-gpui-pre = { workspace = true, features = ["bench-support"] }
+gpui = { workspace = true, features = ["bench-support"] }
 # Reads the `Intl` date samples (`parity/intl-dates.json`).
 serde_json = "1"
 

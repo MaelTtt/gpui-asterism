@@ -6,7 +6,8 @@ use gpui::{
     IntoElement, ParentElement as _, Pixels, Refineable as _, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Task, Window,
     base::{
-        Align, LayoutDirection, Placement, Positioner, TestSupportExt as _,
+        Align, LayoutDirection, POPUP_PRIORITY, Placement, Positioner, TOP_PRIORITY,
+        TestSupportExt as _, layer_priority,
         motion::{self, Transition},
     },
     canvas, deferred, div, point,
@@ -24,13 +25,9 @@ use crate::{
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
-/// Paints over popovers, as GPUI Kit's own tooltips do: a tooltip on a
-/// control inside an open popover shows above it.
-const TOOLTIP_PRIORITY: usize = 200;
-
-/// A hover card paints over popovers but under tooltips, so a tooltip on a
-/// control inside the card shows above it.
-const HOVER_CARD_PRIORITY: usize = 100;
+/// Paints over every other layer, as GPUI Kit's own tooltips do: a tooltip
+/// on a control inside a popover, dialog or toast shows above it.
+const TOOLTIP_PRIORITY: usize = TOP_PRIORITY + 1;
 
 /// Astryx's `maxWidth: 300` on the tooltip content (Tooltip/useTooltip.tsx).
 const MAX_WIDTH: f32 = 300.0;
@@ -629,7 +626,9 @@ impl RenderOnce for Tooltip {
                             this.child(padding_box(0.0, [radius; 4]).shadow(inset))
                         })
                         .children(self.content);
-                    (scope(scoped, surface.child(card)), HOVER_CARD_PRIORITY)
+                    // A popover of its dialog or of the page.
+                    let priority = layer_priority(POPUP_PRIORITY);
+                    (scope(scoped, surface.child(card)), priority)
                 }
             };
             deferred(
@@ -829,8 +828,8 @@ fn paint_dashed_underline(
     );
     for (x, length) in dashes(left, left + f32::from(width), thickness.round()) {
         for &(top, height, coverage) in &rows {
-            // gpui-pre-wgpu's shader (0.3.14 and 0.3.15) applies a straight underline's
-            // alpha twice (`fs_underline`), so it gets the square root.
+            // gpui_renderer_wgpu's shader (0.3.0) applies a straight
+            // underline's alpha twice (`fs_underline`), so it gets the square root.
             let color = Hsla {
                 a: (color.a * coverage).sqrt(),
                 ..color

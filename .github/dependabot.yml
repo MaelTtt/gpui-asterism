@@ -7,7 +7,7 @@ updates:
     groups:
       cargo:
         patterns: ["*"]
-        # GPUI Kit pins a GPUI snapshot; review its bumps on their own.
+        # GPUI Kit pins a GPUI release; review its bumps on their own.
         exclude-patterns: ["gpui-kit"]
 
   # The Node tools: one pnpm workspace with one lockfile. A new Astryx

@@ -10,7 +10,7 @@ use gpui::{
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled, Subscription, Task, Window, WindowId, anchored,
     base::{
-        LayoutDirection,
+        LayoutDirection, TOP_PRIORITY,
         motion::{Presence, PresencePhase, Transition},
     },
     deferred, div, point,
@@ -41,10 +41,6 @@ const DEFAULT_DURATION: Duration = Duration::from_millis(5000);
 /// The least time a paused toast keeps when it resumes, as Astryx's
 /// `Math.max(remaining - elapsed, 1000)`.
 const MIN_REMAINING: Duration = Duration::from_millis(1000);
-/// Above tooltips (200): Astryx puts the viewport in the top layer, over
-/// open dialogs too.
-const VIEWPORT_PRIORITY: usize = 300;
-
 /// The meaning of a [`Toast`], which sets its color.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ToastType {
@@ -1152,7 +1148,9 @@ impl RenderOnce for ToastViewport {
             .size_0()
             .child(
                 deferred(anchored().anchor(anchor).position(point(x, y)).child(stack))
-                    .with_priority(VIEWPORT_PRIORITY),
+                    // Astryx puts the viewport in the top layer, over open
+                    // dialogs too.
+                    .with_priority(TOP_PRIORITY),
             )
             .into_any_element()
     }

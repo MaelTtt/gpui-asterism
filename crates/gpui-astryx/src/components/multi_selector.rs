@@ -19,7 +19,7 @@ use super::{
     AstryxValue as _, Badge, ControlSize, ElementSize, InputStatus, PopoverAlignment,
     PopoverPlacement, SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorVariant,
     astryx_values, checkbox,
-    field::{Field, FieldStatusVariant, Optionality, clear_button},
+    field::{Field, FieldStatusVariant, Optionality, clear_button, described_by},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     popover::{anchor, place},
@@ -934,6 +934,11 @@ impl RenderOnce for MultiSelector {
         let trigger_box = TriggerBox {
             id: &id,
             label: self.label.clone(),
+            description: described_by([
+                self.description.as_ref(),
+                self.status.as_ref().and_then(InputStatus::message_text),
+                self.disabled_message.as_ref().filter(|_| disabled),
+            ]),
             variant: self.variant,
             size: self.size,
             fixed_height: true,

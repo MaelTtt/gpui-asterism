@@ -577,6 +577,14 @@ impl RenderOnce for Button {
                 this.child(padding_box(frame.border.0, frame.corners).shadow(inset))
             })
             .accessibility_label(self.label.clone())
+            // A tooltip that repeats the name adds nothing to it.
+            .when_some(
+                tooltip
+                    .as_ref()
+                    .map(|(_, tooltip)| tooltip.clone())
+                    .filter(|tooltip| tooltip.trim() != self.label.trim()),
+                |this, tooltip| this.aria_description(tooltip),
+            )
             .when_some(self.toggled, |this, pressed| {
                 this.aria_toggled(if pressed {
                     Toggled::True

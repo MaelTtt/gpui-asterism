@@ -11,7 +11,7 @@ use gpui::{
 use super::{
     ControlSize, InputStatus, ItemAlign, List, ListDensity, ListItem, Tooltip,
     checkbox::indicator_pressed_by,
-    field::{Field, FieldStatusBox, Optionality},
+    field::{Field, FieldStatusBox, Optionality, described_by},
     focus::{ControlFocus, hover_group},
     list::RowControl,
 };
@@ -274,7 +274,13 @@ impl RenderOnce for CheckboxList {
             ListDensity::Compact => ControlSize::Sm,
             ListDensity::Balanced | ListDensity::Spacious => ControlSize::Md,
         };
-        let has_message = self.disabled && self.disabled_message.is_some();
+        let description = described_by([
+            self.description.as_ref(),
+            self.status.as_ref().and_then(InputStatus::message_text),
+            self.disabled_message.as_ref().filter(|_| self.disabled),
+        ]);
+        // Astryx describes each checkbox with it too.
+        let disabled_reason = self.disabled_message.clone().filter(|_| self.disabled);
         let values = self.value.clone();
         let mut list = List::new(self.id.clone())
             .density(self.density)
@@ -315,18 +321,23 @@ impl RenderOnce for CheckboxList {
             let checkbox_id = ElementId::from((id.clone(), "checkbox"));
             // A disabled checkbox is out of the tab order, unless the group
             // explains why it is disabled.
-            let unfocusable = disabled && !has_message;
+            let unfocusable = disabled && disabled_reason.is_none();
             let focus = ControlFocus::new(&checkbox_id, unfocusable, window, cx);
             let group = hover_group("checkbox-list", &checkbox_id);
             let row_group = hover_group("checkbox-list-row", &checkbox_id);
             // The row rings while its checkbox has keyboard focus.
             let row_focus = ControlFocus::new(&checkbox_id, unfocusable, window, cx);
+            let item_description =
+                described_by([item.description.as_ref(), disabled_reason.as_ref()]);
             let checkbox = gpui::base::Checkbox::new(checkbox_id)
                 .group(group.clone())
                 .state(state)
                 .disabled(unfocusable)
                 .track_focus(&focus.handle)
                 .accessibility_label(item.label.clone())
+                .when_some(item_description, |this, description| {
+                    this.aria_description(description)
+                })
                 .flex()
                 .when_some(toggle.clone(), |this, toggle| {
                     this.on_change(move |_, _, window, cx| toggle(window, cx))
@@ -369,6 +380,9 @@ impl RenderOnce for CheckboxList {
             .id((self.id.clone(), "group"))
             .role(Role::Group)
             .aria_label(self.label.clone())
+            .when_some(description, |this, description| {
+                this.aria_description(description)
+            })
             .flex()
             .flex_col()
             .child(list);

@@ -448,6 +448,8 @@ pub(super) enum Trailing {
 pub(super) struct TriggerBox<'a> {
     pub(super) id: &'a ElementId,
     pub(super) label: SharedString,
+    /// Its help text, status message and disabled reason.
+    pub(super) description: Option<SharedString>,
     pub(super) variant: SelectorVariant,
     pub(super) size: ElementSize,
     /// Whether taller content leaves the box its height (`MultiSelector`)
@@ -494,6 +496,9 @@ impl TriggerBox<'_> {
             .role(Role::ComboBox)
             .track_focus(&focus.handle)
             .accessibility_label(self.label)
+            .when_some(self.description, |this, description| {
+                this.aria_description(description)
+            })
             .flex()
             .flex_1()
             .min_w_0()

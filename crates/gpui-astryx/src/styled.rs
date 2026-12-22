@@ -1,7 +1,19 @@
 use astryx_tokens::TypeStyle;
-use gpui::{App, FontWeight, Styled, px};
+use gpui::{App, FontFeatures, FontWeight, Styled, px};
 
 use crate::theme::{ActiveTheme, ColorExt, FontStack};
+
+/// Digits of equal width (`font-variant-numeric: tabular-nums`).
+pub(crate) fn tabular_figures() -> FontFeatures {
+    #[cfg(feature = "gpui-fast")]
+    {
+        FontFeatures::new([(gpui::FontFeatureTag::expect_valid(*b"tnum"), 1)])
+    }
+    #[cfg(not(feature = "gpui-fast"))]
+    {
+        FontFeatures(std::sync::Arc::new(vec![("tnum".into(), 1)]))
+    }
+}
 
 /// Astryx styling helpers for any GPUI [`Styled`] element.
 pub trait AstryxStyled: Styled + Sized {

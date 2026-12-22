@@ -12,6 +12,7 @@ use super::{
     Button, ButtonVariant, drop_shadows,
     focus::{ControlFocus, is_focus_visible},
     padding_box,
+    scroll_chain::{ContainScroll as _, scroll_handle},
     tooltip::entrance,
 };
 use crate::{
@@ -671,6 +672,7 @@ impl RenderOnce for Popover {
                     .read(cx)
                     .clone();
                 let scrolls = content_height.get() > cap - padding * 2.0;
+                let scroll = scroll_handle(&"popover".into(), window, cx);
                 // Astryx's surface scrolls with its padding, inside the shadow.
                 let content = div()
                     .id("scroll")
@@ -678,7 +680,11 @@ impl RenderOnce for Popover {
                     .flex_col()
                     .min_h_0()
                     .p(padding)
-                    .when(scrolls, |this| this.overflow_y_scroll())
+                    .when(scrolls, |this| {
+                        this.overflow_y_scroll()
+                            .track_scroll(&scroll)
+                            .contain_scroll(&scroll)
+                    })
                     .child(
                         div()
                             .relative()

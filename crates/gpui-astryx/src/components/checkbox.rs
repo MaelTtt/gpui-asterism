@@ -2,14 +2,14 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Div, ElementId, Hsla, InteractiveElement as _, IntoElement, LineCap, LineJoin,
-    ParentElement as _, PathBuilder, PathStyle, Pixels, RenderOnce, SharedString, StrokeOptions,
-    StyleRefinement, Styled as _, Window, base::CheckboxState, canvas, div, point,
-    prelude::FluentBuilder as _, px,
+    ParentElement as _, PathBuilder, PathStyle, Pixels, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, StrokeOptions, StyleRefinement, Styled as _, Window,
+    base::CheckboxState, canvas, div, point, prelude::FluentBuilder as _, px,
 };
 
 use super::{
     ControlSize, InputStatus, Spinner, SpinnerShade, SpinnerSize, Tooltip,
-    field::{Optionality, detached_status, marked_field_label, supporting_text},
+    field::{Optionality, described_by, detached_status, marked_field_label, supporting_text},
     focus::{ControlFocus, FocusChangeHandler, hover_group, watch_focus},
     icon::{Glyph, current_color_icon},
     indicator::{IndicatorColors, with_press_overlay},
@@ -210,6 +210,11 @@ impl RenderOnce for Checkbox {
             .on_change
             .filter(|_| !disabled && !self.loading && !self.read_only);
 
+        let description = described_by([
+            self.description.as_ref(),
+            self.status.as_ref().and_then(InputStatus::message_text),
+            self.disabled_message.as_ref().filter(|_| disabled),
+        ]);
         // Astryx's `FieldLabel` and description, in a column beside the box.
         let label = (!self.label_hidden).then(|| {
             let rem = f32::from(window.rem_size());
@@ -239,6 +244,9 @@ impl RenderOnce for Checkbox {
             .disabled(disabled)
             .track_focus(&focus.handle)
             .accessibility_label(self.label)
+            .when_some(description, |this, description| {
+                this.aria_description(description)
+            })
             .flex()
             .items_center()
             .gap(px(t.space.s2))

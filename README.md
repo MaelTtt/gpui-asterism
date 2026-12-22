@@ -67,7 +67,7 @@ gpui-astryx = { git = "https://github.com/maelttt/gpui-astryx" }
 
 `gpui-astryx` is the only dependency an app needs: GPUI is re-exported at the
 root through [GPUI Kit](https://gpui-kit.com), which pins a matching GPUI
-snapshot.
+release.
 
 ## Gallery
 
@@ -80,6 +80,17 @@ sign-in form).
 cargo run                                   # Components page, theme picker, mode switch
 cargo run -- --theme matcha --mode dark
 cargo run -- --page components/Button       # or templates, templates/dashboard, templates/login
+```
+
+The `driver` feature (GPUI Kit's, also a feature of `gpui-astryx` for apps)
+drives the real window from a script in debug builds: clicks, keys, scrolling
+and element queries by role or label. Its screenshots and recordings do not
+work on Linux, where GPUI cannot read a window back; `cargo xtask shot`
+renders without a window instead.
+
+```sh
+printf 'wait 500\nfind role:button\nquit\n' |
+  GPUI_KIT_DRIVER=stdin cargo run --features driver -- --page components/Dialog
 ```
 
 ## Components
@@ -319,43 +330,34 @@ the pinned packages.
   interruptible button's loading is checked by headless tests instead. It
   has no form props (`type`, `name`, `value`, `form`) and no tooltip
   showing a cut label on keyboard focus. With an `href` it opens the link
-  with the platform, so `target`, `rel` and `as` are not ported. Its
-  `tooltip` does not describe it to screen readers, for the reason given
-  under `Tooltip`.
-- A disabled `SegmentedControl` leaves the tab order, where Astryx web
-  keeps its selected segment focusable with `aria-disabled`: GPUI Kit's
-  radio takes a disabled radio out of the tab order itself. Its disabled
-  message therefore shows on hover only, and does not describe the control
-  to screen readers, for the reason given under `Tooltip`. The selection
-  slides for pointer and keyboard changes; touch drags and their spring are
-  not ported.
+  with the platform, so `target`, `rel` and `as` are not ported.
+- A disabled `SegmentedControl` leaves the tab order, where Astryx web keeps
+  its selected segment focusable with `aria-disabled`: GPUI Kit's radio
+  takes a disabled radio out of the tab order itself. Its disabled message
+  therefore shows on hover only. The selection slides for pointer and
+  keyboard changes; touch drags and their spring are not ported.
 - A disabled `Switch` leaves the tab order, where Astryx web keeps it
-  focusable with `aria-disabled`: GPUI Kit's switch takes a disabled
-  switch out of the tab order itself. Its disabled message therefore shows
-  on hover only, and does not describe the switch to screen readers, for
-  the reason given under `Tooltip`; nor do its description and status
-  message. The message centers on the switch's row, where Astryx anchors
-  it on the switch (`Tooltip` has no separate anchor). A loading switch
-  is not announced ("Loading": GPUI has no live region), `changeAction`
-  and its optimistic value and `htmlName` are not ported, and
-  `label_icon` takes an element rather than a semantic icon name. The
-  thumb moves at once instead of sliding, and the touch presentation (a
-  thumb that lifts and follows the finger) is not ported.
+  focusable with `aria-disabled`: GPUI Kit's switch takes a disabled switch
+  out of the tab order itself. Its disabled message therefore shows on hover
+  only. The message centers on the switch's row, where Astryx anchors it on
+  the switch (`Tooltip` has no separate anchor). A loading switch is not
+  announced ("Loading": GPUI has no live region), `changeAction` and its
+  optimistic value and `htmlName` are not ported, and `label_icon` takes an
+  element rather than a semantic icon name. The thumb moves at once instead
+  of sliding, and the touch presentation (a thumb that lifts and follows the
+  finger) is not ported.
 - A disabled `RadioList`'s options leave the tab order, where Astryx keeps
   them focusable while the group has a disabled message: GPUI Kit's radios
-  take disabled options out. The message therefore shows on hover only, and
-  it, the description and the status message do not describe the group to
-  screen readers, for the reason given under `Tooltip`. `htmlName` and the
-  container and control style props are not ported.
+  take disabled options out. The message therefore shows on hover only.
+  `htmlName` and the container and control style props are not ported.
 - A disabled `Checkbox` leaves the tab order, as a disabled `Switch` does
-  (GPUI Kit's checkbox takes it out), so its disabled message shows on
-  hover only and centers on the box and label, where Astryx anchors it on
-  the box. Its description, status message and disabled message do not
-  describe it to screen readers, a read-only checkbox is not announced as
-  read-only, and a loading one is not announced as busy (GPUI has no live
-  region). `changeAction` and its optimistic value and `htmlName` are not
-  ported, `label_icon` takes an element rather than a semantic icon name,
-  and the touch hit area around the box is not ported.
+  (GPUI Kit's checkbox takes it out), so its disabled message shows on hover
+  only and centers on the box and label, where Astryx anchors it on the box.
+  A read-only checkbox is not announced as read-only, and a loading one is
+  not announced as busy (GPUI has no live region). `changeAction` and its
+  optimistic value and `htmlName` are not ported, `label_icon` takes an
+  element rather than a semantic icon name, and the touch hit area around
+  the box is not ported.
 - `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
   web) only when given an `id`: GPUI leaves elements without one out of its
   accessibility tree, and two identical shortcuts side by side would share a
@@ -525,14 +527,12 @@ the pinned packages.
   its bottom edge. Its `width` and `padding` are in pixels, where Astryx
   also takes a CSS length and a spacing step. A drawer holding a
   `DrawerHeader` inside a `Layout` is named by its `label`, as Astryx's.
-- `Layout`'s regions take a `role` and `label`
-  for screen readers, and a scrolling content or panel whose content
-  overflows becomes a named group as in Astryx; GPUI exposes no node for a
-  label without a role, so a label alone names only such a scroll region.
-  Parity cannot see the accessibility tree, and GPUI's test platform
-  builds none, so a unit test covers the role a region takes. Its
-  `padding` and the regions' are in pixels, where Astryx takes a step of
-  the spacing scale.
+- `Layout`'s regions take a `role` and `label` for screen readers, and a
+  scrolling content or panel whose content overflows becomes a named group
+  as in Astryx; GPUI exposes no node for a label without a role, so a label
+  alone names only such a scroll region. Parity cannot see the accessibility
+  tree, so a unit test covers the role a region takes. Its `padding` and the
+  regions' are in pixels, where Astryx takes a step of the spacing scale.
 - `Resizable` sizes are in pixels: percent and string sizes, a container
   to measure them against (`containerRef`), saved sizes (`autoSaveId`),
   groups of regions sharing a container (`regions`, `shrinkOrder`) and
@@ -542,23 +542,25 @@ the pinned packages.
   handle does not build on gpui-base's `resize_handle`, whose grab band is
   a fixed 9px: Astryx's is `--spacing-4` wide, capped by the pane, and its
   pill grabs too.
-- `Tooltip` fades and slides in as Astryx's does, but does not grow from
-  95% (GPUI cannot scale an element). It does not describe its trigger to
-  screen readers (`aria-describedby`): GPUI's accessibility tree has no
-  relations between nodes, and the trigger is the app's element, whose node a
-  wrapper cannot add a description to. Like Astryx's, it opens on keyboard
+- `Tooltip` fades and slides in as Astryx's does, but does not grow from 95%
+  (GPUI cannot scale an element). It does not describe its trigger to screen
+  readers (`aria-describedby`): GPUI's accessibility tree has no relations
+  between nodes, and the trigger is the app's element, whose node a wrapper
+  cannot add a description to. Components with a tooltip, a description or a
+  status message of their own (`Button`, `Link`, `Avatar`, `Switch`,
+  `Selector`, `Slider` and the like) hand that text to screen readers as the
+  control's description instead. Like Astryx's, it opens on keyboard
   (focus-visible) focus, not on focus from a click. Of `focusTrigger`'s
-  choices, `auto` (the default) acts as `always`, opening for focus
-  anywhere inside the trigger: Astryx leaves out focus inside a trigger
-  that is not focusable itself, but the trigger is the app's element, whose
-  focus handle a wrapper cannot read, so focus on it and focus inside it
-  look the same. It has no touch behavior
-  (`touchTrigger`) or separate anchor (`anchorRef`).
-  A text trigger's dashed underline follows Chrome's dash pattern and
-  antialiasing on Linux. In gothic, matcha and y2k, the text of a tooltip
-  can sit a pixel right of Chrome's for some strings: GPUI rounds each text
-  element's width up to a whole pixel, which moves centered text by up to
-  half of one, and the glyphs snap to the next device pixel.
+  choices, `auto` (the default) acts as `always`, opening for focus anywhere
+  inside the trigger: Astryx leaves out focus inside a trigger that is not
+  focusable itself, but the trigger is the app's element, whose focus handle
+  a wrapper cannot read, so focus on it and focus inside it look the same.
+  It has no touch behavior (`touchTrigger`) or separate anchor
+  (`anchorRef`). A text trigger's dashed underline follows Chrome's dash
+  pattern and antialiasing on Linux. In gothic, matcha and y2k, the text of
+  a tooltip can sit a pixel right of Chrome's for some strings: GPUI rounds
+  each text element's width up to a whole pixel, which moves centered text
+  by up to half of one, and the glyphs snap to the next device pixel.
 - `HoverCard` is built on `Tooltip` and shares its gaps, except that, as
   in Astryx, any focus opens it, a click's included. Its accessible name
   (`label`) is not ported: GPUI's accessibility tree cannot name the
@@ -606,6 +608,9 @@ the pinned packages.
   plural categories are English's in every locale (no ported message uses
   them), and plural and number rules cover Astryx's locales only; any other
   language counts as English does.
+- `TextInput`, `TextArea` and `NumberInput` do not hand their description,
+  status message or disabled message to screen readers: GPUI Kit's editor
+  builds its own accessibility node and takes no description for it.
 - `TextInput` does not join an `InputGroup`. The `loading` spinner of
   `TextInput` and `TextArea` shows for the caller's flag only: Astryx
   also shows it while a `changeAction` is under way, which takes a GPUI
@@ -734,8 +739,7 @@ the pinned packages.
   back to the initials or icon while an image loads or when it fails; parity
   does not compare image pixels, so its cases cover initials, the icon, the
   status dot and shapes. A link avatar opens with the platform, so `as`,
-  `target` and `rel` are not ported, and its tooltip does not describe it
-  to screen readers, for the reason given under `Tooltip`. Parity gives the
+  `target` and `rel` are not ported. Parity gives the
   status dot's icon a `Spinner`: a text glyph there sits up to 1.5px above
   Chrome's in the themes on Liberation Sans, from the same font metric
   rounding as other text.

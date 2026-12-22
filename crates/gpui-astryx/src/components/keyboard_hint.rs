@@ -8,7 +8,10 @@ use astryx_tokens::Tokens;
 use gpui::{
     AnyElement, App, ElementId, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Styled as _, Window, anchored,
-    base::motion::{self, Transition},
+    base::{
+        POPUP_PRIORITY, layer_priority,
+        motion::{self, Transition},
+    },
     deferred, div, point,
     prelude::FluentBuilder as _,
     px,
@@ -28,8 +31,8 @@ use crate::{
 /// The hint's fade, hard-coded in Astryx's `hooks/anchoredHint.tsx`.
 pub(crate) const FADE: Duration = Duration::from_millis(150);
 
-/// Paints over the page and popovers, below tooltips.
-const HINT_PRIORITY: usize = 150;
+/// Paints over the page or dialog it is in and that layer's popovers.
+const HINT_PRIORITY: usize = POPUP_PRIORITY + 50;
 
 #[derive(Default)]
 struct HintState {
@@ -222,7 +225,8 @@ pub(crate) fn anchored_hint(
             .top_0()
             .left_0()
             .child(
-                deferred(anchored().position(origin).child(surface)).with_priority(HINT_PRIORITY),
+                deferred(anchored().position(origin).child(surface))
+                    .with_priority(layer_priority(HINT_PRIORITY)),
             )
             .into_any_element(),
     )

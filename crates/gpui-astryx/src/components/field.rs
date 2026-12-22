@@ -47,6 +47,19 @@ impl Optionality {
         }
     }
 
+    /// What tells screen readers the field is required, where its role takes
+    /// no `aria-required` (Astryx's `useResolvedRequired` in a Slider).
+    pub(crate) fn required_text(self, cx: &App) -> Option<SharedString> {
+        let required = match self {
+            Self::Unmarked => {
+                current_form(cx).default_optionality == Some(FormOptionality::Required)
+            }
+            Self::Optional => false,
+            Self::Required => true,
+        };
+        required.then(|| Self::Required.text(cx)).flatten()
+    }
+
     /// Astryx's `@astryx.field.optional` and `.required` messages.
     fn text(self, cx: &App) -> Option<SharedString> {
         let key = match self {
@@ -56,6 +69,21 @@ impl Optionality {
         };
         Some(translate(cx, key, &[]))
     }
+}
+
+/// A control's accessible description from the texts Astryx lists in its
+/// `aria-describedby`, in order: its help text, status message and disabled
+/// reason. GPUI has no relations between nodes, so the text is copied.
+pub(crate) fn described_by<const N: usize>(
+    texts: [Option<&SharedString>; N],
+) -> Option<SharedString> {
+    let texts: Vec<&str> = texts
+        .into_iter()
+        .flatten()
+        .map(|text| text.trim())
+        .filter(|text| !text.is_empty())
+        .collect();
+    (!texts.is_empty()).then(|| texts.join(" ").into())
 }
 
 /// Astryx's `InputClearButton` height (`Field/InputClearButton.tsx`).
@@ -350,7 +378,7 @@ pub(crate) fn marked_field_label(
 
 /// [`marked_field_label`], with the layouts of its text, which tell how
 /// much GPUI's rounding of each text element's width up to a whole pixel
-/// (`elements/text.rs` in gpui-pre) widened it.
+/// (`elements/text.rs` in gpui) widened it.
 fn measured_field_label(
     label: SharedString,
     disabled: bool,

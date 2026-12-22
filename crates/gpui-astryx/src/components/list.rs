@@ -25,6 +25,7 @@ use super::{
 use crate::{
     AstryxStyled as _, container,
     scope::{scope, scoped_tokens},
+    styled::tabular_figures,
     theme::{ActiveTheme as _, ColorExt as _, FontStack},
 };
 
@@ -912,10 +913,6 @@ fn marker(marker: Marker, t: &Tokens, line: f32, baseline: Option<f32>, cx: &App
             .child(div().flex_none().w(px(number.advance)).child(number.text))
             .into_any_element(),
     }
-}
-
-fn tabular_figures() -> FontFeatures {
-    FontFeatures(Arc::new(vec![("tnum".into(), 1)]))
 }
 
 /// `text` laid out on one line in the body font.

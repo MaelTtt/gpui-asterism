@@ -2,7 +2,7 @@
 //! native [GPUI](https://gpui.rs) components.
 //!
 //! This crate is one dependency: GPUI is re-exported at the root (through
-//! [GPUI Kit](https://gpui-kit.com), which pins a matching GPUI snapshot), so
+//! [GPUI Kit](https://gpui-kit.com), which pins a matching GPUI release), so
 //! `use gpui_astryx::*;` gives you GPUI, the Astryx theme and the components.
 //! Behavior (focus, keyboard, accessibility) comes from `gpui-base`, GPUI
 //! Kit's unstyled layer; every visual comes from Astryx tokens.

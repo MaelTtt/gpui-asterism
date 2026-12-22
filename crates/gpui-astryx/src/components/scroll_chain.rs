@@ -1,5 +1,6 @@
-//! Wheel events that stop at the innermost container they scroll, and
-//! mouse-wheel steps that glide instead of jumping.
+//! Wheel events that stop at the innermost container they scroll,
+//! mouse-wheel steps that glide instead of jumping, and containers that
+//! scroll to the control Tab reaches.
 
 use std::{
     cell::{Cell, RefCell},
@@ -8,8 +9,10 @@ use std::{
 };
 
 use gpui::{
-    App, DispatchPhase, ElementId, EntityId, InteractiveElement, ParentElement, Pixels, Point,
-    ScrollEvent, ScrollHandle, Styled as _, Window, canvas, point, px,
+    App, DispatchPhase, ElementId, EntityId, InteractiveElement, Overflow, ParentElement, Pixels,
+    Point, ScrollEvent, ScrollHandle, Styled as _, Window,
+    base::{Scrollbar, ScrollbarAxis},
+    canvas, point, px,
 };
 
 /// How long a mouse-wheel step glides, about as long as a browser takes.
@@ -129,12 +132,14 @@ impl ScrollGlide {
 /// way, and passes the wheel on to the next one out once it reaches its end.
 /// A browser also eases a mouse wheel's steps (GPUI's lines) over a few
 /// frames, where GPUI jumps by three lines at once; a touchpad's pixels
-/// follow the fingers as they are.
+/// follow the fingers as they are. Moving focus by keyboard to a control the
+/// container has scrolled out of view scrolls back to it.
 pub trait ContainScroll: InteractiveElement + ParentElement + Sized {
     /// Scrolls like a browser: stops a wheel event that moved this
     /// container, which tracks `handle`, from reaching the containers around
-    /// it, and glides over a mouse wheel's steps (at once under reduced
-    /// motion).
+    /// it, glides over a mouse wheel's steps (at once under reduced
+    /// motion), and keeps the control the keyboard focuses in view. Call it
+    /// after `overflow_x_scroll` and the like, which say how it scrolls.
     fn contain_scroll(self, handle: &ScrollHandle) -> Self {
         contain(self, handle, None)
     }
@@ -149,7 +154,7 @@ pub trait ContainScroll: InteractiveElement + ParentElement + Sized {
 impl<E: InteractiveElement + ParentElement> ContainScroll for E {}
 
 fn contain<E: InteractiveElement + ParentElement>(
-    element: E,
+    mut element: E,
     handle: &ScrollHandle,
     glide: Option<ScrollGlide>,
 ) -> E {
@@ -180,6 +185,19 @@ fn contain<E: InteractiveElement + ParentElement>(
     )
     .absolute()
     .size_0();
+    // GPUI's handle reports how far the content overflows even along an axis
+    // that does not scroll.
+    let overflow = &element.interactivity().base_style.overflow;
+    let axis = match (overflow.x, overflow.y) {
+        (Some(Overflow::Scroll), Some(Overflow::Scroll)) => Some(ScrollbarAxis::Both),
+        (Some(Overflow::Scroll), _) => Some(ScrollbarAxis::Horizontal),
+        (_, Some(Overflow::Scroll)) => Some(ScrollbarAxis::Vertical),
+        _ => None,
+    };
+    let element = match axis {
+        Some(axis) => Scrollbar::bind_scroll_parent(element, Rc::new(handle.clone()), axis),
+        None => element,
+    };
     let handle = handle.clone();
     element
         .child(watcher)

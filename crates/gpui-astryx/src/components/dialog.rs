@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, FocusHandle, IntoElement, ParentElement, Pixels, Point, RenderOnce,
     SharedString, Styled as _, Window,
     base::{
-        AlertDialog as BaseAlertDialog, LayoutDirection,
+        AlertDialog as BaseAlertDialog, LayoutDirection, layer_priority,
         motion::{self, Transition},
     },
     div, point,
@@ -524,6 +524,7 @@ impl RenderOnce for Dialog {
         macro_rules! modal {
             ($host:expr) => {
                 $host
+                    .layer(dialog_layer(), true)
                     .focus_handle(focus)
                     .open(true)
                     .on_ok(|_, _, cx| {
@@ -555,6 +556,13 @@ impl RenderOnce for Dialog {
             ),
         }
     }
+}
+
+/// How many dialogs the one being rendered is inside, which stacks it above
+/// them and their popovers: GPUI Kit gives each level a stride of priorities.
+pub(super) fn dialog_layer() -> usize {
+    const LAYER_STRIDE: usize = 1000;
+    layer_priority(0) / LAYER_STRIDE
 }
 
 /// The header of a [`Dialog`], as Astryx's `DialogHeader`: a level 2

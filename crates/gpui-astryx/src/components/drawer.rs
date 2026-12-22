@@ -14,7 +14,7 @@ use gpui::{
     base::{
         AlertDialog as BaseAlertDialog, LayoutDirection,
         actions::Cancel,
-        active_focus_trap,
+        active_focus_trap, layer_priority,
         motion::{self, Transition},
     },
     deferred, div, point,
@@ -23,7 +23,10 @@ use gpui::{
 };
 
 use super::{
-    DialogHeader, DialogPurpose, EdgeCompensation, astryx_values, drop_shadows, padding_box,
+    DialogHeader, DialogPurpose, EdgeCompensation, astryx_values,
+    dialog::dialog_layer,
+    drop_shadows, padding_box,
+    scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
     AstryxStyled as _,
@@ -46,6 +49,9 @@ const MOBILE_BREAKPOINT: f32 = 640.0;
 /// The strip of page a drawer leaves showing on a narrow window
 /// (`MOBILE_PAGE_REVEAL` in `Drawer.tsx`).
 const MOBILE_PAGE_REVEAL: f32 = 56.0;
+
+/// Paints over the page, under its popovers.
+const DRAWER_PRIORITY: usize = 10;
 
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Cancel, Some(CONTEXT))]);
@@ -283,6 +289,7 @@ impl RenderOnce for Drawer {
         let base = cx.tokens();
         let scoped = scoped_tokens(base, Component::Drawer, &[("side", side.astryx_name())], cx);
         let t = scoped.unwrap_or(base);
+        let scroll = scroll_handle(&self.id, window, cx);
         let theme = cx.theme();
         let viewport = window.viewport_size();
         let requested = self.width.unwrap_or(px(DEFAULT_WIDTH));
@@ -385,6 +392,8 @@ impl RenderOnce for Drawer {
                     .min_h_0()
                     .w_full()
                     .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .contain_scroll(&scroll)
                     .bg(surface_color.hsla())
                     .p(px(padding))
                     .children(children),
@@ -406,6 +415,7 @@ impl RenderOnce for Drawer {
             macro_rules! modal {
                 ($host:expr) => {
                     $host
+                        .layer(dialog_layer(), true)
                         .focus_handle(focus)
                         .open(true)
                         // Enter goes on to the focused control.
@@ -456,7 +466,7 @@ impl RenderOnce for Drawer {
                     .child(panel),
             ),
         )
-        .with_priority(10)
+        .with_priority(layer_priority(DRAWER_PRIORITY))
         .into_any_element()
     }
 }

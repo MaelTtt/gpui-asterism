@@ -677,6 +677,10 @@ impl RenderOnce for Avatar {
             AvatarTooltip::Text(text) => meaningful(Some(text)),
             AvatarTooltip::Name => name.clone(),
         };
+        // A tooltip that repeats the name adds nothing to it.
+        let description = tooltip
+            .clone()
+            .filter(|text| accessible_name.as_ref() != Some(text));
         let interactive = self.href.is_some() || self.on_click.is_some();
         let link = self.href;
         // A static face of a group shows its tooltip to the pointer only: the
@@ -788,6 +792,7 @@ impl RenderOnce for Avatar {
                 .when_some(group_overlap, |this, overlap| this.ml(px(-overlap)))
                 .track_focus(&focus.handle)
                 .when_some(accessible_name, |this, name| this.accessibility_label(name))
+                .when_some(description, |this, text| this.aria_description(text))
                 .when(link.is_some(), |this| this.role(Role::Link))
                 .on_click(move |event, window, cx| {
                     if let Some(on_click) = &on_click {
@@ -819,7 +824,9 @@ impl RenderOnce for Avatar {
                     this.track_focus(&focus.handle.clone().tab_index(0).tab_stop(true))
                 })
                 .when_some(accessible_name, |this, name| {
-                    this.role(Role::Image).aria_label(name)
+                    this.role(Role::Image)
+                        .aria_label(name)
+                        .when_some(description, |this, text| this.aria_description(text))
                 })
                 .child(content)
                 .children(status)

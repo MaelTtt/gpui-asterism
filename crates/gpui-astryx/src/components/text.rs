@@ -1,10 +1,7 @@
-use std::sync::Arc;
-
 use astryx_tokens::{Color, Component, ComponentStyle, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, Div, FontFeatures, FontWeight, IntoElement, ParentElement as _,
-    Refineable as _, RenderOnce, SharedString, StyleRefinement, Styled, Window, div,
-    prelude::FluentBuilder as _,
+    AnyElement, App, Div, FontWeight, IntoElement, ParentElement as _, Refineable as _, RenderOnce,
+    SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
 
 use crate::{
@@ -14,6 +11,7 @@ use crate::{
         link::{Decoration, paint_chrome_decoration},
         truncate::truncated_line,
     },
+    styled::tabular_figures,
     theme::{ActiveTheme as _, ColorExt as _, FontStack, Theme},
 };
 
@@ -351,7 +349,7 @@ impl Text {
             .when_some(self.weight, |this, weight| this.font_weight(weight.of(t)))
             .when_some(color, |this, color| this.text_color(color.hsla()))
             .when(self.tabular_numbers, |this| {
-                this.font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+                this.font_features(tabular_figures())
             })
     }
 }

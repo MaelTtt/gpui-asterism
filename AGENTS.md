@@ -59,7 +59,7 @@ cargo deny check
   each ported component's keys.
 - Behavior (focus, keyboard, accessibility) comes from `gpui-base`
   primitives; do not reimplement it. Styling lives in this repository.
-- Pin `gpui-kit` exactly; a GPUI Kit release can move to a new GPUI snapshot.
+- Pin `gpui-kit` exactly; a GPUI Kit release can move to a newer GPUI.
 - Components are `RenderOnce` builders: `new(...)` plus chained setters
   marked `#[must_use]`, one fluent chain in `render` (`when`, `when_some`,
   `map`). Interactive controls are controlled: `on_change` reports the next

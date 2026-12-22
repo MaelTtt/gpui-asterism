@@ -341,6 +341,9 @@ impl RenderOnce for Link {
             })
             .when(self.href.is_some(), |this| this.role(Role::Link))
             .accessibility_label(name)
+            .when_some(self.tooltip.clone(), |this, tooltip| {
+                this.aria_description(tooltip)
+            })
             .child(label)
             .when(external_icon, |this| {
                 // Icon size `xsm`, 0.75rem, in the link's color.
@@ -425,7 +428,7 @@ pub(crate) fn paint_chrome_decoration(
     ) else {
         return;
     };
-    // gpui-pre-wgpu's shader applies a straight underline's alpha twice
+    // gpui_renderer_wgpu's shader applies a straight underline's alpha twice
     // (`fs_underline`), so it gets the square root.
     let color = Hsla {
         a: style.color.a.sqrt(),

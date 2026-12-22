@@ -357,6 +357,7 @@ impl RenderOnce for SegmentedControl {
             cx,
         );
         let mut lens = None;
+        let disabled_reason = self.disabled_message.clone().filter(|_| self.disabled);
         let segments: Vec<AnyElement> = self
             .items
             .into_iter()
@@ -423,6 +424,10 @@ impl RenderOnce for SegmentedControl {
                     .disabled(disabled)
                     .track_focus(&focus.handle)
                     .accessibility_label(item.label.clone())
+                    // Astryx describes the group and each segment with it.
+                    .when_some(disabled_reason.clone(), |this, reason| {
+                        this.aria_description(reason)
+                    })
                     .set_position(i + 1, count)
                     .relative()
                     .flex()
@@ -536,6 +541,9 @@ impl RenderOnce for SegmentedControl {
         let control = gpui::base::RadioGroup::new(self.id)
             .axis(Axis::Horizontal)
             .aria_label(self.label)
+            .when_some(disabled_reason, |this, reason| {
+                this.aria_description(reason)
+            })
             .capture_key_down(hint.on_key_down())
             .flex()
             .items_center()

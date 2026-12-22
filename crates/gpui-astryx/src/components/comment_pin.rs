@@ -2,11 +2,11 @@
 //! thread or a group of threads, and `CommentUser`, the person record its
 //! participants take.
 
-use std::{rc::Rc, sync::Arc};
+use std::rc::Rc;
 
 use astryx_tokens::{Component, Property, TypeStyle};
 use gpui::{
-    App, BoxShadow, ClickEvent, ElementId, FontFeatures, InteractiveElement as _, IntoElement,
+    App, BoxShadow, ClickEvent, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
     Window, canvas, div, point, prelude::FluentBuilder as _, px,
 };
@@ -24,6 +24,7 @@ use crate::{
     AstryxStyled as _,
     components::AstryxValue as _,
     scope::{scope, scoped_tokens},
+    styled::tabular_figures,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -408,7 +409,7 @@ impl RenderOnce for CommentPin {
                 .when(grouped, |this| {
                     this.child(
                         div()
-                            .font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+                            .font_features(tabular_figures())
                             .child(self.thread_count.to_string()),
                     )
                 })

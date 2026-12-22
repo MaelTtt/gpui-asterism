@@ -1309,6 +1309,83 @@ fn a_clickable_card_runs_on_its_surface_but_not_on_a_nested_button(cx: &mut Test
 }
 
 #[gpui::test]
+fn tab_scrolls_the_control_it_reaches_into_view(cx: &mut TestAppContext) {
+    let buttons = || (0..12usize).map(|i| Button::new(("button", i), format!("Button {i}")));
+    type Container = Box<dyn Fn() -> AnyElement>;
+    let containers: [(&str, Container); 4] = [
+        (
+            "ScrollableArea",
+            Box::new(move || {
+                ScrollableArea::new("area", "Area")
+                    .height(px(90.0))
+                    .children(buttons().map(IntoElement::into_any_element))
+                    .into_any_element()
+            }),
+        ),
+        (
+            "Drawer",
+            Box::new(move || {
+                Drawer::new("drawer", "Drawer")
+                    .open(true)
+                    .children(buttons())
+                    .into_any_element()
+            }),
+        ),
+        (
+            "Drawer without a scrim",
+            Box::new(move || {
+                Drawer::new("drawer", "Drawer")
+                    .open(true)
+                    .has_scrim(false)
+                    .children(buttons())
+                    .into_any_element()
+            }),
+        ),
+        (
+            "Popover",
+            Box::new(move || {
+                Popover::new("popover", Button::new("go", "Go"))
+                    .open(true)
+                    .content(div().flex().flex_col().gap(px(20.0)).children(buttons()))
+                    .into_any_element()
+            }),
+        ),
+    ];
+    for (name, container) in containers {
+        let cx = mount_in_root(cx, container);
+        cx.simulate_resize(gpui::size(px(300.0), px(200.0)));
+        activate(cx);
+        for _ in 0..3 {
+            wait(cx, 1_000);
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+        // The area itself may take focus first.
+        for _ in 0..14 {
+            press(cx, "tab");
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+            let last = cx.update(|window, _| {
+                let last = window.find_by_label("Button 11");
+                (last.focused() == Some(true)).then(|| (last.visible(), last.bounds()))
+            });
+            if let Some((visible, bounds)) = last {
+                let limit = if name == "ScrollableArea" {
+                    90.0
+                } else {
+                    200.0
+                };
+                assert!(
+                    visible && bounds.bottom() <= px(limit),
+                    "{name}: {bounds:?}"
+                );
+                break;
+            }
+        }
+        let focused = cx.update(|window, _| window.find_by_label("Button 11").focused());
+        assert_eq!(focused, Some(true), "{name}: Tab reaches the last button");
+    }
+}
+
+#[gpui::test]
 fn a_wheel_scrolls_only_the_innermost_area_until_its_end(cx: &mut TestAppContext) {
     let page = gpui::ScrollHandle::new();
     let cx = mount(cx, {
@@ -7272,6 +7349,222 @@ fn layer_surface(
             })
         })
     })
+}
+
+/// The nodes GPUI hands to screen readers, each by its name, with its
+/// description.
+fn accessibility_nodes(cx: &mut VisualTestContext) -> Vec<(String, Option<String>)> {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    let json = cx.update(|window, _| window.debug_a11y_tree_json());
+    let tree: serde_json::Value = serde_json::from_str(&json.expect("a tree")).unwrap();
+    let nodes = tree["nodes"].as_object().unwrap().values();
+    let text = |node: &serde_json::Value, key: &str| node["aria"][key].as_str().map(str::to_owned);
+    nodes
+        .filter_map(|node| Some((text(node, "label")?, text(node, "description"))))
+        .collect()
+}
+
+#[gpui::test]
+fn controls_are_described_by_their_help_status_and_disabled_reason(cx: &mut TestAppContext) {
+    let status = || InputStatus::error("Pick one");
+    let cx = mount_in_root(cx, move || {
+        div()
+            .child(
+                Switch::new("switch", "Wi-Fi")
+                    .description("Nearby networks")
+                    .status(status())
+                    .disabled(true)
+                    .disabled_message("Managed"),
+            )
+            .child(
+                Checkbox::new("checkbox", "Terms")
+                    .description("Read them")
+                    // Shown, and said, only while disabled.
+                    .disabled_message("Managed"),
+            )
+            .child(
+                RadioList::new("radios", "Contact")
+                    .description("How we reach you")
+                    .item(RadioListItem::new("email", "Email").description("Daily"))
+                    .item(RadioListItem::new("sms", "SMS"))
+                    .disabled(true)
+                    .disabled_message("Managed"),
+            )
+            .child(
+                CheckboxList::new("checks", "Alerts")
+                    .status(status())
+                    .item(CheckboxListItem::new("push", "Push").description("At once")),
+            )
+            .child(
+                Selector::new("selector", "Fruit")
+                    .description("Your favorite")
+                    .status(status()),
+            )
+            .child(
+                Slider::new("slider", "Volume")
+                    .description("Output level")
+                    .required(true),
+            )
+            .child(Button::new("save", "Save").tooltip("Saves the draft"))
+            .child(Button::new("copy", "Copy").tooltip("Copy"))
+            .child(Avatar::new("jane").name("Jane").tooltip("Engineer"))
+            .child(
+                Avatar::new("ada")
+                    .name("Ada")
+                    .tooltip("Designer")
+                    .href("https://example.com"),
+            )
+            .child(Avatar::new("tom").name("Tom"))
+            .into_any_element()
+    });
+    let nodes = accessibility_nodes(cx);
+    for (label, expected) in [
+        ("Wi-Fi", Some("Nearby networks Pick one Managed")),
+        ("Terms", Some("Read them")),
+        ("Contact", Some("How we reach you Managed")),
+        ("Email", Some("Daily Managed")),
+        ("SMS", Some("Managed")),
+        ("Alerts", Some("Pick one")),
+        ("Push", Some("At once")),
+        ("Fruit", Some("Your favorite Pick one")),
+        ("Volume", Some("Output level Required")),
+        ("Save", Some("Saves the draft")),
+        ("Copy", None),
+        ("Jane", Some("Engineer")),
+        ("Ada", Some("Designer")),
+        ("Tom", None),
+    ] {
+        let said: Vec<_> = nodes.iter().filter(|(name, _)| name == label).collect();
+        assert!(!said.is_empty(), "{label} is missing");
+        assert!(
+            said.iter().any(|(_, said)| said.as_deref() == expected),
+            "{label}: {said:?}"
+        );
+    }
+}
+
+/// The names of [`logged`] blocks in the order they paint.
+type PaintLog = Rc<RefCell<Vec<&'static str>>>;
+
+/// A block that writes `name` to `log` when it paints.
+fn logged(log: &PaintLog, name: &'static str) -> gpui_astryx::Div {
+    let log = log.clone();
+    div().size(px(20.0)).child(
+        gpui_astryx::canvas(|_, _, _| {}, move |_, (), _, _| log.borrow_mut().push(name))
+            .size_full(),
+    )
+}
+
+/// The order the blocks paint in, once every layer has opened.
+fn painted_order(cx: &mut VisualTestContext, log: &PaintLog) -> Vec<&'static str> {
+    for _ in 0..3 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        wait(cx, 1_000);
+    }
+    log.borrow_mut().clear();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    log.borrow().clone()
+}
+
+#[gpui::test]
+fn layers_opened_in_a_dialog_paint_over_it(cx: &mut TestAppContext) {
+    fn popover(content: impl IntoElement) -> AnyElement {
+        Popover::new("popover", Button::new("go", "Go"))
+            .content(content)
+            .open(true)
+            .into_any_element()
+    }
+    type Layer = fn(&PaintLog) -> AnyElement;
+    let layers: [(&[&str], Layer); 5] = [
+        (&["dialog", "tooltip"], |log| {
+            Tooltip::new("tip", Button::new("go", "Go"))
+                .content(logged(log, "tooltip"))
+                .open(true)
+                .into_any_element()
+        }),
+        (&["dialog", "hover card"], |log| {
+            HoverCard::new("card", Button::new("go", "Go"))
+                .content(logged(log, "hover card"))
+                .open(true)
+                .into_any_element()
+        }),
+        (&["dialog", "popover"], |log| {
+            popover(logged(log, "popover"))
+        }),
+        (&["dialog", "popover", "tooltip"], |log| {
+            popover(
+                Tooltip::new("tip", logged(log, "popover"))
+                    .content(logged(log, "tooltip"))
+                    .open(true),
+            )
+        }),
+        (&["dialog", "popover", "inner dialog"], |log| {
+            let inner = Dialog::new("inner").open(true);
+            popover(
+                div()
+                    .child(logged(log, "popover"))
+                    .child(inner.child(logged(log, "inner dialog"))),
+            )
+        }),
+    ];
+    for (expected, layer) in layers {
+        let log = PaintLog::default();
+        let cx = mount_in_root(cx, {
+            let log = log.clone();
+            move || {
+                Dialog::new("dialog")
+                    .open(true)
+                    .child(logged(&log, "dialog"))
+                    .child(layer(&log))
+                    .into_any_element()
+            }
+        });
+        assert_eq!(painted_order(cx, &log), expected);
+    }
+}
+
+#[gpui::test]
+fn a_dialog_paints_over_the_page_layers_but_under_toasts(cx: &mut TestAppContext) {
+    let log = PaintLog::default();
+    let cx = mount_in_root(cx, {
+        let log = log.clone();
+        move || {
+            div()
+                .child(ToastViewport::new())
+                .child(
+                    Dialog::new("dialog")
+                        .open(true)
+                        .child(logged(&log, "dialog")),
+                )
+                .child(
+                    HoverCard::new("card", Button::new("go", "Go"))
+                        .content(logged(&log, "page card"))
+                        .open(true),
+                )
+                .into_any_element()
+        }
+    });
+    let toast = ToastOptions::new("Saved").end_content({
+        let log = log.clone();
+        move |_, _| {
+            Tooltip::new("toast-tip", logged(&log, "toast"))
+                .content(logged(&log, "toast tooltip"))
+                .open(true)
+                .into_any_element()
+        }
+    });
+    cx.update(|_, cx| show_toast(toast, cx));
+    assert_eq!(
+        painted_order(cx, &log),
+        ["page card", "dialog", "toast", "toast tooltip"]
+    );
 }
 
 fn tooltip_surface(cx: &mut VisualTestContext) -> Option<(f32, f32)> {

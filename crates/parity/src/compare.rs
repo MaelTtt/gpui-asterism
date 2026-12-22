@@ -544,7 +544,7 @@ const TEXT_WIDTH_NOTE: &str = "GPUI rounds each text element's width up to a who
 
 /// Where the web side's text elements are and how far GPUI's text rounding
 /// can move what follows them. GPUI's text element rounds its width up to a
-/// whole pixel (`elements/text.rs` in gpui-pre), so a text element `w` wide
+/// whole pixel (`elements/text.rs` in gpui), so a text element `w` wide
 /// in the browser is `ceil(w)` wide in GPUI, and what follows it on its row
 /// moves right by the difference. Nothing in a port can change that; any
 /// move beyond it is a real difference.
@@ -1418,7 +1418,7 @@ fn lines(runs: Vec<([f32; 2], Vec<&Ink>)>) -> Vec<&Ink> {
 /// rounds the ascent and descent to whole pixels (on Linux it also moves a
 /// pixel from ascent to descent when the descent rounds down) and gives the
 /// rounded-down half of the leading to the top; GPUI uses the font's exact
-/// metrics (`text_system/line.rs` in gpui-pre). Chrome also truncates the
+/// metrics (`text_system/line.rs` in gpui). Chrome also truncates the
 /// line height to its 1/64px layout unit, so a theme's `1.3333` leading on
 /// 27px gives a 35.984px line, not 36px. The web capture measures Chrome's
 /// values, so nothing here is guessed.
@@ -1455,7 +1455,7 @@ fn baseline_anchor(b: &PaintBox, ink: &[Ink], faces: &Faces) -> Option<f32> {
 
 /// How far GPUI's line heights can move text up or down from Chrome's.
 /// GPUI snaps each text line's height to whole device pixels
-/// (`elements/text.rs` in gpui-pre); Chrome keeps it to its 1/64px layout
+/// (`elements/text.rs` in gpui); Chrome keeps it to its 1/64px layout
 /// unit. A line `15.703px` tall in Chrome is `15.5px` in GPUI, so what
 /// follows it, or a centered box holding it, sits a little off. This is
 /// the sum of every line's difference in the case, the most any one line
@@ -1483,7 +1483,7 @@ fn line_snapping(web: &[Ink]) -> f32 {
 /// Where GPUI's glyph on Chrome's `web` glyph's line can sit, as the moves
 /// that put it on Chrome's painted baseline. Each renderer rounds a glyph's
 /// baseline to a device pixel: Skia rounds half up, GPUI half toward zero
-/// (`paint_glyph` in gpui-pre). Chrome's line box sits where its layout
+/// (`paint_glyph` in gpui). Chrome's line box sits where its layout
 /// put it; GPUI snaps each box to device pixels, and each line height
 /// (`line_snapping`), so its line box sits on a device row near Chrome's:
 /// the nearest rows either side, further by the case's line-height

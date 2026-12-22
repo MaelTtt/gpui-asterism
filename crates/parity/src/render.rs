@@ -1505,7 +1505,7 @@ impl<'a> Painted<'a> {
                     "underline #{n} is wavy; wavy underlines are not compared yet"
                 ));
             }
-            // gpui-pre-wgpu's shader applies a straight underline's alpha twice
+            // gpui_renderer_wgpu's shader applies a straight underline's alpha twice
             // (`fs_underline`): that is what shows.
             let shown_color = if u.wavy.as_bool() {
                 u.color

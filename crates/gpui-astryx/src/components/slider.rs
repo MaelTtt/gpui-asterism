@@ -19,7 +19,7 @@ pub use gpui::base::slider::SliderValue;
 
 use super::{
     InputStatus, PopoverPlacement, Tooltip, astryx_values,
-    field::{Field, Optionality},
+    field::{Field, Optionality, described_by},
     focus::ControlFocus,
 };
 use crate::{
@@ -493,6 +493,14 @@ impl RenderOnce for Slider {
         let step = self.step;
         let value = normalize_value(self.value, min, max);
         let is_range = value.is_range();
+        let description = described_by([
+            self.description.as_ref(),
+            self.status.as_ref().and_then(InputStatus::message_text),
+            Optionality::new(self.optional, self.required)
+                .required_text(cx)
+                .as_ref(),
+            self.disabled_message.as_ref().filter(|_| self.disabled),
+        ]);
         let is_horizontal = self.orientation.is_horizontal();
         let disabled = self.disabled;
         let shows_disabled_message = disabled && self.disabled_message.is_some();
@@ -835,6 +843,9 @@ impl RenderOnce for Slider {
                     .track_focus(&focus.handle.clone().tab_stop(true))
                     .role(Role::Slider)
                     .when_some(thumb_label, |this, lbl| this.aria_label(lbl))
+                    .when_some(description.clone(), |this, description| {
+                        this.aria_description(description)
+                    })
                     .aria_numeric_value(thumb_val as f64)
                     .aria_min_numeric_value(aria_min as f64)
                     .aria_max_numeric_value(aria_max as f64)

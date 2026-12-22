@@ -3,13 +3,13 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, Axis, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, RenderOnce, SharedString, StyleRefinement, Styled as _, Window,
-    div, prelude::FluentBuilder as _, px,
+    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled as _, Window, div, prelude::FluentBuilder as _, px,
 };
 
 use super::{
     AstryxValue as _, ControlSize, InputStatus, Tooltip,
-    field::{Field, FieldStatusBox, Optionality, supporting_text},
+    field::{Field, FieldStatusBox, Optionality, described_by, supporting_text},
     focus::{ControlFocus, hover_group},
     indicator::{IndicatorColors, with_press_overlay},
     list::{ItemAlign, strut},
@@ -250,6 +250,13 @@ impl RenderOnce for RadioList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let count = self.items.len();
+        let description = described_by([
+            self.description.as_ref(),
+            self.status.as_ref().and_then(InputStatus::message_text),
+            self.disabled_message.as_ref().filter(|_| self.disabled),
+        ]);
+        // Astryx describes each radio with it too.
+        let disabled_reason = self.disabled_message.clone().filter(|_| self.disabled);
         let rows: Vec<_> = self
             .items
             .into_iter()
@@ -288,12 +295,17 @@ impl RenderOnce for RadioList {
                 }
                 let row_t = scoped_tokens(t, Component::Item, &props, cx).unwrap_or(t);
                 let value = item.value;
+                let item_description =
+                    described_by([item.description.as_ref(), disabled_reason.as_ref()]);
                 gpui::base::Radio::new(id)
                     .group(group.clone())
                     .checked(checked)
                     .disabled(disabled)
                     .track_focus(&focus.handle)
                     .accessibility_label(item.label.clone())
+                    .when_some(item_description, |this, description| {
+                        this.aria_description(description)
+                    })
                     .set_position(i + 1, count)
                     .relative()
                     .flex()
@@ -363,6 +375,10 @@ impl RenderOnce for RadioList {
         let id = self.id.clone();
         let group = gpui::base::RadioGroup::new(self.id)
             .axis(self.orientation)
+            .aria_label(self.label.clone())
+            .when_some(description, |this, description| {
+                this.aria_description(description)
+            })
             .flex()
             .map(|this| match self.orientation {
                 Axis::Vertical => this.flex_col().gap(px(t.space.s2)),
