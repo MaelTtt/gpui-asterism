@@ -7,13 +7,13 @@ packages:
   - parity-web
 
 catalog:
-  "@astryxdesign/core": 0.7.25
-  "@astryxdesign/theme-butter": 0.7.25
-  "@astryxdesign/theme-chocolate": 0.7.25
-  "@astryxdesign/theme-gothic": 0.7.25
-  "@astryxdesign/theme-matcha": 0.7.25
-  "@astryxdesign/theme-neutral": 0.7.25
-  "@astryxdesign/theme-stone": 0.7.25
-  "@astryxdesign/theme-y2k": 0.7.25
+  "@astryxdesign/core": 0.7.29
+  "@astryxdesign/theme-butter": 0.7.29
+  "@astryxdesign/theme-chocolate": 0.7.29
+  "@astryxdesign/theme-gothic": 0.7.29
+  "@astryxdesign/theme-matcha": 0.7.29
+  "@astryxdesign/theme-neutral": 0.7.29
+  "@astryxdesign/theme-stone": 0.7.29
+  "@astryxdesign/theme-y2k": 0.7.29
   react: 19.3.1
   react-dom: 19.3.1
