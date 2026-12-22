@@ -440,6 +440,10 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
     );
   flushSync(() => root.render(tree()));
   await document.fonts.ready;
+  // A component's lazy parts (ProgressBar's mark tooltip) are in the bundle,
+  // so they load before the next task. Mounted before that, React shows a
+  // fallback and replaces it up to 300ms later, dropping a case's focus.
+  await new Promise(r => setTimeout(r));
   // Mounted again now that the theme's fonts are in, and anew for each
   // theme, as GPUI draws each: a component that measures itself as it
   // mounts (a TabList scrolling its selected tab into view) measures the
