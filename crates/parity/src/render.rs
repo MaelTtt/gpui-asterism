@@ -3,7 +3,9 @@
 //! screenshot from GPUI's offscreen renderer.
 
 use std::{
+    borrow::Cow,
     cell::{Cell, RefCell},
+    collections::HashMap,
     fs,
     io::BufWriter,
     path::Path,
@@ -11,7 +13,10 @@ use std::{
     sync::Arc,
 };
 
-use gpui::{DevicePixels, PlatformAtlas, PlatformHeadlessRenderer, Scene, Size};
+use gpui::{
+    AtlasKey, AtlasTextureId, AtlasTile, DevicePixels, MonochromeSprite, PlatformAtlas,
+    PlatformHeadlessRenderer, Scene, Size, SpriteAnimationId,
+};
 use gpui_astryx::{
     ActiveTheme as _, AnyWindowHandle, AppContext as _, AstryxStyled as _, Bounds, ContentMask,
     Context, Corners, Edges, HeadlessAppContext, IntoElement, Keystroke, MouseButton,
@@ -129,6 +134,7 @@ struct Offscreen {
     /// How far right and down the next screenshot needs to reach, in device
     /// pixels: reading a page back costs more than drawing it.
     reach: Option<[i32; 2]>,
+    svg_ink: SvgInk,
 }
 
 impl PlatformHeadlessRenderer for SharedRenderer {
@@ -150,9 +156,98 @@ impl PlatformHeadlessRenderer for SharedRenderer {
         Ok(())
     }
 
+    #[expect(clippy::arc_with_non_send_sync, reason = "GPUI asks for an Arc")]
     fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
-        self.0.borrow().renderer.sprite_atlas()
+        let offscreen = self.0.borrow();
+        Arc::new(RecordingAtlas {
+            atlas: offscreen.renderer.sprite_atlas(),
+            svg_ink: offscreen.svg_ink.clone(),
+        })
     }
+}
+
+/// Where the ink of each SVG in the atlas starts and ends across its tile
+/// and down it, by the tile's texture and number: left, top, right and
+/// bottom, as fractions of the tile.
+type SvgInk = Rc<RefCell<HashMap<(u32, u32), [f32; 4]>>>;
+
+/// The renderer's atlas, noting what each SVG it holds inks: a sprite's
+/// bounds are the SVG's whole box.
+struct RecordingAtlas {
+    atlas: Arc<dyn PlatformAtlas>,
+    svg_ink: SvgInk,
+}
+
+impl PlatformAtlas for RecordingAtlas {
+    fn get_or_insert_with<'a>(
+        &self,
+        key: AtlasKey,
+        build: &mut dyn FnMut() -> gpui_astryx::Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
+    ) -> gpui_astryx::Result<Option<AtlasTile>> {
+        let svg = matches!(key, AtlasKey::Svg(_));
+        let mut ink = None;
+        let tile = self.atlas.get_or_insert_with(key, &mut || {
+            let built = build()?;
+            if svg && let Some((size, mask)) = &built {
+                ink = mask_ink(size.width.0 as usize, mask);
+            }
+            Ok(built)
+        })?;
+        if let (Some(ink), Some(tile)) = (ink, &tile) {
+            self.svg_ink
+                .borrow_mut()
+                .insert((tile.texture_id.index, tile.tile_id.0), ink);
+        }
+        Ok(tile)
+    }
+
+    fn remove(&self, key: &AtlasKey) {
+        self.atlas.remove(key);
+    }
+
+    fn remove_where(&self, predicate: &mut dyn FnMut(&AtlasKey) -> bool) {
+        self.atlas.remove_where(predicate);
+    }
+
+    fn texture_bytes(&self, texture_id: AtlasTextureId) -> usize {
+        self.atlas.texture_bytes(texture_id)
+    }
+
+    fn take_glyphs_invalidated(&self) -> bool {
+        self.atlas.take_glyphs_invalidated()
+    }
+
+    fn contains(&self, key: &AtlasKey) -> bool {
+        self.atlas.contains(key)
+    }
+}
+
+/// The edges of what an alpha mask `width` pixels wide inks, as fractions of
+/// its size. The ink covers an outermost pixel as far as its alpha says.
+fn mask_ink(width: usize, mask: &[u8]) -> Option<[f32; 4]> {
+    let height = mask.len().checked_div(width)?;
+    let column = |x: usize| (0..height).map(|y| mask[y * width + x]).max().unwrap_or(0);
+    let row = |y: usize| {
+        mask[y * width..][..width]
+            .iter()
+            .copied()
+            .max()
+            .unwrap_or(0)
+    };
+    let start = |line: &dyn Fn(usize) -> u8, count: usize| {
+        let first = (0..count).find(|&n| line(n) > 0)?;
+        Some((first as f32 + 1.0 - f32::from(line(first)) / 255.0) / count as f32)
+    };
+    let end = |line: &dyn Fn(usize) -> u8, count: usize| {
+        let last = (0..count).rfind(|&n| line(n) > 0)?;
+        Some((last as f32 + f32::from(line(last)) / 255.0) / count as f32)
+    };
+    Some([
+        start(&column, width)?,
+        start(&row, height)?,
+        end(&column, width)?,
+        end(&row, height)?,
+    ])
 }
 
 /// What a thread keeps from one capture to the next: the fonts it loaded and
@@ -175,6 +270,7 @@ impl Renderer {
             offscreen: SharedRenderer(Rc::new(RefCell::new(Offscreen {
                 renderer,
                 reach: None,
+                svg_ink: SvgInk::default(),
             }))),
         })
     }
@@ -448,7 +544,7 @@ pub(crate) fn render(
         {
             let captured: Vec<_> = cx
                 .update_window(page.handle, |_, window, _| {
-                    let painted = Painted::read(window);
+                    let painted = Painted::read(window, renderer);
                     resting
                         .iter()
                         .map(|&(k, i, bounds)| (k, i, bounds, painted.extract(bounds, false)))
@@ -629,7 +725,7 @@ fn capture(
     let case_bounds = laid_out(&page.bounds, k)?;
     let paint = cx
         .update_window(handle, |_, window, _| {
-            Painted::read(window).extract(case_bounds, case.overlay)
+            Painted::read(window, renderer).extract(case_bounds, case.overlay)
         })
         .map_err(|e| e.to_string())?;
     let reach = shot_end(case_bounds, shot_of(case, &paint, case_bounds));
@@ -1231,6 +1327,25 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
     }
     out
 }
+
+/// What an SVG's sprite inks within its bounds, before the window turns it.
+fn svg_bounds(sprite: &MonochromeSprite, svg_ink: &SvgInk) -> Bounds<ScaledPixels> {
+    let tile = (sprite.tile.texture_id.index, sprite.tile.tile_id.0);
+    let Bounds { origin, size } = sprite.bounds;
+    svg_ink
+        .borrow()
+        .get(&tile)
+        .map_or(sprite.bounds, |&[left, top, right, bottom]| {
+            Bounds::from_corners(
+                point(origin.x + size.width * left, origin.y + size.height * top),
+                point(
+                    origin.x + size.width * right,
+                    origin.y + size.height * bottom,
+                ),
+            )
+        })
+}
+
 /// A frame's scene, read once for all the cases on its page.
 struct Painted<'a> {
     scene: &'a Scene,
@@ -1240,10 +1355,11 @@ struct Painted<'a> {
     /// Opaque boxes and their draw order: a glyph one paints over is
     /// `covered`, as the web capture marks a glyph under an opaque box.
     opaque: Vec<(Bounds<ScaledPixels>, u32)>,
+    svg_ink: SvgInk,
 }
 
 impl<'a> Painted<'a> {
-    fn read(window: &'a Window) -> Self {
+    fn read(window: &'a Window, renderer: &Renderer) -> Self {
         let scale = window.scale_factor();
         let scene = window.rendered_scene();
         let viewport = window.viewport_size();
@@ -1286,6 +1402,7 @@ impl<'a> Painted<'a> {
             },
             quads: logical_quads(&scene.quads, &sprites),
             opaque,
+            svg_ink: renderer.offscreen.0.borrow().svg_ink.clone(),
         }
     }
 
@@ -1298,6 +1415,7 @@ impl<'a> Painted<'a> {
             page,
             quads,
             opaque,
+            svg_ink,
         } = self;
         let (scale, page) = (*scale, *page);
         let (ox, oy) = (f32::from(case.origin.x), f32::from(case.origin.y));
@@ -1460,15 +1578,19 @@ impl<'a> Painted<'a> {
                 });
             }
         };
+        // A spinner's arc, which the window turns as a sprite over its track.
+        let turns = |s: &MonochromeSprite| s.animation != SpriteAnimationId::NONE;
         for (n, s) in scene.monochrome_sprites.iter().enumerate() {
-            ink(
-                &s.bounds,
-                &s.content_mask,
-                color(s.color),
-                format!("sprite #{n}"),
-                true,
-                Some(s.order),
-            );
+            if !turns(s) {
+                ink(
+                    &s.bounds,
+                    &s.content_mask,
+                    color(s.color),
+                    format!("sprite #{n}"),
+                    true,
+                    Some(s.order),
+                );
+            }
         }
         for (n, s) in scene.subpixel_sprites.iter().enumerate() {
             ink(
@@ -1510,6 +1632,18 @@ impl<'a> Painted<'a> {
                 );
             }
         }
+        for (n, s) in scene.monochrome_sprites.iter().enumerate() {
+            if turns(s) {
+                ink(
+                    &svg_bounds(s, svg_ink),
+                    &s.content_mask,
+                    color(s.color),
+                    format!("turning sprite #{n}"),
+                    false,
+                    None,
+                );
+            }
+        }
         for (n, u) in scene.underlines.iter().enumerate() {
             if !within(&u.bounds) || !shown(&u.bounds, &u.content_mask) {
                 continue;
@@ -1546,6 +1680,22 @@ mod tests {
     use gpui_astryx::{Hsla, black, transparent_black, white};
 
     use super::*;
+
+    #[test]
+    fn a_masks_ink_covers_its_edge_pixels_as_far_as_their_alpha() {
+        #[rustfmt::skip]
+        let mask = [
+            0,   0,   0, 0,
+            0,  51, 255, 0,
+            0,  51, 255, 0,
+            0,   0, 102, 0,
+        ];
+        let [left, top, right, bottom] = mask_ink(4, &mask).expect("it inks");
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-3;
+        assert!(near(left * 4.0, 1.8) && near(right * 4.0, 3.0));
+        assert!(near(top * 4.0, 1.0) && near(bottom * 4.0, 3.4));
+        assert_eq!(mask_ink(4, &[0; 16]), None);
+    }
 
     fn bounds(x: f32, y: f32, w: f32, h: f32) -> Bounds<ScaledPixels> {
         Bounds {

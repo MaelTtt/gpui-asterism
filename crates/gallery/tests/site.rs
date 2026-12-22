@@ -195,6 +195,30 @@ fn a_wheel_step_over_a_preview_glides_the_overview(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn the_overview_left_alone_is_not_redrawn(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
+    let frame = |cx: &mut VisualTestContext| {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(16));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+    };
+    // The first frames place the tiles.
+    for _ in 0..5 {
+        frame(cx);
+    }
+    let redraws = std::rc::Rc::new(std::cell::Cell::new(0));
+    let _counting = cx.update(|_, cx| {
+        let redraws = redraws.clone();
+        cx.observe(&gallery, move |_, _| redraws.set(redraws.get() + 1))
+    });
+    for _ in 0..20 {
+        frame(cx);
+    }
+    assert_eq!(redraws.get(), 0, "no animation asks for the page again");
+}
+
+#[gpui::test]
 fn the_component_search_stays_above_the_scrolled_sidebar(cx: &mut TestAppContext) {
     let (_gallery, cx) = mount(cx);
     let sidebar_item = |cx: &mut VisualTestContext| {

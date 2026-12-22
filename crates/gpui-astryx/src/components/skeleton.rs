@@ -1,10 +1,11 @@
 //! Astryx's `Skeleton`: a pulsing placeholder for content still loading.
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    App, ElementId, IntoElement, Length, Pixels, RenderOnce, Styled as _, Window, div, px, relative,
+    App, ElementId, Entity, Global, IntoElement, Length, Pixels, RenderOnce, Styled as _, Task,
+    Window, div, px, relative,
 };
 
 use super::astryx_values;
@@ -20,6 +21,8 @@ const STAGGER: Duration = Duration::from_millis(100);
 const REST: f32 = 0.25;
 const STEP: f32 = 0.075;
 const STEPS: u32 = 10;
+/// The least time between the redraws of a view's skeletons.
+const TICK: Duration = Duration::from_nanos(1_000_000_000 / 60);
 
 /// The corner radius of a [`Skeleton`], on Astryx's radius scale.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -137,19 +140,25 @@ impl RenderOnce for Skeleton {
             .color(Property::BackgroundColor, fill)
             .unwrap_or(fill);
         let period = t.motion.duration.medium_max;
-        let start =
-            window.use_keyed_state(self.id.clone(), cx, |_, cx| cx.background_executor().now());
+        let pulse = window.use_keyed_state(self.id.clone(), cx, |_, cx| Pulse {
+            shown: cx.background_executor().now(),
+            wake: None,
+        });
         let opacity = if cx.reduce_motion() || period.is_zero() {
+            if pulse.read(cx).wake.is_some() {
+                pulse.update(cx, |pulse, _| pulse.wake = None);
+            }
             REST
         } else {
-            window.request_animation_frame();
-            let delay = DELAY + STAGGER * self.index;
             let now = cx.background_executor().now();
-            pulse(
-                now.saturating_duration_since(*start.read(cx)),
-                delay,
+            let shown = pulse.read(cx).shown;
+            let (opacity, next) = pulse_at(
+                now.saturating_duration_since(shown),
+                DELAY + STAGGER * self.index,
                 period,
-            )
+            );
+            wake_at(&pulse, on_shared_tick(shown + next, cx), now, cx);
+            opacity
         };
         div()
             .w(self.width)
@@ -160,21 +169,72 @@ impl RenderOnce for Skeleton {
     }
 }
 
-/// The opacity `elapsed` after the skeleton first showed: at rest through
-/// `delay`, then up the steps and back down, one way per `period`.
-fn pulse(elapsed: Duration, delay: Duration, period: Duration) -> f32 {
-    let Some(running) = elapsed.checked_sub(delay) else {
-        return REST;
-    };
-    let ways = running.as_secs_f64() / period.as_secs_f64();
-    let way = ways.fract();
-    let progress = if (ways as u64).is_multiple_of(2) {
-        way
-    } else {
-        1.0 - way
-    };
-    let step = ((progress * f64::from(STEPS)) as u32).min(STEPS - 1);
-    REST + STEP * step as f32
+/// A skeleton's pulse, which redraws the view only when its opacity steps.
+struct Pulse {
+    shown: Instant,
+    /// The next redraw, and when it is due.
+    wake: Option<(Instant, Task<()>)>,
+}
+
+/// Redraws `pulse`'s view at `due`, in place of any other time.
+fn wake_at(pulse: &Entity<Pulse>, due: Instant, now: Instant, cx: &mut App) {
+    if matches!(&pulse.read(cx).wake, Some((at, _)) if *at == due) {
+        return;
+    }
+    pulse.update(cx, |pulse, cx| {
+        let timer = cx
+            .background_executor()
+            .timer(due.saturating_duration_since(now));
+        let task = cx.spawn(async move |pulse, cx| {
+            timer.await;
+            let _ = pulse.update(cx, |pulse, cx| {
+                pulse.wake = None;
+                cx.notify();
+            });
+        });
+        pulse.wake = Some((due, task));
+    });
+}
+
+/// Where the ticks skeletons redraw on are counted from.
+struct PulseClock(Instant);
+
+impl Global for PulseClock {}
+
+/// `at`, or the first tick after it. Skeletons shown at different times or
+/// staggered step at different moments: sharing ticks, they redraw a view
+/// together, [`TICK`] apart at most often, whatever the display's rate.
+fn on_shared_tick(at: Instant, cx: &mut App) -> Instant {
+    if !cx.has_global::<PulseClock>() {
+        let now = cx.background_executor().now();
+        cx.set_global(PulseClock(now));
+    }
+    let origin = cx.global::<PulseClock>().0;
+    let ticks = at
+        .saturating_duration_since(origin)
+        .as_nanos()
+        .div_ceil(TICK.as_nanos());
+    origin + nanos(ticks * TICK.as_nanos())
+}
+
+fn nanos(nanos: u128) -> Duration {
+    Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
+}
+
+/// The opacity `elapsed` after the skeleton first showed, and how long after
+/// it showed the opacity next changes: at rest through `delay`, then up the
+/// steps and back down, one way per `period`.
+fn pulse_at(elapsed: Duration, delay: Duration, period: Duration) -> (f32, Duration) {
+    let steps = u128::from(STEPS);
+    let holds = elapsed
+        .checked_sub(delay)
+        .map_or(0, |running| running.as_nanos() * steps / period.as_nanos());
+    // The way up ends on the step the way down starts from, and the reverse.
+    let hold = holds % (2 * steps);
+    let step = hold.min(2 * steps - 1 - hold);
+    let held = if hold % steps == steps - 1 { 2 } else { 1 };
+    let next = ((holds + held) * period.as_nanos()).div_ceil(steps);
+    (REST + STEP * step as f32, delay + nanos(next))
 }
 
 #[cfg(test)]
@@ -201,11 +261,29 @@ mod tests {
     fn the_pulse_waits_then_steps_up_and_back() {
         let ms = Duration::from_millis;
         let (delay, period) = (ms(1000), ms(400));
-        assert_eq!(pulse(ms(999), delay, period), REST);
-        assert_eq!(pulse(ms(1000), delay, period), REST);
-        assert!((pulse(ms(1000 + 200), delay, period) - 0.625).abs() < 1e-6);
-        assert!((pulse(ms(1000 + 399), delay, period) - 0.925).abs() < 1e-6);
-        assert!((pulse(ms(1000 + 401), delay, period) - 0.925).abs() < 1e-6);
-        assert!((pulse(ms(1000 + 700), delay, period) - 0.4).abs() < 1e-6);
+        let opacity = |after| pulse_at(ms(after), delay, period).0;
+        assert_eq!(opacity(999), REST);
+        assert_eq!(opacity(1000), REST);
+        assert!((opacity(1000 + 200) - 0.625).abs() < 1e-6);
+        assert!((opacity(1000 + 399) - 0.925).abs() < 1e-6);
+        assert!((opacity(1000 + 401) - 0.925).abs() < 1e-6);
+        assert!((opacity(1000 + 700) - 0.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn the_pulse_next_changes_when_its_opacity_does() {
+        let delay = Duration::from_millis(1200);
+        // Ten steps do not divide the second period evenly.
+        for period in [400_000_000, 315_000_007].map(Duration::from_nanos) {
+            let mut at = Duration::ZERO;
+            for _ in 0..60 {
+                let (opacity, next) = pulse_at(at, delay, period);
+                assert!(next > at, "{next:?} is after {at:?}");
+                let just_before = pulse_at(next - Duration::from_nanos(1), delay, period);
+                assert_eq!(just_before, (opacity, next));
+                assert_ne!(pulse_at(next, delay, period).0, opacity);
+                at = next;
+            }
+        }
     }
 }

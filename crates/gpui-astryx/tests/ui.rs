@@ -172,20 +172,105 @@ fn a_loading_button_ignores_activation_and_shows_a_spinner(cx: &mut TestAppConte
     let rings = |cx: &mut VisualTestContext| {
         cx.update(|window, cx| {
             window.draw(cx).clear(cx);
-            window.rendered_scene().paths.len()
+            (window.rendered_scene().paths.len(), turning_arcs(window))
         })
     };
     // The spinner's track and arc.
-    assert_eq!(rings(cx), 2);
+    assert_eq!(rings(cx), (1, 1));
 
     click(cx, 10.0, 10.0);
     press(cx, "space");
     assert_eq!(clicks.get(), 0, "a busy button does not activate");
 
     loading.set(false);
-    assert_eq!(rings(cx), 0);
+    assert_eq!(rings(cx), (0, 0));
     click(cx, 10.0, 10.0);
     assert_eq!(clicks.get(), 1);
+}
+
+/// How many arcs the window turns in the scene it last drew.
+fn turning_arcs(window: &Window) -> usize {
+    window
+        .rendered_scene()
+        .monochrome_sprites
+        .iter()
+        .filter(|sprite| sprite.animation != gpui::SpriteAnimationId::NONE)
+        .count()
+}
+
+/// The bounds of each path the window last drew.
+fn path_bounds(window: &Window) -> Vec<gpui::Bounds<gpui::ScaledPixels>> {
+    let paths = &window.rendered_scene().paths;
+    paths
+        .iter()
+        .filter_map(|path| {
+            let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+            path.append_to(&mut paints, &mut curves, &mut tiles);
+            paints.first().map(|paint| paint.bounds)
+        })
+        .collect()
+}
+
+#[gpui::test]
+fn a_spinner_turns_without_redrawing_its_view(cx: &mut TestAppContext) {
+    let renders = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let renders = renders.clone();
+        move || {
+            renders.set(renders.get() + 1);
+            Spinner::new("loading").into_any_element()
+        }
+    });
+    let frame = |cx: &mut VisualTestContext| {
+        cx.executor().advance_clock(Duration::from_millis(100));
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        cx.run_until_parked();
+    };
+    assert_eq!(cx.update(|window, _| turning_arcs(window)), 1);
+    let before = renders.get();
+    for _ in 0..5 {
+        frame(cx);
+    }
+    assert_eq!(renders.get(), before, "the window alone turns the arc");
+
+    // Reduced motion slows the ring down but never stops it.
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    cx.run_until_parked();
+    let arc = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            assert_eq!(turning_arcs(window), 0);
+            let paths = path_bounds(window);
+            assert_eq!(paths.len(), 2);
+            paths[1]
+        })
+    };
+    let (before, still) = (renders.get(), arc(cx));
+    frame(cx);
+    assert!(renders.get() > before, "its view redraws it");
+    assert_ne!(arc(cx), still, "the arc turned");
+}
+
+#[gpui::test]
+fn a_spinner_turns_around_the_center_of_its_track(cx: &mut TestAppContext) {
+    // Off whole pixels, where GPUI moves what it paints onto them.
+    let cx = mount(cx, || {
+        div()
+            .pt(px(10.3))
+            .pl(px(5.6))
+            .child(Spinner::new("loading"))
+            .into_any_element()
+    });
+    cx.update(|window, _| {
+        let scene = window.rendered_scene();
+        let arc = scene
+            .monochrome_sprites
+            .iter()
+            .find(|sprite| sprite.animation != gpui::SpriteAnimationId::NONE)
+            .expect("the arc");
+        let (arc, track) = (arc.bounds.center(), path_bounds(window)[0].center());
+        assert!((arc.x.0 - track.x.0).abs() < 0.05, "{arc:?} {track:?}");
+        assert!((arc.y.0 - track.y.0).abs() < 0.05, "{arc:?} {track:?}");
+    });
 }
 
 #[gpui::test]
@@ -4417,6 +4502,42 @@ fn skeleton_pulses_after_its_delay_unless_motion_is_reduced(cx: &mut TestAppCont
     );
     cx.update(|_, cx| cx.set_reduce_motion(true));
     assert!((alpha(cx) - 0.25).abs() < 1e-3, "reduced motion holds it");
+}
+
+#[gpui::test]
+fn skeletons_redraw_their_view_only_when_they_step(cx: &mut TestAppContext) {
+    let renders = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let renders = renders.clone();
+        move || {
+            renders.set(renders.get() + 1);
+            div()
+                .children(
+                    (0..8_u32)
+                        .map(|line| Skeleton::new(("line", line)).height(px(10.0)).index(line)),
+                )
+                .into_any_element()
+        }
+    });
+    let run = |cx: &mut VisualTestContext, millis: u32| {
+        let before = renders.get();
+        for _ in 0..millis {
+            cx.executor().advance_clock(Duration::from_millis(1));
+            cx.update(|window, cx| window.simulate_next_frame(cx));
+            cx.run_until_parked();
+        }
+        renders.get() - before
+    };
+    assert_eq!(run(cx, 900), 0, "nothing changes before the pulse starts");
+    run(cx, 1000);
+    let redraws = run(cx, 1000);
+    assert!(
+        (15..=61).contains(&redraws),
+        "eight staggered skeletons redraw together ({redraws} times a second)"
+    );
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    run(cx, 1);
+    assert_eq!(run(cx, 1000), 0, "reduced motion holds them still");
 }
 
 #[gpui::test]

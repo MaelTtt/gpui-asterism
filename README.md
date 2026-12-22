@@ -113,18 +113,22 @@ Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
 
 | Scenario | What a frame does | Median |
 | --- | --- | --- |
-| `overview_idle` | nothing: the overview's running animations | 2.1 ms |
 | `overview_swipe`, `overview_wheel` | scrolls the overview, by touchpad or wheel | 2.1 ms |
-| `overview_hover` | moves the pointer over it | 2.1 ms |
+| `overview_hover` | moves the pointer between the sidebar's links beside it | 2.9 ms |
 | `overview_theme` | switches it between light and dark | 3.1 ms |
 | `table_page_swipe` | scrolls the Table page | 2.3 ms |
 | `list_500_swipe` | scrolls a `List` of 500 items | 7.6 ms |
 | `table_500_swipe` | scrolls a `Table` of 500 rows of four cells | 10.4 ms |
+| `spinner_idle` | turns a `Spinner` above a `List` of 40 items | 0.05 ms |
 | `form_typing` | types or deletes a character | 0.5 ms |
 
-A frame rebuilds everything in its view, whatever changed, so an animation
-costs as much as scrolling, and `List` and `Table` build every row, on screen
-or not. Put what seldom changes in a view of its own and embed it with
+A frame rebuilds everything in its view, whatever changed, so most animations
+cost as much as scrolling, and `List` and `Table` build every row, on screen
+or not. Two animations are cheaper: the window turns a `Spinner` in the scene
+it already has, without rebuilding the view (except under reduced motion,
+where GPUI would hold it still and Astryx only slows it down), and a
+`Skeleton` rebuilds its view only when its opacity steps, at most 60 times a
+second however many there are. Put what seldom changes in a view of its own and embed it with
 `Entity::cached`, as the gallery does its sidebar; but not while
 `Window::is_a11y_active`, since GPUI leaves a cached view out of what it tells
 a screen reader. `cargo run` is a debug build; its dependencies are optimized,

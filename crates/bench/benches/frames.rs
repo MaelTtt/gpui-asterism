@@ -16,8 +16,8 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, div, point, px, size,
 };
 use gpui_astryx::{
-    Button, ButtonVariant, Checkbox, ContainScroll as _, FormLayout, List, ListItem, Table,
-    TableColumn, TableRow, TextArea, TextInput, Theme,
+    Button, ButtonVariant, Checkbox, ContainScroll as _, FormLayout, List, ListItem, Spinner,
+    Table, TableColumn, TableRow, TextArea, TextInput, Theme,
     tokens::{Mode, themes},
 };
 use gpui_kit::base::Root;
@@ -147,30 +147,24 @@ fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
     );
 }
 
-/// The pointer crossing the overview.
+/// The pointer going from one of the sidebar's links to another and back,
+/// beside the overview: each tints under it.
 #[gpui::bench]
 fn overview_hover(cx: &mut BenchAppContext<'_, '_>) {
     let (mut window, _) = gallery("components", cx);
-    let mut frame = 0_usize;
+    let mut down = false;
     window.bench_window(|window| {
-        frame += 1;
-        let along = (frame * 7 % 600) as f32;
+        down = !down;
+        let y = if down { 0.7 } else { 0.4 };
         send(
             window,
             MouseMoveEvent {
-                position: point(px(300.0 + along), px(150.0 + along)),
+                position: point(px(100.0), px(HEIGHT * y)),
                 pressed_button: None,
                 modifiers: Modifiers::default(),
             },
         );
     });
-}
-
-/// The overview left alone: what its running animations cost.
-#[gpui::bench]
-fn overview_idle(cx: &mut BenchAppContext<'_, '_>) {
-    let (mut window, _) = gallery("components", cx);
-    window.bench_window(|_| {});
 }
 
 /// The whole overview in another theme.
@@ -261,6 +255,29 @@ fn table_500_swipe(cx: &mut BenchAppContext<'_, '_>) {
     rows_swipe(500, true, cx);
 }
 
+/// A page still loading: rows, below the spinner that says more are coming.
+struct Loading;
+
+impl Render for Loading {
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .overflow_hidden()
+            .child(Spinner::new("loading"))
+            .child(List::new("people").items((0..40_usize).map(|row| {
+                ListItem::new(("row", row), PEOPLE[row % PEOPLE.len()])
+                    .description(TEAMS[row % TEAMS.len()])
+            })))
+    }
+}
+
+/// A page left alone while its spinner turns.
+#[gpui::bench]
+fn spinner_idle(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, _) = open(cx, |_| Loading);
+    window.bench_window(|_| {});
+}
+
 /// A sign-up form, whose first field is typed in.
 #[derive(Default)]
 struct Form {
@@ -334,11 +351,11 @@ gpui::bench_group!(
     overview_swipe,
     overview_wheel,
     overview_hover,
-    overview_idle,
     overview_theme,
     table_page_swipe,
     list_500_swipe,
     table_500_swipe,
+    spinner_idle,
     form_typing,
 );
 gpui::bench_main!(benches);
