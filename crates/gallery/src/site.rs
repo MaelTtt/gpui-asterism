@@ -12,9 +12,16 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use crate::{Gallery, templates::Template};
 
-/// Each overview tile's preview bounds when last painted, with the
-/// overview's vertical scroll offset at the time.
-pub(crate) type TileBounds = Rc<RefCell<HashMap<&'static str, (Bounds<Pixels>, Pixels)>>>;
+/// The top of each overview tile when last painted, with the overview's
+/// vertical scroll offset at the time.
+pub(crate) type TileTops = Rc<RefCell<HashMap<&'static str, (Pixels, Pixels)>>>;
+
+/// The height of an overview tile's preview, at the top of the tile.
+const TILE_PREVIEW: Pixels = px(220.0);
+
+fn preview_in_view(top: Pixels, view: &Bounds<Pixels>) -> bool {
+    top < view.bottom() && top + TILE_PREVIEW > view.top()
+}
 
 const REPOSITORY: &str = "https://github.com/maelttt/gpui-astryx";
 
@@ -115,7 +122,7 @@ pub(crate) enum ShownDemos {
     One(SharedString),
     /// The overview's tiles in view.
     InView {
-        tiles: TileBounds,
+        tiles: TileTops,
         viewport: Bounds<Pixels>,
         scroll_y: Pixels,
     },
@@ -134,12 +141,11 @@ impl ShownDemos {
                 viewport,
                 scroll_y,
             } => {
-                let Some(&(bounds, at)) = tiles.borrow().get(title) else {
+                let Some(&(top, at)) = tiles.borrow().get(title) else {
                     return true;
                 };
-                let top = bounds.top() + (*scroll_y - at);
                 viewport.size.height <= Pixels::ZERO
-                    || (top < viewport.bottom() && top + bounds.size.height > viewport.top())
+                    || preview_in_view(top + (*scroll_y - at), viewport)
             }
         }
     }
@@ -331,6 +337,9 @@ impl Render for Nav {
                                 gallery
                                     .update(cx, |gallery, cx| {
                                         gallery.component_query = value.clone();
+                                        // The tiles move; until the next
+                                        // frame places them, build them all.
+                                        gallery.tile_tops.borrow_mut().clear();
                                         gallery.nav_changed(cx);
                                         cx.notify();
                                     })
@@ -381,7 +390,7 @@ impl Gallery {
         match &self.page {
             Page::Components(Some(title)) => ShownDemos::One(title.clone()),
             Page::Components(None) => ShownDemos::InView {
-                tiles: self.tile_bounds.clone(),
+                tiles: self.tile_tops.clone(),
                 viewport: self.overview_scroll.bounds(),
                 scroll_y: self.overview_scroll.offset().y,
             },
@@ -548,6 +557,25 @@ impl Gallery {
             .into_any_element()
     }
 
+    /// Notes where a category's tiles are painted, each with whether it was
+    /// built with its example.
+    fn place_tiles(
+        &self,
+        tiles: Vec<(&'static str, bool)>,
+    ) -> impl Fn(Vec<Bounds<Pixels>>, &mut Window, &mut App) + 'static {
+        let (placed, scroll) = (self.tile_tops.clone(), self.overview_scroll.clone());
+        move |bounds, window, _| {
+            let (view, scroll_y) = (scroll.bounds(), scroll.offset().y);
+            let mut placed = placed.borrow_mut();
+            for (&(title, shown), bounds) in tiles.iter().zip(bounds) {
+                placed.insert(title, (bounds.top(), scroll_y));
+                if !shown && preview_in_view(bounds.top(), &view) {
+                    window.request_animation_frame();
+                }
+            }
+        }
+    }
+
     fn overview(&self, demos: Vec<Demo>, cx: &mut Context<'_, Self>) -> AnyElement {
         let t = cx.tokens();
         let query = self.component_query.to_lowercase();
@@ -569,55 +597,39 @@ impl Gallery {
             .into_iter()
             .filter(|(_, group)| !group.is_empty())
             .map(|(name, group)| {
+                let placed = self.place_tiles(
+                    group
+                        .iter()
+                        .map(|demo| (demo.title, demo.element.is_some()))
+                        .collect(),
+                );
                 let tiles = group
                     .into_iter()
                     .map(|demo| {
                         let open = Self::go(Page::Components(Some(demo.title.into())), cx);
                         let shown = demo.element.is_some();
-                        let (tile_bounds, scroll, title) = (
-                            self.tile_bounds.clone(),
-                            self.overview_scroll.clone(),
-                            demo.title,
-                        );
+                        // Out of view, a tile is its link alone, for the
+                        // keyboard, in the space the whole tile takes.
                         div()
                             .flex()
                             .flex_col()
                             .min_w_0()
+                            .h(TILE_PREVIEW + px(t.space.s2 + t.text.supporting.line_height()))
                             .gap(px(t.space.s2))
                             .child(
                                 div()
                                     .relative()
-                                    .h(px(220.0))
-                                    .rounded(px(t.radius.container))
-                                    .bg(t.color.background_body.hsla())
-                                    .overflow_hidden()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .p(px(t.space.s5))
+                                    .h(TILE_PREVIEW)
                                     .when_some(demo.element, |this, example| {
-                                        this.child(div().max_w_full().child(example))
+                                        this.rounded(px(t.radius.container))
+                                            .bg(t.color.background_body.hsla())
+                                            .overflow_hidden()
+                                            .flex()
+                                            .items_center()
+                                            .justify_center()
+                                            .p(px(t.space.s5))
+                                            .child(div().max_w_full().child(example))
                                     })
-                                    .child(
-                                        canvas(
-                                            move |bounds, window, _| {
-                                                let scroll_y = scroll.offset().y;
-                                                tile_bounds
-                                                    .borrow_mut()
-                                                    .insert(title, (bounds, scroll_y));
-                                                let view = scroll.bounds();
-                                                if !shown
-                                                    && bounds.top() < view.bottom()
-                                                    && bounds.bottom() > view.top()
-                                                {
-                                                    window.request_animation_frame();
-                                                }
-                                            },
-                                            |_, (), _, _| {},
-                                        )
-                                        .absolute()
-                                        .size_full(),
-                                    )
                                     .child(preview_link(
                                         SharedString::from(format!("tile-{}", demo.title)),
                                         format!("Open {}", demo.title),
@@ -626,7 +638,13 @@ impl Gallery {
                                         open,
                                     )),
                             )
-                            .child(Text::new(demo.title).role(TextRole::Supporting))
+                            .when(shown, |this| {
+                                this.child(
+                                    Text::new(demo.title)
+                                        .role(TextRole::Supporting)
+                                        .max_lines(1),
+                                )
+                            })
                     })
                     .collect::<Vec<_>>();
                 div()
@@ -642,6 +660,7 @@ impl Gallery {
                             .grid()
                             .grid_cols(3)
                             .gap(px(t.space.s4))
+                            .on_children_prepainted(placed)
                             .children(tiles),
                     )
             })

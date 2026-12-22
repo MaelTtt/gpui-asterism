@@ -33,11 +33,10 @@ pub struct Gallery {
     dash_scroll: ScrollHandle,
     /// The library's sidebar, once shown.
     nav: Option<Entity<site::Nav>>,
-    /// Where each overview tile's preview was last painted, and the
-    /// overview's scroll offset then: a preview far from the viewport is left
-    /// empty, since laying out every component's example made each scrolled
-    /// frame slow.
-    tile_bounds: site::TileBounds,
+    /// Where each overview tile was last painted, and the overview's scroll
+    /// offset then: a tile out of view is only its link, since laying out
+    /// every component's example made each scrolled frame slow.
+    tile_tops: site::TileTops,
     /// The Outline example's article, which its outline follows.
     outline_scroll: ScrollHandle,
     /// The Dashboard template's state.
@@ -184,7 +183,7 @@ impl Gallery {
             page_scroll: ScrollHandle::new(),
             dash_scroll: ScrollHandle::new(),
             nav: None,
-            tile_bounds: site::TileBounds::default(),
+            tile_tops: site::TileTops::default(),
             outline_scroll: ScrollHandle::new(),
             dash_range: "30d".into(),
             dash_nav: "dashboard".into(),

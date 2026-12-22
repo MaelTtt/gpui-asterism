@@ -121,6 +121,45 @@ fn the_wheel_scrolls_the_overview_over_a_preview(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_tile_has_its_example_in_the_frame_it_scrolls_into_view(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
+    // Whether the Table tile holds anything but its link.
+    let example = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            let link = window.find_by_label("Open Table");
+            window.elements().iter().any(|element| {
+                element.path() != link.path() && link.bounds().contains(&element.bounds().center())
+            })
+        })
+    };
+    // A frame to place the tiles, and one that knows where they are.
+    for _ in 0..2 {
+        gallery.update(cx, |_, cx| cx.notify());
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    assert!(!example(cx), "a tile out of view is its link alone");
+
+    let at = center_of(cx, "Open Button");
+    let (view, table) = (
+        gallery.read_with(cx, |gallery, _| gallery.scroll().bounds()),
+        center_of(cx, "Open Table"),
+    );
+    // The tile's preview is 220px high, centered on its link.
+    let to_edge = f32::from(table.y - px(110.0) - view.bottom());
+    wheel(cx, at, -(to_edge - 1.0));
+    assert!(!example(cx), "a pixel below the view");
+    wheel(cx, at, -2.0);
+    assert!(example(cx), "a pixel inside it, without a blank frame");
+
+    // The search moves it up the page without a scroll.
+    wheel(cx, at, 9000.0);
+    assert!(!example(cx), "out of view again");
+    click_label(cx, "Search components", |x| x < 220.0);
+    cx.simulate_input("table");
+    assert!(example(cx), "found, without a blank frame");
+}
+
+#[gpui::test]
 fn a_wheel_step_over_a_preview_glides_the_overview(cx: &mut TestAppContext) {
     let (_gallery, cx) = mount(cx);
     let at = center_of(cx, "Open Button");
