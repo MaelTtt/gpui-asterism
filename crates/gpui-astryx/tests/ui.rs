@@ -34,8 +34,8 @@ use gpui_astryx::{
     SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay,
     SpacingStep, Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _,
     StatusDot, StatusDotVariant, Step, Stepper, Styled as _, Switch, SwitchLabelPosition,
-    SwitchLabelSpacing, Tab, TabList, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell,
-    TableColumn, TableFilter, TableFilterValue, TableFilterVariant, TablePagination,
+    SwitchLabelSpacing, Tab, TabList, TabListEdge, TabListOverflow, TabMenu, TabMenuOption, Table,
+    TableCell, TableColumn, TableFilter, TableFilterValue, TableFilterVariant, TablePagination,
     TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
     TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Thumbnail, ThumbnailShowRemoveOn,
     Timer, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, ToggleButton,
@@ -1495,6 +1495,45 @@ fn a_single_card_group_is_one_radio_group(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.draw(cx).clear(cx));
     press(cx, "space");
     assert_eq!(changes.get(), 3, "Tab leaves the group at once");
+}
+
+#[gpui::test]
+fn a_clearable_card_group_clears_by_click_and_space(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(vec![SharedString::from("basic")]));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        card_group(
+            SelectableCardGroupType::SingleClearable,
+            &value,
+            &changes,
+            false,
+        ),
+    );
+    cx.run_until_parked();
+    click(cx, 100.0, card_y(1));
+    assert_eq!(*value.borrow(), vec![SharedString::from("pro")]);
+    click(cx, 100.0, card_y(1));
+    assert!(value.borrow().is_empty(), "the chosen card clears");
+    click(cx, 100.0, card_y(2));
+    assert_eq!(changes.get(), 2, "the disabled card reports nothing");
+
+    // The first card is the tab stop of a cleared group.
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.focus_next(cx);
+    });
+    press(cx, "enter");
+    assert_eq!(*value.borrow(), vec![SharedString::from("basic")]);
+    press(cx, "enter");
+    assert_eq!(changes.get(), 3, "Enter never clears");
+    press(cx, "space");
+    assert!(value.borrow().is_empty(), "Space clears, and only clears");
+    assert_eq!(changes.get(), 4);
+    press(cx, "space");
+    assert_eq!(*value.borrow(), vec![SharedString::from("basic")]);
+    press(cx, "down");
+    assert_eq!(*value.borrow(), vec![SharedString::from("pro")]);
 }
 
 #[gpui::test]
@@ -3275,6 +3314,104 @@ fn tab_indicator_fades_to_the_picked_tab(cx: &mut TestAppContext) {
     let after = indicators(cx);
     assert_eq!(after.len(), 1, "{after:?}");
     assert!(after[0].0 > rest[0].0, "under Activity: {after:?}");
+}
+
+/// The 2px tall underlines in the primary icon color and their alpha.
+fn menu_underlines(cx: &mut VisualTestContext) -> Vec<f32> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let icon = cx.tokens().color.icon_primary.hsla();
+        let height = 2.0 * window.scale_factor();
+        let mut found: Vec<f32> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter_map(|q| {
+                let c = q.background.as_solid()?;
+                let same = gpui::Hsla { a: icon.a, ..c } == icon;
+                ((q.bounds.size.height.0 - height).abs() < 0.01 && same && c.a > 0.0)
+                    .then_some(c.a / icon.a)
+            })
+            .collect();
+        found.dedup();
+        found
+    })
+}
+
+#[gpui::test]
+fn a_tab_menus_underline_fades_in_and_out(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("home")));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, tab_menu_list(&value, &picks));
+    assert!(menu_underlines(cx).is_empty());
+    // Under reduced motion the underline still fades.
+    for reduce_motion in [false, true] {
+        cx.update(|_, cx| cx.set_reduce_motion(reduce_motion));
+        for (next, rest) in [("billing", &[1.0][..]), ("home", &[])] {
+            *value.borrow_mut() = next.into();
+            cx.update(|window, _| window.refresh());
+            menu_underlines(cx);
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(40));
+            let fading = menu_underlines(cx);
+            assert!(
+                fading.len() == 1 && fading[0] < 1.0,
+                "to {next}: {fading:?}"
+            );
+            cx.executor()
+                .advance_clock(std::time::Duration::from_millis(400));
+            assert_eq!(menu_underlines(cx), rest, "at rest on {next}");
+        }
+    }
+}
+
+#[gpui::test]
+fn an_outset_tab_list_starts_on_its_cards_content_line(cx: &mut TestAppContext) {
+    let edge = Rc::new(Cell::new((TabListEdge::Padded, false)));
+    let cx = mount(cx, {
+        let edge = edge.clone();
+        move || {
+            let (edge, in_toolbar) = edge.get();
+            let list = TabList::new("sections")
+                .value("overview")
+                .edge(edge)
+                .tab(Tab::new("overview", "Overview"));
+            gpui_astryx::Card::new()
+                .w(px(300.0))
+                .padding(16.0)
+                .map(|card| {
+                    if in_toolbar {
+                        // Not an item of the toolbar itself, which would
+                        // align it.
+                        card.child(
+                            gpui_astryx::Toolbar::new("tools", "Tools").start(div().child(list)),
+                        )
+                    } else {
+                        card.child(list)
+                    }
+                })
+                .into_any_element()
+        }
+    });
+    let mut label_x = |to| {
+        edge.set(to);
+        cx.update(|window, _| window.refresh());
+        strip_at(cx).0.unwrap()
+    };
+    let padded = label_x((TabListEdge::Padded, false));
+    for edge in [
+        TabListEdge::Outset,
+        TabListEdge::OutsetStart,
+        TabListEdge::Bleed,
+    ] {
+        assert_eq!(label_x((edge, false)), padded - 12.0, "{edge:?}");
+    }
+    assert_eq!(label_x((TabListEdge::OutsetEnd, false)), padded);
+    assert_eq!(
+        label_x((TabListEdge::Outset, true)),
+        label_x((TabListEdge::Padded, true)),
+        "a toolbar aligns its own items"
+    );
 }
 
 /// A 200px tab list of eight tabs that scrolls, with `value` selected.

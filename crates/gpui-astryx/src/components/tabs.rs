@@ -11,8 +11,8 @@ use std::{
 
 use astryx_tokens::{Color, CubicBezier, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Div, Element, ElementId, Entity, FocusHandle, Font,
-    FontFeatures, FontStyle, FontWeight, GlobalElementId, InspectorElementId,
+    AnyElement, App, Bounds, ClickEvent, ContentMask, Div, Element, ElementId, Entity, FocusHandle,
+    Font, FontFeatures, FontStyle, FontWeight, GlobalElementId, InspectorElementId,
     InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId, MouseButton,
     MouseDownEvent, NoAction, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role,
     ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun,
@@ -38,7 +38,7 @@ use super::{
 };
 use crate::{
     AstryxStyled as _,
-    container::{self, Container},
+    container::{self, AlignsEdges, Container},
     fade::{self, current_backdrop},
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _, FontStack, shadows},
@@ -81,6 +81,41 @@ astryx_values!(TabListOverflow {
     Auto => "auto",
     Scroll => "scroll",
     Visible => "visible",
+});
+
+/// Where a [`TabList`]'s first and last tab sit relative to the content
+/// line of the container around it (a [`Card`](crate::Card), say), as in
+/// Astryx.
+///
+/// The labels move by a tab's own padding, or by the container's where that
+/// is smaller. Outside a container every value places the tabs as
+/// [`Self::Padded`] does, and so do the outset ones in a
+/// [`TabListLayout::Fill`] list, a [`Toolbar`](crate::Toolbar) or a
+/// [`Banner`](crate::Banner)'s end content, which align their own items.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TabListEdge {
+    /// Each tab keeps its own padding inside the list.
+    #[default]
+    Padded,
+    /// The first label moves to the content line, and the last one when the
+    /// tabs reach the end of the row; their hover and focus paint reaches
+    /// into the container's padding. The divider stays on the content line.
+    Outset,
+    /// As [`Self::Outset`] at the start only, for content after the tabs.
+    OutsetStart,
+    /// As [`Self::Outset`] at the end only, for content before the tabs.
+    OutsetEnd,
+    /// The labels move as for [`Self::Outset`], and the list and its divider
+    /// reach the container's edges.
+    Bleed,
+}
+
+astryx_values!(TabListEdge {
+    Padded => "padded",
+    Outset => "outset",
+    OutsetStart => "outsetStart",
+    OutsetEnd => "outsetEnd",
+    Bleed => "bleed",
 });
 
 /// How much of the visible strip an arrow press scrolls, Astryx's
@@ -305,6 +340,7 @@ pub struct TabList {
     layout: TabListLayout,
     divider: bool,
     overflow: TabListOverflow,
+    edge: Option<TabListEdge>,
     full_bleed: bool,
     on_change: Option<ChangeHandler>,
     style: StyleRefinement,
@@ -321,6 +357,7 @@ impl TabList {
             layout: TabListLayout::default(),
             divider: false,
             overflow: TabListOverflow::default(),
+            edge: None,
             full_bleed: false,
             on_change: None,
             style: StyleRefinement::default(),
@@ -390,10 +427,17 @@ impl TabList {
         self
     }
 
-    /// Reach out through the inline padding of the container the list sits
-    /// in (a [`Card`](crate::Card)), so a divider spans the container's
-    /// width; the first and last labels stay on the container's content
-    /// edge. Outside a container it changes nothing.
+    /// Where the first and last tab sit relative to the content line of the
+    /// container around the list; [`TabListEdge::Padded`] by default.
+    #[must_use]
+    pub fn edge(mut self, edge: TabListEdge) -> Self {
+        self.edge = Some(edge);
+        self
+    }
+
+    /// Astryx's deprecated spelling of [`TabListEdge::Bleed`]; an
+    /// [`edge`](Self::edge) set too wins.
+    #[deprecated(note = "use `edge(TabListEdge::Bleed)`")]
     #[must_use]
     pub fn full_bleed(mut self, full_bleed: bool) -> Self {
         self.full_bleed = full_bleed;
@@ -480,11 +524,36 @@ impl RenderOnce for TabList {
             .label
             .unwrap_or_else(|| translate(cx, "@astryx.tabList.label", &[]));
         let backdrop = current_backdrop(cx);
-        let reach = if self.full_bleed {
-            container::current(cx).unwrap_or_default()
+        let edge = self.edge.unwrap_or(if self.full_bleed {
+            TabListEdge::Bleed
         } else {
-            Container::default()
+            TabListEdge::Padded
+        });
+        let bleeds = edge == TabListEdge::Bleed;
+        let around = container::current(cx).unwrap_or_default();
+        let reach = if bleeds { around } else { Container::default() };
+        // Astryx's `--_tab-reach-*`: how far the strip reaches past the
+        // list, by a tab's own padding or the container's if smaller.
+        let outsets = self.layout != TabListLayout::Fill
+            && !container::current_scoped::<AlignsEdges>(cx)
+                .unwrap_or_default()
+                .0;
+        let outset = |applies: bool, padding: f32| {
+            if outsets && applies {
+                padding.min(cx.tokens().space.s3).max(0.0)
+            } else {
+                0.0
+            }
         };
+        let [_, around_end, _, around_start] = around.padding;
+        let outset_start = outset(
+            matches!(edge, TabListEdge::Outset | TabListEdge::OutsetStart),
+            around_start,
+        );
+        let outset_end = outset(
+            matches!(edge, TabListEdge::Outset | TabListEdge::OutsetEnd),
+            around_end,
+        );
         let icons = &cx.theme().astryx().icons;
         let t = cx.tokens();
         let font = cx.theme().body_font().clone();
@@ -841,6 +910,8 @@ impl RenderOnce for TabList {
             .min_w_0()
             .pl(px(pad_start))
             .pr(px(pad_end))
+            .ml(px(-outset_start))
+            .mr(px(-outset_end))
             .when_some(strip.as_ref(), |this, (state, _)| {
                 this.overflow_x_scroll()
                     // Chrome scrolls a sideways strip only by a sideways
@@ -882,7 +953,13 @@ impl RenderOnce for TabList {
                 backdrop,
             };
             [Side::Start, Side::End].map(|side| Shown {
-                child: geometry.element(side),
+                child: geometry.element(
+                    side,
+                    match side {
+                        Side::Start => outset_start,
+                        Side::End => outset_end,
+                    },
+                ),
                 edges: edges.clone(),
                 side,
             })
@@ -904,8 +981,8 @@ impl RenderOnce for TabList {
                         .absolute()
                         .top_0()
                         .map(|this| match side {
-                            Side::Start => this.left_0(),
-                            Side::End => this.right_0(),
+                            Side::Start => this.left(px(-outset_start)),
+                            Side::End => this.right(px(-outset_end)),
                         })
                         .size(px(element))
                         .flex()
@@ -938,11 +1015,7 @@ impl RenderOnce for TabList {
         // A container clips what reaches into its padding inside its border
         // (CSS `overflow: clip`): a full-bleed list draws out to the
         // container's edges, and shows inside its border.
-        let clip = if self.full_bleed {
-            reach.border_width
-        } else {
-            0.0
-        };
+        let clip = if bleeds { reach.border_width } else { 0.0 };
         let list = div()
             .relative()
             .flex()
@@ -950,7 +1023,7 @@ impl RenderOnce for TabList {
             .min_w_0()
             .font_stack(&font)
             .map(|this| {
-                if self.full_bleed {
+                if bleeds {
                     // Out through the container's inline padding; Astryx
                     // lifts the list's 100% width cap for it.
                     this.ml(px(-reach_start)).mr(px(-reach_end))
@@ -1059,8 +1132,9 @@ struct MenuTrigger {
 }
 
 /// A [`TabMenu`]'s trigger (`TabMenu.tsx`), with its menu below it while
-/// open. Unlike a tab it shows no pressed overlay, and its underline, in
-/// the primary icon color, shows at once rather than fading.
+/// open. Unlike a tab it shows no pressed overlay, its underline is in the
+/// primary icon color, and under reduced motion only that underline fades:
+/// the label's color changes at once.
 fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyElement {
     let MenuTrigger {
         id,
@@ -1112,6 +1186,7 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
         )
     });
 
+    let reduce_motion = cx.reduce_motion();
     let icons = &cx.theme().astryx().icons;
     let t = cx.tokens();
     let c = &t.color;
@@ -1119,6 +1194,11 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
     let rem = f32::from(window.rem_size());
     let group = hover_group("tab", &id);
     let hover = c.overlay_hover;
+    let colored = if reduce_motion {
+        f32::from(u8::from(selected))
+    } else {
+        shown
+    };
     // The popup sits inside the tab, over it, rather than around it: the
     // tab's focus handle stays keyed where `tab_focus` finds it.
     let popup = Popup::new(
@@ -1152,7 +1232,7 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
             weight,
             ..t.text.label
         })
-        .text_color(c.text_secondary.mix(c.text_primary, shown).hsla())
+        .text_color(c.text_secondary.mix(c.text_primary, colored).hsla())
         .group(group.clone())
         .cursor_pointer()
         .on_click(move |_: &ClickEvent, window, cx| {
@@ -1183,10 +1263,10 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
                 .rounded(px(radius))
                 .group_hover(group, move |s| s.bg(hover.hsla())),
         )
-        .when(selected, |this| {
+        .when(shown > 0.0, |this| {
             this.child(indicator(
                 c.icon_primary,
-                1.0,
+                shown,
                 drop,
                 t.space.s3,
                 t.radius.full,
@@ -1772,7 +1852,9 @@ struct EdgeFade {
 }
 
 impl EdgeFade {
-    fn element(self, side: Side) -> AnyElement {
+    /// The fade at `side`, starting `reach` past the list's box, where the
+    /// divider does not go.
+    fn element(self, side: Side, reach: f32) -> AnyElement {
         let Self {
             width,
             below,
@@ -1812,6 +1894,22 @@ impl EdgeFade {
                         let line_top = rest - px(line);
                         band(bounds.top(), line_top, backdrop, window);
                         band(line_top, rest, color, window);
+                        if reach > 0.0 {
+                            let left = match side {
+                                Side::Start => bounds.left(),
+                                Side::End => bounds.right() - px(reach),
+                            };
+                            let past = Bounds::from_corners(
+                                point(left, line_top),
+                                point(left + px(reach), rest),
+                            );
+                            window.with_content_mask(
+                                Some(ContentMask { bounds: past }),
+                                |window| {
+                                    band(line_top, rest, backdrop, window);
+                                },
+                            );
+                        }
                     }
                     None => band(bounds.top(), rest, backdrop, window),
                 }
@@ -1823,8 +1921,8 @@ impl EdgeFade {
         .bottom(px(-below))
         .w(px(width))
         .map(|this| match side {
-            Side::Start => this.left_0(),
-            Side::End => this.right_0(),
+            Side::Start => this.left(px(-reach)),
+            Side::End => this.right(px(-reach)),
         })
         .into_any_element()
     }
@@ -1914,7 +2012,9 @@ mod tests {
             .size(ElementSize::Lg)
             .layout(TabListLayout::Fill)
             .divider(true)
+            .edge(TabListEdge::OutsetStart)
             .on_change(|_, _, _| {});
+        assert_eq!(list.edge, Some(TabListEdge::OutsetStart));
         assert_eq!(list.label.as_deref(), Some("Sections"));
         assert_eq!(list.value.as_deref(), Some("b"));
         assert_eq!(list.entries.len(), 3);

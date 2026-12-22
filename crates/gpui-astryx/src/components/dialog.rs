@@ -25,7 +25,7 @@ use super::{
 use crate::{
     AstryxStyled as _,
     components::{AstryxValue as _, astryx_values},
-    container::{self, Container, LayoutVars},
+    container::{self, AlignsEdges, Container, LayoutVars},
     fade,
     i18n::translate,
     scope::{scope, scoped_tokens},
@@ -421,6 +421,7 @@ impl RenderOnce for Dialog {
                 if last { radius } else { 0.0 },
             ];
             let child = fade::publish_backdrop(surface_color, child, cx);
+            let child = container::publish_scoped(AlignsEdges(false), child);
             container::publish(
                 Container {
                     padding: [padding; 4],

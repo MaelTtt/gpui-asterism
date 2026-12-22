@@ -45,9 +45,9 @@ use gpui_astryx::{
     SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
     StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
     StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
-    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListLayout,
-    TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell, TableColumn,
-    TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
+    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
     TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
     TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
     TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
@@ -1387,8 +1387,8 @@ impl Lanes for TableSelectionToolbar {
     }
 }
 
-/// Adds a slot's elements to a toolbar lane, a Button kept typed so the
-/// toolbar sees whether it is a ghost one (edge compensation).
+/// Adds a slot's elements to a toolbar lane, a Button or a TabList kept
+/// typed so the toolbar sees whether to compensate its edge.
 fn toolbar_lane<T: Lanes>(
     mut toolbar: T,
     lane: Lane,
@@ -1409,6 +1409,12 @@ fn toolbar_lane<T: Lanes>(
         let id = ElementId::Name(format!("{parent}-{name}-{i}").into());
         toolbar = if element.component == "Button" && element.children.is_none() {
             toolbar.add(lane, typed_button(&element.props, id)?)
+        } else if element.component == "TabList" {
+            let mut children = Children {
+                value: element.children.as_ref(),
+                used: false,
+            };
+            toolbar.add(lane, typed_tab_list(&element.props, &mut children, id)?)
         } else {
             let built = node(
                 &element.component,
@@ -3354,6 +3360,8 @@ struct TabListProps {
     has_divider: bool,
     #[serde(default)]
     overflow: Astryx<TabListOverflow>,
+    edge: Option<Astryx<TabListEdge>>,
+    /// Astryx's deprecated spelling of `edge: "bleed"`; `edge` wins.
     #[serde(default)]
     is_full_bleed: bool,
 }
@@ -3394,6 +3402,14 @@ fn tab_list(
     children: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
+    typed_tab_list(props, children, id).map(IntoElement::into_any_element)
+}
+
+fn typed_tab_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<TabList, String> {
     let p: TabListProps = parse(props)?;
     let mut list = TabList::new(id.clone())
         .value(p.value)
@@ -3401,7 +3417,11 @@ fn tab_list(
         .layout(p.layout.0)
         .divider(p.has_divider)
         .overflow(p.overflow.0)
-        .full_bleed(p.is_full_bleed);
+        .edge(match p.edge {
+            Some(edge) => edge.0,
+            None if p.is_full_bleed => TabListEdge::Bleed,
+            None => TabListEdge::Padded,
+        });
     for (n, child) in children.components()?.into_iter().enumerate() {
         if child.children.is_some() {
             return Err(format!("{} does not take children", child.component));
@@ -3441,7 +3461,7 @@ fn tab_list(
             other => return Err(format!("a child must be a Tab or a TabMenu, got {other}")),
         }
     }
-    Ok(list.into_any_element())
+    Ok(list)
 }
 
 #[derive(Deserialize)]
@@ -6657,11 +6677,11 @@ mod tests {
         SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
         SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
         StepIndicator, StepIndicatorPosition, StepStatus, StepperCollapsedVariant, StepperDensity,
-        SwitchLabelPosition, SwitchLabelSpacing, TabListLayout, TabListOverflow, TableDensity,
-        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
-        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
-        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
+        SwitchLabelPosition, SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow,
+        TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
+        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
+        TextColor, TextJustify, TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat,
+        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -6967,6 +6987,7 @@ mod tests {
             ),
             ("TabList", "size", names::<ElementSize>()),
             ("TabList", "layout", names::<TabListLayout>()),
+            ("TabList", "edge", names::<TabListEdge>()),
             ("TabList", "overflow", names::<TabListOverflow>()),
             ("List", "density", names::<ListDensity>()),
             ("List", "edge", names::<ListEdge>()),

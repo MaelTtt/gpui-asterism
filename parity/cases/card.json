@@ -166,6 +166,190 @@
       ]
     },
     {
+      "name": "tab-list-edge-outset",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "overview", "edge": "outset", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-hover",
+      "state": "hover",
+      "pointer": [30, 30],
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "activity", "edge": "outset", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-focus",
+      "state": "focus",
+      "keys": ["Escape"],
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "overview", "edge": "outset", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-overflow",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "billing", "edge": "outset", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+          {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+          {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+          {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+          {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-start",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "security", "edge": "outsetStart", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+          {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+          {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+          {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+          {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-end",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "security", "edge": "outsetEnd", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+          {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+          {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+          {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+          {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-end-last",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "notifications", "edge": "outsetEnd", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}},
+          {"component": "Tab", "props": {"label": "Settings", "value": "settings"}},
+          {"component": "Tab", "props": {"label": "Billing", "value": "billing"}},
+          {"component": "Tab", "props": {"label": "Security", "value": "security"}},
+          {"component": "Tab", "props": {"label": "Notifications", "value": "notifications"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-small-padding",
+      "props": {"width": 320, "padding": 2},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "overview", "edge": "outset", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-fill",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "activity", "edge": "outset", "hasDivider": true, "layout": "fill"},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-visible-menu",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "audit", "edge": "outset", "hasDivider": true, "overflow": "visible"},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "TabMenu", "props": {"label": "More", "options": [{"value": "audit", "label": "Audit log"}]}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-bleed",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "overview", "edge": "bleed", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-padded",
+      "props": {"width": 320},
+      "children": {
+        "component": "TabList",
+        "props": {"value": "overview", "edge": "padded", "hasDivider": true},
+        "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]
+      }
+    },
+    {
+      "name": "tab-list-edge-outset-banner",
+      "props": {"width": 420},
+      "children": {
+        "component": "Banner",
+        "props": {"status": "info", "title": "New views", "collapsible": false},
+        "children": {"component": "TabList", "props": {"value": "overview", "edge": "outset"}, "children": [{"component": "Tab", "props": {"label": "Overview", "value": "overview"}}, {"component": "Tab", "props": {"label": "Activity", "value": "activity"}}]}
+      }
+    },
+    {
       "name": "divider-full-bleed",
       "props": {"width": 240},
       "children": [

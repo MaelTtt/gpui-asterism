@@ -5,8 +5,8 @@ use std::{cell::Cell, rc::Rc};
 
 use astryx_tokens::{Component, Property};
 use gpui::{
-    AnyElement, App, Axis, CursorStyle, ElementId, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
+    AccessibleAction, AnyElement, App, Axis, CursorStyle, ElementId, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base, div,
     prelude::FluentBuilder as _, px,
 };
@@ -33,8 +33,11 @@ type Request = Rc<dyn Fn(&mut Window, &mut App)>;
 /// `SelectableCardInputContext`).
 #[derive(Clone)]
 struct GroupLink {
-    /// A single choice: each card is a radio, which only selects.
+    /// A single choice: each card is a radio, which only selects unless
+    /// the choice is `clearable`.
     radio: bool,
+    /// Activating the chosen radio clears the choice.
+    clearable: bool,
     selected: Rc<[SharedString]>,
     disabled: bool,
     /// Turns a member's value on or off, reporting the group's next value.
@@ -193,8 +196,9 @@ impl RenderOnce for SelectableCard {
                     as Request
             }),
             (Some(_), None) => None,
-            // A radio only selects: a selected one stays selected.
-            (Some(_), Some(group)) if group.radio && selected => None,
+            // A radio only selects: a selected one stays selected, unless
+            // the group lets it clear.
+            (Some(_), Some(group)) if group.radio && selected && !group.clearable => None,
             (Some(value), Some(group)) => {
                 Some(Rc::new(move |window: &mut Window, cx: &mut App| {
                     (group.change)(&value, !selected, window, cx);
@@ -249,7 +253,24 @@ impl RenderOnce for SelectableCard {
                     this.set_position(position, count)
                 })
                 .when_some(change.clone(), |this, change| {
-                    this.on_change(move |_, _, window, cx| change(window, cx))
+                    if !selected {
+                        return this.on_change(move |_, _, window, cx| change(window, cx));
+                    }
+                    // A checked radio reports nothing itself: Space, or
+                    // assistive technology, clears it here. Enter never
+                    // clears.
+                    let clear = change.clone();
+                    this.on_a11y_action(AccessibleAction::Click, move |_, window, cx| {
+                        clear(window, cx);
+                    })
+                    .on_key_down(move |event, window, cx| {
+                        let stroke = &event.keystroke;
+                        if stroke.key == "space" && !stroke.modifiers.modified() {
+                            window.prevent_default();
+                            cx.stop_propagation();
+                            change(window, cx);
+                        }
+                    })
                 })
                 .absolute()
                 .top_0()
@@ -332,11 +353,18 @@ pub enum SelectableCardGroupType {
     /// One, as a radio group: one tab stop, arrow keys that move and select.
     #[default]
     Single,
+    /// One or none: as [`Self::Single`], and a click or Space on the chosen
+    /// card clears the choice. Enter and the arrow keys never clear it.
+    SingleClearable,
     /// Any number, as a group of checkboxes.
     Multiple,
 }
 
-astryx_values!(SelectableCardGroupType { Single => "single", Multiple => "multiple" });
+astryx_values!(SelectableCardGroupType {
+    Single => "single",
+    SingleClearable => "singleClearable",
+    Multiple => "multiple",
+});
 
 /// Astryx's `SelectableCardGroup`: [`SelectableCard`]s, each with a
 /// [`value`](SelectableCard::value), under a group label, as one choice or
@@ -391,7 +419,7 @@ impl SelectableCardGroup {
         }
     }
 
-    /// One choice (the default) or several.
+    /// One choice (the default), one that can be cleared, or several.
     #[must_use]
     pub fn kind(mut self, kind: SelectableCardGroupType) -> Self {
         self.kind = kind;
@@ -406,7 +434,8 @@ impl SelectableCardGroup {
     }
 
     /// Called with the next chosen values: the one chosen for a single
-    /// choice, the new list for several (the newest last).
+    /// choice, none when a clearable one is cleared, the new list for
+    /// several (the newest last).
     #[must_use]
     pub fn on_change(
         mut self,
@@ -458,6 +487,8 @@ fn chosen_values(
     let others = current.iter().filter(|v| *v != value).cloned();
     match kind {
         SelectableCardGroupType::Single => on.then(|| vec![value.clone()]),
+        SelectableCardGroupType::SingleClearable if on => Some(vec![value.clone()]),
+        SelectableCardGroupType::SingleClearable => current.contains(value).then(Vec::new),
         SelectableCardGroupType::Multiple if on => Some(others.chain([value.clone()]).collect()),
         SelectableCardGroupType::Multiple => Some(others.collect()),
     }
@@ -478,7 +509,7 @@ impl ParentElement for SelectableCardGroup {
 impl RenderOnce for SelectableCardGroup {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
-        let radio = self.kind == SelectableCardGroupType::Single;
+        let radio = self.kind != SelectableCardGroupType::Multiple;
         // The members counted in the frame before give the set its size;
         // before the first frame, the children do.
         let rendered = window
@@ -495,6 +526,7 @@ impl RenderOnce for SelectableCardGroup {
         let current: Rc<[SharedString]> = self.value.into();
         let link = GroupLink {
             radio,
+            clearable: self.kind == SelectableCardGroupType::SingleClearable,
             selected: current.clone(),
             disabled: self.disabled,
             change: Rc::new(move |value, on, window, cx| {
@@ -593,13 +625,22 @@ mod tests {
 
     #[test]
     fn choosing_values() {
-        use SelectableCardGroupType::{Multiple, Single};
+        use SelectableCardGroupType::{Multiple, Single, SingleClearable};
         let v = |values: &[&'static str]| -> Vec<SharedString> {
             values.iter().copied().map(SharedString::from).collect()
         };
         let a = SharedString::from("a");
         assert_eq!(chosen_values(Single, &v(&["b"]), &a, true), Some(v(&["a"])));
         assert_eq!(chosen_values(Single, &v(&["a"]), &a, false), None);
+        assert_eq!(
+            chosen_values(SingleClearable, &v(&["b"]), &a, true),
+            Some(v(&["a"]))
+        );
+        assert_eq!(
+            chosen_values(SingleClearable, &v(&["a"]), &a, false),
+            Some(v(&[]))
+        );
+        assert_eq!(chosen_values(SingleClearable, &v(&["b"]), &a, false), None);
         assert_eq!(
             chosen_values(Multiple, &v(&["a", "b"]), &a, true),
             Some(v(&["b", "a"]))

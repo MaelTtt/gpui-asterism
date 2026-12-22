@@ -497,6 +497,12 @@ impl Element for PublishedToggleGroup {
     }
 }
 
+/// Whether a toolbar or a banner's header around the component rendering now aligns
+/// its own edge items, so that a `TabList` in it moves nothing itself. A
+/// dialog, drawer or popover inside one is a container of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct AlignsEdges(pub bool);
+
 /// A stack of `T` values, for [`publish_scoped`].
 struct Scoped<T>(RefCell<Vec<T>>);
 

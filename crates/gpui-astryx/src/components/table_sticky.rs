@@ -16,7 +16,8 @@ use super::table::css_ease;
 /// The soft shadow a pinned run casts over the scrolled columns
 /// (`useTableStickyColumns.tsx`: `SHADOW_WIDTH`).
 const SHADOW_WIDTH: f32 = 6.0;
-/// The shadow's `transition: opacity 150ms ease`.
+/// The shadow's `transition: opacity 150ms ease`. Under reduced motion it
+/// shows and hides at once.
 const SHADOW_FADE_SECONDS: f32 = 0.15;
 /// How far the content must hide behind an edge for its shadow to show
 /// (the scroll listener's tolerance of 1px).
@@ -47,8 +48,14 @@ impl ShadowFade {
     }
 
     /// The opacity to paint, and whether it is still fading. The first
-    /// frame shows the shadow as it is, without a fade.
-    fn opacity(&mut self, show: bool) -> (f32, bool) {
+    /// frame shows the shadow as it is, without a fade, and so does every
+    /// frame under reduced motion.
+    fn opacity(&mut self, show: bool, reduce_motion: bool) -> (f32, bool) {
+        if reduce_motion {
+            self.shown = Some(show);
+            self.since = None;
+            return self.current();
+        }
         match self.shown {
             None => {
                 self.shown = Some(show);
@@ -275,8 +282,9 @@ impl Element for StickyCells {
         let hidden_start = f32::from(shift_start) > SHADOW_TOLERANCE;
         let hidden_end = f32::from(-shift_end) > SHADOW_TOLERANCE;
         let mut shadows = self.sticky.shadows.borrow_mut();
-        let (start, start_fading) = shadows.start.opacity(hidden_start);
-        let (end, end_fading) = shadows.end.opacity(hidden_end);
+        let reduce_motion = cx.reduce_motion();
+        let (start, start_fading) = shadows.start.opacity(hidden_start, reduce_motion);
+        let (end, end_fading) = shadows.end.opacity(hidden_end, reduce_motion);
         if start_fading || end_fading {
             window.request_animation_frame();
         }
@@ -401,5 +409,22 @@ impl Element for StickyCells {
             // run's edge.
             shadow(edge - px(SHADOW_WIDTH), 270.0, state.shadows[1], window);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ShadowFade;
+
+    #[test]
+    fn a_shadow_fades_unless_motion_is_reduced() {
+        let mut fade = ShadowFade::default();
+        assert_eq!(fade.opacity(false, false), (0.0, false), "first frame");
+        let (opacity, fading) = fade.opacity(true, false);
+        assert!(opacity < 1.0 && fading);
+        // Reducing motion ends a fade under way.
+        assert_eq!(fade.opacity(true, true), (1.0, false));
+        assert_eq!(fade.opacity(false, true), (0.0, false));
+        assert_eq!(fade.opacity(false, false), (0.0, false));
     }
 }

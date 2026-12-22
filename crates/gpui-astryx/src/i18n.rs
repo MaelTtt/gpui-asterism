@@ -5,7 +5,7 @@
 //! as ICU MessageFormat patterns. Components here look their text up with
 //! [`translate`]: the app's translator, set with [`set_translator`], answers
 //! first; then Astryx's catalog for the locale set with [`set_locale`]
-//! (Astryx's 29 translations and its `pseudo` locale are bundled); then
+//! (Astryx's 30 translations and its `pseudo` locale are bundled); then
 //! Astryx's English. Plural categories and numbers follow the locale's
 //! rules, the English fallback's too.
 //!
@@ -344,6 +344,7 @@ fn rules(locale: &str) -> Rules {
         "pl" => (polish, SPACE),
         "ru" | "uk" => (east_slavic, SPACE),
         "ar" => (arabic, ('\u{66c}', '\u{66b}')),
+        "fa" => (persian, ('\u{66c}', '\u{66b}')),
         _ => return Rules::ENGLISH,
     };
     Rules {
@@ -359,10 +360,15 @@ fn rules(locale: &str) -> Rules {
         minus: match language.as_str() {
             "fi" | "no" | "nb" | "nn" | "sv" => "\u{2212}",
             "ar" => "\u{61c}-",
+            "fa" => "\u{200e}\u{2212}",
             "he" => "\u{200e}-",
             _ => "-",
         },
-        zero: if language == "ar" { '\u{660}' } else { '0' },
+        zero: match language.as_str() {
+            "ar" => '\u{660}',
+            "fa" => '\u{6f0}',
+            _ => '0',
+        },
     }
 }
 fn other(_: Operands) -> &'static str {
@@ -377,6 +383,15 @@ fn one_if_integer_one(o: Operands) -> &'static str {
 /// Afrikaans, Greek, Hungarian, Norwegian, Turkish: `one` for 1.
 fn one_if_one(o: Operands) -> &'static str {
     if o.n == 1.0 { "one" } else { "other" }
+}
+
+/// `one` from 0 to 1, decimals included.
+fn persian(o: Operands) -> &'static str {
+    if o.i == 0 || o.n == 1.0 {
+        "one"
+    } else {
+        "other"
+    }
 }
 
 fn danish(o: Operands) -> &'static str {
@@ -988,6 +1003,17 @@ mod tests {
             ["1234", "12.345", "1.234.567,891", "-1234,5", "0,5"],
         ),
         (
+            "fa-IR",
+            "ooxxxxxxxxxxxxxxoxxx",
+            [
+                "۱٬۲۳۴",
+                "۱۲٬۳۴۵",
+                "۱٬۲۳۴٬۵۶۷٫۸۹۱",
+                "\u{200e}\u{2212}۱٬۲۳۴٫۵",
+                "۰٫۵",
+            ],
+        ),
+        (
             "fi-FI",
             "xoxxxxxxxxxxxxxxxxxx",
             [
@@ -1253,6 +1279,7 @@ mod tests {
             ["1 ώ 02 λ", "21 ώ 00 λ", "12 λ 08 δ", "34 δ", "1 δ"],
         ),
         ("es-ES", ["1h 02min", "21h 00min", "12min 08s", "34s", "1s"]),
+        ("fa-IR", ["۱h ۰۲m", "۲۱h ۰۰m", "۱۲m ۰۸s", "۳۴s", "۱s"]),
         ("fi-FI", ["1t 02min", "21t 00min", "12min 08s", "34s", "1s"]),
         ("fr-FR", ["1h 02min", "21h 00min", "12min 08s", "34s", "1s"]),
         (
@@ -1382,7 +1409,7 @@ mod tests {
     fn catalogs_are_sorted_for_lookup() {
         let catalogs = crate::tokens::LOCALE_MESSAGES;
         assert!(catalogs.windows(2).all(|w| w[0].0 < w[1].0));
-        assert_eq!(catalogs.len(), 30);
+        assert_eq!(catalogs.len(), 31);
         for (tag, messages) in catalogs {
             assert!(messages.windows(2).all(|w| w[0].0 < w[1].0), "{tag}");
             for (key, _) in *messages {

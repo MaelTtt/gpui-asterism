@@ -12,7 +12,10 @@ use gpui::{
 use super::{
     Button, ElementSize, IconButton, Section, SectionDivider, SectionVariant, Tab, TabList,
 };
-use crate::{container::publish_size, theme::ActiveTheme as _};
+use crate::{
+    container::{AlignsEdges, publish_scoped, publish_size},
+    theme::ActiveTheme as _,
+};
 
 /// Whether a control has transparent padding that a container pulls in at
 /// its edges (Astryx's `data-astryx-edge-comp`): a ghost button, a tab list
@@ -281,7 +284,10 @@ impl RenderOnce for Toolbar {
             })
             .children(lanes);
         section.style().refine(&self.style);
-        publish_size(self.size, section.child(row))
+        publish_scoped(
+            AlignsEdges(true),
+            publish_size(self.size, section.child(row)),
+        )
     }
 }
 

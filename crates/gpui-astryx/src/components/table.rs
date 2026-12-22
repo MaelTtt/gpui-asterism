@@ -2971,7 +2971,6 @@ fn render_data_cell(
     has_bottom_border: bool,
     trim_top: bool,
     trim_bottom: bool,
-    extra_pad_block: f32,
     extra_style: Option<&StyleRefinement>,
     ctx: &TablePaintCtx,
 ) -> AnyElement {
@@ -2979,10 +2978,10 @@ fn render_data_cell(
     let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
     let right_border = ctx.dividers.has_columns() && end < total_cols;
     let half = ctx.border_width * 0.5;
-    let pad_t = (ctx.pad_block + extra_pad_block + if above_has_border { half } else { 0.0 }
+    let pad_t = (ctx.pad_block + if above_has_border { half } else { 0.0 }
         - if trim_top { ctx.clip_top } else { 0.0 })
     .max(0.0);
-    let pad_b = (ctx.pad_block + extra_pad_block
+    let pad_b = (ctx.pad_block
         - if has_bottom_border { half } else { 0.0 }
         - if trim_bottom { ctx.clip_bottom } else { 0.0 })
     .max(0.0);
@@ -2992,8 +2991,8 @@ fn render_data_cell(
         .min_w_0()
         .pt(px(pad_t))
         .pb(px(pad_b))
-        .pl(px(pad_l + extra_pad_block))
-        .pr(px(pad_r + extra_pad_block))
+        .pl(px(pad_l))
+        .pr(px(pad_r))
         .child(render_cell_content(
             content,
             false,
@@ -3041,23 +3040,22 @@ fn render_utility_cell(
     below_has_row: bool,
     trim_top: bool,
     trim_bottom: bool,
-    extra_pad_block: f32,
     inline_shift: f32,
     content: Option<AnyElement>,
     ctx: &TablePaintCtx,
 ) -> AnyElement {
     let right_border = ctx.dividers.has_columns() && col_idx + 1 < total_cols;
     let half = ctx.border_width * 0.5;
-    let pad_t = (ctx.pad_block + extra_pad_block + if above_has_border { half } else { 0.0 }
+    let pad_t = (ctx.pad_block + if above_has_border { half } else { 0.0 }
         - if trim_top { ctx.clip_top } else { 0.0 })
     .max(0.0);
     let pad_b = if is_header {
-        (ctx.pad_block + extra_pad_block
+        (ctx.pad_block
             - if below_has_row { half } else { 0.0 }
             - if trim_bottom { ctx.clip_bottom } else { 0.0 })
         .max(0.0)
     } else {
-        (ctx.pad_block + extra_pad_block
+        (ctx.pad_block
             - if has_bottom_border { half } else { 0.0 }
             - if trim_bottom { ctx.clip_bottom } else { 0.0 })
         .max(0.0)
@@ -3625,15 +3623,6 @@ fn render_row(
         )];
     }
 
-    // When row expansion is enabled, Astryx's `useTableRowExpansion` attaches
-    // `contextMenuActions` to body cells, so `TableCell.tsx` moves density
-    // padding onto the inner trigger wrapper while `contextMenuCellStyles`
-    // leaves the HTML UA `1px` `<td>` padding intact.
-    let body_ua_pad = if !is_header && has_expansion_col {
-        1.0
-    } else {
-        0.0
-    };
     let trim_top = is_top_row && ctx.clip_top > 0.0;
     let trim_bottom = !has_detail && is_bottom_row && ctx.clip_bottom > 0.0;
     let sel_inline_shift = if ctx.edge_inline_start > ctx.pad_inline {
@@ -3697,7 +3686,6 @@ fn render_row(
             below_has_row,
             trim_top,
             trim_bottom,
-            body_ua_pad,
             if col_cursor == 0 {
                 sel_inline_shift
             } else {
@@ -3807,7 +3795,6 @@ fn render_row(
             below_has_row,
             trim_top,
             trim_bottom,
-            body_ua_pad,
             0.0,
             exp_el,
             ctx,
@@ -3828,7 +3815,6 @@ fn render_row(
             below_has_row,
             trim_top,
             trim_bottom,
-            body_ua_pad,
             0.0,
             st_el,
             ctx,
@@ -3895,7 +3881,6 @@ fn render_row(
                 row_bottom_border,
                 trim_top,
                 trim_bottom,
-                body_ua_pad,
                 Some(&cell.style),
                 ctx,
             )
@@ -4607,7 +4592,6 @@ impl RenderOnce for Table {
                         header_has_below,
                         true,
                         !header_has_below,
-                        0.0,
                         sel_shift,
                         Some(cb.into_any_element()),
                         &ctx,
@@ -4629,7 +4613,6 @@ impl RenderOnce for Table {
                         true,
                         !header_has_below,
                         0.0,
-                        0.0,
                         None,
                         &ctx,
                     ));
@@ -4649,7 +4632,6 @@ impl RenderOnce for Table {
                         header_has_below,
                         true,
                         !header_has_below,
-                        0.0,
                         0.0,
                         None,
                         &ctx,

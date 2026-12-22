@@ -7,6 +7,9 @@
         {"component": "Button", "props": {"label": "Copy", "variant": "ghost"}}
       ],
       "endContent": {"component": "Button", "props": {"label": "Settings", "variant": "ghost"}}}},
+    {"name": "tab-list-outset", "props": {"label": "Views", "style": {"width": 360},
+      "startContent": {"component": "TabList", "props": {"value": "overview", "edge": "outset"}, "children": [{"component": "Tab", "props": {"label": "Overview", "value": "overview"}}, {"component": "Tab", "props": {"label": "Activity", "value": "activity"}}]},
+      "endContent": {"component": "Button", "props": {"label": "Settings", "variant": "ghost"}}}},
     {"name": "secondary", "props": {"label": "Editing", "style": {"width": 360},
       "startContent": [
         {"component": "Button", "props": {"label": "Cut", "variant": "secondary"}},

@@ -19,6 +19,7 @@ use super::{
 use crate::{
     AstryxStyled as _,
     components::{AstryxValue as _, astryx_values},
+    container::{AlignsEdges, publish_scoped},
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
@@ -556,7 +557,10 @@ impl RenderOnce for Banner {
                 .when(ghost_first, |this| this.ml(px(-t.space.s2)))
                 .when(ghost_last, |this| this.mr(px(-t.space.s2)))
                 .my(px(t.space.s2 - t.space.s3))
-                .children(self.end_content)
+                .children(
+                    self.end_content
+                        .map(|content| publish_scoped(AlignsEdges(true), content)),
+                )
                 .children(toggle)
                 .children(dismiss)
         });

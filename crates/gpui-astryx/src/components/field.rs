@@ -333,7 +333,7 @@ fn horizontal_labels(
 }
 
 /// The visible label beside a checkbox or switch, or above a field, as
-/// Astryx's `FieldLabel` draws it: label type in semibold, primary text,
+/// Astryx's `FieldLabel` draws it: label type in medium, secondary text,
 /// disabled text when the control is disabled (the control's own dimming
 /// does not reach it). Its optionality marker stays in supporting type and
 /// the secondary color when the label is disabled; an icon before the text
@@ -363,7 +363,7 @@ fn measured_field_label(
     let color = if disabled {
         t.color.text_disabled
     } else {
-        t.color.text_primary
+        t.color.text_secondary
     };
     let label = StyledText::new(label);
     let mut layouts = vec![label.layout().clone()];
@@ -378,7 +378,7 @@ fn measured_field_label(
     let div = div()
         .font_stack(theme.body_font())
         .type_style(&t.text.label)
-        .font_weight(FontWeight(t.font.weight.semibold))
+        .font_weight(FontWeight(t.font.weight.medium))
         .text_color(color.hsla())
         .map(|this| {
             if marker.is_none() && icon.is_none() {

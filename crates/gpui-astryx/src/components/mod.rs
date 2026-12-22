@@ -188,7 +188,7 @@ pub use table_pagination::{
     paginate,
 };
 pub use table_selection_toolbar::TableSelectionToolbar;
-pub use tabs::{Tab, TabList, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
+pub use tabs::{Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
 pub use text::{
     Heading, HeadingType, Text, TextColor, TextJustify, TextRole, TextSize, TextWeight,
 };

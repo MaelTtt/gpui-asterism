@@ -308,6 +308,7 @@ impl RenderOnce for Drawer {
         let last = self.children.len().saturating_sub(1);
         let children = self.children.into_iter().enumerate().map(|(i, child)| {
             let child = fade::publish_backdrop(surface_color, child, cx);
+            let child = container::publish_scoped(container::AlignsEdges(false), child);
             container::publish(
                 Container {
                     padding: [padding; 4],

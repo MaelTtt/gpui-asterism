@@ -78,6 +78,7 @@ pub struct Gallery {
     /// The SelectableCardGroup examples' chosen plan and add-ons.
     plan: Vec<SharedString>,
     addons: Vec<SharedString>,
+    support: Vec<SharedString>,
     /// The removable tokens still shown: id, label and color.
     tags: Vec<(&'static str, &'static str, TokenColor)>,
     /// How often the gallery's clickable token was activated.
@@ -207,6 +208,7 @@ impl Gallery {
             selected_cards: ["selectable-pro"].into_iter().collect(),
             plan: vec!["pro".into()],
             addons: vec!["backups".into()],
+            support: vec!["priority".into()],
             tags: Self::TAGS.to_vec(),
             token_clicks: 0,
             channels: vec!["email".into()],
@@ -1145,6 +1147,21 @@ impl Render for Gallery {
                     this.topic = value.clone();
                     cx.notify();
                 })),
+            )
+            .child(
+                Card::new().w_full().child(Heading::new(4, "Team")).child(
+                    TabList::new("team-sections")
+                        .divider(true)
+                        .edge(TabListEdge::Outset)
+                        .value(self.section.clone())
+                        .tab(Tab::new("overview", "Overview"))
+                        .tab(Tab::new("activity", "Activity"))
+                        .tab(Tab::new("settings", "Settings"))
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.section = value.clone();
+                            cx.notify();
+                        })),
+                ),
             );
 
         let inputs = div()
@@ -2021,6 +2038,23 @@ impl Render for Gallery {
                                 .disabled(value == "enterprise")
                                 .w(px(170.0))
                         }),
+                    ),
+            )
+            .child(
+                SelectableCardGroup::new("support", "Support")
+                    .description("Optional; choose it again to clear it.")
+                    .kind(SelectableCardGroupType::SingleClearable)
+                    .value(self.support.clone())
+                    .on_change(cx.listener(|this, value: &[SharedString], _, cx| {
+                        this.support = value.to_vec();
+                        cx.notify();
+                    }))
+                    .children(
+                        [
+                            ("priority", "Priority", "Answers within an hour"),
+                            ("dedicated", "Dedicated", "A named engineer"),
+                        ]
+                        .map(|(value, title, note)| plan_card(value, title, note).w(px(170.0))),
                     ),
             )
             .child(
@@ -4304,7 +4338,7 @@ impl Render for Gallery {
             ),
             Demo::new(
                 "TabList",
-                "Controlled; arrows move between tabs, Enter picks; too many tabs scroll.",
+                "Controlled; arrows move between tabs, Enter picks; too many tabs scroll; in a card the labels can start on its content line.",
                 tabs,
             ),
             Demo::new(
@@ -4390,7 +4424,7 @@ impl Render for Gallery {
             ),
             Demo::new(
                 "SelectableCardGroup",
-                "One choice moved by the arrow keys, or several toggled on their own; a disabled card cannot be chosen.",
+                "One choice moved by the arrow keys, one that clears when chosen again, or several toggled on their own; a disabled card cannot be chosen.",
                 card_groups,
             ),
             Demo::new(

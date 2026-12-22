@@ -1,5 +1,5 @@
 {
- "astryx": "0.7.22",
+ "astryx": "0.7.25",
  "components": {
   "AlertDialog": {
    "source": "AlertDialog",
@@ -88,7 +88,8 @@
     {
      "name": "children",
      "type": "ReactNode",
-     "description": "Main content area, rendered inside a <main> element."
+     "required": true,
+     "description": "Main content area, rendered in the main landmark: a div with role=\"main\", not a <main> element."
     },
     {
      "name": "contentPadding",
@@ -876,7 +877,7 @@
     {
      "name": "menu",
      "type": "DropdownMenuOption[] | ReactNode",
-     "description": "Menu opened when the item is activated, using the same item API as DropdownMenu/MoreMenu/ContextMenu (a DropdownMenuOption[] array or composed DropdownMenuItem children)."
+     "description": "Menu opened when the item is activated, using the same item API as DropdownMenu/MoreMenu/ContextMenu (a DropdownMenuOption[] array or composed DropdownMenuItem children, or the same items under their Breadcrumbs names such as BreadcrumbMenuItem)."
     },
     {
      "name": "menuSize",
@@ -1037,8 +1038,8 @@
     },
     {
      "name": "endContent",
-     "type": "ReactElement<IconProps> | ReactElement<BadgeProps>",
-     "description": "Trailing icon or badge rendered after the label."
+     "type": "ReactNode",
+     "description": "Trailing content rendered after the label, typically an Icon or Badge."
     },
     {
      "name": "tooltip",
@@ -1179,7 +1180,7 @@
     },
     {
      "name": "onChange",
-     "type": "Function",
+     "type": "((value: ISODateString, valueAsDate: Date) => void) | ((value: DateRange) => void)",
      "description": "Selection callback."
     },
     {
@@ -1509,6 +1510,7 @@
     {
      "name": "children",
      "type": "ReactNode",
+     "required": true,
      "description": "Content to center."
     },
     {
@@ -1559,7 +1561,7 @@
     {
      "name": "placeholder",
      "type": "string",
-     "default": "'Type a message...'",
+     "default": "'Type a message…'",
      "description": "Placeholder text shown when the input is empty."
     },
     {
@@ -1701,7 +1703,7 @@
     {
      "name": "placeholder",
      "type": "string",
-     "default": "'Type a message...'",
+     "default": "'Type a message…'",
      "description": "Placeholder text shown when the input is empty."
     },
     {
@@ -1725,7 +1727,7 @@
      "name": "hasHistory",
      "type": "boolean",
      "default": "true",
-     "description": "Enable ArrowUp/Down to recall previously submitted messages."
+     "description": "Enable ArrowUp/Down to recall messages sent with Enter in this input."
     },
     {
      "name": "label",
@@ -1741,7 +1743,7 @@
     },
     {
      "name": "onPaste",
-     "type": "(event, text) => boolean | void",
+     "type": "(event: ClipboardEvent<HTMLDivElement>, text: string) => boolean | void",
      "description": "Called when plain text is pasted."
     },
     {
@@ -1761,7 +1763,7 @@
     },
     {
      "name": "onKeyDown",
-     "type": "(event) => void",
+     "type": "(event: KeyboardEvent<HTMLDivElement>) => void",
      "description": "Key-down handler invoked before the built-in Enter/history behavior (after any open trigger menu)."
     },
     {
@@ -1837,7 +1839,7 @@
     {
      "name": "emptyState",
      "type": "ReactNode",
-     "description": "Content shown when children is empty."
+     "description": "Content shown when children is empty (null, undefined, false, or an empty array)."
     },
     {
      "name": "scrollButton",
@@ -2622,7 +2624,7 @@
     {
      "name": "padding",
      "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
-     "default": "4",
+     "default": "the theme's card padding (spacing step 4 with no theme)",
      "description": "Inner padding."
     },
     {
@@ -3286,6 +3288,11 @@
      "description": "Called when search value changes."
     },
     {
+     "name": "onChange",
+     "type": "(e: ChangeEvent<HTMLInputElement>) => void",
+     "description": "Native change handler for the input element."
+    },
+    {
      "name": "xstyle",
      "type": "StyleXStyles",
      "description": "StyleX styles for layout customization."
@@ -3474,7 +3481,7 @@
     {
      "name": "placeholder",
      "type": "ReactNode",
-     "default": "'Select...'",
+     "default": "'Select…'",
      "description": "Placeholder shown when triggerLabel is omitted."
     },
     {
@@ -3660,13 +3667,13 @@
     {
      "name": "menuContent",
      "type": "ReactNode",
-     "description": "Custom JSX menu content for compound mode."
+     "description": "Custom JSX menu content for compound mode: ContextMenuItem, ContextMenuDivider, ContextMenuGroup, ContextMenuSubMenu, and the selectable ContextMenuCheckboxItem, ContextMenuRadioGroup and ContextMenuRadioItem, all exported from `@astryxdesign/core/ContextMenu`."
     },
     {
      "name": "menuWidth",
      "type": "number | string",
      "default": "'160px'",
-     "description": "Custom menu width."
+     "description": "Minimum menu width."
     },
     {
      "name": "size",
@@ -3726,6 +3733,7 @@
     {
      "name": "label",
      "type": "ReactNode",
+     "required": true,
      "description": "Primary label text."
     },
     {
@@ -3866,7 +3874,7 @@
     {
      "name": "dateConstraints",
      "type": "ReadonlyArray<(date: Date) => boolean>",
-     "description": "Array of custom constraint functions that disable specific dates."
+     "description": "Array of custom constraint functions."
     },
     {
      "name": "placeholder",
@@ -4076,8 +4084,8 @@
     },
     {
      "name": "dateConstraints",
-     "type": "Array<(date: Date) => boolean>",
-     "description": "Custom constraint functions to disable specific dates."
+     "type": "ReadonlyArray<(date: Date) => boolean>",
+     "description": "Custom constraint functions."
     },
     {
      "name": "maxRangeSpan",
@@ -4091,8 +4099,8 @@
     },
     {
      "name": "presets",
-     "type": "Array<DateRangePreset>",
-     "description": "Preset ranges shown as quick-select options beside the calendar, or above it when the two do not fit side by side."
+     "type": "ReadonlyArray<DateRangePreset>",
+     "description": "Each preset is `{label: string, getRange: () => DateRange}`; import the `DateRangePreset` type from `@astryxdesign/core/DateRangeInput`."
     },
     {
      "name": "hasClear",
@@ -4163,9 +4171,29 @@
      "description": "StyleX styles for the Field box around the label, control, and status."
     },
     {
+     "name": "containerClassName",
+     "type": "string",
+     "description": "Class name for the Field box."
+    },
+    {
+     "name": "containerStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the Field box."
+    },
+    {
      "name": "controlXstyle",
      "type": "StyleXStyles",
      "description": "StyleX styles for the visual control box: the bordered element that holds the text, icons, and end controls, never the native input."
+    },
+    {
+     "name": "controlClassName",
+     "type": "string",
+     "description": "Class name for the visual control box."
+    },
+    {
+     "name": "controlStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the visual control box."
     }
    ],
    "themeTargets": [
@@ -4264,8 +4292,8 @@
     },
     {
      "name": "dateConstraints",
-     "type": "Array<(date: Date) => boolean>",
-     "description": "Array of custom constraint functions that disable specific dates."
+     "type": "ReadonlyArray<(date: Date) => boolean>",
+     "description": "Array of custom constraint functions."
     },
     {
      "name": "hasSeconds",
@@ -4381,9 +4409,29 @@
      "description": "StyleX styles for the Field box around the label, control, and status."
     },
     {
+     "name": "containerClassName",
+     "type": "string",
+     "description": "Class name for the Field box."
+    },
+    {
+     "name": "containerStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the Field box."
+    },
+    {
      "name": "controlXstyle",
      "type": "StyleXStyles",
      "description": "StyleX styles for the visual control box: the row that holds the bordered date and time segments with their icons and end controls, never a native input."
+    },
+    {
+     "name": "controlClassName",
+     "type": "string",
+     "description": "Class name for the visual control box."
+    },
+    {
+     "name": "controlStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the visual control box."
     }
    ],
    "themeTargets": [
@@ -4470,7 +4518,7 @@
      "name": "purpose",
      "type": "'required' | 'form' | 'info'",
      "default": "'info'",
-     "description": "Controls dismissal behavior: required disables Escape and backdrop click; form disables backdrop click after interaction; info allows both."
+     "description": "Controls dismissal behavior: required disables Escape and backdrop click; form disables backdrop click from the start and keeps Escape; info allows both."
     },
     {
      "name": "padding",
@@ -4514,6 +4562,7 @@
     {
      "name": "title",
      "type": "ReactNode",
+     "required": true,
      "description": "Dialog title, rendered inside the focusable h2 (receives focus on open; its text content labels the dialog via aria-labelledby unless the Dialog has an explicit aria-label/aria-labelledby)."
     },
     {
@@ -4544,8 +4593,8 @@
     {
      "name": "hasDivider",
      "type": "boolean",
-     "default": "true",
-     "description": "Adds border at the bottom edge."
+     "default": "false",
+     "description": "Adds a border at the bottom edge."
     }
    ],
    "themeTargets": [
@@ -4769,8 +4818,7 @@
     {
      "name": "items",
      "type": "DropdownMenuOption[]",
-     "required": true,
-     "description": "Array of menu entries."
+     "description": "Array of menu entries; pass `items` or compound `children`, not both."
     },
     {
      "name": "presentation",
@@ -4828,7 +4876,7 @@
      "name": "hasChevron",
      "type": "boolean",
      "default": "true",
-     "description": "Whether to show a chevron icon on the trigger button."
+     "description": "Shows a trailing chevron on a labeled trigger button."
     },
     {
      "name": "children",
@@ -4873,6 +4921,7 @@
     {
      "name": "label",
      "type": "ReactNode",
+     "required": true,
      "description": "Primary label text identifying the item."
     },
     {
@@ -4888,6 +4937,7 @@
     {
      "name": "value",
      "type": "boolean",
+     "required": true,
      "description": "Whether the item is checked."
     },
     {
@@ -5078,7 +5128,7 @@
      "name": "onChange",
      "type": "(value: string) => void",
      "required": true,
-     "description": "Callback fired when the selected value changes."
+     "description": "Called with the item value whenever a radio item is activated, including the item that is already selected."
     },
     {
      "name": "label",
@@ -5277,7 +5327,7 @@
      "name": "isCompact",
      "type": "boolean",
      "default": "false",
-     "description": "Enables the compact variant with reduced spacing for constrained content areas."
+     "description": "Compact variant for constrained content areas: tighter spacing, smaller title and description text, and vertically stacked actions."
     },
     {
      "name": "xstyle",
@@ -5342,7 +5392,7 @@
      "name": "isLabelHidden",
      "type": "boolean",
      "default": "false",
-     "description": "Visually hide the label (still accessible to screen readers)."
+     "description": "Visually hide the label and the description (both stay available to screen readers)."
     },
     {
      "name": "isDisabled",
@@ -5661,7 +5711,7 @@
      "name": "isDisabled",
      "type": "boolean",
      "default": "false",
-     "description": "Disables the input, preventing interaction and dimming the element."
+     "description": "Disables the input and dims it."
     },
     {
      "name": "disabledMessage",
@@ -5799,6 +5849,7 @@
     {
      "name": "columns",
      "type": "number | {minWidth: number, max?: number, repeat?: 'fill' | 'fit'}",
+     "default": "1",
      "description": "Column configuration."
     },
     {
@@ -6044,6 +6095,7 @@
     {
      "name": "children",
      "type": "ReactNode",
+     "required": true,
      "description": "The trigger."
     },
     {
@@ -6525,7 +6577,7 @@
     {
      "name": "size",
      "type": "'sm' | 'md' | 'lg'",
-     "default": "'md'",
+     "default": "Contextual; otherwise 'md'",
      "description": "Default size for inputs in the group."
     },
     {
@@ -6840,6 +6892,18 @@
      "name": "kbd-key"
     }
    ]
+  },
+  "LayerDepthProvider": {
+   "source": "Layer",
+   "props": [
+    {
+     "name": "children",
+     "type": "ReactNode",
+     "required": true,
+     "description": "The layer content."
+    }
+   ],
+   "themeTargets": []
   },
   "LayerProvider": {
    "source": "Layer",
@@ -7350,6 +7414,7 @@
     {
      "name": "children",
      "type": "ReactNode",
+     "required": true,
      "description": "List items (ListItem components)."
     },
     {
@@ -7418,6 +7483,155 @@
     },
     {
      "name": "list-item"
+    }
+   ]
+  },
+  "ListInput": {
+   "source": "ListInput",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Visible label that names the collection."
+    },
+    {
+     "name": "value",
+     "type": "T[]",
+     "required": true,
+     "description": "Current ordered records."
+    },
+    {
+     "name": "onChange",
+     "type": "(next: T[], change: ListInputChange<T>) => void",
+     "required": true,
+     "description": "Called with the next array after an add, update, or remove action."
+    },
+    {
+     "name": "getItemKey",
+     "type": "(item: T) => React.Key",
+     "required": true,
+     "description": "Returns a stable, unique key for each record."
+    },
+    {
+     "name": "createItem",
+     "type": "() => T",
+     "required": true,
+     "description": "Creates the initial record inserted by the built-in add action."
+    },
+    {
+     "name": "columns",
+     "type": "ListInputColumn<T>[]",
+     "required": true,
+     "description": "Consistent simple fields shown for every record."
+    },
+    {
+     "name": "itemName",
+     "type": "string",
+     "description": "Singular noun used in built-in action labels and live announcements, such as \"guest\" in \"Add guest\"."
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "description": "Supporting text displayed between the collection label and its records."
+    },
+    {
+     "name": "status",
+     "type": "{type: 'error' | 'warning' | 'success', message?: string}",
+     "description": "List-level validation status displayed for the complete collection."
+    },
+    {
+     "name": "getItemStatus",
+     "type": "(item: T, index: number) => {type: 'error' | 'warning' | 'success', message?: string} | undefined",
+     "description": "Returns validation status for a complete record, such as an invalid combination of otherwise valid fields."
+    },
+    {
+     "name": "getFieldStatus",
+     "type": "(item: T, columnKey: string, index: number) => {type: 'error' | 'warning' | 'success', message?: string} | undefined",
+     "description": "Returns validation status for one field."
+    },
+    {
+     "name": "reorderable",
+     "type": "Reorderable",
+     "description": "Makes the records reorderable: pass the object createReorderable makes, keyed by getItemKey."
+    },
+    {
+     "name": "animatedLayout",
+     "type": "AnimatedLayout",
+     "description": "The handle from useAnimatedLayout({containerRef})."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Disables the collection and all built-in actions."
+    },
+    {
+     "name": "isLoading",
+     "type": "boolean",
+     "default": "false",
+     "description": "Marks the collection busy and prevents changes while work is pending."
+    },
+    {
+     "name": "maxItems",
+     "type": "number",
+     "description": "Maximum number of records that can be added."
+    },
+    {
+     "name": "isLabelHidden",
+     "type": "boolean",
+     "default": "false",
+     "description": "Visually hides the collection label while keeping it available to assistive technology."
+    },
+    {
+     "name": "isOptional",
+     "type": "boolean",
+     "default": "false",
+     "description": "Displays an optional indicator beside the collection label."
+    },
+    {
+     "name": "isRequired",
+     "type": "boolean",
+     "default": "false",
+     "description": "Displays a required indicator beside the collection label and exposes the requirement to assistive technology."
+    },
+    {
+     "name": "containerXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the field container (label, list, and status together)."
+    },
+    {
+     "name": "containerClassName",
+     "type": "string",
+     "description": "Class name for the field container."
+    },
+    {
+     "name": "containerStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the field container."
+    },
+    {
+     "name": "controlXstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the role=\"group\" element, which holds the records and the Add action."
+    },
+    {
+     "name": "controlClassName",
+     "type": "string",
+     "description": "Class name for the role=\"group\" element."
+    },
+    {
+     "name": "controlStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the role=\"group\" element."
+    }
+   ],
+   "themeTargets": [
+    {
+     "name": "list-input",
+     "props": [
+      "state"
+     ]
     }
    ]
   },
@@ -8026,7 +8240,7 @@
     {
      "name": "placeholder",
      "type": "string",
-     "default": "'Select...'",
+     "default": "'Select…'",
      "description": "Placeholder text shown when no value is selected."
     },
     {
@@ -8077,7 +8291,7 @@
     {
      "name": "searchPlaceholder",
      "type": "string",
-     "default": "'Search...'",
+     "default": "'Search…'",
      "description": "Placeholder text for the search input."
     },
     {
@@ -8483,7 +8697,7 @@
      "name": "step",
      "type": "number | null",
      "default": "1",
-     "description": "Step increment for the input."
+     "description": "Step size."
     },
     {
      "name": "formatValue",
@@ -9137,7 +9351,7 @@
     {
      "name": "placeholder",
      "type": "string",
-     "default": "'Search...'",
+     "default": "'Search…'",
      "description": "Placeholder text shown when no filters are selected."
     },
     {
@@ -9622,6 +9836,12 @@
      "description": "Layout direction: determines cursor and indicator orientation."
     },
     {
+     "name": "position",
+     "type": "'inline' | 'overlay'",
+     "default": "'inline'",
+     "description": "Positioning mode."
+    },
+    {
      "name": "isReversed",
      "type": "boolean",
      "default": "false",
@@ -9660,8 +9880,7 @@
     {
      "name": "resizable",
      "type": "ResizableRegion | ResizableProps",
-     "required": true,
-     "description": "The output of useResizable, or its props: connects handle to panel."
+     "description": "The output of useResizable, or its props; without it, the handle resizes nothing."
     },
     {
      "name": "children",
@@ -10082,7 +10301,7 @@
     },
     {
      "name": "type",
-     "type": "'single' | 'multiple'",
+     "type": "'single' | 'singleClearable' | 'multiple'",
      "default": "'single'",
      "description": "`single`: a radio group with one value."
     },
@@ -10090,13 +10309,13 @@
      "name": "value",
      "type": "string | null | ReadonlyArray<string>",
      "required": true,
-     "description": "The chosen value (`single`, `null` while none is chosen) or values (`multiple`)."
+     "description": "The chosen value (`single` and `singleClearable`, `null` while none is chosen) or values (`multiple`)."
     },
     {
      "name": "onChange",
-     "type": "(value: string) => void | (value: string[]) => void",
+     "type": "(value: string) => void | (value: string | null) => void | (value: string[]) => void",
      "required": true,
-     "description": "Called with the chosen value (`single`) or the new list of values (`multiple`)."
+     "description": "Called with the chosen value (`single`), the chosen value or `null` when the chosen card is cleared (`singleClearable`), or the new list of values (`multiple`)."
     },
     {
      "name": "isLabelHidden",
@@ -10218,7 +10437,7 @@
     {
      "name": "searchPlaceholder",
      "type": "string",
-     "default": "'Search...'",
+     "default": "'Search…'",
      "description": "Placeholder text for the search input."
     },
     {
@@ -10236,7 +10455,7 @@
     {
      "name": "placeholder",
      "type": "string",
-     "default": "'Select...'",
+     "default": "'Select…'",
      "description": "Placeholder text shown when no value is selected."
     },
     {
@@ -10504,6 +10723,7 @@
     {
      "name": "children",
      "type": "ReactNode",
+     "required": true,
      "description": "Navigation sections and items."
     },
     {
@@ -10712,8 +10932,8 @@
     {
      "name": "collapsible",
      "type": "boolean | { defaultIsCollapsed?: boolean, isCollapsed?: boolean, onCollapsedChange?: (isCollapsed: boolean) => void }",
-     "default": "false",
-     "description": "Enables collapse behavior for items with children."
+     "default": "true for an item with children",
+     "description": "Collapse behavior for items with children."
     },
     {
      "name": "size",
@@ -10741,6 +10961,7 @@
     {
      "name": "children",
      "type": "ReactNode",
+     "required": true,
      "description": "Section items."
     },
     {
@@ -11299,7 +11520,7 @@
     {
      "name": "status",
      "type": "'accent' | 'success' | 'warning' | 'error'",
-     "description": "Semantic color for the step."
+     "description": "Semantic status for the step, drawn with the global Astryx semantic tokens."
     },
     {
      "name": "indicator",
@@ -11311,7 +11532,7 @@
      "name": "isDisabled",
      "type": "boolean",
      "default": "false",
-     "description": "Disables interaction and dims the step indicator and label."
+     "description": "Dims the step indicator and label and blocks activation."
     },
     {
      "name": "isOptional",
@@ -11327,7 +11548,7 @@
     {
      "name": "density",
      "type": "'compact' | 'balanced' | 'spacious'",
-     "description": "Controls vertical padding of the step."
+     "description": "Controls the step's padding: block padding in every layout, inline padding too for 'spacious' separated steps, and both axes for vertical on-track steps."
     }
    ],
    "themeTargets": []
@@ -11380,7 +11601,7 @@
      "name": "horizontalOptions",
      "type": "{ minimumStepWidth: number; collapsedVariant: 'withLabelAndControls' | 'withLabel' | 'hiddenLabel' }",
      "default": "{ minimumStepWidth: 112, collapsedVariant: 'withLabelAndControls' }",
-     "description": "Options for horizontal collapse."
+     "description": "Options for horizontal collapse: pass both fields, or omit horizontalOptions for the defaults."
     },
     {
      "name": "xstyle",
@@ -11491,7 +11712,7 @@
      "name": "isDisabled",
      "type": "boolean",
      "default": "false",
-     "description": "Whether the switch is disabled."
+     "description": "Blocks toggling while the switch stays focusable: it is announced as unavailable through aria-disabled instead of the native disabled attribute, and it is left out of form submission."
     },
     {
      "name": "size",
@@ -11524,7 +11745,7 @@
     {
      "name": "status",
      "type": "{type: 'warning' | 'error' | 'success', message?: string}",
-     "description": "Status indicator with type and message."
+     "description": "Status indicator with type and optional message."
     },
     {
      "name": "onFocus",
@@ -11688,7 +11909,7 @@
      "name": "density",
      "type": "'compact' | 'balanced' | 'spacious'",
      "default": "'balanced'",
-     "description": "Row density controlling cell padding and font size."
+     "description": "Row density controlling cell padding."
     },
     {
      "name": "dividers",
@@ -11717,7 +11938,7 @@
     {
      "name": "textOverflow",
      "type": "'wrap' | 'truncate'",
-     "default": "'wrap'",
+     "default": "'wrap'; 'truncate' when windowed or with a columns capability",
      "description": "How cell text behaves when it exceeds the column width."
     },
     {
@@ -11746,6 +11967,11 @@
      "type": "ReactNode | false",
      "default": "<EmptyState title=\"No data\" isCompact />",
      "description": "Content that shows when data is an empty array, for example an EmptyState that says no rows match the filters."
+    },
+    {
+     "name": "scrollWrapper",
+     "type": "ComponentType<{children: ReactNode, htmlProps?: HTMLAttributes<HTMLDivElement> & {ref?: Ref<HTMLDivElement>}, xstyle?: StyleXStyles[], beforeTable?: ReactNode, afterTable?: ReactNode}>",
+     "description": "Replaces the horizontal scroll container that Table renders around the <table>, inside the plugin layer, so plugin chrome (pagination, toolbars) stays outside the scrolled area."
     },
     {
      "name": "children",
@@ -11822,6 +12048,31 @@
      "name": "children",
      "type": "ReactNode",
      "description": "Cell content."
+    },
+    {
+     "name": "scope",
+     "type": "'col' | 'row' | 'colgroup' | 'rowgroup'",
+     "description": "The cells this cell relates to, when a <td> acts as a row header."
+    },
+    {
+     "name": "headers",
+     "type": "string",
+     "description": "Space-separated IDs of the header cells that describe this cell."
+    },
+    {
+     "name": "colSpan",
+     "type": "number",
+     "description": "Number of columns the cell spans."
+    },
+    {
+     "name": "rowSpan",
+     "type": "number",
+     "description": "Number of rows the cell spans."
+    },
+    {
+     "name": "contextMenuActions",
+     "type": "TableContextActions",
+     "description": "Right-click actions, shown as a context menu around the cell content."
     }
    ],
    "themeTargets": []
@@ -11875,6 +12126,16 @@
      "name": "children",
      "type": "ReactNode",
      "description": "Header cell content."
+    },
+    {
+     "name": "scope",
+     "type": "'col' | 'row' | 'colgroup' | 'rowgroup'",
+     "description": "The cells this header cell relates to."
+    },
+    {
+     "name": "contextMenuActions",
+     "type": "TableContextActions",
+     "description": "Right-click actions, shown as a context menu around the cell content."
     }
    ],
    "themeTargets": []
@@ -11887,6 +12148,12 @@
      "type": "ReactNode",
      "required": true,
      "description": "Row cell elements."
+    },
+    {
+     "name": "isHeaderRow",
+     "type": "boolean",
+     "default": "false",
+     "description": "Marks the row as the header row."
     }
    ],
    "themeTargets": []
@@ -11904,6 +12171,11 @@
      "name": "startContent",
      "type": "ReactNode",
      "description": "Product-owned action controls aligned to the logical start."
+    },
+    {
+     "name": "centerContent",
+     "type": "ReactNode",
+     "description": "Centered content."
     },
     {
      "name": "label",
@@ -11936,6 +12208,23 @@
      "description": "Toolbar surface variant."
     },
     {
+     "name": "gap",
+     "type": "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+     "default": "1",
+     "description": "Gap between items within each slot."
+    },
+    {
+     "name": "orientation",
+     "type": "'horizontal' | 'vertical'",
+     "default": "'horizontal'",
+     "description": "Orientation for keyboard navigation."
+    },
+    {
+     "name": "dividers",
+     "type": "Array<'top' | 'bottom' | 'start' | 'end'>",
+     "description": "Sides that get a divider border."
+    },
+    {
      "name": "xstyle",
      "type": "StyleXStyles",
      "description": "Caller-owned layout styles, including sticky positioning for floating compositions."
@@ -11961,7 +12250,7 @@
     {
      "name": "size",
      "type": "'sm' | 'md' | 'lg'",
-     "default": "'md'",
+     "default": "inherited size, else 'md'",
      "description": "Size variant applied to all child tabs."
     },
     {
@@ -11977,10 +12266,15 @@
      "description": "Whether to show a bottom border divider under the tab list."
     },
     {
+     "name": "edge",
+     "type": "'padded' | 'outset' | 'outsetStart' | 'outsetEnd' | 'bleed'",
+     "default": "'padded'",
+     "description": "Where the first and last tab sit relative to the content line of the container around the TabList: the line that a heading above the strip and the content below it start on."
+    },
+    {
      "name": "isFullBleed",
      "type": "boolean",
-     "default": "false",
-     "description": "Makes the tab strip escape its parent's container padding, extending to the container's content edges (cancels the nearest padded Layout container's --container-padding-* custom properties with negative margins)."
+     "description": "Deprecated (DEP-0019): use edge=\"bleed\", which this sets."
     },
     {
      "name": "role",
@@ -12229,7 +12523,7 @@
      "name": "isDisabled",
      "type": "boolean",
      "default": "false",
-     "description": "Disables the textarea, preventing interaction."
+     "description": "Disables the textarea: it is dimmed and not editable, and it is left out of form submission."
     },
     {
      "name": "isReadOnly",
@@ -12305,7 +12599,7 @@
     {
      "name": "size",
      "type": "'sm' | 'md' | 'lg'",
-     "default": "'md'",
+     "default": "the surrounding SizeProvider size, else 'md'",
      "description": "Size of the textarea, affecting internal padding."
     },
     {
@@ -12439,7 +12733,7 @@
     {
      "name": "size",
      "type": "'sm' | 'md' | 'lg'",
-     "default": "'md'",
+     "default": "the surrounding SizeProvider size, else 'md'",
      "description": "Size variant of the input."
     },
     {
@@ -12479,7 +12773,7 @@
      "name": "isDisabled",
      "type": "boolean",
      "default": "false",
-     "description": "Disables the input, preventing interaction and dimming the element."
+     "description": "Disables the input: it is dimmed and not editable, and it is left out of form submission."
     },
     {
      "name": "isReadOnly",
@@ -12679,7 +12973,7 @@
      "name": "isDisabled",
      "type": "boolean",
      "default": "false",
-     "description": "Whether the thumbnail is disabled."
+     "description": "Dims the thumbnail and ignores pointer input, so the label tooltip does not open on hover."
     },
     {
      "name": "showRemoveOn",
@@ -12738,13 +13032,13 @@
      "name": "isOptional",
      "type": "boolean",
      "default": "false",
-     "description": "Shows an \"(optional)\" indicator next to the label."
+     "description": "Shows an \"Optional\" indicator next to the label."
     },
     {
      "name": "isRequired",
      "type": "boolean",
      "default": "false",
-     "description": "Marks the field as required and sets aria-required."
+     "description": "Marks the field as required: shows a \"Required\" indicator next to the label and sets aria-required."
     },
     {
      "name": "isDisabled",
@@ -12781,12 +13075,12 @@
     {
      "name": "min",
      "type": "ISOTimeString",
-     "description": "Minimum selectable time in ISO format."
+     "description": "Minimum selectable time in ISO format, as an ISOTimeString (see value)."
     },
     {
      "name": "max",
      "type": "ISOTimeString",
-     "description": "Maximum selectable time in ISO format."
+     "description": "Maximum selectable time in ISO format, as an ISOTimeString (see value)."
     },
     {
      "name": "hasSeconds",
@@ -12810,7 +13104,7 @@
      "name": "increment",
      "type": "number",
      "default": "1",
-     "description": "Number of minutes to add or subtract when the user presses the up or down arrow key."
+     "description": "Number of minutes to add or subtract when the user presses the up or down arrow key in the typed field."
     },
     {
      "name": "presentation",
@@ -12831,9 +13125,15 @@
      "description": "Placeholder text shown when no time is selected."
     },
     {
+     "name": "hasAutoFocus",
+     "type": "boolean",
+     "default": "false",
+     "description": "Auto-focus the input on mount."
+    },
+    {
      "name": "size",
      "type": "'sm' | 'md' | 'lg'",
-     "default": "'md'",
+     "default": "the surrounding SizeProvider size, else 'md'",
      "description": "Controls the height of the input element."
     },
     {
@@ -12874,9 +13174,29 @@
      "description": "StyleX styles for the Field box around the label, control, and status."
     },
     {
+     "name": "containerClassName",
+     "type": "string",
+     "description": "Class name for the Field box."
+    },
+    {
+     "name": "containerStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the Field box."
+    },
+    {
      "name": "controlXstyle",
      "type": "StyleXStyles",
      "description": "StyleX styles for the visual control box: the bordered element that holds the text, icons, and end controls, never the native input."
+    },
+    {
+     "name": "controlClassName",
+     "type": "string",
+     "description": "Class name for the visual control box."
+    },
+    {
+     "name": "controlStyle",
+     "type": "CSSProperties",
+     "description": "Inline styles for the visual control box."
     }
    ],
    "themeTargets": [
@@ -12977,7 +13297,7 @@
      "name": "hasTooltip",
      "type": "boolean",
      "default": "true",
-     "description": "Whether to show a copyable hover card with the full date/time on hover or keyboard focus."
+     "description": "Whether to show a hover card with the full date/time on hover or keyboard focus."
     },
     {
      "name": "tooltipEntries",
@@ -13065,7 +13385,7 @@
     {
      "name": "type",
      "type": "'info' | 'error'",
-     "default": "'info'",
+     "required": true,
      "description": "Toast type controlling background color."
     },
     {
@@ -13131,7 +13451,7 @@
     },
     {
      "name": "onPressedChange",
-     "type": "(isPressed: boolean, event: MouseEvent) => void",
+     "type": "(isPressed: boolean, event: React.MouseEvent<HTMLButtonElement>) => void",
      "description": "Called synchronously when pressed state should change."
     },
     {
@@ -13559,13 +13879,18 @@
     },
     {
      "name": "onFocus",
-     "type": "(e: FocusEvent<HTMLInputElement>) => void",
-     "description": "Fires when focus enters the tokenizer input."
+     "type": "(e: React.FocusEvent) => void",
+     "description": "Fires when focus enters the field from outside it: the input, a token control, the clear button or the sheet trigger."
     },
     {
      "name": "onBlur",
-     "type": "(e: FocusEvent<HTMLInputElement>) => void",
-     "description": "Fires when focus leaves the tokenizer input."
+     "type": "(e: React.FocusEvent) => void",
+     "description": "Fires when focus leaves the field entirely."
+    },
+    {
+     "name": "onKeyDown",
+     "type": "(e: KeyboardEvent<HTMLElement>) => void",
+     "description": "Key handler."
     },
     {
      "name": "containerXstyle",
@@ -13642,7 +13967,7 @@
      "name": "size",
      "type": "'sm' | 'md' | 'lg'",
      "default": "'md'",
-     "description": "Size of the toolbar."
+     "description": "Default size for child controls that read SizeContext, such as Button, IconButton, TextInput, TabList and Selector."
     },
     {
      "name": "gap",
@@ -13654,7 +13979,7 @@
      "name": "orientation",
      "type": "'horizontal' | 'vertical'",
      "default": "'horizontal'",
-     "description": "Orientation for keyboard navigation."
+     "description": "Layout and keyboard direction."
     },
     {
      "name": "variant",
@@ -13685,7 +14010,7 @@
     {
      "name": "children",
      "type": "ReactNode",
-     "description": "Trigger element(s) that activate the tooltip."
+     "description": "The trigger: one element, or text."
     },
     {
      "name": "anchorRef",
@@ -13695,6 +14020,7 @@
     {
      "name": "content",
      "type": "ReactNode",
+     "required": true,
      "description": "Tooltip content, typically short text."
     },
     {
@@ -13748,7 +14074,7 @@
      "name": "hasHoverIndication",
      "type": "'auto' | boolean",
      "default": "'auto'",
-     "description": "Shows a dashed underline on the trigger element."
+     "description": "Shows a dashed underline on a text trigger (a string or number child)."
     },
     {
      "name": "isDefaultOpen",
@@ -13850,6 +14176,11 @@
      "description": "Link for the heading text (e.g. product home)."
     },
     {
+     "name": "logoLabel",
+     "type": "string",
+     "description": "Accessible name for the logo when it links (headingHref), for example in a logo-only heading."
+    },
+    {
      "name": "superheading",
      "type": "string",
      "description": "Text above the heading (e.g. suite name)."
@@ -13882,7 +14213,7 @@
     {
      "name": "as",
      "type": "LinkComponentType",
-     "description": "Custom component to render instead of <a>."
+     "description": "Custom component to render instead of <a> for the logo and heading links."
     },
     {
      "name": "xstyle",
@@ -13907,6 +14238,31 @@
      "description": "Navigation target URL."
     },
     {
+     "name": "onClick",
+     "type": "React.MouseEventHandler<HTMLAnchorElement>",
+     "description": "Click handler."
+    },
+    {
+     "name": "target",
+     "type": "string",
+     "description": "Where to open the linked document."
+    },
+    {
+     "name": "rel",
+     "type": "string",
+     "description": "Link relationship."
+    },
+    {
+     "name": "download",
+     "type": "string | boolean",
+     "description": "Causes the browser to download the linked URL."
+    },
+    {
+     "name": "referrerPolicy",
+     "type": "HTMLAttributeReferrerPolicy",
+     "description": "Referrer policy for the link."
+    },
+    {
      "name": "isSelected",
      "type": "boolean",
      "default": "false",
@@ -13923,6 +14279,12 @@
      "type": "boolean",
      "default": "false",
      "description": "Renders the item as a square icon-only element."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md' | 'lg'",
+     "default": "'md'",
+     "description": "Size of the item in the drawer, where it sets height and padding."
     },
     {
      "name": "icon",
@@ -13959,7 +14321,7 @@
     {
      "name": "featured",
      "type": "ReactNode",
-     "description": "Featured content slot: rendered in the right panel on desktop, below items in the mobile drawer."
+     "description": "Featured content slot: rendered after the items on desktop (at the inline end, or below them when the panel is too narrow for both), and below the items in the mobile drawer."
     },
     {
      "name": "delay",
@@ -13976,7 +14338,7 @@
     {
      "name": "onOpenChange",
      "type": "(isOpen: boolean) => void",
-     "description": "Callback fired when the mega menu opens or closes."
+     "description": "Callback fired when the desktop mega menu opens or closes."
     }
    ],
    "themeTargets": []
@@ -14120,7 +14482,7 @@
      "name": "options",
      "type": "readonly TransferListOption<T>[]",
      "required": true,
-     "description": "Complete option pool with optional metadata, grouping, transfer constraints, and reorder constraints."
+     "description": "Complete option pool."
     },
     {
      "name": "value",
@@ -14161,12 +14523,13 @@
     {
      "name": "searchLabel",
      "type": "string",
+     "default": "'Search ' followed by label",
      "description": "Accessible label for the shared search field."
     },
     {
      "name": "searchPlaceholder",
      "type": "string",
-     "default": "'Search...'",
+     "default": "'Search…'",
      "description": "Placeholder shown in the shared search field."
     },
     {
@@ -14312,7 +14675,7 @@
     {
      "name": "searchPlaceholder",
      "type": "string",
-     "default": "'Search...'",
+     "default": "'Search…'",
      "description": "Placeholder shown in the shared search field."
     },
     {
@@ -14470,7 +14833,7 @@
      "name": "items",
      "type": "TreeListItemData[]",
      "required": true,
-     "description": "Recursive tree item data with id, label, optional children and isExpanded, plus optional xstyle, className, and style applied to that item row."
+     "description": "Recursive tree item data."
     },
     {
      "name": "density",
@@ -14555,6 +14918,7 @@
     {
      "name": "placeholder",
      "type": "string",
+     "default": "'Search…' (localized)",
      "description": "Input placeholder text."
     },
     {
@@ -14671,6 +15035,11 @@
      "description": "Callback when the dropdown opens or closes."
     },
     {
+     "name": "onKeyDown",
+     "type": "(e: KeyboardEvent<HTMLElement>) => void",
+     "description": "Key handler."
+    },
+    {
      "name": "menu",
      "type": "BaseTypeaheadMenu",
      "description": "What the menu shows."
@@ -14782,58 +15151,6 @@
    ],
    "themeTargets": []
   },
-  "useImperativeAlertDialog": {
-   "source": "AlertDialog",
-   "props": [
-    {
-     "name": "show",
-     "type": "(options: Omit<AlertDialogProps, 'isOpen' | 'onOpenChange'>) => void",
-     "description": "Show the alert dialog with the given options."
-    },
-    {
-     "name": "hide",
-     "type": "() => void",
-     "description": "Hide the alert dialog."
-    },
-    {
-     "name": "isOpen",
-     "type": "boolean",
-     "description": "Whether the dialog is currently open."
-    },
-    {
-     "name": "element",
-     "type": "ReactNode",
-     "description": "The dialog element: render this in your JSX tree."
-    }
-   ],
-   "themeTargets": []
-  },
-  "useImperativeDialog": {
-   "source": "Dialog",
-   "props": [
-    {
-     "name": "show",
-     "type": "(content: ReactNode, options?: Omit<DialogProps, 'isOpen' | 'onOpenChange' | 'children'>) => void",
-     "description": "Show the dialog with the given content."
-    },
-    {
-     "name": "hide",
-     "type": "() => void",
-     "description": "Hide the dialog."
-    },
-    {
-     "name": "isOpen",
-     "type": "boolean",
-     "description": "Whether the dialog is currently open."
-    },
-    {
-     "name": "element",
-     "type": "ReactNode",
-     "description": "The dialog element: render this in your JSX tree."
-    }
-   ],
-   "themeTargets": []
-  },
   "useTableColumnResize": {
    "source": "Table",
    "props": [
@@ -14845,7 +15162,7 @@
     {
      "name": "onColumnResizeEnd",
      "type": "(updates: Record<string, number>) => void",
-     "description": "Called when a resize completes (pointerup / Enter)."
+     "description": "Called on pointerup after a drag, and on each ArrowLeft, ArrowRight, Home or End keypress (Arrow steps 10px, Shift+Arrow 50px; End only when maxWidth is finite)."
     },
     {
      "name": "minWidth",
@@ -14871,26 +15188,26 @@
    "props": [
     {
      "name": "columns",
-     "type": "ColumnSettingsOption[]",
+     "type": "ReadonlyArray<ColumnSettingsOption<TColumnKey>>",
      "required": true,
      "description": "All available columns with metadata for the settings UI."
     },
     {
      "name": "activeColumnKeys",
-     "type": "string[]",
+     "type": "ReadonlyArray<TColumnKey>",
      "required": true,
      "description": "Currently active column keys, in display order."
     },
     {
      "name": "onChangeActiveColumnKeys",
-     "type": "(keys: string[]) => void",
+     "type": "(keys: ReadonlyArray<TColumnKey>) => void",
      "required": true,
      "description": "Called when active columns change (toggle, reorder)."
     },
     {
      "name": "defaultColumnKeys",
-     "type": "string[]",
-     "description": "Default column set for \"Reset to default\"."
+     "type": "ReadonlyArray<TColumnKey>",
+     "description": "Default column set for \"Reset to default\" in useTableColumnSettingsState."
     }
    ],
    "themeTargets": []
@@ -14943,7 +15260,7 @@
     {
      "name": "initialState",
      "type": "TableFilterState",
-     "description": "Optional initial filter state map."
+     "description": "Positional, optional: the initial filter map itself (column key to filter value), passed as the first argument."
     }
    ],
    "themeTargets": []
@@ -15068,6 +15385,12 @@
      "type": "'pages' | 'count' | 'compact' | 'dots' | 'none'",
      "default": "'pages'",
      "description": "Visual variant for the pagination controls."
+    },
+    {
+     "name": "size",
+     "type": "'sm' | 'md'",
+     "default": "'md'",
+     "description": "Size of the Pagination controls."
     },
     {
      "name": "position",
@@ -15358,7 +15681,7 @@
      "name": "getRowMeta",
      "type": "(item: T) => TableTreeRowMeta | undefined",
      "required": true,
-     "description": "Structural meta for a visible row: {id, level (0-based), hasChildren, isExpanded}."
+     "description": "Structural meta for a visible row: {id, level (0-based), hasChildren, isExpanded, posInSet?, setSize?}."
     },
     {
      "name": "onToggleItem",
@@ -15484,6 +15807,7 @@
     {
      "name": "children",
      "type": "ReactNode",
+     "required": true,
      "description": "Content exposed to assistive technology while hidden from sight."
     },
     {

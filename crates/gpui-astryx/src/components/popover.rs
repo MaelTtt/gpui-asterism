@@ -16,6 +16,7 @@ use super::{
 };
 use crate::{
     components::astryx_values,
+    container::{AlignsEdges, publish_scoped},
     fade,
     i18n::translate,
     scope::{scope, scoped_tokens},
@@ -685,7 +686,10 @@ impl RenderOnce for Popover {
                             .flex_none()
                             .flex_col()
                             .children(content.map(|content| {
-                                fade::publish_backdrop(t.color.background_popover, content, cx)
+                                publish_scoped(
+                                    AlignsEdges(false),
+                                    fade::publish_backdrop(t.color.background_popover, content, cx),
+                                )
                             }))
                             .child(
                                 canvas(
