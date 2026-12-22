@@ -48,11 +48,6 @@ jobs:
       # job for why its sandbox needs this.
       - name: Allow Chrome's sandbox
         run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
-      - name: Cache the pinned Chrome
-        uses: actions/cache@v6
-        with:
-          path: target/parity-chrome
-          key: parity-chrome-${{ hashFiles('tools/parity-web/chrome.mjs') }}
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: tools/package.json
@@ -64,6 +59,13 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      # After the Rust cache, which empties the other directories in target
+      # when Cargo.lock has changed since it was saved.
+      - name: Cache the pinned Chrome
+        uses: actions/cache@v6
+        with:
+          path: target/parity-chrome
+          key: parity-chrome-${{ hashFiles('tools/parity-web/chrome.mjs') }}
       - run: cargo xtask export-tokens --check
 
   parity:
