@@ -70,6 +70,13 @@ cargo deny check
   more than one theme (`cargo xtask shot` renders every theme and mode to
   `target/shots` without a display).
 
+## Committing
+
+Commit and push each feature once it is finished and tested: formatting,
+clippy, `cargo test --workspace` and, for a component, its parity run all
+pass. Keep one feature per commit, titled like the existing ones
+("Port Stepper").
+
 ## Matching Astryx: the parity loop
 
 `cargo xtask parity <Component>` is the check that a component matches
