@@ -126,9 +126,9 @@ struct SharedRenderer(Rc<RefCell<Offscreen>>);
 
 struct Offscreen {
     renderer: Box<dyn PlatformHeadlessRenderer>,
-    /// How far down the next screenshot needs to reach, in device pixels:
-    /// reading a page back costs more than drawing it.
-    bottom: Option<i32>,
+    /// How far right and down the next screenshot needs to reach, in device
+    /// pixels: reading a page back costs more than drawing it.
+    reach: Option<[i32; 2]>,
 }
 
 impl PlatformHeadlessRenderer for SharedRenderer {
@@ -138,7 +138,8 @@ impl PlatformHeadlessRenderer for SharedRenderer {
         mut size: Size<DevicePixels>,
     ) -> gpui_astryx::Result<RgbaImage> {
         let mut offscreen = self.0.borrow_mut();
-        if let Some(bottom) = offscreen.bottom.take() {
+        if let Some([right, bottom]) = offscreen.reach.take() {
+            size.width = DevicePixels(size.width.0.min(right.max(1)));
             size.height = DevicePixels(size.height.0.min(bottom.max(1)));
         }
         offscreen.renderer.render_scene_to_image(scene, size)
@@ -173,7 +174,7 @@ impl Renderer {
             )),
             offscreen: SharedRenderer(Rc::new(RefCell::new(Offscreen {
                 renderer,
-                bottom: None,
+                reach: None,
             }))),
         })
     }
@@ -202,19 +203,21 @@ impl Renderer {
         cx
     }
 
-    /// The window's last frame, down to `bottom` CSS pixels.
+    /// The window's last frame, as far right and down as `reach`, in CSS
+    /// pixels.
     fn screenshot(
         &self,
         cx: &mut HeadlessAppContext,
         window: AnyWindowHandle,
-        bottom: Option<f32>,
+        reach: [f32; 2],
     ) -> Result<Screenshot, String> {
         let scale = cx
             .update_window(window, |_, window, _| window.scale_factor())
             .map_err(|e| e.to_string())?;
-        #[expect(clippy::cast_possible_truncation, reason = "a page's height")]
-        let bottom = bottom.map(|bottom| (bottom * scale).ceil() as i32);
-        self.offscreen.0.borrow_mut().bottom = bottom;
+        #[expect(clippy::cast_possible_truncation, reason = "a page's size")]
+        // `crop` rounds a corner and a size, which can add up to a pixel more.
+        let reach = reach.map(|end| (end * scale).ceil() as i32 + 1);
+        self.offscreen.0.borrow_mut().reach = Some(reach);
         let image = cx
             .capture_screenshot(window)
             .map_err(|e| format!("GPUI's offscreen renderer failed: {e}"))?;
@@ -438,10 +441,10 @@ pub(crate) fn render(
             .filter(|&(_, &i)| at_rest(&file.cases[i]))
             .map(|(k, &i)| Ok((k, i, laid_out(&page.bounds, k)?)))
             .collect::<Result<_, String>>()?;
-        if let Some(bottom) = resting
+        if let Some(reach) = resting
             .iter()
-            .map(|(_, _, bounds)| shot_bottom(*bounds))
-            .reduce(f32::max)
+            .map(|(_, _, bounds)| shot_end(*bounds, flat_shot(*bounds)))
+            .reduce(|a, b| [a[0].max(b[0]), a[1].max(b[1])])
         {
             let captured: Vec<_> = cx
                 .update_window(page.handle, |_, window, _| {
@@ -452,7 +455,7 @@ pub(crate) fn render(
                         .collect()
                 })
                 .map_err(|e| e.to_string())?;
-            let screenshot = renderer.screenshot(cx, page.handle, Some(bottom))?;
+            let screenshot = renderer.screenshot(cx, page.handle, reach)?;
             for (k, i, bounds, paint) in captured {
                 let fonts = std::mem::take(&mut fonts[k]);
                 done(
@@ -516,9 +519,20 @@ pub(crate) fn save_png(image: &RgbaImage, path: &Path) -> Result<(), String> {
         .map_err(|e| error(&e))
 }
 
-/// How far down the page a flat case's screenshot reaches, in CSS pixels.
-fn shot_bottom(case: Bounds<Pixels>) -> f32 {
-    f32::from(case.origin.y) + f32::from(case.size.height).ceil() + MARGIN
+/// A flat case's screenshot: `[x, y, width, height]`, in CSS pixels from the
+/// case's top-left corner.
+fn flat_shot(case: Bounds<Pixels>) -> [f32; 4] {
+    let [w, h] = [case.size.width, case.size.height].map(|v| f32::from(v).ceil());
+    [-MARGIN, -MARGIN, w + 2.0 * MARGIN, h + 2.0 * MARGIN]
+}
+
+/// How far right and down its page the case's screenshot `shot` reaches, in
+/// CSS pixels.
+fn shot_end(case: Bounds<Pixels>, [x, y, w, h]: [f32; 4]) -> [f32; 2] {
+    [
+        f32::from(case.origin.x) + x + w,
+        f32::from(case.origin.y) + y + h,
+    ]
 }
 
 /// The web side turns animations off; here a layer's entrance runs on the
@@ -547,14 +561,14 @@ fn capture(
     opened: Option<&RecordingTextSystem>,
 ) -> Result<(CasePaint, RgbaImage), String> {
     let handle = page.handle;
-    let focus = case.state == Some(State::Focus);
     if case.reduced_motion {
         cx.update(|cx| set_motion(true, cx));
     }
-    if focus {
-        // Alone, so the case's control is the first tab stop.
-        page.show.set(Show::One(k));
-        page.frame(cx)?;
+    // Alone: a frame costs what it draws, and the case's control is the
+    // first tab stop.
+    page.show.set(Show::One(k));
+    page.settle(cx)?;
+    if case.state == Some(State::Focus) {
         tab_once(cx, handle, &page.bounds, k, case.overlay)?;
     } else {
         let case_bounds = laid_out(&page.bounds, k)?;
@@ -618,19 +632,26 @@ fn capture(
             Painted::read(window).extract(case_bounds, case.overlay)
         })
         .map_err(|e| e.to_string())?;
-    let bottom = (!case.overlay).then(|| shot_bottom(case_bounds));
-    let screenshot = renderer.screenshot(cx, handle, bottom)?;
+    let reach = shot_end(case_bounds, shot_of(case, &paint, case_bounds));
+    let screenshot = renderer.screenshot(cx, handle, reach)?;
     let captured = finish(case, i, paint, fonts, case_bounds, &screenshot);
     cx.update_window(handle, |_, window, cx| reset_state(window, case.state, cx))
         .map_err(|e| e.to_string())?;
     if case.reduced_motion {
         cx.update(|cx| set_motion(false, cx));
     }
-    if focus && !case.overlay {
-        page.show.set(Show::All);
-        page.frame(cx)?;
-    }
     Ok(captured)
+}
+
+/// The case's screenshot: `[x, y, width, height]`, in CSS pixels from the
+/// case's top-left corner. An overlay's holds all it paints.
+fn shot_of(case: &Case, paint: &CasePaint, bounds: Bounds<Pixels>) -> [f32; 4] {
+    if case.overlay {
+        let origin = bounds.origin;
+        overlay_shot(paint, MARGIN, [f32::from(origin.x), f32::from(origin.y)])
+    } else {
+        flat_shot(bounds)
+    }
 }
 
 /// Completes the case file's `i`th case's capture, and cuts its screenshot
@@ -646,20 +667,10 @@ fn finish(
     paint.name = case.name.clone();
     (paint.fonts, paint.font_metrics) = fonts;
     paint.shot = format!("gpui-{i}.png");
-    let shot = if case.overlay {
-        let origin = bounds.origin;
-        let shot = overlay_shot(&paint, MARGIN, [f32::from(origin.x), f32::from(origin.y)]);
+    let shot = shot_of(case, &paint, bounds);
+    if case.overlay {
         paint.shot_origin = Some([shot[0], shot[1]]);
-        shot
-    } else {
-        let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
-        [
-            -MARGIN,
-            -MARGIN,
-            w.ceil() + 2.0 * MARGIN,
-            h.ceil() + 2.0 * MARGIN,
-        ]
-    };
+    }
     let image = crop(&screenshot.image, bounds.origin, shot, screenshot.scale);
     (paint, image)
 }

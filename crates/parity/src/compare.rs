@@ -4,7 +4,7 @@
 
 use std::{cell::RefCell, collections::BTreeMap, fmt::Write as _, fs, path::Path};
 
-use image::{Rgba, RgbaImage, imageops};
+use image::{DynamicImage, Rgba, RgbaImage, imageops};
 use serde::Serialize;
 
 use crate::{
@@ -526,9 +526,21 @@ fn reframe(img: &RgbaImage, [dx, dy]: [i64; 2], (width, height): (u32, u32)) -> 
 }
 
 fn load(path: &Path) -> Result<RgbaImage, String> {
-    image::open(path)
-        .map(|i| i.to_rgba8())
-        .map_err(|e| format!("{}: {e}", path.display()))
+    let image = image::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    // Chrome's screenshots are RGB, which `into_rgba8` converts through the
+    // image's color space, a pixel at a time.
+    let DynamicImage::ImageRgb8(rgb) = image else {
+        return Ok(image.into_rgba8());
+    };
+    let (width, height) = rgb.dimensions();
+    let rgba = rgb
+        .as_raw()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .flat_map(|&[r, g, b]| [r, g, b, 255])
+        .collect();
+    Ok(RgbaImage::from_raw(width, height, rgba).expect("four bytes for each pixel"))
 }
 
 fn num(findings: &mut Vec<String>, what: &str, web: f32, gpui: f32, tolerance: f32) {

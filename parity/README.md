@@ -19,13 +19,17 @@ narrows the GPUI side only: a stale web capture is recaptured whole. Each run
 first copies the case file to `target/parity/<component>/cases.json`, which both
 sides read, so editing a case file mid-run cannot split them.
 
-The web captures come first: under `all`, up to 4 components at a time (half
-the cores), which share the Chrome instances a lone component would get. Then
+The web captures come first: up to 8 Chrome instances, one per core, each take
+the next few themes and modes of the component with the most cases left. Then
 one GPUI process renders and compares every component on all cores, a theme and
 mode of one component at a time per thread. On both sides, cases at rest share
 screenshots of their page; a case with a state gets its own. The optimized dev
 profile for the rasterizer and PNG crates (root `Cargo.toml`) keeps that fast
 in debug builds.
+
+CI keeps the web captures between runs, of failed runs too, so a run captures
+only what its changes made stale. A change to the harness or the lockfile makes
+all of them stale.
 
 Requirements: Node with pnpm. Each run first installs the locked packages
 (`pnpm install --frozen-lockfile` in `tools`, quick when nothing changed), so

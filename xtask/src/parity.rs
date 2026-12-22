@@ -4,7 +4,6 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Mutex, OnceLock, PoisonError},
 };
 
 use lexopt::{Arg, Parser, ValueExt as _};
@@ -64,7 +63,14 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     }
     util::run(
         Command::new(env!("CARGO"))
-            .args(["build", "--quiet", "--package", "astryx-parity"])
+            .args([
+                "build",
+                "--quiet",
+                "--package",
+                "astryx-parity",
+                "--bin",
+                "astryx-parity",
+            ])
             .current_dir(&root),
     )?;
     install_node_tools(&root)?;
@@ -86,7 +92,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     for name in &names {
         snapshot(&root, name)?;
     }
-    let uncaptured = capture_web(&root, &names, &combos, args.fresh);
+    let uncaptured = capture_web(&root, &names, &combos, args.fresh)?;
 
     let captured: Vec<&str> = names
         .iter()
@@ -118,112 +124,71 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     }
 }
 
-/// Brings the components' web captures up to date, a few side by side, and
-/// returns the components it could not capture.
-fn capture_web(root: &Path, names: &[String], combos: &[String], fresh: bool) -> Vec<String> {
-    let browsers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
-    let workers = browsers.min(names.len());
-    let browsers = browsers / workers;
-    // The most cases first, so that no long capture is left to run alone.
-    let size = |name: &&String| {
-        fs::metadata(root.join("parity/cases").join(format!("{name}.json"))).map_or(0, |m| m.len())
-    };
-    let mut queue: Vec<&String> = names.iter().collect();
-    queue.sort_by_key(|name| std::cmp::Reverse(size(name)));
-    let queue = Mutex::new(queue.into_iter());
-    let failed = Mutex::new(Vec::new());
-    std::thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| {
-                loop {
-                    let Some(name) = queue.lock().unwrap_or_else(PoisonError::into_inner).next()
-                    else {
-                        break;
-                    };
-                    if let Err(e) = capture_one(root, name, combos, fresh, browsers) {
-                        eprintln!("error: {name}: {e}");
-                        failed
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .push(name.clone());
-                    }
-                }
-            });
-        }
-    });
-    let mut failed = failed.into_inner().unwrap_or_else(PoisonError::into_inner);
-    failed.sort();
-    failed
-}
-
-fn capture_one(
+/// Brings the components' web captures up to date and returns the components
+/// it could not capture. Each theme and mode captured counts at once, so a
+/// failure costs only its own.
+fn capture_web(
     root: &Path,
-    name: &str,
+    names: &[String],
     combos: &[String],
     fresh: bool,
-    browsers: usize,
-) -> Result<()> {
-    let out = root.join("target/parity").join(name);
-    let cases = out.join("cases.json");
+) -> Result<Vec<String>> {
+    let parity = root.join("target/parity");
     let mut stale = Vec::new();
-    let mut keys = Vec::new();
-    for combo in combos {
-        let key = web_key(root, &cases, combo)?;
-        let dir = out.join(combo.replace(':', "-"));
-        let cached = fs::read_to_string(dir.join("web.key")).is_ok_and(|k| k == key)
-            && dir.join("web.json").exists();
-        if fresh || !cached {
-            if dir.exists() {
-                fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for name in names {
+        let out = parity.join(name);
+        for combo in combos {
+            let key = web_key(root, &out.join("cases.json"), combo)?;
+            let dir = out.join(combo.replace(':', "-"));
+            let cached = fs::read_to_string(dir.join("web.key")).is_ok_and(|k| k == key)
+                && dir.join("web.json").exists();
+            if fresh || !cached {
+                if dir.exists() {
+                    fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+                }
+                stale.push((name, combo, dir, key));
             }
-            stale.push(combo.clone());
-            keys.push((dir, key));
         }
     }
     if stale.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
-    install_chrome(root)?;
-    println!("parity {name}: capturing Astryx web");
-    let output = Command::new("node")
-        .arg(root.join("tools/parity-web/run.mjs"))
-        .arg("--cases")
-        .arg(&cases)
+    let mut node = Command::new("node");
+    node.arg(root.join("tools/parity-web/run.mjs"))
         .arg("--out")
-        .arg(&out)
-        .arg("--combos")
-        .arg(stale.join(","))
-        .arg("--jobs")
-        .arg(browsers.to_string())
-        .output()
-        .map_err(|e| format!("could not run node: {e}"))?;
-    // Printed at once: a component's output stays together.
-    eprint!(
-        "{}{}",
-        String::from_utf8_lossy(&output.stdout),
-        String::from_utf8_lossy(&output.stderr)
+        .arg(&parity)
+        .arg("--browsers")
+        .arg(browsers().to_string());
+    let components: Vec<_> = stale.chunk_by(|a, b| a.0 == b.0).collect();
+    println!(
+        "parity: capturing Astryx web for {} of {} components",
+        components.len(),
+        names.len()
     );
-    if !output.status.success() {
-        return Err(format!("the web capture failed with {}", output.status).into());
+    for component in components {
+        let combos: Vec<&str> = component
+            .iter()
+            .map(|(_, combo, ..)| combo.as_str())
+            .collect();
+        node.arg(format!("{}={}", component[0].0, combos.join(",")));
     }
-    for (dir, key) in keys {
-        fs::write(dir.join("web.key"), key).map_err(|e| format!("{}: {e}", dir.display()))?;
+    // What it could not capture is missing below.
+    node.status()
+        .map_err(|e| format!("could not run node: {e}"))?;
+    let mut failed = Vec::new();
+    for (name, _, dir, key) in stale {
+        if dir.join("web.json").exists() {
+            fs::write(dir.join("web.key"), key).map_err(|e| format!("{}: {e}", dir.display()))?;
+        } else if !failed.contains(name) {
+            failed.push(name.clone());
+        }
     }
-    Ok(())
+    Ok(failed)
 }
 
-/// Downloads the pinned Chrome if it is missing, once for all the captures
-/// running side by side: each would otherwise unpack its own download into
-/// the same directory.
-fn install_chrome(root: &Path) -> Result<()> {
-    static INSTALLED: OnceLock<std::result::Result<(), String>> = OnceLock::new();
-    INSTALLED
-        .get_or_init(|| {
-            util::run(Command::new("node").arg(root.join("tools/parity-web/chrome.mjs")))
-                .map_err(|e| format!("could not install Chrome: {e}"))
-        })
-        .clone()
-        .map_err(Into::into)
+/// Chrome paints in software here, so a browser keeps about a core busy.
+fn browsers() -> usize {
+    std::thread::available_parallelism().map_or(2, |n| n.get().min(8))
 }
 
 /// Copies `parity/cases/<name>.json` to `target/parity/<name>/cases.json`,

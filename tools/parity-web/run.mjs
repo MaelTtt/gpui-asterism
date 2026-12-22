@@ -1,16 +1,18 @@
-// Renders one component's parity cases with the real Astryx web package in
+// Renders components' parity cases with the real Astryx web package in
 // headless Chrome and writes, per theme and mode, what each case paints
 // (web.json) and a screenshot of it: web-<case>.png, or for the cases at
 // rest, part of one of their page (web-page-<n>.png).
 //
-// Usage: node run.mjs --cases <cases.json> --out <dir> --combos <theme:mode,...>
-//        [--jobs <browsers>]
+// Usage: node run.mjs --out <dir> [--browsers <n>] <component>=<theme:mode,...> ...
+// Reads <dir>/<component>/cases.json and writes <dir>/<component>/<theme>-<mode>,
+// web.json last: a theme and mode without one failed.
 // Chrome is the pinned build in chrome.mjs, downloaded on first use; $CHROME
 // overrides it.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {parseArgs} from 'node:util';
 
 import * as esbuild from 'esbuild';
 
@@ -29,6 +31,9 @@ const VIEWPORT = {width: 1000, height: 800};
 const MAX_SHOT_HEIGHT = 2000;
 // What shows an overlay case's overlay: an open popover or modal dialog.
 const OPEN_LAYER = ':popover-open, dialog[open]';
+// About how many cases, over its themes and modes, one page load captures: a
+// load costs about a second, and a component with more spreads over browsers.
+const CASES_PER_PAGE = 200;
 
 // An overlay case's screenshot, from the case's top-left corner: the case
 // and every box and ink it paints, out to whole pixels, grown by MARGIN,
@@ -52,12 +57,6 @@ function captureRect(paint, origin) {
     Math.min(Math.ceil(bottom) + MARGIN, VIEWPORT.height - Math.ceil(origin.y)),
   ];
   return {x: left, y: top, width: right - left, height: bottom - top};
-}
-
-function arg(argv, name) {
-  const at = argv.indexOf(name);
-  if (at === -1 || at + 1 >= argv.length) throw new Error(`missing ${name}`);
-  return argv[at + 1];
 }
 
 // `parity:themes` for the harness: every theme package in package.json, so
@@ -119,40 +118,37 @@ async function bundle(dir) {
   return pathToFileURL(path.join(dir, 'index.html')).href;
 }
 
+// What Chrome drew case `i`'s text with: `fonts`, the glyphs drawn with each
+// family, and `runFonts`, the family of each text run (extract.js tags each
+// run's element) whose element's text took one; the tags go after.
 // `root`: the document's node id.
-async function platformFonts(client, root, i) {
-  const {nodeIds} = await client.send('DOM.querySelectorAll', {
-    nodeId: root,
-    selector: `[data-parity-case="${i}"] *`,
-  });
-  const families = new Map();
-  for (const nodeId of nodeIds) {
-    try {
-      const {fonts} = await client.send('CSS.getPlatformFontsForNode', {nodeId});
-      for (const f of fonts) families.set(f.familyName, (families.get(f.familyName) ?? 0) + f.glyphCount);
-    } catch {
-      // Nodes without their own text have no fonts.
-    }
+async function caseFonts(client, root, page, i) {
+  const all = async selector => (await client.send('DOM.querySelectorAll', {nodeId: root, selector})).nodeIds;
+  const [nodeIds, tagged] = await Promise.all([all(`[data-parity-case="${i}"] *`), all('[data-parity-runs]')]);
+  // Nodes without their own text have no fonts.
+  const fontsOf = nodeId =>
+    client.send('CSS.getPlatformFontsForNode', {nodeId}).then(({fonts}) => fonts, () => []);
+  const ids = [...new Set([...nodeIds, ...tagged])];
+  const [drawn, attributes] = await Promise.all([
+    Promise.all(ids.map(fontsOf)),
+    Promise.all(tagged.map(nodeId => client.send('DOM.getAttributes', {nodeId}))),
+  ]);
+  const byNode = new Map(ids.map((id, n) => [id, drawn[n]]));
+  const fonts = {};
+  for (const id of nodeIds) {
+    for (const f of byNode.get(id)) fonts[f.familyName] = (fonts[f.familyName] ?? 0) + f.glyphCount;
   }
-  return Object.fromEntries(families);
-}
-
-// The family Chrome drew each text run with (extract.js tags each run's
-// element), where it drew the element's text with one; the tags go after.
-async function runFonts(client, root, page) {
-  const {nodeIds} = await client.send('DOM.querySelectorAll', {nodeId: root, selector: '[data-parity-runs]'});
-  const out = {};
-  for (const nodeId of nodeIds) {
-    const {attributes} = await client.send('DOM.getAttributes', {nodeId});
-    const runs = attributes[attributes.indexOf('data-parity-runs') + 1].split(' ');
-    const {fonts} = await client.send('CSS.getPlatformFontsForNode', {nodeId}).catch(() => ({fonts: []}));
-    const families = [...new Set(fonts.map(f => f.familyName))];
-    if (families.length === 1) for (const run of runs) out[run] = families[0];
+  const runFonts = {};
+  for (const [n, id] of tagged.entries()) {
+    const list = attributes[n].attributes;
+    const families = new Set(byNode.get(id).map(f => f.familyName));
+    if (families.size !== 1) continue;
+    for (const run of list[list.indexOf('data-parity-runs') + 1].split(' ')) [runFonts[run]] = families;
   }
   await page.evaluate(() => {
     for (const el of document.querySelectorAll('[data-parity-runs]')) delete el.dataset.parityRuns;
   });
-  return out;
+  return {fonts, runFonts};
 }
 
 async function applyState(page, i, state, keys = [], pointer = null) {
@@ -225,6 +221,23 @@ function flatRect(box) {
   return {x: -MARGIN, y: -MARGIN, width: snapped(box.width) + 2 * MARGIN, height: snapped(box.height) + 2 * MARGIN};
 }
 
+// A screenshot of `clip`, in page coordinates. One reaching past the viewport
+// makes Chrome lay out and paint the page again at another size, so only a
+// clip that does asks for it.
+async function screenshot(page, file, clip) {
+  const inView = await page.evaluate(
+    ({x, y, width, height}) =>
+      Math.round(x) >= scrollX && Math.round(y) >= scrollY &&
+      Math.round(x + width) <= scrollX + innerWidth && Math.round(y + height) <= scrollY + innerHeight,
+    clip,
+  );
+  await page
+    .screenshot({path: file, clip, captureBeyondViewport: !inView, optimizeForSpeed: true})
+    .catch(e => {
+      throw new Error(`screenshot of ${JSON.stringify(clip)} failed: ${e.message}`);
+    });
+}
+
 const atRest = c => !c.overlay && !c.state && !c.keys?.length && !c.reducedMotion;
 
 // Screenshots of the page that hold every case at rest: a case's own costs
@@ -252,9 +265,7 @@ async function pageShots(page, cases, dir) {
       width: Math.max(...group.map(c => c.x + c.width)) - x,
       height: Math.max(...group.map(c => c.y + c.height)) - y,
     };
-    await page.screenshot({path: path.join(dir, shot), clip, captureBeyondViewport: true}).catch(e => {
-      throw new Error(`cases at rest: screenshot of ${JSON.stringify(clip)} failed: ${e.message}`);
-    });
+    await screenshot(page, path.join(dir, shot), clip);
     for (const c of group) {
       shots.set(c.i, {shot, shotRect: [c.x - x, c.y - y, c.width, c.height].map(v => v * SCALE)});
     }
@@ -262,8 +273,7 @@ async function pageShots(page, cases, dir) {
   return shots;
 }
 
-async function capture(browser, url, spec, out, combos) {
-  const page = await browser.newPage();
+async function capture(page, url, spec, out, combos) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.setViewport({...VIEWPORT, deviceScaleFactor: SCALE});
@@ -285,12 +295,13 @@ async function capture(browser, url, spec, out, combos) {
       if (errors.length) throw new Error(errors.join('\n'));
     };
     await render(undefined);
-    let alone = false;
     const dir = path.join(out, `${theme}-${mode}`);
     fs.mkdirSync(dir, {recursive: true});
     const shots = await pageShots(page, spec.cases, dir);
     const cases = [];
-    for (const [i, c] of spec.cases.entries()) {
+    // Overlay cases last: each is drawn alone, in place of the page.
+    const order = [...spec.cases.entries()].sort(([, a], [, b]) => Boolean(a.overlay) - Boolean(b.overlay));
+    for (const [i, c] of order) {
       if (c.at && !c.overlay) throw new Error(`case ${c.name}: only an overlay case is drawn \`at\` a place`);
       if (c.reducedMotion) await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
       if (c.overlay) {
@@ -309,7 +320,6 @@ async function capture(browser, url, spec, out, combos) {
           await page.evaluate(() => document.getElementById('parity-pointer').remove());
         }
         await render(i);
-        alone = true;
         // A case with a state opens its overlay through it (a key on a
         // focused trigger).
         if (c.state) await applyState(page, i, c.state, c.keys, c.pointer);
@@ -318,14 +328,25 @@ async function capture(browser, url, spec, out, combos) {
           throw new Error(`overlay case ${c.name} opened no popover or dialog`);
         });
         await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-      } else if (alone) {
-        await render(undefined);
-        alone = false;
       }
       if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys, c.pointer);
-      const paint = await page.evaluate(i => window.__parityExtract(i), i);
       const box = await page.evaluate(pageBox, i);
+      const shared = shots.get(i);
+      const shot = shared?.shot ?? `web-${i}.png`;
+      const shoot = rect =>
+        screenshot(page, path.join(dir, shot), {x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height});
+      // Before the extraction, whose probe elements can make Chrome drop a
+      // case's `:active`; an overlay's screenshot is of what that finds.
+      if (!c.overlay && !shared) await shoot(flatRect(box));
+      const paint = await page.evaluate(i => {
+        const paint = window.__parityExtract(i);
+        // Lays out the pseudo-elements the extraction put back: Chrome names
+        // no font for text that is not laid out.
+        document.body.getBoundingClientRect();
+        return paint;
+      }, i);
       const rect = c.overlay ? captureRect(paint, box) : flatRect(box);
+      if (c.overlay) await shoot(rect);
       // The GPUI capture keeps the glyphs its screenshot holds whole
       // (`within` in crates/parity/src/render.rs); text spilling out of a
       // case is left out of both.
@@ -334,19 +355,10 @@ async function capture(browser, url, spec, out, combos) {
         paint.ink = paint.ink.filter(({rect: [x, y, w, h]}) =>
           x >= rect.x - 0.01 && y >= rect.y - 0.01 && x + w <= right + 0.01 && y + h <= bottom + 0.01);
       }
-      const shared = shots.get(i);
-      const shot = shared?.shot ?? `web-${i}.png`;
-      if (!shared) {
-        const clip = {x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height};
-        await page.screenshot({path: path.join(dir, shot), clip, captureBeyondViewport: true}).catch(e => {
-          throw new Error(`case ${c.name}: screenshot of ${JSON.stringify(clip)} failed: ${e.message}`);
-        });
-      }
-      const fonts = await platformFonts(client, root, i);
-      const fontsByRun = await runFonts(client, root, page);
+      const fonts = await caseFonts(client, root, page, i);
       await resetState(page, c.state);
       if (c.reducedMotion) await page.emulateMediaFeatures([]);
-      cases.push({name: c.name, ...paint, fonts, runFonts: fontsByRun, shot, ...(shared && {shotRect: shared.shotRect}), ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})});
+      cases[i] = {name: c.name, ...paint, ...fonts, shot, ...(shared && {shotRect: shared.shotRect}), ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})};
     }
     fs.writeFileSync(
       path.join(dir, 'web.json'),
@@ -356,10 +368,26 @@ async function capture(browser, url, spec, out, combos) {
 }
 
 async function main(argv) {
-  const spec = JSON.parse(fs.readFileSync(arg(argv, '--cases'), 'utf8'));
-  const out = path.resolve(arg(argv, '--out'));
-  const combos = arg(argv, '--combos').split(',').map(c => c.split(':'));
-  const jobs = argv.includes('--jobs') ? Number(arg(argv, '--jobs')) : 1;
+  const {values, positionals} = parseArgs({
+    args: argv,
+    options: {out: {type: 'string'}, browsers: {type: 'string', default: '1'}},
+    allowPositionals: true,
+  });
+  if (!values.out || positionals.length === 0) throw new Error('usage: run.mjs --out <dir> <component>=<theme:mode,...> ...');
+  const out = path.resolve(values.out);
+  const tasks = positionals.flatMap(component => {
+    const [name, list] = component.split('=');
+    const dir = path.join(out, name);
+    const spec = JSON.parse(fs.readFileSync(path.join(dir, 'cases.json'), 'utf8'));
+    const combos = list.split(',').map(c => c.split(':'));
+    const perPage = Math.ceil(CASES_PER_PAGE / spec.cases.length);
+    return Array.from({length: Math.ceil(combos.length / perPage)}, (_, n) => {
+      const mine = combos.slice(n * perPage, (n + 1) * perPage);
+      return {name, dir, spec, combos: mine, size: spec.cases.length * mine.length};
+    });
+  });
+  // The most cases first, so that no long capture is left to run alone.
+  tasks.sort((a, b) => b.size - a.size);
 
   const web = path.join(out, '.web');
   const url = await bundle(web);
@@ -369,19 +397,25 @@ async function main(argv) {
   };
   // One browser per worker, not one page each in a shared browser: only a
   // browser's front page has focus, and focus rings need it.
-  const workers = Math.max(1, Math.min(jobs, combos.length));
-  const share = Array.from({length: workers}, (_, w) => combos.filter((_, k) => k % workers === w));
   await Promise.all(
-    share.map(async mine => {
-      const browser = await puppeteer.launch(options);
-      try {
-        await capture(browser, url, spec, out, mine);
-      } finally {
-        await browser.close();
+    Array.from({length: Math.min(Number(values.browsers), tasks.length)}, async () => {
+      let browser;
+      for (let task = tasks.shift(); task; task = tasks.shift()) {
+        try {
+          if (!browser?.connected) browser = await puppeteer.launch(options);
+          const page = await browser.newPage();
+          await capture(page, url, task.spec, task.dir, task.combos);
+          await page.close();
+        } catch (error) {
+          console.error(`parity-web: ${task.name}: ${error.stack ?? error.message}`);
+          process.exitCode = 1;
+          await browser?.close().catch(() => {});
+          browser = undefined;
+        }
       }
+      await browser?.close();
     }),
   );
-  // Several megabytes, the same for every component.
   fs.rmSync(web, {recursive: true});
 }
 try {
