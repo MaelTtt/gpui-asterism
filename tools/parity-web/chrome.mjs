@@ -48,3 +48,8 @@ export async function evaluateInChrome(fn, arg) {
     await browser.close();
   }
 }
+
+// `node chrome.mjs` only downloads it.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await chrome();
+}

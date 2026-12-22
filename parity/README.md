@@ -31,7 +31,7 @@ Requirements: Node with pnpm. Each run first installs the locked packages
 (`pnpm install --frozen-lockfile` in `tools`, quick when nothing changed), so
 captures never come from packages the lockfile no longer names. The web side
 runs a pinned Chrome for Testing build (`CHROME_BUILD` in
-`tools/parity-web/run.mjs`), downloaded into `target/parity-chrome` on first
+`tools/parity-web/chrome.mjs`), downloaded into `target/parity-chrome` on first
 use. Setting `$CHROME` to another binary overrides it, for debugging only:
 layout rounding and text rasterization change between Chrome releases.
 

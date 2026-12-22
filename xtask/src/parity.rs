@@ -4,7 +4,7 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
-    sync::{Mutex, PoisonError},
+    sync::{Mutex, OnceLock, PoisonError},
 };
 
 use lexopt::{Arg, Parser, ValueExt as _};
@@ -183,6 +183,7 @@ fn capture_one(
     if stale.is_empty() {
         return Ok(());
     }
+    install_chrome(root)?;
     println!("parity {name}: capturing Astryx web");
     let output = Command::new("node")
         .arg(root.join("tools/parity-web/run.mjs"))
@@ -209,6 +210,20 @@ fn capture_one(
         fs::write(dir.join("web.key"), key).map_err(|e| format!("{}: {e}", dir.display()))?;
     }
     Ok(())
+}
+
+/// Downloads the pinned Chrome if it is missing, once for all the captures
+/// running side by side: each would otherwise unpack its own download into
+/// the same directory.
+fn install_chrome(root: &Path) -> Result<()> {
+    static INSTALLED: OnceLock<std::result::Result<(), String>> = OnceLock::new();
+    INSTALLED
+        .get_or_init(|| {
+            util::run(Command::new("node").arg(root.join("tools/parity-web/chrome.mjs")))
+                .map_err(|e| format!("could not install Chrome: {e}"))
+        })
+        .clone()
+        .map_err(Into::into)
 }
 
 /// Copies `parity/cases/<name>.json` to `target/parity/<name>/cases.json`,
