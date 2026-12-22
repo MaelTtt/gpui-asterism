@@ -198,6 +198,20 @@ pub enum Component {
     MetadataListItem,
     /// `more-menu`
     MoreMenu,
+    /// `multi-selector`
+    MultiSelector,
+    /// `multi-selector-empty-state`
+    MultiSelectorEmptyState,
+    /// `multi-selector-indicator-icon`
+    MultiSelectorIndicatorIcon,
+    /// `multi-selector-option`
+    MultiSelectorOption,
+    /// `multi-selector-popup`
+    MultiSelectorPopup,
+    /// `multi-selector-search`
+    MultiSelectorSearch,
+    /// `multi-selector-section-heading`
+    MultiSelectorSectionHeading,
     /// `nav-icon`
     NavIcon,
     /// `number-input`
@@ -396,7 +410,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 188;
+    pub const COUNT: usize = 195;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -491,6 +505,13 @@ impl Component {
         Self::MetadataList,
         Self::MetadataListItem,
         Self::MoreMenu,
+        Self::MultiSelector,
+        Self::MultiSelectorEmptyState,
+        Self::MultiSelectorIndicatorIcon,
+        Self::MultiSelectorOption,
+        Self::MultiSelectorPopup,
+        Self::MultiSelectorSearch,
+        Self::MultiSelectorSectionHeading,
         Self::NavIcon,
         Self::NumberInput,
         Self::NumberInputStepper,
@@ -685,6 +706,13 @@ impl Component {
             Self::MetadataList => "metadata-list",
             Self::MetadataListItem => "metadata-list-item",
             Self::MoreMenu => "more-menu",
+            Self::MultiSelector => "multi-selector",
+            Self::MultiSelectorEmptyState => "multi-selector-empty-state",
+            Self::MultiSelectorIndicatorIcon => "multi-selector-indicator-icon",
+            Self::MultiSelectorOption => "multi-selector-option",
+            Self::MultiSelectorPopup => "multi-selector-popup",
+            Self::MultiSelectorSearch => "multi-selector-search",
+            Self::MultiSelectorSectionHeading => "multi-selector-section-heading",
             Self::NavIcon => "nav-icon",
             Self::NumberInput => "number-input",
             Self::NumberInputStepper => "number-input-stepper",
@@ -1833,6 +1861,13 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -3931,6 +3966,158 @@ const BUTTER_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: CITATION_1,
 }];
+const MULTI_SELECTOR_0: &[Declaration] = &[
+    Declaration {
+        property: Property::PaddingBlock,
+        value: StyleValue::Lengths(&[8.0]),
+    },
+    Declaration {
+        property: Property::PaddingInline,
+        value: StyleValue::Lengths(&[12.0]),
+    },
+    Declaration {
+        property: Property::BorderColor,
+        value: StyleValue::Color(Color::rgba(0x89877AFF)),
+    },
+];
+const MULTI_SELECTOR_1: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
+    },
+];
+const MULTI_SELECTOR_2: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0x958500FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0x958500FF)),
+    },
+];
+const MULTI_SELECTOR_3: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-error"),
+        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-error"),
+        value: StyleValue::Color(Color::rgba(0xE56241FF)),
+    },
+];
+const MULTI_SELECTOR_4: &[Declaration] = &[
+    Declaration {
+        property: Property::PaddingBlock,
+        value: StyleValue::Lengths(&[8.0]),
+    },
+    Declaration {
+        property: Property::PaddingInline,
+        value: StyleValue::Lengths(&[12.0]),
+    },
+    Declaration {
+        property: Property::BorderColor,
+        value: StyleValue::Color(Color::rgba(0x79786AFF)),
+    },
+];
+const MULTI_SELECTOR_5: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-success"),
+        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-success"),
+        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
+    },
+];
+const MULTI_SELECTOR_6: &[Declaration] = &[
+    Declaration {
+        property: Property::Token("--color-border-warning"),
+        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-icon-warning"),
+        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
+    },
+];
+const BUTTER_LIGHT_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: MULTI_SELECTOR_0,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: MULTI_SELECTOR_1,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: MULTI_SELECTOR_2,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: MULTI_SELECTOR_3,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_1,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_2,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: AVATAR_0,
+    },
+];
+const BUTTER_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: MULTI_SELECTOR_4,
+    },
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: MULTI_SELECTOR_5,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: MULTI_SELECTOR_6,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: MULTI_SELECTOR_3,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_5,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_6,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: AVATAR_1,
+    },
+];
 const NUMBER_INPUT_0: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
@@ -3959,36 +4146,6 @@ const NUMBER_INPUT_0: &[Declaration] = &[
 ];
 const NUMBER_INPUT_1: &[Declaration] = &[
     Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x4A984AFF)),
-    },
-];
-const NUMBER_INPUT_2: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0x958500FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0x958500FF)),
-    },
-];
-const NUMBER_INPUT_3: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-error"),
-        value: StyleValue::Color(Color::rgba(0xE56241FF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-error"),
-        value: StyleValue::Color(Color::rgba(0xE56241FF)),
-    },
-];
-const NUMBER_INPUT_4: &[Declaration] = &[
-    Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
     },
@@ -4013,26 +4170,6 @@ const NUMBER_INPUT_4: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x79786AFF)),
     },
 ];
-const NUMBER_INPUT_5: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-success"),
-        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-success"),
-        value: StyleValue::Color(Color::rgba(0x7BBF7AFF)),
-    },
-];
-const NUMBER_INPUT_6: &[Declaration] = &[
-    Declaration {
-        property: Property::Token("--color-border-warning"),
-        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
-    },
-    Declaration {
-        property: Property::Token("--color-icon-warning"),
-        value: StyleValue::Color(Color::rgba(0xDFCF5BFF)),
-    },
-];
 const BUTTER_LIGHT_NUMBER_INPUT_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
@@ -4042,39 +4179,39 @@ const BUTTER_LIGHT_NUMBER_INPUT_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: NUMBER_INPUT_1,
+        declarations: MULTI_SELECTOR_1,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: NUMBER_INPUT_2,
+        declarations: MULTI_SELECTOR_2,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: NUMBER_INPUT_3,
+        declarations: MULTI_SELECTOR_3,
     },
 ];
 const BUTTER_DARK_NUMBER_INPUT_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: NUMBER_INPUT_4,
+        declarations: NUMBER_INPUT_1,
     },
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: NUMBER_INPUT_5,
+        declarations: MULTI_SELECTOR_5,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: NUMBER_INPUT_6,
+        declarations: MULTI_SELECTOR_6,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: NUMBER_INPUT_3,
+        declarations: MULTI_SELECTOR_3,
     },
 ];
 const PROGRESS_BAR_FILL_0: &[Declaration] = &[Declaration {
@@ -4287,108 +4424,6 @@ const BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRu
     state: None,
     declarations: AVATAR_1,
 }];
-const SELECTOR_0: &[Declaration] = &[
-    Declaration {
-        property: Property::PaddingBlock,
-        value: StyleValue::Lengths(&[8.0]),
-    },
-    Declaration {
-        property: Property::PaddingInline,
-        value: StyleValue::Lengths(&[12.0]),
-    },
-    Declaration {
-        property: Property::BorderColor,
-        value: StyleValue::Color(Color::rgba(0x89877AFF)),
-    },
-];
-const SELECTOR_1: &[Declaration] = &[
-    Declaration {
-        property: Property::PaddingBlock,
-        value: StyleValue::Lengths(&[8.0]),
-    },
-    Declaration {
-        property: Property::PaddingInline,
-        value: StyleValue::Lengths(&[12.0]),
-    },
-    Declaration {
-        property: Property::BorderColor,
-        value: StyleValue::Color(Color::rgba(0x79786AFF)),
-    },
-];
-const BUTTER_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[],
-        state: None,
-        declarations: SELECTOR_0,
-    },
-    ComponentRule {
-        when: &[("status", "success")],
-        state: None,
-        declarations: NUMBER_INPUT_1,
-    },
-    ComponentRule {
-        when: &[("status", "warning")],
-        state: None,
-        declarations: NUMBER_INPUT_2,
-    },
-    ComponentRule {
-        when: &[("status", "error")],
-        state: None,
-        declarations: NUMBER_INPUT_3,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: None,
-        declarations: BUTTON_1,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: Some(":hover"),
-        declarations: BUTTON_2,
-    },
-    ComponentRule {
-        when: &[("variant", "input")],
-        state: None,
-        declarations: AVATAR_0,
-    },
-];
-const BUTTER_DARK_SELECTOR_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[],
-        state: None,
-        declarations: SELECTOR_1,
-    },
-    ComponentRule {
-        when: &[("status", "success")],
-        state: None,
-        declarations: NUMBER_INPUT_5,
-    },
-    ComponentRule {
-        when: &[("status", "warning")],
-        state: None,
-        declarations: NUMBER_INPUT_6,
-    },
-    ComponentRule {
-        when: &[("status", "error")],
-        state: None,
-        declarations: NUMBER_INPUT_3,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: None,
-        declarations: BUTTON_5,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: Some(":hover"),
-        declarations: BUTTON_6,
-    },
-    ComponentRule {
-        when: &[("variant", "input")],
-        state: None,
-        declarations: AVATAR_1,
-    },
-];
 const BUTTER_LIGHT_STEP_INDICATOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("progress", "not-started")],
     state: None,
@@ -4664,6 +4699,13 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_LIGHT_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    BUTTER_LIGHT_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     BUTTER_LIGHT_NUMBER_INPUT_RULES,
     &[],
@@ -4694,7 +4736,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
     BUTTER_LIGHT_CLICKABLE_CARD_RULES,
     &[],
-    BUTTER_LIGHT_SELECTOR_RULES,
+    BUTTER_LIGHT_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -4854,6 +4896,13 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_DARK_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    BUTTER_DARK_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     BUTTER_DARK_NUMBER_INPUT_RULES,
     &[],
@@ -4884,7 +4933,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     BUTTER_DARK_CLICKABLE_CARD_RULES,
     &[],
-    BUTTER_DARK_SELECTOR_RULES,
+    BUTTER_DARK_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -6397,20 +6446,20 @@ const CHOCOLATE_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_17,
     },
 ];
-const CHOCOLATE_SECTION_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: CARD_3,
-}];
-const CHOCOLATE_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
+const CHOCOLATE_LIGHT_MULTI_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("variant", "secondary")],
     state: None,
     declarations: BUTTON_10,
 }];
-const CHOCOLATE_DARK_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
+const CHOCOLATE_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("variant", "secondary")],
     state: None,
     declarations: BUTTON_11,
+}];
+const CHOCOLATE_SECTION_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: CARD_3,
 }];
 const TEXT_7: &[Declaration] = &[
     Declaration {
@@ -6615,6 +6664,13 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_LIGHT_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -6645,7 +6701,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    CHOCOLATE_LIGHT_SELECTOR_RULES,
+    CHOCOLATE_LIGHT_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -6805,6 +6861,13 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_DARK_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -6835,7 +6898,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    CHOCOLATE_DARK_SELECTOR_RULES,
+    CHOCOLATE_DARK_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -8639,6 +8702,18 @@ const GOTHIC_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_26,
     },
 ];
+const GOTHIC_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_12,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: AVATAR_2,
+    },
+];
 const GOTHIC_SECTION_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
@@ -8661,18 +8736,6 @@ const GOTHIC_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: AVATAR_2,
 }];
-const GOTHIC_SELECTOR_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: None,
-        declarations: BUTTON_12,
-    },
-    ComponentRule {
-        when: &[("variant", "input")],
-        state: None,
-        declarations: AVATAR_2,
-    },
-];
 const GOTHIC_STEP_INDICATOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("progress", "not-started")],
     state: None,
@@ -8958,6 +9021,13 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    GOTHIC_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    GOTHIC_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     GOTHIC_AVATAR_RULES,
     &[],
@@ -8988,7 +9058,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     GOTHIC_SEGMENTED_CONTROL_ITEM_RULES,
     GOTHIC_CLICKABLE_CARD_RULES,
     &[],
-    GOTHIC_SELECTOR_RULES,
+    GOTHIC_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -10576,6 +10646,13 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     MATCHA_SECTION_RULES,
     &[],
     &[],
@@ -10721,6 +10798,13 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_HEADING_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12817,6 +12901,13 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_PROGRESS_BAR_RULES,
     NEUTRAL_LIGHT_PROGRESS_BAR_FILL_RULES,
     &[],
@@ -12978,6 +13069,13 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_ITEM_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -14988,7 +15086,7 @@ const STONE_HEADING_RULES: &[ComponentRule] = &[
         declarations: HEADING_53,
     },
 ];
-const NUMBER_INPUT_7: &[Declaration] = &[
+const MULTI_SELECTOR_7: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-success"),
         value: StyleValue::Color(Color::rgba(0x609757FF)),
@@ -14998,7 +15096,7 @@ const NUMBER_INPUT_7: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x609757FF)),
     },
 ];
-const NUMBER_INPUT_8: &[Declaration] = &[
+const MULTI_SELECTOR_8: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-warning"),
         value: StyleValue::Color(Color::rgba(0xA08C36FF)),
@@ -15008,7 +15106,7 @@ const NUMBER_INPUT_8: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xA08C36FF)),
     },
 ];
-const NUMBER_INPUT_9: &[Declaration] = &[
+const MULTI_SELECTOR_9: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-error"),
         value: StyleValue::Color(Color::rgba(0xA98984FF)),
@@ -15018,7 +15116,7 @@ const NUMBER_INPUT_9: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xA98984FF)),
     },
 ];
-const NUMBER_INPUT_10: &[Declaration] = &[
+const MULTI_SELECTOR_10: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-success"),
         value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
@@ -15028,7 +15126,7 @@ const NUMBER_INPUT_10: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x90BA8AFF)),
     },
 ];
-const NUMBER_INPUT_11: &[Declaration] = &[
+const MULTI_SELECTOR_11: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-warning"),
         value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
@@ -15038,7 +15136,7 @@ const NUMBER_INPUT_11: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xC2AF6EFF)),
     },
 ];
-const NUMBER_INPUT_12: &[Declaration] = &[
+const MULTI_SELECTOR_12: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-error"),
         value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
@@ -15046,40 +15144,94 @@ const NUMBER_INPUT_12: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-icon-error"),
         value: StyleValue::Color(Color::rgba(0xC6A29CFF)),
+    },
+];
+const STONE_LIGHT_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: MULTI_SELECTOR_7,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: MULTI_SELECTOR_8,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: MULTI_SELECTOR_9,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_15,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_16,
+    },
+];
+const STONE_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("status", "success")],
+        state: None,
+        declarations: MULTI_SELECTOR_10,
+    },
+    ComponentRule {
+        when: &[("status", "warning")],
+        state: None,
+        declarations: MULTI_SELECTOR_11,
+    },
+    ComponentRule {
+        when: &[("status", "error")],
+        state: None,
+        declarations: MULTI_SELECTOR_12,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_17,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_18,
     },
 ];
 const STONE_LIGHT_NUMBER_INPUT_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: NUMBER_INPUT_7,
+        declarations: MULTI_SELECTOR_7,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: NUMBER_INPUT_8,
+        declarations: MULTI_SELECTOR_8,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: NUMBER_INPUT_9,
+        declarations: MULTI_SELECTOR_9,
     },
 ];
 const STONE_DARK_NUMBER_INPUT_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("status", "success")],
         state: None,
-        declarations: NUMBER_INPUT_10,
+        declarations: MULTI_SELECTOR_10,
     },
     ComponentRule {
         when: &[("status", "warning")],
         state: None,
-        declarations: NUMBER_INPUT_11,
+        declarations: MULTI_SELECTOR_11,
     },
     ComponentRule {
         when: &[("status", "error")],
         state: None,
-        declarations: NUMBER_INPUT_12,
+        declarations: MULTI_SELECTOR_12,
     },
 ];
 const PROGRESS_BAR_FILL_10: &[Declaration] = &[Declaration {
@@ -15260,60 +15412,6 @@ const STONE_DARK_PROGRESS_BAR_TRACK_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: PROGRESS_BAR_TRACK_3,
 }];
-const STONE_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("status", "success")],
-        state: None,
-        declarations: NUMBER_INPUT_7,
-    },
-    ComponentRule {
-        when: &[("status", "warning")],
-        state: None,
-        declarations: NUMBER_INPUT_8,
-    },
-    ComponentRule {
-        when: &[("status", "error")],
-        state: None,
-        declarations: NUMBER_INPUT_9,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: None,
-        declarations: BUTTON_15,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: Some(":hover"),
-        declarations: BUTTON_16,
-    },
-];
-const STONE_DARK_SELECTOR_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("status", "success")],
-        state: None,
-        declarations: NUMBER_INPUT_10,
-    },
-    ComponentRule {
-        when: &[("status", "warning")],
-        state: None,
-        declarations: NUMBER_INPUT_11,
-    },
-    ComponentRule {
-        when: &[("status", "error")],
-        state: None,
-        declarations: NUMBER_INPUT_12,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: None,
-        declarations: BUTTON_17,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: Some(":hover"),
-        declarations: BUTTON_18,
-    },
-];
 const SWITCH_2: &[Declaration] = &[Declaration {
     property: Property::Token("--color-background-gray"),
     value: StyleValue::Color(Color::rgba(0xD4D3DDFF)),
@@ -15512,6 +15610,13 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    STONE_LIGHT_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     STONE_LIGHT_NUMBER_INPUT_RULES,
     &[],
@@ -15542,7 +15647,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    STONE_LIGHT_SELECTOR_RULES,
+    STONE_LIGHT_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -15702,6 +15807,13 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    STONE_DARK_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     STONE_DARK_NUMBER_INPUT_RULES,
     &[],
@@ -15732,7 +15844,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    STONE_DARK_SELECTOR_RULES,
+    STONE_DARK_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -17661,6 +17773,40 @@ const Y2K_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: CITATION_4,
 }];
+const Y2K_LIGHT_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_21,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_22,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: AVATAR_3,
+    },
+];
+const Y2K_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_27,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_28,
+    },
+    ComponentRule {
+        when: &[("variant", "input")],
+        state: None,
+        declarations: AVATAR_4,
+    },
+];
 const Y2K_LIGHT_SECTION_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
@@ -17705,40 +17851,6 @@ const Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule 
     state: None,
     declarations: AVATAR_4,
 }];
-const Y2K_LIGHT_SELECTOR_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: None,
-        declarations: BUTTON_21,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: Some(":hover"),
-        declarations: BUTTON_22,
-    },
-    ComponentRule {
-        when: &[("variant", "input")],
-        state: None,
-        declarations: AVATAR_3,
-    },
-];
-const Y2K_DARK_SELECTOR_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: None,
-        declarations: BUTTON_27,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
-        state: Some(":hover"),
-        declarations: BUTTON_28,
-    },
-    ComponentRule {
-        when: &[("variant", "input")],
-        state: None,
-        declarations: AVATAR_4,
-    },
-];
 const Y2K_LIGHT_STEP_INDICATOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("progress", "not-started")],
     state: None,
@@ -18012,6 +18124,13 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_LIGHT_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    Y2K_LIGHT_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     Y2K_LIGHT_AVATAR_RULES,
     &[],
@@ -18042,7 +18161,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES,
     Y2K_LIGHT_CLICKABLE_CARD_RULES,
     &[],
-    Y2K_LIGHT_SELECTOR_RULES,
+    Y2K_LIGHT_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -18202,6 +18321,13 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_DARK_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    Y2K_DARK_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
@@ -18232,7 +18358,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     Y2K_DARK_CLICKABLE_CARD_RULES,
     &[],
-    Y2K_DARK_SELECTOR_RULES,
+    Y2K_DARK_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -18392,6 +18518,13 @@ const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_DARK_MULTI_SELECTOR_RULES,
+    &[],
+    &[],
+    &[],
+    Y2K_DARK_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
@@ -18422,7 +18555,7 @@ const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES,
     Y2K_DARK_CLICKABLE_CARD_RULES,
     &[],
-    Y2K_DARK_SELECTOR_RULES,
+    Y2K_DARK_MULTI_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -19479,6 +19612,40 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.metadataList.showLess", "Show less"),
     ("@astryx.metadataList.showMore", "Show more"),
     ("@astryx.moreMenu.label", "More options"),
+    ("@astryx.multiSelector.allSelected", "All selected"),
+    ("@astryx.multiSelector.clearAll", "Clear all {label}"),
+    ("@astryx.multiSelector.createOption", "Create \"{query}\""),
+    ("@astryx.multiSelector.empty", "No options"),
+    (
+        "@astryx.multiSelector.emptySearchResults",
+        "No results found",
+    ),
+    ("@astryx.multiSelector.optionCreated", "{label} created"),
+    ("@astryx.multiSelector.overflowCount", "+{count, number}"),
+    (
+        "@astryx.multiSelector.resultCount",
+        "{count, number} {count, plural, one {result} other {results}}",
+    ),
+    ("@astryx.multiSelector.searchOptions", "Search options"),
+    ("@astryx.multiSelector.searchPlaceholder", "Search…"),
+    ("@astryx.multiSelector.selectAll", "Select all"),
+    (
+        "@astryx.multiSelector.selectAllPartiallySelected",
+        "{label}, partially selected",
+    ),
+    ("@astryx.multiSelector.selectPlaceholder", "Select…"),
+    (
+        "@astryx.multiSelector.selectedCount",
+        "{count, plural, one {# selected} other {# selected}}",
+    ),
+    (
+        "@astryx.multiSelector.selectionCleared",
+        "Selection cleared",
+    ),
+    (
+        "@astryx.multiSelector.selectionCount",
+        "{count, number} of {total, number} selected",
+    ),
     ("@astryx.numberInput.clearLabel", "Clear {label}"),
     ("@astryx.numberInput.decrementLabel", "Decrement {label}"),
     ("@astryx.numberInput.incrementLabel", "Increment {label}"),
@@ -19742,6 +19909,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Wys minder"),
             ("@astryx.metadataList.showMore", "Wys meer"),
             ("@astryx.moreMenu.label", "Meer opsies"),
+            ("@astryx.multiSelector.allSelected", "Alles gekies"),
+            ("@astryx.multiSelector.clearAll", "Vee alle {label} uit"),
+            ("@astryx.multiSelector.createOption", "Skep \"{query}\""),
+            ("@astryx.multiSelector.empty", "Geen opsies"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Geen resultate gevind",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} geskep"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultaat} other {resultate}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Soekopsies"),
+            ("@astryx.multiSelector.searchPlaceholder", "Soek…"),
+            ("@astryx.multiSelector.selectAll", "Kies alles"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, gedeeltelik gekies",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Kies…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# gekies} other {# gekies}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Keuse uitgevee"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} van {total, number} gekies",
+            ),
             ("@astryx.numberInput.clearLabel", "Vee {label} uit"),
             ("@astryx.numberInput.decrementLabel", "Verminder {label}"),
             ("@astryx.numberInput.incrementLabel", "Vermeerder {label}"),
@@ -20011,6 +20208,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "عرض أقل"),
             ("@astryx.metadataList.showMore", "عرض المزيد"),
             ("@astryx.moreMenu.label", "المزيد من الخيارات"),
+            ("@astryx.multiSelector.allSelected", "تم تحديد الكل"),
+            ("@astryx.multiSelector.clearAll", "مسح كل {label}"),
+            ("@astryx.multiSelector.createOption", "إنشاء “{query}”"),
+            ("@astryx.multiSelector.empty", "لا توجد خيارات"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "لم ي\u{64f}عثر على نتائج",
+            ),
+            ("@astryx.multiSelector.optionCreated", "تم إنشاء {label}"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, zero {نتائج} one {نتيجة} two {نتيجتان} few {نتائج} many {نتيجة\u{64b}} other {نتيجة}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "خيارات البحث"),
+            ("@astryx.multiSelector.searchPlaceholder", "بحث…"),
+            ("@astryx.multiSelector.selectAll", "تحديد الكل"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}، محد\u{64e}\u{651}د جزئي\u{64b}ا",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "تحديد…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, zero {تم تحديد #} one {تم تحديد #} two {تم تحديد #} few {تم تحديد #} many {تم تحديد #} other {تم تحديد #}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "تم مسح التحديد"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "تم تحديد {count, number} من {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "مسح {label}"),
             ("@astryx.numberInput.decrementLabel", "إنقاص {label}"),
             ("@astryx.numberInput.incrementLabel", "زيادة {label}"),
@@ -20280,6 +20507,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Mostra’n menys"),
             ("@astryx.metadataList.showMore", "Mostra’n més"),
             ("@astryx.moreMenu.label", "Més opcions"),
+            ("@astryx.multiSelector.allSelected", "Tot seleccionat"),
+            ("@astryx.multiSelector.clearAll", "Esborra-ho tot {label}"),
+            ("@astryx.multiSelector.createOption", "Crea «{query}»"),
+            ("@astryx.multiSelector.empty", "Cap opció"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "No s’ha trobat cap resultat",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} creat"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultat} many {resultats} other {resultats}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Opcions de cerca"),
+            ("@astryx.multiSelector.searchPlaceholder", "Cerca…"),
+            ("@astryx.multiSelector.selectAll", "Selecciona-ho tot"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, seleccionat parcialment",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Selecciona…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# seleccionat} many {# seleccionats} other {# seleccionats}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "S’ha esborrat la selecció",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} de {total, number} seleccionats",
+            ),
             ("@astryx.numberInput.clearLabel", "Esborra {label}"),
             ("@astryx.numberInput.decrementLabel", "Disminueix {label}"),
             ("@astryx.numberInput.incrementLabel", "Augmenta {label}"),
@@ -20571,6 +20831,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Zobrazit méně"),
             ("@astryx.metadataList.showMore", "Zobrazit více"),
             ("@astryx.moreMenu.label", "Další možnosti"),
+            ("@astryx.multiSelector.allSelected", "Vše vybráno"),
+            ("@astryx.multiSelector.clearAll", "Vymazat vše: {label}"),
+            ("@astryx.multiSelector.createOption", "Vytvořit „{query}“"),
+            ("@astryx.multiSelector.empty", "Žádné možnosti"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Nebyly nalezeny žádné výsledky",
+            ),
+            ("@astryx.multiSelector.optionCreated", "Vytvořeno: {label}"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {výsledek} few {výsledky} many {výsledku} other {výsledků}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Hledat možnosti"),
+            ("@astryx.multiSelector.searchPlaceholder", "Hledat…"),
+            ("@astryx.multiSelector.selectAll", "Vybrat vše"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, částečně vybráno",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Vybrat…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# vybraná} few {# vybrané} many {# vybrané} other {# vybraných}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Výběr vymazán"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "Vybráno {count, number} z {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "Vymazat {label}"),
             ("@astryx.numberInput.decrementLabel", "Snížit {label}"),
             ("@astryx.numberInput.incrementLabel", "Zvýšit {label}"),
@@ -20856,6 +21146,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Vis mindre"),
             ("@astryx.metadataList.showMore", "Vis mere"),
             ("@astryx.moreMenu.label", "Flere muligheder"),
+            ("@astryx.multiSelector.allSelected", "Alle valgt"),
+            ("@astryx.multiSelector.clearAll", "Ryd alle {label}"),
+            ("@astryx.multiSelector.createOption", "Opret \"{query}\""),
+            ("@astryx.multiSelector.empty", "Ingen muligheder"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Ingen resultater fundet",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} oprettet"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultat} other {resultater}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Søgemuligheder"),
+            ("@astryx.multiSelector.searchPlaceholder", "Søg…"),
+            ("@astryx.multiSelector.selectAll", "Vælg alle"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, delvist valgt",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Vælg…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# valgt} other {# valgt}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Valg ryddet"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} af {total, number} valgt",
+            ),
             ("@astryx.numberInput.clearLabel", "Ryd {label}"),
             ("@astryx.numberInput.decrementLabel", "Mindsk {label}"),
             ("@astryx.numberInput.incrementLabel", "Øg {label}"),
@@ -21118,6 +21438,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Weniger anzeigen"),
             ("@astryx.metadataList.showMore", "Mehr anzeigen"),
             ("@astryx.moreMenu.label", "Weitere Optionen"),
+            ("@astryx.multiSelector.allSelected", "Alle ausgewählt"),
+            ("@astryx.multiSelector.clearAll", "Alle {label} löschen"),
+            ("@astryx.multiSelector.createOption", "„{query}“ erstellen"),
+            ("@astryx.multiSelector.empty", "Keine Optionen"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Keine Ergebnisse gefunden",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} erstellt"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {Ergebnis} other {Ergebnisse}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Suchoptionen"),
+            ("@astryx.multiSelector.searchPlaceholder", "Suchen…"),
+            ("@astryx.multiSelector.selectAll", "Alle auswählen"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, teilweise ausgewählt",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Auswählen…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# ausgewählt} other {# ausgewählt}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Auswahl aufgehoben",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} von {total, number} ausgewählt",
+            ),
             ("@astryx.numberInput.clearLabel", "{label} löschen"),
             ("@astryx.numberInput.decrementLabel", "{label} verringern"),
             ("@astryx.numberInput.incrementLabel", "{label} erhöhen"),
@@ -21403,6 +21756,42 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Εμφάνιση λιγότερων"),
             ("@astryx.metadataList.showMore", "Εμφάνιση περισσότερων"),
             ("@astryx.moreMenu.label", "Περισσότερες επιλογές"),
+            ("@astryx.multiSelector.allSelected", "Επιλέχθηκαν όλα"),
+            ("@astryx.multiSelector.clearAll", "Απαλοιφή όλων {label}"),
+            ("@astryx.multiSelector.createOption", "Δημιουργία «{query}»"),
+            ("@astryx.multiSelector.empty", "Καμία επιλογή"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Δεν βρέθηκαν αποτελέσματα",
+            ),
+            (
+                "@astryx.multiSelector.optionCreated",
+                "Το στοιχείο {label} δημιουργήθηκε",
+            ),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {αποτέλεσμα} other {αποτελέσματα}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Επιλογές αναζήτησης"),
+            ("@astryx.multiSelector.searchPlaceholder", "Αναζήτηση…"),
+            ("@astryx.multiSelector.selectAll", "Επιλογή όλων"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, μερικώς επιλεγμένο",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Επιλογή…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# επιλεγμένο} other {# επιλεγμένα}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Η επιλογή απαλείφθηκε",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "Επιλέχθηκαν {count, number} από {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "Απαλοιφή {label}"),
             ("@astryx.numberInput.decrementLabel", "Μείωση {label}"),
             ("@astryx.numberInput.incrementLabel", "Αύξηση {label}"),
@@ -21704,6 +22093,42 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Mostrar menos"),
             ("@astryx.metadataList.showMore", "Mostrar más"),
             ("@astryx.moreMenu.label", "Más opciones"),
+            ("@astryx.multiSelector.allSelected", "Todo seleccionado"),
+            ("@astryx.multiSelector.clearAll", "Borrar todo {label}"),
+            ("@astryx.multiSelector.createOption", "Crear «{query}»"),
+            ("@astryx.multiSelector.empty", "Sin opciones"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "No se han encontrado resultados",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} creado"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultado} many {resultados} other {resultados}}",
+            ),
+            (
+                "@astryx.multiSelector.searchOptions",
+                "Opciones de búsqueda",
+            ),
+            ("@astryx.multiSelector.searchPlaceholder", "Buscar…"),
+            ("@astryx.multiSelector.selectAll", "Seleccionar todo"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, seleccionado parcialmente",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Selecciona…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# seleccionado} many {# seleccionados} other {# seleccionados}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Se ha borrado la selección",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} de {total, number} seleccionados",
+            ),
             ("@astryx.numberInput.clearLabel", "Borrar {label}"),
             ("@astryx.numberInput.decrementLabel", "Disminuir {label}"),
             ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
@@ -21996,6 +22421,42 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "نمایش کمتر"),
             ("@astryx.metadataList.showMore", "نمایش بیشتر"),
             ("@astryx.moreMenu.label", "گزینه\u{200c}های بیشتر"),
+            ("@astryx.multiSelector.allSelected", "همه انتخاب شدند"),
+            ("@astryx.multiSelector.clearAll", "پاک کردن همه {label}"),
+            ("@astryx.multiSelector.createOption", "ایجاد «{query}»"),
+            ("@astryx.multiSelector.empty", "بدون گزینه"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "نتیجه\u{200c}ای یافت نشد",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} ایجاد شد"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {نتیجه} other {نتیجه}}",
+            ),
+            (
+                "@astryx.multiSelector.searchOptions",
+                "جستجوی گزینه\u{200c}ها",
+            ),
+            ("@astryx.multiSelector.searchPlaceholder", "جستجو…"),
+            ("@astryx.multiSelector.selectAll", "انتخاب همه"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}، بخشی انتخاب شده",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "انتخاب…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# انتخاب شده} other {# انتخاب شده}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "انتخاب\u{200c}ها پاک شد",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} از {total, number} انتخاب شده",
+            ),
             ("@astryx.numberInput.clearLabel", "پاک کردن {label}"),
             ("@astryx.numberInput.decrementLabel", "کاهش {label}"),
             ("@astryx.numberInput.incrementLabel", "افزایش {label}"),
@@ -22268,6 +22729,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Näytä vähemmän"),
             ("@astryx.metadataList.showMore", "Näytä enemmän"),
             ("@astryx.moreMenu.label", "Lisää vaihtoehtoja"),
+            ("@astryx.multiSelector.allSelected", "Kaikki valittu"),
+            ("@astryx.multiSelector.clearAll", "Tyhjennä kaikki {label}"),
+            ("@astryx.multiSelector.createOption", "Luo \"{query}\""),
+            ("@astryx.multiSelector.empty", "Ei vaihtoehtoja"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Tuloksia ei löytynyt",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} luotu"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {tulos} other {tulosta}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Hakuvaihtoehdot"),
+            ("@astryx.multiSelector.searchPlaceholder", "Hae…"),
+            ("@astryx.multiSelector.selectAll", "Valitse kaikki"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, osittain valittu",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Valitse…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# valittu} other {# valittu}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Valinta tyhjennetty",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} / {total, number} valittu",
+            ),
             ("@astryx.numberInput.clearLabel", "Tyhjennä {label}"),
             (
                 "@astryx.numberInput.decrementLabel",
@@ -22563,6 +23057,42 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Afficher moins"),
             ("@astryx.metadataList.showMore", "Afficher plus"),
             ("@astryx.moreMenu.label", "Plus d’options"),
+            ("@astryx.multiSelector.allSelected", "Tout est sélectionné"),
+            ("@astryx.multiSelector.clearAll", "Tout effacer {label}"),
+            ("@astryx.multiSelector.createOption", "Créer « {query} »"),
+            ("@astryx.multiSelector.empty", "Aucune option"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Aucun résultat trouvé",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} créé"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {résultat} many {résultats} other {résultats}}",
+            ),
+            (
+                "@astryx.multiSelector.searchOptions",
+                "Options de recherche",
+            ),
+            ("@astryx.multiSelector.searchPlaceholder", "Rechercher…"),
+            ("@astryx.multiSelector.selectAll", "Tout sélectionner"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, sélectionné partiellement",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Sélectionner…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# sélectionné} many {# sélectionnés} other {# sélectionnés}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Sélection effacée",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} sur {total, number} sélectionnés",
+            ),
             ("@astryx.numberInput.clearLabel", "Effacer {label}"),
             ("@astryx.numberInput.decrementLabel", "Diminuer {label}"),
             ("@astryx.numberInput.incrementLabel", "Augmenter {label}"),
@@ -22851,6 +23381,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "הצג פחות"),
             ("@astryx.metadataList.showMore", "הצג עוד"),
             ("@astryx.moreMenu.label", "אפשרויות נוספות"),
+            ("@astryx.multiSelector.allSelected", "כל האפשרויות נבחרו"),
+            ("@astryx.multiSelector.clearAll", "ניקוי כל {label}"),
+            ("@astryx.multiSelector.createOption", "צור את \"{query}\""),
+            ("@astryx.multiSelector.empty", "אין אפשרויות"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "לא נמצאו תוצאות",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} נוצר"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {תוצאה} two {תוצאות} other {תוצאות}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "אפשרויות חיפוש"),
+            ("@astryx.multiSelector.searchPlaceholder", "חיפוש…"),
+            ("@astryx.multiSelector.selectAll", "בחר הכול"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, נבחר חלקית",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "בחירה…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# נבחר} two {# נבחרו} other {# נבחרו}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "הבחירה נוקתה"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "נבחרו {count, number} מתוך {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "ניקוי {label}"),
             ("@astryx.numberInput.decrementLabel", "הקטנת {label}"),
             ("@astryx.numberInput.incrementLabel", "הגדלת {label}"),
@@ -23118,6 +23678,42 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Kevesebb megjelenítése"),
             ("@astryx.metadataList.showMore", "Több megjelenítése"),
             ("@astryx.moreMenu.label", "További beállítások"),
+            ("@astryx.multiSelector.allSelected", "Összes kijelölve"),
+            ("@astryx.multiSelector.clearAll", "Összes törlése: {label}"),
+            (
+                "@astryx.multiSelector.createOption",
+                "Létrehozás: „{query}”",
+            ),
+            ("@astryx.multiSelector.empty", "Nincs választható lehetőség"),
+            ("@astryx.multiSelector.emptySearchResults", "Nincs találat"),
+            ("@astryx.multiSelector.optionCreated", "{label} létrehozva"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {találat} other {találat}}",
+            ),
+            (
+                "@astryx.multiSelector.searchOptions",
+                "Keresési beállítások",
+            ),
+            ("@astryx.multiSelector.searchPlaceholder", "Keresés…"),
+            ("@astryx.multiSelector.selectAll", "Összes kijelölése"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, részben kijelölve",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Kiválasztás…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# kijelölve} other {# kijelölve}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Kijelölés törölve",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} kijelölve, összesen {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "{label} törlése"),
             ("@astryx.numberInput.decrementLabel", "{label} csökkentése"),
             ("@astryx.numberInput.incrementLabel", "{label} növelése"),
@@ -23405,6 +24001,42 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Mostra di meno"),
             ("@astryx.metadataList.showMore", "Mostra di più"),
             ("@astryx.moreMenu.label", "Altre opzioni"),
+            (
+                "@astryx.multiSelector.allSelected",
+                "Tutte le opzioni selezionate",
+            ),
+            ("@astryx.multiSelector.clearAll", "Cancella tutto {label}"),
+            ("@astryx.multiSelector.createOption", "Crea “{query}”"),
+            ("@astryx.multiSelector.empty", "Nessuna opzione"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Nessun risultato trovato",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} creato"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {risultato} many {risultati} other {risultati}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Opzioni di ricerca"),
+            ("@astryx.multiSelector.searchPlaceholder", "Cerca…"),
+            ("@astryx.multiSelector.selectAll", "Seleziona tutto"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, selezionato parzialmente",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Seleziona…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# selezionato} many {# selezionati} other {# selezionati}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Selezione cancellata",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} di {total, number} opzioni selezionate",
+            ),
             ("@astryx.numberInput.clearLabel", "Cancella {label}"),
             ("@astryx.numberInput.decrementLabel", "Diminuisci {label}"),
             ("@astryx.numberInput.incrementLabel", "Aumenta {label}"),
@@ -23703,6 +24335,42 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "一部を表示"),
             ("@astryx.metadataList.showMore", "もっと見る"),
             ("@astryx.moreMenu.label", "その他のオプション"),
+            ("@astryx.multiSelector.allSelected", "すべて選択しました"),
+            ("@astryx.multiSelector.clearAll", "{label} をすべてクリア"),
+            ("@astryx.multiSelector.createOption", "「{query}」を作成"),
+            ("@astryx.multiSelector.empty", "オプションがありません"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "結果が見つかりません",
+            ),
+            (
+                "@astryx.multiSelector.optionCreated",
+                "{label} を作成しました",
+            ),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, other {件の結果}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "検索オプション"),
+            ("@astryx.multiSelector.searchPlaceholder", "検索…"),
+            ("@astryx.multiSelector.selectAll", "すべて選択"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}、一部選択",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "選択…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, other {# 件選択中}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "選択をクリアしました",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{total, number} 件中 {count, number} 件選択済み",
+            ),
             ("@astryx.numberInput.clearLabel", "{label} をクリア"),
             ("@astryx.numberInput.decrementLabel", "{label} を減らす"),
             ("@astryx.numberInput.incrementLabel", "{label} を増やす"),
@@ -23979,6 +24647,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "간략히 보기"),
             ("@astryx.metadataList.showMore", "더 보기"),
             ("@astryx.moreMenu.label", "추가 옵션"),
+            ("@astryx.multiSelector.allSelected", "모두 선택됨"),
+            ("@astryx.multiSelector.clearAll", "{label} 모두 지우기"),
+            ("@astryx.multiSelector.createOption", "\"{query}\" 만들기"),
+            ("@astryx.multiSelector.empty", "옵션 없음"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "결과를 찾을 수 없음",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} 생성됨"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number}{count, plural, other {개 결과}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "검색 옵션"),
+            ("@astryx.multiSelector.searchPlaceholder", "검색…"),
+            ("@astryx.multiSelector.selectAll", "모두 선택"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, 일부 선택됨",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "선택…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, other {#개 선택됨}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "선택 해제됨"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{total, number}개 중 {count, number}개 선택됨",
+            ),
             ("@astryx.numberInput.clearLabel", "{label} 지우기"),
             ("@astryx.numberInput.decrementLabel", "{label} 감소"),
             ("@astryx.numberInput.incrementLabel", "{label} 증가"),
@@ -24232,6 +24930,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Minder weergeven"),
             ("@astryx.metadataList.showMore", "Meer weergeven"),
             ("@astryx.moreMenu.label", "Meer opties"),
+            ("@astryx.multiSelector.allSelected", "Alles geselecteerd"),
+            ("@astryx.multiSelector.clearAll", "Alle {label} wissen"),
+            ("@astryx.multiSelector.createOption", "\"{query}\" maken"),
+            ("@astryx.multiSelector.empty", "Geen opties"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Geen resultaten gevonden",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} gemaakt"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultaat} other {resultaten}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Zoekopties"),
+            ("@astryx.multiSelector.searchPlaceholder", "Zoeken…"),
+            ("@astryx.multiSelector.selectAll", "Alles selecteren"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, gedeeltelijk geselecteerd",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Selecteren…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# geselecteerd} other {# geselecteerd}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Selectie gewist"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} van {total, number} geselecteerd",
+            ),
             ("@astryx.numberInput.clearLabel", "{label} wissen"),
             ("@astryx.numberInput.decrementLabel", "{label} verlagen"),
             ("@astryx.numberInput.incrementLabel", "{label} verhogen"),
@@ -24500,6 +25228,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Vis mindre"),
             ("@astryx.metadataList.showMore", "Vis mer"),
             ("@astryx.moreMenu.label", "Flere alternativer"),
+            ("@astryx.multiSelector.allSelected", "Alle valgt"),
+            ("@astryx.multiSelector.clearAll", "Fjern alle {label}"),
+            ("@astryx.multiSelector.createOption", "Opprett «{query}»"),
+            ("@astryx.multiSelector.empty", "Ingen alternativer"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Ingen resultater funnet",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} opprettet"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultat} other {resultater}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Søkealternativer"),
+            ("@astryx.multiSelector.searchPlaceholder", "Søk…"),
+            ("@astryx.multiSelector.selectAll", "Velg alle"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, delvis valgt",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Velg…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# valgt} other {# valgt}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Valg fjernet"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} av {total, number} valgt",
+            ),
             ("@astryx.numberInput.clearLabel", "Fjern {label}"),
             ("@astryx.numberInput.decrementLabel", "Reduser {label}"),
             ("@astryx.numberInput.incrementLabel", "Øk {label}"),
@@ -24767,6 +25525,42 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Pokaż mniej"),
             ("@astryx.metadataList.showMore", "Pokaż więcej"),
             ("@astryx.moreMenu.label", "Więcej opcji"),
+            ("@astryx.multiSelector.allSelected", "Zaznaczono wszystko"),
+            (
+                "@astryx.multiSelector.clearAll",
+                "Wyczyść wszystko: {label}",
+            ),
+            ("@astryx.multiSelector.createOption", "Utwórz „{query}”"),
+            ("@astryx.multiSelector.empty", "Brak opcji"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Nie znaleziono wyników",
+            ),
+            ("@astryx.multiSelector.optionCreated", "Utworzono: {label}"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {wynik} few {wyniki} many {wyników} other {wyniku}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Wyszukaj opcje"),
+            ("@astryx.multiSelector.searchPlaceholder", "Szukaj…"),
+            ("@astryx.multiSelector.selectAll", "Zaznacz wszystko"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, częściowo zaznaczono",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Wybierz…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# wybrana opcja} few {# wybrane opcje} many {# wybranych opcji} other {# wybranej opcji}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Wyczyszczono zaznaczenie",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "Zaznaczono {count, number} z {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "Wyczyść {label}"),
             ("@astryx.numberInput.decrementLabel", "Zmniejsz {label}"),
             ("@astryx.numberInput.incrementLabel", "Zwiększ {label}"),
@@ -25063,6 +25857,40 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "⟦Šĥóŵ łéšš⟧"),
             ("@astryx.metadataList.showMore", "⟦Šĥóŵ ɱóřé⟧"),
             ("@astryx.moreMenu.label", "⟦Ṁóřé óþţíóñš⟧"),
+            ("@astryx.multiSelector.allSelected", "⟦Àłł šéłéçţéð⟧"),
+            ("@astryx.multiSelector.clearAll", "⟦Çłéàř àłł {label}⟧"),
+            ("@astryx.multiSelector.createOption", "⟦Çřéàţé \"{query}\"⟧"),
+            ("@astryx.multiSelector.empty", "⟦Ñó óþţíóñš⟧"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "⟦Ñó řéšúłţš ƒóúñð⟧",
+            ),
+            ("@astryx.multiSelector.optionCreated", "⟦{label} çřéàţéð⟧"),
+            ("@astryx.multiSelector.overflowCount", "⟦+{count, number}⟧"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "⟦{count, number} {count, plural, one {result} other {results}}⟧",
+            ),
+            ("@astryx.multiSelector.searchOptions", "⟦Šéàřçĥ óþţíóñš⟧"),
+            ("@astryx.multiSelector.searchPlaceholder", "⟦Šéàřçĥ…⟧"),
+            ("@astryx.multiSelector.selectAll", "⟦Šéłéçţ àłł⟧"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "⟦{label}, þàřţíàłłý šéłéçţéð⟧",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "⟦Šéłéçţ…⟧"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "⟦{count, plural, one {# selected} other {# selected}}⟧",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "⟦Šéłéçţíóñ çłéàřéð⟧",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "⟦{count, number} óƒ {total, number} šéłéçţéð⟧",
+            ),
             ("@astryx.numberInput.clearLabel", "⟦Çłéàř {label}⟧"),
             ("@astryx.numberInput.decrementLabel", "⟦Ðéçřéɱéñţ {label}⟧"),
             ("@astryx.numberInput.incrementLabel", "⟦Íñçřéɱéñţ {label}⟧"),
@@ -25328,6 +26156,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Mostrar menos"),
             ("@astryx.metadataList.showMore", "Mostrar mais"),
             ("@astryx.moreMenu.label", "Mais opções"),
+            (
+                "@astryx.multiSelector.allSelected",
+                "Todas as opções selecionadas",
+            ),
+            ("@astryx.multiSelector.clearAll", "Limpar tudo {label}"),
+            ("@astryx.multiSelector.createOption", "Criar “{query}”"),
+            ("@astryx.multiSelector.empty", "Nenhuma opção"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Nenhum resultado encontrado",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} criado"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultado} many {resultados} other {resultados}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Opções de pesquisa"),
+            ("@astryx.multiSelector.searchPlaceholder", "Pesquisar…"),
+            ("@astryx.multiSelector.selectAll", "Selecionar tudo"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, parcialmente selecionado",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Selecione…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# selecionado} many {# selecionados} other {# selecionados}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Seleção limpa"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} de {total, number} selecionados",
+            ),
             ("@astryx.numberInput.clearLabel", "Limpar {label}"),
             ("@astryx.numberInput.decrementLabel", "Diminuir {label}"),
             ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
@@ -25618,6 +26479,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Mostrar menos"),
             ("@astryx.metadataList.showMore", "Mostrar mais"),
             ("@astryx.moreMenu.label", "Mais opções"),
+            (
+                "@astryx.multiSelector.allSelected",
+                "Todas as opções selecionadas",
+            ),
+            ("@astryx.multiSelector.clearAll", "Limpar tudo {label}"),
+            ("@astryx.multiSelector.createOption", "Criar “{query}”"),
+            ("@astryx.multiSelector.empty", "Sem opções"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Nenhum resultado encontrado",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} criado"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultado} many {resultados} other {resultados}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Opções de pesquisa"),
+            ("@astryx.multiSelector.searchPlaceholder", "Pesquisar…"),
+            ("@astryx.multiSelector.selectAll", "Selecionar tudo"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, parcialmente selecionado",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Selecione…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# selecionado} many {# selecionados} other {# selecionados}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Seleção limpa"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} de {total, number} selecionados",
+            ),
             ("@astryx.numberInput.clearLabel", "Limpar {label}"),
             ("@astryx.numberInput.decrementLabel", "Diminuir {label}"),
             ("@astryx.numberInput.incrementLabel", "Aumentar {label}"),
@@ -25903,6 +26797,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Afișează mai puțin"),
             ("@astryx.metadataList.showMore", "Afișează mai mult"),
             ("@astryx.moreMenu.label", "Mai multe opțiuni"),
+            (
+                "@astryx.multiSelector.allSelected",
+                "Toate opțiunile sunt selectate",
+            ),
+            ("@astryx.multiSelector.clearAll", "Șterge tot: {label}"),
+            ("@astryx.multiSelector.createOption", "Creează „{query}”"),
+            ("@astryx.multiSelector.empty", "Nicio opțiune"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Nu s-au găsit rezultate",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} creat"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {rezultat} few {rezultate} other {de rezultate}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Caută opțiuni"),
+            ("@astryx.multiSelector.searchPlaceholder", "Caută…"),
+            ("@astryx.multiSelector.selectAll", "Selectează tot"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, selectat parțial",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Selectează…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# selectat} few {# selectate} other {# de elemente selectate}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Selecție ștearsă"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} din {total, number} selectate",
+            ),
             ("@astryx.numberInput.clearLabel", "Șterge {label}"),
             ("@astryx.numberInput.decrementLabel", "Micșorează {label}"),
             ("@astryx.numberInput.incrementLabel", "Mărește {label}"),
@@ -26201,6 +27128,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Показать меньше"),
             ("@astryx.metadataList.showMore", "Показать больше"),
             ("@astryx.moreMenu.label", "Дополнительные параметры"),
+            ("@astryx.multiSelector.allSelected", "Выбрано всё"),
+            ("@astryx.multiSelector.clearAll", "Очистить все {label}"),
+            ("@astryx.multiSelector.createOption", "Создать «{query}»"),
+            ("@astryx.multiSelector.empty", "Нет вариантов"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Ничего не найдено",
+            ),
+            (
+                "@astryx.multiSelector.optionCreated",
+                "Элемент «{label}» создан",
+            ),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {результат} few {результата} many {результатов} other {результата}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Параметры поиска"),
+            ("@astryx.multiSelector.searchPlaceholder", "Поиск…"),
+            ("@astryx.multiSelector.selectAll", "Выбрать все"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, выбрано частично",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Выберите…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# выбран} few {# выбрано} many {# выбрано} other {# выбрано}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Выбор очищен"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "Выбрано {count, number} из {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "Очистить {label}"),
             ("@astryx.numberInput.decrementLabel", "Уменьшить {label}"),
             ("@astryx.numberInput.incrementLabel", "Увеличить {label}"),
@@ -26490,6 +27450,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Прикажи мање"),
             ("@astryx.metadataList.showMore", "Прикажи више"),
             ("@astryx.moreMenu.label", "Више опција"),
+            ("@astryx.multiSelector.allSelected", "Све је изабрано"),
+            ("@astryx.multiSelector.clearAll", "Обриши све: {label}"),
+            ("@astryx.multiSelector.createOption", "Направи „{query}“"),
+            ("@astryx.multiSelector.empty", "Нема опција"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Нема пронађених резултата",
+            ),
+            (
+                "@astryx.multiSelector.optionCreated",
+                "Ставка „{label}“ је направљена",
+            ),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {резултат} few {резултата} other {резултата}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Претражи опције"),
+            ("@astryx.multiSelector.searchPlaceholder", "Претрага…"),
+            ("@astryx.multiSelector.selectAll", "Изабери све"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, делимично изабрано",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Изабери…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# изабрано} few {# изабрано} other {# изабрано}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Избор је обрисан"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "Изабрано {count, number} од {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "Обриши {label}"),
             ("@astryx.numberInput.decrementLabel", "Смањи {label}"),
             ("@astryx.numberInput.incrementLabel", "Повећај {label}"),
@@ -26773,6 +27766,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Visa mindre"),
             ("@astryx.metadataList.showMore", "Visa mer"),
             ("@astryx.moreMenu.label", "Fler alternativ"),
+            ("@astryx.multiSelector.allSelected", "Alla markerade"),
+            ("@astryx.multiSelector.clearAll", "Rensa alla {label}"),
+            ("@astryx.multiSelector.createOption", "Skapa \"{query}\""),
+            ("@astryx.multiSelector.empty", "Inga alternativ"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Inga resultat hittades",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} har skapats"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {resultat} other {resultat}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Sökalternativ"),
+            ("@astryx.multiSelector.searchPlaceholder", "Sök…"),
+            ("@astryx.multiSelector.selectAll", "Markera alla"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, delvis markerad",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Välj…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# markerad} other {# markerade}}",
+            ),
+            (
+                "@astryx.multiSelector.selectionCleared",
+                "Markeringen har rensats",
+            ),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{count, number} av {total, number} markerade",
+            ),
             ("@astryx.numberInput.clearLabel", "Rensa {label}"),
             ("@astryx.numberInput.decrementLabel", "Minska {label}"),
             ("@astryx.numberInput.incrementLabel", "Öka {label}"),
@@ -27045,6 +28071,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Daha az göster"),
             ("@astryx.metadataList.showMore", "Daha fazla göster"),
             ("@astryx.moreMenu.label", "Diğer seçenekler"),
+            ("@astryx.multiSelector.allSelected", "Tümü seçildi"),
+            ("@astryx.multiSelector.clearAll", "Tümünü temizle: {label}"),
+            ("@astryx.multiSelector.createOption", "“{query}” oluştur"),
+            ("@astryx.multiSelector.empty", "Seçenek yok"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Sonuç bulunamadı",
+            ),
+            ("@astryx.multiSelector.optionCreated", "{label} oluşturuldu"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {sonuç} other {sonuç}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Arama seçenekleri"),
+            ("@astryx.multiSelector.searchPlaceholder", "Ara…"),
+            ("@astryx.multiSelector.selectAll", "Tümünü seç"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, kısmen seçili",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Seç…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# seçili} other {# seçili}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Seçim temizlendi"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "{total, number} içinden {count, number} seçildi",
+            ),
             ("@astryx.numberInput.clearLabel", "{label} temizle"),
             ("@astryx.numberInput.decrementLabel", "{label} azalt"),
             ("@astryx.numberInput.incrementLabel", "{label} artır"),
@@ -27322,6 +28378,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Показати менше"),
             ("@astryx.metadataList.showMore", "Показати більше"),
             ("@astryx.moreMenu.label", "Більше параметрів"),
+            ("@astryx.multiSelector.allSelected", "Вибрано все"),
+            ("@astryx.multiSelector.clearAll", "Очистити все: {label}"),
+            ("@astryx.multiSelector.createOption", "Створити «{query}»"),
+            ("@astryx.multiSelector.empty", "Немає параметрів"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Результатів не знайдено",
+            ),
+            (
+                "@astryx.multiSelector.optionCreated",
+                "Елемент «{label}» створено",
+            ),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {результат} few {результати} many {результатів} other {результату}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Пошук параметрів"),
+            ("@astryx.multiSelector.searchPlaceholder", "Пошук…"),
+            ("@astryx.multiSelector.selectAll", "Вибрати все"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, частково вибрано",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Вибрати…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, one {# вибрано} few {# вибрано} many {# вибрано} other {# вибрано}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Вибір очищено"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "Вибрано {count, number} з {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "Очистити {label}"),
             ("@astryx.numberInput.decrementLabel", "Зменшити {label}"),
             ("@astryx.numberInput.incrementLabel", "Збільшити {label}"),
@@ -27604,6 +28693,36 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "Thu gọn"),
             ("@astryx.metadataList.showMore", "Hiển thị thêm"),
             ("@astryx.moreMenu.label", "Thêm tùy chọn"),
+            ("@astryx.multiSelector.allSelected", "Đã chọn tất cả"),
+            ("@astryx.multiSelector.clearAll", "Xóa tất cả {label}"),
+            ("@astryx.multiSelector.createOption", "Tạo \"{query}\""),
+            ("@astryx.multiSelector.empty", "Không có tùy chọn"),
+            (
+                "@astryx.multiSelector.emptySearchResults",
+                "Không tìm thấy kết quả",
+            ),
+            ("@astryx.multiSelector.optionCreated", "Đã tạo {label}"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, other {kết quả}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "Tùy chọn tìm kiếm"),
+            ("@astryx.multiSelector.searchPlaceholder", "Tìm kiếm…"),
+            ("@astryx.multiSelector.selectAll", "Chọn tất cả"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}, chọn một phần",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "Chọn…"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, other {# đã chọn}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "Đã xóa lựa chọn"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "Đã chọn {count, number} trên {total, number}",
+            ),
             ("@astryx.numberInput.clearLabel", "Xóa {label}"),
             ("@astryx.numberInput.decrementLabel", "Giảm {label}"),
             ("@astryx.numberInput.incrementLabel", "Tăng {label}"),
@@ -27865,6 +28984,33 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "收起"),
             ("@astryx.metadataList.showMore", "显示更多"),
             ("@astryx.moreMenu.label", "更多选项"),
+            ("@astryx.multiSelector.allSelected", "已全选"),
+            ("@astryx.multiSelector.clearAll", "清除全部 {label}"),
+            ("@astryx.multiSelector.createOption", "创建“{query}”"),
+            ("@astryx.multiSelector.empty", "无选项"),
+            ("@astryx.multiSelector.emptySearchResults", "未找到结果"),
+            ("@astryx.multiSelector.optionCreated", "已创建 {label}"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {个结果} other {个结果}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "搜索选项"),
+            ("@astryx.multiSelector.searchPlaceholder", "搜索……"),
+            ("@astryx.multiSelector.selectAll", "全选"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}，部分选择",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "选择……"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, other {已选择 # 项}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "已清除选择"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "已选择 {count, number} 项，共 {total, number} 项",
+            ),
             ("@astryx.numberInput.clearLabel", "清除 {label}"),
             ("@astryx.numberInput.decrementLabel", "减少 {label}"),
             ("@astryx.numberInput.incrementLabel", "增加 {label}"),
@@ -28112,6 +29258,33 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.metadataList.showLess", "收合"),
             ("@astryx.metadataList.showMore", "顯示更多"),
             ("@astryx.moreMenu.label", "更多選項"),
+            ("@astryx.multiSelector.allSelected", "已全選"),
+            ("@astryx.multiSelector.clearAll", "清除全部 {label}"),
+            ("@astryx.multiSelector.createOption", "建立「{query}」"),
+            ("@astryx.multiSelector.empty", "無選項"),
+            ("@astryx.multiSelector.emptySearchResults", "找不到結果"),
+            ("@astryx.multiSelector.optionCreated", "已建立 {label}"),
+            (
+                "@astryx.multiSelector.resultCount",
+                "{count, number} {count, plural, one {個結果} other {個結果}}",
+            ),
+            ("@astryx.multiSelector.searchOptions", "搜尋選項"),
+            ("@astryx.multiSelector.searchPlaceholder", "搜尋……"),
+            ("@astryx.multiSelector.selectAll", "全選"),
+            (
+                "@astryx.multiSelector.selectAllPartiallySelected",
+                "{label}，部分選取",
+            ),
+            ("@astryx.multiSelector.selectPlaceholder", "選擇……"),
+            (
+                "@astryx.multiSelector.selectedCount",
+                "{count, plural, other {已選取 # 項}}",
+            ),
+            ("@astryx.multiSelector.selectionCleared", "已清除選取"),
+            (
+                "@astryx.multiSelector.selectionCount",
+                "已選取 {count, number} 項，共 {total, number} 項",
+            ),
             ("@astryx.numberInput.clearLabel", "清除 {label}"),
             ("@astryx.numberInput.decrementLabel", "減少 {label}"),
             ("@astryx.numberInput.incrementLabel", "增加 {label}"),

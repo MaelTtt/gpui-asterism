@@ -572,6 +572,40 @@ export function extractCase(root) {
     out.runs.push({run: runs++, width: Math.round(width * 10000) / 10000, rect: rectOf({left, top: h.top, width: right - left, height: h.height}, origin)});
   }
 
+  // Where `text-overflow: ellipsis` cuts the line `node` is on, and the text
+  // node the ellipsis follows. The line's text may be spread over inline
+  // elements (a list's names, each in a `<bdi>`), and the cut may fall
+  // between two of them.
+  function ellipsisCut(node) {
+    let holder = node.parentElement;
+    while (holder && getComputedStyle(holder).display === 'inline') holder = holder.parentElement;
+    if (!holder) return null;
+    const cs = getComputedStyle(holder);
+    if (cs.textOverflow !== 'ellipsis' || cs.overflowX === 'visible') return null;
+    const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const texts = [];
+    while (walker.nextNode()) {
+      range.selectNodeContents(walker.currentNode);
+      const rects = [...range.getClientRects()].filter(r => r.width > 0);
+      if (rects.length) texts.push({node: walker.currentNode, rects});
+    }
+    const top = texts[0]?.rects[0].top;
+    if (!texts.every(({rects}) => rects.every(r => Math.abs(r.top - top) < 0.01))) return null;
+    for (const {node: last, rects} of texts) {
+      const end = Math.min(...rects.map(r => r.right));
+      if (Math.max(...rects.map(r => r.right)) > end + 0.01) return {end, last};
+    }
+    if (texts.length < 2) return null;
+    const box = holder.getBoundingClientRect();
+    const edge = box.right - px(cs.borderRightWidth) - px(cs.paddingRight);
+    if (texts.at(-1).rects[0].right <= edge + 0.01) return null;
+    textCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const room = edge - textCtx.measureText('\u2026').width;
+    const last = texts.filter(({rects}) => rects[0].right <= room + 0.01).at(-1);
+    return last ? {end: last.rects[0].right, last: last.node} : null;
+  }
+
   function visitText(node, cs, opacity, clip) {
     const text = node.data;
     const fill = cs.webkitTextFillColor && cs.webkitTextFillColor !== cs.color ? cs.webkitTextFillColor : cs.color;
@@ -610,12 +644,8 @@ export function extractCase(root) {
     // `text-overflow: ellipsis` cutting one line: Chrome reports the whole
     // run and, on the same line, the part it paints, which ends where the
     // ellipsis starts. The characters past it are not painted.
-    let limit = Infinity;
-    const oneLine = lines.length > 1 && lines.every(r => Math.abs(r.top - lines[0].top) < 0.01);
-    if (cs.textOverflow === 'ellipsis' && cs.overflowX !== 'visible' && oneLine) {
-      const end = Math.min(...lines.map(r => r.right));
-      if (Math.max(...lines.map(r => r.right)) > end + 0.01) limit = end;
-    }
+    const cutLine = ellipsisCut(node);
+    const limit = cutLine?.end ?? Infinity;
     // `-webkit-line-clamp` ends the last line it shows with an ellipsis
     // when lines follow it. A line cut short reports both the whole line
     // and the part painted before the ellipsis; a line that ends on a whole
@@ -647,7 +677,7 @@ export function extractCase(root) {
       }
       pushGlyph(ch, r);
     }
-    if (limit !== Infinity) pushGlyph('\u2026', {left: limit, top: lines[0].top}, true);
+    if (cutLine?.last === node) pushGlyph('\u2026', {left: limit, top: lines[0].top}, true);
     if (clampLine) pushGlyph('\u2026', {left: clampLine.end ?? clampLine.after, top: clampLine.top}, true);
     function pushGlyph(ch, r, ellipsis = false) {
       if (!r) return;

@@ -1,4 +1,4 @@
-use astryx_tokens::{Component, Property, TypeStyle};
+use astryx_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
@@ -8,6 +8,7 @@ use super::{ThemedBox, themed_padding_inline};
 use crate::{
     AstryxStyled as _,
     components::{AstryxValue as _, astryx_values},
+    fade::Fade,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -39,6 +40,7 @@ pub struct Badge {
     label: SharedString,
     variant: BadgeVariant,
     icon: Option<AnyElement>,
+    fade: Option<(Fade, Color)>,
     style: StyleRefinement,
 }
 
@@ -48,6 +50,7 @@ impl Badge {
             label: label.into(),
             variant: BadgeVariant::default(),
             icon: None,
+            fade: None,
             style: StyleRefinement::default(),
         }
     }
@@ -64,6 +67,12 @@ impl Badge {
     #[must_use]
     pub fn icon(mut self, icon: impl IntoElement) -> Self {
         self.icon = Some(icon.into_any_element());
+        self
+    }
+
+    /// Paints what the badge shows in a faded group, over the group's fill.
+    pub(crate) fn faded(mut self, fade: Option<(Fade, Color)>) -> Self {
+        self.fade = fade;
         self
     }
 }
@@ -99,7 +108,7 @@ impl RenderOnce for Badge {
         let themed = t.component(Component::Badge, &props);
         let fg = themed.color(Property::Color, fg).unwrap_or(fg);
         let bg = themed.color(Property::BackgroundColor, fg).unwrap_or(bg);
-        let frame = ThemedBox::new(&themed, t.radius.full, fg);
+        let mut frame = ThemedBox::new(&themed, t.radius.full, fg);
         let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
         let [pad_top, pad_bottom] = themed.pair(Property::PaddingBlock).unwrap_or([0.0; 2]);
         let height = themed.length(Property::Height).unwrap_or(t.space.s5);
@@ -107,6 +116,14 @@ impl RenderOnce for Badge {
             .number(Property::FontWeight)
             .unwrap_or(t.font.weight.medium);
         let style = self.style;
+        let (bg, fg) = match self.fade {
+            Some((fade, under)) => {
+                let shown = bg.over(under);
+                frame.border.1 = fade.over(frame.border.1, shown);
+                (fade.over(bg, under), fade.over(fg, shown))
+            }
+            None => (bg, fg),
+        };
         div()
             .flex()
             .flex_none()

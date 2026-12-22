@@ -281,6 +281,7 @@ fn compare_case(
     for (wi, gi) in &pairs.matched {
         let lift = baseline_anchor(&w.boxes[*wi], &w.ink, &faces);
         let behind = backdrop.behind(w.boxes[*wi].rect, *wi);
+        let under = backdrop.faded_under(w.boxes[*wi].rect, *wi);
         compare_box(
             findings,
             notes,
@@ -288,6 +289,7 @@ fn compare_case(
             &w.boxes[*wi],
             &g_boxes[*gi],
             lift,
+            under,
             behind,
         );
     }
@@ -849,11 +851,12 @@ pub(crate) struct Backdrop<'a> {
 }
 
 impl Backdrop<'_> {
-    /// The background of the faded box an ink sits in, unfaded: what the
-    /// group shows under a translucent ink before fading it.
-    fn faded_under(&self, rect: [f32; 4]) -> Option<&str> {
+    /// The background of the faded box, among the first `before` web boxes,
+    /// that holds `rect`: what the group shows under a translucent ink or
+    /// box there before fading it.
+    fn faded_under(&self, rect: [f32; 4], before: usize) -> Option<&str> {
         let [x, y, w, h] = rect;
-        self.boxes
+        self.boxes[..before.min(self.boxes.len())]
             .iter()
             .rev()
             .filter(|b| b.opacity.is_some())
@@ -891,7 +894,15 @@ impl Backdrop<'_> {
 /// paints for it. None when the color was not opaque before the fade.
 fn group_faded(web: &str, opacity: f32, backdrop: [u8; 4]) -> Option<String> {
     let c = parse_hex(web)?;
-    if f32::from(c[3]) / 255.0 / opacity < 0.97 || backdrop[3] < 255 {
+    if f32::from(c[3]) / 255.0 / opacity < 0.97 {
+        return None;
+    }
+    composited(c, opacity, backdrop)
+}
+
+/// The opaque color `c` shows at `opacity` over an opaque `backdrop`.
+fn composited(c: [u8; 4], opacity: f32, backdrop: [u8; 4]) -> Option<String> {
+    if backdrop[3] < 255 {
         return None;
     }
     let ch = |k: usize| {
@@ -921,8 +932,14 @@ fn faded_color(
         return;
     }
     let shown = opacity.zip(web).and_then(|(o, w)| {
-        let over = under.and_then(|u| group_border(Some(w), Some(u), o));
-        Some((o, group_faded(over.as_deref().unwrap_or(w), o, backdrop)?))
+        // GPUI paints a layer over the group's fill opaque even where both
+        // are translucent, as it has to cover the faded fill under it.
+        let over = under.and_then(|u| parse_hex(&group_border(Some(w), Some(u), o)?));
+        let shown = match over {
+            Some(c) => composited(c, f32::from(c[3]) / 255.0, backdrop),
+            None => group_faded(w, o, backdrop),
+        };
+        Some((o, shown?))
     });
     if let Some((o, shown)) = shown {
         let mut still = Vec::new();
@@ -971,6 +988,7 @@ fn compare_box(
     w: &PaintBox,
     g: &PaintBox,
     lift: Option<f32>,
+    under: Option<&str>,
     behind: [u8; 4],
 ) {
     let what = format!("box {}", w.what);
@@ -1035,7 +1053,7 @@ fn compare_box(
         w.background.as_deref(),
         g.background.as_deref(),
         w.opacity,
-        None,
+        under,
         behind,
     );
     let gradients = (
@@ -1662,7 +1680,7 @@ fn compare_ink(
             Some(&a.color),
             Some(&b.color),
             a.opacity,
-            backdrop.faded_under(a.rect),
+            backdrop.faded_under(a.rect, usize::MAX),
             backdrop.behind(a.rect, usize::MAX),
         );
     }
@@ -3206,6 +3224,7 @@ mod tests {
             &dot,
             &gpui,
             lift,
+            None,
             [255; 4],
         );
         assert!(findings.is_empty(), "{findings:?}");
@@ -3225,6 +3244,7 @@ mod tests {
             &dot,
             &further,
             lift,
+            None,
             [255; 4],
         );
         assert!(findings[0].starts_with("box <div> y"), "{findings:?}");
@@ -3480,6 +3500,7 @@ mod tests {
                 &web,
                 &gpui,
                 None,
+                None,
                 [255; 4],
             );
             (findings, notes)
@@ -3504,6 +3525,7 @@ mod tests {
             &no_runs(),
             &same,
             &near,
+            None,
             None,
             [255; 4],
         );
@@ -3534,6 +3556,7 @@ mod tests {
                 &same,
                 &gpui,
                 None,
+                None,
                 [255; 4],
             );
             assert_eq!(findings.len(), 1, "{what}: {findings:?}");
@@ -3557,6 +3580,7 @@ mod tests {
                 &no_runs(),
                 &web,
                 gpui,
+                None,
                 None,
                 [255; 4],
             );
@@ -3606,6 +3630,7 @@ mod tests {
             &no_runs(),
             &web,
             &gpui,
+            None,
             None,
             [255; 4],
         );
@@ -3835,6 +3860,10 @@ mod tests {
         );
         // The faded box is no backdrop, and nothing holds what lies outside.
         assert_eq!(backdrop.behind([150.0, 0.0, 4.0, 4.0], 2), [255; 4]);
+        // It is what a layer in its group shows over, but not under itself.
+        let layer = [12.0, 12.0, 4.0, 4.0];
+        assert_eq!(backdrop.faded_under(layer, 2), Some("#0000FF80"));
+        assert_eq!(backdrop.faded_under(layer, 1), None);
 
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
         let what = "glyph 'S' color";
@@ -3877,6 +3906,23 @@ mod tests {
         );
         assert!(findings.is_empty(), "{findings:?}");
         assert_eq!(notes.len(), 1);
+
+        // A translucent badge on a translucent fill, both of the group; one
+        // painted without its fill is still a finding.
+        for (gpui, differs) in [("#DAE1E8FF", 0), ("#E5EBF0FF", 1)] {
+            let (mut findings, mut notes) = (Vec::new(), Vec::new());
+            faded_color(
+                &mut findings,
+                &mut notes,
+                "box <span> background",
+                Some("#0536590D"),
+                Some(gpui),
+                Some(0.5),
+                Some("#0536590D"),
+                [0xF1, 0xF4, 0xF7, 255],
+            );
+            assert_eq!(findings.len(), differs, "{gpui}: {findings:?}");
+        }
     }
 
     #[test]

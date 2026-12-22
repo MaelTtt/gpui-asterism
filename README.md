@@ -152,13 +152,14 @@ cargo run -- --page components/Button       # or templates, templates/dashboard,
 | `ScrollableArea` | a viewport scrolling along the inline axis, the block axis or both, sized by width, height, max width and min height; content padding on the spacing scale per edge, which full-bleed children inside reach past; full bleed past its own container's padding; a tab stop named by its label, with the focus outline, only while its content overflows, scrolled by arrow, Page, Space, Home and End keys; group or region role |
 | `MetadataList`, `MetadataListItem` | labeled values, each with an optional icon, labels above or beside their values in a shared label column of a fixed or the widest label's width; one column, a set number of columns, or as many columns at least 280px wide as fit; a wrapping row of stacked items; values meeting their labels on the first line's baseline; a title; past a maximum number of items a Show more / Show less toggle |
 | `Selector`, `SelectorOption` | controlled; input, secondary and ghost triggers; sm, md, lg; sections, dividers, disabled options, descriptions (stacked or inline), icons and end content; check mark at start or end; live search filtering; clear button and Backspace/Delete clear; loading spinner; disabled message tooltip; optional, required, description, label tooltip and hidden label; attached, detached and tooltip validation status; arrow keys, Home, End, PageUp, PageDown and typeahead while open or closed |
+| `MultiSelector` | controlled; `Selector`'s triggers, sizes, options, sections, field labels and validation status, with a checkbox on each row at the start or end; the value shown as a count, as labels joined for the locale, as badges with an overflow count, or through your own format; select all, mixed when only some are selected, leaving disabled options alone; live search; creating an option from what was typed; clear button and Backspace/Delete clear; the list stays open while picking, and lists the selected options first the next time it opens; the same keys and typeahead as `Selector` |
 | `Timer` | the time since mount or since an operation began, in compact units in the locale's words (seconds, then minutes and seconds, then hours and minutes) or as a stopwatch clock; a start time still ahead reads zero; redraws only when its text changes; tabular digits; Astryx's text types, sizes, colors and weights |
 | `Timestamp` | an instant as relative time (long or short words), a date, a time, both, or ISO-like system text, in the locale's patterns and a chosen IANA zone with its name optionally shown; auto switches from relative to date and time past a threshold (7 days by default); live relative text refreshed every second, 30 seconds, minute or 5 minutes as it ages; a link; a hover and focus card with the full date, or rows of zones and formats, labels and per-row copy buttons that confirm the copy and announce it; relative text named by its words and the full date with the zone spelled out; Astryx's text types, sizes, colors and weights |
 | `TextArea` | controlled; rows; placeholder; description; sm, md, lg; disabled, read-only, disabled message; start icon; loading spinner; character counter with max length (graphemes, over-limit warning); optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; vertical resize grip (Chrome's, down to one row); Tab moves focus; autofocus; focus, blur and paste callbacks; touch-keyboard Enter hint, capitalization, autocorrect |
 | `NumberInput` | controlled; typed text stays a draft until Enter or blur, read in the locale's way of writing numbers (grouping, decimal comma, other digit scripts, accounting negatives, exponents); clamps to min and max; integer only; text that is no number stays, marked "Invalid number", with an entry error callback; step on the grid from min with Up and Down, the wheel over the focused field, and steppers that repeat while held and commit once on release; units; formatted value at rest; clear button; start icon; sm, md, lg; disabled, read-only, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label icon; label tooltip; on Enter, focus and blur; autofocus |
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put |
-| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); tree rows (`TableRow::sub_rows`) with sm, md, lg indents, a chosen tree column, an expand-all header toggle and row-click expansion; a "Load more" button for incremental loading, with its busy state; column resizing (`column_widths`, `on_column_resize_end`, `resize_min_width`, `resize_max_width`, `TableColumn::resizable`) by dragging a boundary or with the arrow keys (10px, 50px with Shift), Home and End, a proportional column trading width with the next one, the last column taking the rest and the last proportional column flexing without a handle, the header revealing every boundary on hover; sticky columns (`sticky_start_columns`, `sticky_end_columns`) pinned to the scroll area's edges over an opaque base that replays the row's stripe, selection and hover, with edge shadows that fade in while columns hide behind them (at once under reduced motion); pagination (`TablePagination`, with `paginate` to slice a page's rows) above, below or on both sides, each side named apart, start, center or end aligned, hidden on a single page; filtering (`TableColumn::filter`, `filters`, `on_filter_change`) of text, number and choice columns, behind a funnel that opens the control in a popover with Reset and Apply, or inline under the labels (`TableFilterVariant::Inline`, `InlineCompact`) applying as it changes; full bleed inside a `Card` |
+| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); tree rows (`TableRow::sub_rows`) with sm, md, lg indents, a chosen tree column, an expand-all header toggle and row-click expansion; a "Load more" button for incremental loading, with its busy state; column resizing (`column_widths`, `on_column_resize_end`, `resize_min_width`, `resize_max_width`, `TableColumn::resizable`) by dragging a boundary or with the arrow keys (10px, 50px with Shift), Home and End, a proportional column trading width with the next one, the last column taking the rest and the last proportional column flexing without a handle, the header revealing every boundary on hover; sticky columns (`sticky_start_columns`, `sticky_end_columns`) pinned to the scroll area's edges over an opaque base that replays the row's stripe, selection and hover, with edge shadows that fade in while columns hide behind them (at once under reduced motion); pagination (`TablePagination`, with `paginate` to slice a page's rows) above, below or on both sides, each side named apart, start, center or end aligned, hidden on a single page; filtering (`TableColumn::filter`, `filters`, `on_filter_change`) of text, number, choice and multi-choice columns, behind a funnel that opens the control in a popover with Reset and Apply, or inline under the labels (`TableFilterVariant::Inline`, `InlineCompact`) applying as it changes; full bleed inside a `Card` |
 | `TableSelectionToolbar` | a muted sm `Toolbar` for a table's selected rows: the caller's actions in the start (and center) lanes, the translated selected count (or the caller's own label) and an "Unselect All" ghost button that calls `on_clear`; sm, md, lg; section, transparent, muted; dividers; renders nothing with no row selected |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
@@ -354,7 +355,8 @@ the pinned packages.
   read-only, and a loading one is not announced as busy (GPUI has no live
   region). `changeAction` and its optimistic value and `htmlName` are not
   ported, `label_icon` takes an element rather than a semantic icon name,
-  and the touch hit area around the box is not ported.- `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
+  and the touch hit area around the box is not ported.
+- `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
   web) only when given an `id`: GPUI leaves elements without one out of its
   accessibility tree, and two identical shortcuts side by side would share a
   derived one, which GPUI rejects. A key whose glyph the body font lacks (⌫ ⇥ ↵)
@@ -378,7 +380,7 @@ the pinned packages.
   such a pair sits up to a pixel right of Chrome's; parity cases avoid those
   pairs. The trailing-space wrap described under `TextArea` below affects
   every wrapping text, `Banner`'s included.
-- `Popover`, `DropdownMenu` and `Selector` place their layer as Astryx's
+- `Popover`, `DropdownMenu`, `Selector` and `MultiSelector` place their layer as Astryx's
   layer runtime does: flipped, then slid along the trigger, when it does not
   fit, kept `--spacing-4` from the window edges and capped to the window.
   GPUI reports a layer's size only once it is painted, so a layer that must
@@ -434,7 +436,7 @@ the pinned packages.
   values. A form's default optionality sets only which marker a label
   shows: GPUI has no `aria-required`.
 - `InputGroup` takes `TextInput`, `NumberInput`, `Button` and
-  `InputGroupText` members; `Selector` and the inputs not ported yet
+  `InputGroupText` members; `Selector`, `MultiSelector` and the inputs not ported yet
   (date, time, typeahead, tokenizer) do not join it. A focused member is
   not raised over the member after it, which draws its start border over
   the focused input's end border, or over the end of a focused button's
@@ -490,6 +492,15 @@ the pinned packages.
   element can be drawn once, so while the list is open the selected
   option's icon shows in its row and not in the trigger, where Astryx
   shows it in both.
+- `MultiSelector` has no bottom-sheet presentation (`presentation`), no
+  trigger of your own (`renderTrigger`, `handleRef`) and no row actions
+  (an option's `action`, which turns the list into a grid). `changeAction`,
+  `renderOption`, `htmlName` and `InputGroup` integration are not ported.
+  Astryx announces the selection and the number of search results through a
+  live region, which GPUI does not have. With `has_search`, Astryx's popup
+  is never narrower than the browser's default text input; here it follows
+  the trigger's width, so parity cases with a search use a trigger wide
+  enough for both. The same goes for `Selector`.
 - `Dialog` slides in from the control that opened it, as Astryx's does,
   but does not grow from 95% (GPUI cannot scale an element). GPUI reports
   no element's bounds, so the opener's place is known when it is a
@@ -562,8 +573,8 @@ the pinned packages.
   index rather than anchored to the link (CSS anchor positioning).
 - `InfoTip`'s tooltip has the gaps given under `Tooltip`. A field's
   `label_tooltip` puts one after the label of `TextInput`, `TextArea`,
-  `NumberInput`, `Selector`, `Slider`, `RadioList` and `Switch`; beside a hidden
-  label it sits before the control and shows only while it has keyboard
+  `NumberInput`, `Selector`, `MultiSelector`, `Slider`, `RadioList` and
+  `Switch`; beside a hidden label it sits before the control and shows only while it has keyboard
   focus, as Astryx's does. Parity
   shows a label tooltip open beside a hidden label only: beside a visible
   label, the button's focus ring touches the label's last glyph, so ring
@@ -792,10 +803,10 @@ the pinned packages.
   harness does not scroll, so the scrolled state is checked by a headless
   test only. Pagination (`useTablePagination`) has `Pagination`'s gaps,
   and with `position` none the caller places its own `Pagination`.
-  Filtering (`useTableFiltering`) covers text, number and single-choice
-  columns through `TableColumn::filter` with a `TableFilter`, in place of
+  Filtering (`useTableFiltering`) covers text, number, single-choice and
+  multi-choice columns through `TableColumn::filter` with a `TableFilter`, in place of
   Astryx's `searchConfig` field types and operators (PowerSearch); the
-  multi-choice, date, time and tokenizer field types draw no control.
+  date, time and tokenizer field types draw no control.
   `filters` holds one value per column key rather than a PowerSearch
   query, and the caller filters the rows it passes. A number filter in
   the popover drafts like the inline one: it reports a parsed number
@@ -803,7 +814,7 @@ the pinned packages.
   commit (Astryx's `useLiveNumberFilter`).
   Windowed virtualization (`useTableRowsVirtualization`,
   `useTableColumnsVirtualization`)
-  and cell `contextMenuActions` are not ported. `TableSelectionToolbar`  takes the selected count and an `on_clear` handler rather than Astryx's
+  and cell `contextMenuActions` are not ported. `TableSelectionToolbar` takes the selected count and an `on_clear` handler rather than Astryx's
   `TableSelectionState`, as the caller owns the selected keys either way.
   A column divider is drawn as the right border of the column before it;
   between pixel-width columns, the first column takes half a divider more
@@ -828,7 +839,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-119 of 209 Astryx components are ported. For each, the Astryx props its
+120 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -915,6 +926,7 @@ ported (see above) or ported without a parity mapping yet:
 | `ScrollableArea` | `axis`, `label`, `role`, `width`, `height`, `maxWidth`, `minHeight`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd`, `isFullBleed`, `children` | `overscroll`, `stickyContainment`, `xstyle` |
 | `MetadataList` | `children`, `columns`, `label`, `maxNumOfItems`, `orientation`, `title`, `style` | `xstyle`, `className` |
 | `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `startIcon`, `isLoading` | `changeAction`, `htmlName`, `renderOption`, `renderValue`, `presentation`, `onClick`, `onFocus`, `onKeyDown`, `ref`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `MultiSelector` | `label`, `options`, `value`, `onChange`, `placeholder`, `size`, `variant`, `triggerDisplay`, `formatValue`, `maxBadges`, `hasSelectAll`, `selectAllLabel`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `hasCreate`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `isLoading`, `status`, `statusVariant`, `indicatorPosition`, `width`, `startIcon`, `hasClear`, `isDefaultOpen` | `changeAction`, `htmlName`, `renderOption`, `presentation`, `renderTrigger`, `handleRef`, `onOpenChange`, `onClick`, `onFocus`, `onKeyDown`, `ref`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Layout` | `content`, `header`, `footer`, `start`, `end`, `height`, `contentWidth`, `padding`, `children`, `defaultHasDividers` | `ref` |
 | `LayoutHeader` | `children`, `hasDivider`, `height`, `label`, `padding`, `paddingBlockEnd`, `role` | `ref` |
 | `LayoutContent` | `children`, `padding`, `isScrollable`, `label`, `role` | `ref` |

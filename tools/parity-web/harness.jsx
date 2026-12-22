@@ -260,6 +260,34 @@ function selectorProps(raw) {
   };
 }
 
+// A MultiSelector shows its options' labels alone, and the rest of an option
+// through `renderOption`, as a case does by giving any option an icon, a
+// description or end content. `formatValue` is a template whose `{count}`
+// takes the count.
+function multiSelectorProps({formatValue, ...raw}) {
+  const flat = raw.options.flatMap(o => (o?.type === 'section' ? o.options : [o]));
+  const rich = flat.some(o => o?.icon || o?.description || o?.endContent);
+  return {
+    ...selectorProps(raw),
+    onChange: () => {},
+    ...(rich
+      ? {
+          renderOption: option =>
+            h(Core.SelectorOption, {
+              icon: option.icon,
+              label: option.label,
+              description: option.description,
+              layout: option.layout,
+              endContent: option.endContent && children(option.endContent),
+            }),
+        }
+      : {}),
+    ...(formatValue == null
+      ? {}
+      : {formatValue: items => formatValue.replace('{count}', String(items.length))}),
+  };
+}
+
 // A List's `reorderable` is written `{"fixedKeys": [...]}`: the object
 // `createReorderable` makes, which reports nothing, and keeps the rows with
 // those keys in place. One object per spec, so a render keeps the session.
@@ -337,6 +365,7 @@ function citationProps(raw) {
 function caseProps(component, raw) {
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);
+  if (component === 'MultiSelector') return multiSelectorProps(raw);
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'List') return listProps(raw);
   return props(raw);

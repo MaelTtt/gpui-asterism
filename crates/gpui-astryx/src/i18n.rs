@@ -256,6 +256,66 @@ pub fn translate(cx: &App, key: &str, args: &[(&str, MessageArg)]) -> SharedStri
         .unwrap_or_else(|| message.bundled())
 }
 
+/// Joins `items` as a list in `locale`, as `Intl.ListFormat` writes a narrow
+/// conjunction for Astryx's locales: `a, b, c` in English, `a, b und c` in
+/// German. English's for any other.
+pub(crate) fn join_list(locale: &str, items: &[SharedString]) -> String {
+    let mut subtags = locale.split(['-', '_']);
+    let language = subtags.next().unwrap_or_default().to_ascii_lowercase();
+    let traditional = subtags.any(|s| {
+        ["TW", "HK", "MO", "Hant"]
+            .iter()
+            .any(|t| s.eq_ignore_ascii_case(t))
+    });
+    let Some((last, rest)) = items.split_last() else {
+        return String::new();
+    };
+    let Some((first, middle)) = rest.split_first() else {
+        return last.to_string();
+    };
+    // The separator between items, and the one before the last.
+    let (comma, conjunction) = match language.as_str() {
+        "af" if middle.is_empty() => (", ", " en "),
+        "ar" => (" و", " و"),
+        "ca" | "pl" => (", ", " i "),
+        "da" | "nb" | "nn" | "no" => (", ", " og "),
+        "de" => (", ", " und "),
+        "es" if spanish_e(last) => (", ", " e "),
+        "es" => (", ", " y "),
+        "fa" => ("،\u{200f} ", "،\u{200f} "),
+        "fi" => (", ", " ja "),
+        "he" if last.starts_with(|c| ('\u{590}'..='\u{5ff}').contains(&c)) => (", ", " ו"),
+        "he" => (", ", " ו-"),
+        "hu" => (", ", " és "),
+        "it" => (", ", " e "),
+        "ja" => ("、", "、"),
+        "ko" => (", ", " 및 "),
+        "sr" => (", ", " и "),
+        "zh" if traditional && !middle.is_empty() => ("、", "和"),
+        "zh" => ("、", "、"),
+        _ => (", ", ", "),
+    };
+    let mut out = first.to_string();
+    for item in middle {
+        out.push_str(comma);
+        out.push_str(item);
+    }
+    out.push_str(conjunction);
+    out.push_str(last);
+    out
+}
+
+/// Whether Spanish writes "e" for "y" before `word`: one that starts with
+/// the sound "i", so not "hia" or "hie".
+fn spanish_e(word: &str) -> bool {
+    let mut letters = word.chars().map(|c| c.to_ascii_lowercase());
+    match letters.next() {
+        Some('i') => true,
+        Some('h') => letters.next() == Some('i') && !matches!(letters.next(), Some('a' | 'e')),
+        _ => false,
+    }
+}
+
 /// The CLDR plural operands of a number as formatted (at most three
 /// decimals): `n` its absolute value, `i` its integer digits, `v` its
 /// count of visible fraction digits and `f` those digits.
@@ -1227,6 +1287,50 @@ mod tests {
             let written = NUMBER_SAMPLES.map(|n| number(n, &rules));
             assert_eq!(written, *numbers, "numbers in {tag}");
         }
+    }
+
+    /// What Node 20's `Intl.ListFormat` (narrow conjunction) gives for `a, b`
+    /// and `a, b, c`, per Astryx locale.
+    #[test]
+    fn lists_follow_intl() {
+        const LISTS: &[(&str, &str, &str)] = &[
+            (
+                "en cs-CZ el-GR fr-FR nl-NL pt-BR pt-PT ro-RO ru-RU sv-SE tr-TR uk-UA vi-VN",
+                "a, b",
+                "a, b, c",
+            ),
+            ("af-ZA", "a en b", "a, b, c"),
+            ("ar-SA", "a وb", "a وb وc"),
+            ("ca-ES pl-PL", "a i b", "a, b i c"),
+            ("da-DK no-NO", "a og b", "a, b og c"),
+            ("de-DE", "a und b", "a, b und c"),
+            ("es-ES", "a y b", "a, b y c"),
+            ("fa-IR", "a،\u{200f} b", "a،\u{200f} b،\u{200f} c"),
+            ("fi-FI", "a ja b", "a, b ja c"),
+            ("he-IL", "a ו-b", "a, b ו-c"),
+            ("hu-HU", "a és b", "a, b és c"),
+            ("it-IT", "a e b", "a, b e c"),
+            ("ja-JP zh-CN", "a、b", "a、b、c"),
+            ("ko-KR", "a 및 b", "a, b 및 c"),
+            ("sr-SP", "a и b", "a, b и c"),
+            ("zh-TW", "a、b", "a、b和c"),
+        ];
+        let items: [SharedString; 3] = ["a".into(), "b".into(), "c".into()];
+        let mut seen = 0;
+        for (tags, two, three) in LISTS {
+            for tag in tags.split(' ') {
+                assert_eq!(join_list(tag, &items[..2]), *two, "{tag}");
+                assert_eq!(join_list(tag, &items), *three, "{tag}");
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, locales().filter(|tag| *tag != "pseudo").count());
+        assert_eq!(join_list("en", &items[..1]), "a");
+        assert_eq!(join_list("en", &[]), "");
+        let pair = |tag, last: &'static str| join_list(tag, &["a".into(), last.into()]);
+        assert_eq!(pair("es", "ira"), "a e ira");
+        assert_eq!(pair("es", "hielo"), "a y hielo");
+        assert_eq!(pair("he", "ג"), "a וג");
     }
 
     /// `formatElapsedDuration` in Node's `Intl` for `ELAPSED_SAMPLES`.

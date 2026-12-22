@@ -45,6 +45,7 @@ mod list_reorder;
 mod media_theme;
 mod metadata_list;
 mod more_menu;
+mod multi_selector;
 mod nav_icon;
 mod number_input;
 mod number_parse;
@@ -61,6 +62,7 @@ mod section;
 mod segmented;
 mod selectable_card;
 mod selector;
+mod selector_field;
 mod side_nav;
 mod skeleton;
 mod slider;
@@ -144,6 +146,7 @@ pub use metadata_list::{
     MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
 };
 pub use more_menu::MoreMenu;
+pub use multi_selector::{MultiSelector, MultiSelectorItem, MultiSelectorTriggerDisplay};
 pub use nav_icon::NavIcon;
 pub use number_input::{EntryErrorBehavior, NumberInput};
 pub use number_parse::NumberInputEntryError;
@@ -212,7 +215,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     context_menu::init(cx);
     drawer::init(cx);
     dropdown_menu::init(cx);
-    selector::init(cx);
+    selector_field::init(cx);
     tabs::init(cx);
 }
 

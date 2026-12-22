@@ -2,79 +2,37 @@
 //! choosing one option from a list, with optional sections, dividers, search
 //! and a clear button.
 
-use std::{
-    cell::{Cell, RefCell},
-    rc::Rc,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{rc::Rc, sync::Arc};
 
-use astryx_tokens::{Color, Component, ComponentStyle, Property, Tokens};
+use astryx_tokens::{Component, Icons, Tokens};
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _,
-    IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement as _, Pixels, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    base::{
-        actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
-        input::{Input, InputState},
-    },
-    div,
-    prelude::FluentBuilder as _,
-    px,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, base::actions::Confirm, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
-    AstryxValue as _, Divider, ElementSize, InputStatus, PopoverAlignment, PopoverPlacement,
-    Spinner, SpinnerSize, ThemedBox, Tooltip, astryx_values, drop_shadows,
-    field::{CLEAR_BUTTON_HEIGHT, Field, FieldStatusVariant, Optionality, clear_button},
-    focus::{ControlFocus, hover_group, is_focus_visible},
+    AstryxValue as _, ElementSize, InputStatus, PopoverAlignment, PopoverPlacement, astryx_values,
+    field::{Field, FieldStatusVariant, Optionality, clear_button},
+    focus::ControlFocus,
     icon::{Glyph, current_color_icon, icon},
-    padding_box,
-    popover::{anchor, place, toward},
-    text_field::{
-        EditorSlot, EngineConfig, FieldFrame, Handlers, Sync, TextEntryTraits, editor_style,
-        shows_focus, status_icon,
+    popover::{anchor, place},
+    selector_field::{
+        ClearHandler, FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening,
+        SelectorState, Targets, TriggerBox, divider_row, empty_row, field, find_opening_index,
+        flatten_options, matches_query, named, printable_char, resolve_status_variant, search_row,
+        section_group, step_highlight, track_open, trailing_icon, trigger_text,
+        trigger_theme_props, typeahead_match,
     },
-    themed_padding_block, themed_padding_inline,
     tooltip::entrance,
-    truncate::truncated_line,
 };
 use crate::{
-    AstryxStyled as _, fade,
+    AstryxStyled as _,
     i18n::translate,
     scope::{scope, scoped_tokens},
-    theme::{ActiveTheme as _, ColorExt as _, shadows},
+    theme::{ActiveTheme as _, ColorExt as _},
 };
-
-/// The listbox's height cap (`maxHeight: min(300px, …)` in `Selector.tsx`).
-const MAX_HEIGHT: f32 = 300.0;
-/// Minimum trigger line box, matching `max(..., 20px, 1rem)` in `Selector.tsx`.
-const MIN_TRIGGER_LINE_HEIGHT: f32 = 20.0;
-/// How long typed characters build one typeahead search.
-const TYPEAHEAD_RESET: Duration = Duration::from_millis(500);
-
-/// Key context for an open listbox without a search field.
-const LISTBOX_CONTEXT: &str = "SelectorListbox";
-/// Key context for an open listbox with a search field (Home/End stay with the caret).
-const SEARCH_CONTEXT: &str = "SelectorSearch";
-
-/// Registers Selector's keyboard navigation bindings.
-pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("up", SelectUp, Some(LISTBOX_CONTEXT)),
-        KeyBinding::new("down", SelectDown, Some(LISTBOX_CONTEXT)),
-        KeyBinding::new("home", SelectFirst, Some(LISTBOX_CONTEXT)),
-        KeyBinding::new("end", SelectLast, Some(LISTBOX_CONTEXT)),
-        KeyBinding::new("tab", Cancel, Some(LISTBOX_CONTEXT)),
-        KeyBinding::new("shift-tab", Cancel, Some(LISTBOX_CONTEXT)),
-        KeyBinding::new("up", SelectUp, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("down", SelectDown, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("pageup", SelectFirst, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("pagedown", SelectLast, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("tab", Cancel, Some(SEARCH_CONTEXT)),
-        KeyBinding::new("shift-tab", Cancel, Some(SEARCH_CONTEXT)),
-    ]);
-}
 
 /// Visual treatment of a [`Selector`]'s trigger.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -123,19 +81,17 @@ astryx_values!(SelectorOptionLayout {
 });
 
 type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
-type ClearHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
-type OpenChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
 /// One selectable option in a [`Selector`].
 pub struct SelectorOption {
-    value: SharedString,
-    label: SharedString,
-    description: Option<SharedString>,
-    disabled: bool,
-    icon: Option<AnyElement>,
-    glyph: Option<Glyph>,
-    end_content: Option<AnyElement>,
-    layout: SelectorOptionLayout,
+    pub(super) value: SharedString,
+    pub(super) label: SharedString,
+    pub(super) description: Option<SharedString>,
+    pub(super) disabled: bool,
+    pub(super) icon: Option<AnyElement>,
+    pub(super) glyph: Option<Glyph>,
+    pub(super) end_content: Option<AnyElement>,
+    pub(super) layout: SelectorOptionLayout,
 }
 
 impl SelectorOption {
@@ -184,7 +140,7 @@ impl SelectorOption {
 
     /// The option's icon, which leaves it: an element, or a named glyph in
     /// the current text color.
-    fn take_icon(&mut self, icons: &'static astryx_tokens::Icons, rem: f32) -> Option<AnyElement> {
+    fn take_icon(&mut self, icons: &'static Icons, rem: f32) -> Option<AnyElement> {
         self.icon.take().or_else(|| {
             self.glyph
                 .take()
@@ -202,6 +158,101 @@ impl SelectorOption {
     pub fn layout(mut self, layout: SelectorOptionLayout) -> Self {
         self.layout = layout;
         self
+    }
+
+    /// Whether a row shows more than the option's label.
+    pub(super) fn is_rich(&self) -> bool {
+        self.icon.is_some()
+            || self.glyph.is_some()
+            || self.description.is_some()
+            || self.end_content.is_some()
+    }
+
+    /// The option as its row shows it: icon, label, description and end
+    /// content, the label at `weight`.
+    pub(super) fn content(
+        mut self,
+        weight: f32,
+        t: &Tokens,
+        icons: &'static Icons,
+        rem: f32,
+    ) -> Div {
+        let option_icon = self.take_icon(icons, rem);
+        let text_block = match self.layout {
+            SelectorOptionLayout::Stacked => div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .type_style(&t.text.body)
+                        .font_weight(FontWeight(weight))
+                        .text_color(t.color.text_primary.hsla())
+                        .child(self.label),
+                )
+                .when_some(self.description, |this, desc| {
+                    this.child(
+                        div()
+                            .type_style(&t.text.supporting)
+                            .font_weight(FontWeight(t.font.weight.normal))
+                            .text_color(t.color.text_secondary.hsla())
+                            .child(desc),
+                    )
+                }),
+            SelectorOptionLayout::Inline => div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(t.space.s1))
+                .flex_1()
+                .min_w_0()
+                .child(
+                    div()
+                        .flex_none()
+                        .type_style(&t.text.body)
+                        .font_weight(FontWeight(weight))
+                        .text_color(t.color.text_primary.hsla())
+                        .child(self.label),
+                )
+                .when_some(self.description, |this, desc| {
+                    this.child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .type_style(&t.text.supporting)
+                            .font_weight(FontWeight(t.font.weight.normal))
+                            .text_color(t.color.text_secondary.hsla())
+                            .child(desc),
+                    )
+                }),
+        };
+
+        // Astryx's option is an `Item` the row does not stretch, so end
+        // content follows the text and the mark takes the row's end.
+        div()
+            .flex()
+            .flex_initial()
+            .min_w_0()
+            .items_center()
+            .gap(px(t.space.s2))
+            .when_some(option_icon, |this, icon_el| {
+                this.child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(rem))
+                        .text_color(t.color.icon_secondary.hsla())
+                        .child(icon_el),
+                )
+            })
+            .child(text_block)
+            .when_some(self.end_content, |this, end| {
+                this.child(div().flex().flex_none().items_center().child(end))
+            })
     }
 
     pub fn value(&self) -> &SharedString {
@@ -236,8 +287,8 @@ impl From<SharedString> for SelectorOption {
 /// A titled section of options in a [`Selector`].
 #[derive(Default)]
 pub struct SelectorSection {
-    title: Option<SharedString>,
-    options: Vec<SelectorOption>,
+    pub(super) title: Option<SharedString>,
+    pub(super) options: Vec<SelectorOption>,
 }
 
 impl SelectorSection {
@@ -636,259 +687,44 @@ impl Selector {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum OpenMode {
-    Pointer,
-    KeyboardFirst,
-    KeyboardLast,
-}
-
-#[derive(Default)]
-struct SelectorState {
-    shown: Cell<bool>,
-    open_mode: Cell<Option<OpenMode>>,
-    highlighted: Cell<Option<usize>>,
-    keyboard_highlight: Cell<bool>,
-    query: RefCell<SharedString>,
-    typed: RefCell<(String, Option<Instant>)>,
-    was_open: Cell<bool>,
-    opener: RefCell<Option<FocusHandle>>,
-    inside: Cell<bool>,
-}
-
-#[derive(Clone)]
-struct FlatOption {
-    value: SharedString,
-    label: SharedString,
-    label_lower: String,
-    disabled: bool,
-}
-
-fn flatten_options(entries: &[SelectorEntry]) -> Vec<FlatOption> {
-    let mut out = Vec::new();
-    for entry in entries {
-        match entry {
-            SelectorEntry::Option(opt) => out.push(FlatOption {
-                value: opt.value.clone(),
-                label: opt.label.clone(),
-                label_lower: opt.label.to_lowercase(),
-                disabled: opt.disabled,
-            }),
-            SelectorEntry::Section(section) => {
-                for opt in &section.options {
-                    out.push(FlatOption {
-                        value: opt.value.clone(),
-                        label: opt.label.clone(),
-                        label_lower: opt.label.to_lowercase(),
-                        disabled: opt.disabled,
-                    });
-                }
-            }
-            SelectorEntry::Divider => {}
-        }
-    }
-    out
-}
-
-fn matches_query(label_lower: &str, query_lower: &str) -> bool {
-    query_lower.is_empty() || label_lower.contains(query_lower)
-}
-
-fn find_opening_index(
-    items: &[FlatOption],
-    value: Option<&SharedString>,
-    from_end: bool,
-) -> Option<usize> {
-    if let Some(value) = value
-        && let Some(idx) = items
-            .iter()
-            .position(|item| &item.value == value && !item.disabled)
-    {
-        return Some(idx);
-    }
-    if from_end {
-        items.iter().rposition(|item| !item.disabled)
-    } else {
-        items.iter().position(|item| !item.disabled)
-    }
-}
-
-fn step_highlight(items: &[FlatOption], current: Option<usize>, motion: Motion) -> Option<usize> {
-    let enabled: Vec<usize> = items
-        .iter()
-        .enumerate()
-        .filter_map(|(i, item)| (!item.disabled).then_some(i))
-        .collect();
-    if enabled.is_empty() {
-        return None;
-    }
-    match motion {
-        Motion::Next => {
-            let pos = current
-                .and_then(|c| enabled.iter().position(|&i| i == c))
-                .map_or(0, |p| (p + 1).min(enabled.len() - 1));
-            Some(enabled[pos])
-        }
-        Motion::Previous => {
-            let pos = current
-                .and_then(|c| enabled.iter().position(|&i| i == c))
-                .map_or(enabled.len() - 1, |p| p.saturating_sub(1));
-            Some(enabled[pos])
-        }
-        Motion::First => enabled.first().copied(),
-        Motion::Last => enabled.last().copied(),
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Motion {
-    Next,
-    Previous,
-    First,
-    Last,
-}
-
-fn typeahead_match(
-    items: &[FlatOption],
-    current: Option<usize>,
-    state: &SelectorState,
-    typed: &str,
-) -> Option<usize> {
-    let now = Instant::now();
-    let mut search = state.typed.borrow_mut();
-    if search
-        .1
-        .is_none_or(|at| now.duration_since(at) > TYPEAHEAD_RESET)
-    {
-        search.0.clear();
-    }
-    search.0.push_str(&typed.to_lowercase());
-    search.1 = Some(now);
-    let query = search.0.as_str();
-    let mut chars = query.chars();
-    let first = chars.next()?;
-    let repeated = chars.all(|c| c == first);
-    let count = items.len();
-    if count == 0 {
-        return None;
-    }
-    let start = current.map_or(0, |i| if repeated { i + 1 } else { i });
-    (0..count)
-        .map(|offset| (start + offset) % count)
-        .find(|&i| {
-            !items[i].disabled
-                && (items[i].label_lower.starts_with(query)
-                    || (repeated && items[i].label_lower.starts_with(first)))
-        })
-}
-
-fn printable_char(event: &KeyDownEvent) -> Option<&str> {
-    let ks = &event.keystroke;
-    let m = &ks.modifiers;
-    if m.control || m.alt || m.platform || m.function {
-        return None;
-    }
-    ks.key_char
-        .as_deref()
-        .or(Some(ks.key.as_str()))
-        .filter(|typed| typed.chars().count() == 1 && !typed.trim().is_empty())
-}
-
-/// Computes the trigger's line height and block padding, matching `Selector.tsx`.
-fn trigger_metrics(
-    variant: SelectorVariant,
-    size: ElementSize,
-    t: &Tokens,
-    themed: &ComponentStyle<'_>,
-    rem: f32,
-) -> (f32, f32, [f32; 2]) {
-    let size_el = size.element(t);
-    let bw = t.size.border_width;
-    let line_height = match variant {
-        SelectorVariant::Input => t
-            .space
-            .s5
-            .min((size_el - 2.0 * bw).max(1.5 * t.text.label.size))
-            .max(MIN_TRIGGER_LINE_HEIGHT)
-            .max(rem),
-        SelectorVariant::Secondary | SelectorVariant::Ghost => {
-            t.space.s5.max(MIN_TRIGGER_LINE_HEIGHT).max(rem)
-        }
-    };
-    let default_block = ((size_el - line_height - 2.0 * bw) / 2.0).max(0.0);
-    let pad_block = themed_padding_block(themed).unwrap_or([default_block; 2]);
-    (size_el, line_height, pad_block)
-}
+const TARGETS: Targets = Targets {
+    root: Component::Selector,
+    popup: Component::SelectorPopup,
+    search: Component::SelectorSearch,
+    empty_state: Component::SelectorEmptyState,
+    section_heading: Component::SelectorSectionHeading,
+    indicator_icon: Component::SelectorIndicatorIcon,
+};
 
 impl RenderOnce for Selector {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = self.id;
-        let named = |name: &str| ElementId::NamedChild(Arc::new(id.clone()), name.into());
         let disabled = self.disabled;
         let read_only = self.read_only && !disabled;
         let can_open = !disabled && !read_only;
-
-        let default_open = self.default_open && can_open;
-        let internal = window.use_keyed_state(named("open"), cx, move |_, _| default_open);
-        let open = if can_open {
-            self.open.unwrap_or(*internal.read(cx))
-        } else {
-            false
-        };
-        let state = window
-            .use_keyed_state(named("state"), cx, |_, _| Rc::new(SelectorState::default()))
-            .read(cx)
-            .clone();
-
-        let was_open = state.was_open.replace(open);
-        if open && !was_open {
-            *state.opener.borrow_mut() = window.focused(cx);
-        } else if !open && was_open {
-            *state.query.borrow_mut() = SharedString::default();
-            state.typed.borrow_mut().0.clear();
-            state.highlighted.set(None);
-            state.keyboard_highlight.set(false);
-            let opener = state.opener.borrow_mut().take();
-            let inside = state.inside.replace(false) || window.focused(cx).is_none();
-            if let Some(opener) = opener.filter(|_| inside) {
-                window.defer(cx, move |window, cx| window.focus(&opener, cx));
-            }
-        }
-
-        let user_open = self.on_open_change;
-        let request: OpenChangeHandler = Rc::new(move |next: &bool, window, cx| {
-            let next = *next && can_open;
-            internal.update(cx, |open, _| *open = next);
-            if let Some(user) = &user_open {
-                user(&next, window, cx);
-            }
-            window.refresh();
-        });
+        let Opening {
+            open,
+            default_open,
+            state,
+            request,
+        } = track_open(
+            &id,
+            self.open,
+            self.default_open,
+            can_open,
+            self.on_open_change,
+            window,
+            cx,
+        );
 
         let base = cx.tokens();
         let status_type = self.status.as_ref().map(InputStatus::status_type);
-        let effective_status_variant = match (self.variant, self.status_variant) {
-            (SelectorVariant::Input, Some(v)) => v,
-            (SelectorVariant::Input, None) => FieldStatusVariant::Attached,
-            (_, Some(FieldStatusVariant::Attached) | None) => FieldStatusVariant::Detached,
-            (_, Some(v)) => v,
-        };
-        let mut theme_props = vec![
-            ("variant", self.variant.astryx_name()),
-            ("size", self.size.astryx_name()),
-        ];
-        if let Some(status) = status_type {
-            theme_props.push(("status", status.astryx_name()));
-        }
-        if disabled {
-            theme_props.push(("disabled", "disabled"));
-        }
-        if read_only {
-            theme_props.push(("readonly", "readonly"));
-        }
-        let scoped = scoped_tokens(base, Component::Selector, &theme_props, cx);
+        let status_variant = resolve_status_variant(self.variant, self.status_variant);
+        let theme_props =
+            trigger_theme_props(self.variant, self.size, status_type, disabled, read_only);
+        let scoped = scoped_tokens(base, TARGETS.root, &theme_props, cx);
         let t = scoped.unwrap_or(base);
-        let themed = base.component(Component::Selector, &theme_props);
+        let themed = base.component(TARGETS.root, &theme_props);
         let icons = &cx.theme().astryx().icons;
         let rem = f32::from(window.rem_size());
 
@@ -904,16 +740,9 @@ impl RenderOnce for Selector {
             .unwrap_or_else(|| translate(cx, "@astryx.selector.placeholder", &[]));
         let display_text = selected_label.unwrap_or(placeholder);
 
-        let trigger_focus = ControlFocus::new(&named("trigger"), false, window, cx);
+        let trigger_focus = ControlFocus::new(&named(&id, "trigger"), false, window, cx);
         let trigger_handle = trigger_focus.handle.clone();
-        let group = hover_group("selector", &id);
-        let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s3; 2]);
-        let (min_h, line_height, [pad_top, pad_bottom]) =
-            trigger_metrics(self.variant, self.size, t, &themed, rem);
-
-        let show_status_icon =
-            status_type.is_some() && effective_status_variant != FieldStatusVariant::Detached;
-        let show_clear = self.has_clear && has_value && !disabled && !read_only;
+        let show_clear = self.has_clear && has_value && can_open;
 
         // Icon from selected option when closed and no explicit start_icon.
         let mut entries = self.entries;
@@ -1135,7 +964,7 @@ impl RenderOnce for Selector {
             let trigger_handle = trigger_handle.clone();
             let state = state.clone();
             clear_button(
-                named("clear"),
+                named(&id, "clear"),
                 clear_label,
                 move |window, cx| {
                     state.typed.borrow_mut().0.clear();
@@ -1150,230 +979,47 @@ impl RenderOnce for Selector {
             )
         });
 
-        let status_message = self.status.as_ref().and_then(|s| s.message_text().cloned());
-        let trailing_icon: Option<AnyElement> =
-            if let Some(status) = status_type.filter(|_| show_status_icon) {
-                let icon_el = status_icon(status, t, icons, rem, false);
-                if effective_status_variant == FieldStatusVariant::Tooltip {
-                    if let Some(msg) = status_message {
-                        Some(
-                            Tooltip::new(named("status-tooltip"), icon_el)
-                                .content(msg)
-                                .into_any_element(),
-                        )
-                    } else {
-                        Some(icon_el.into_any_element())
-                    }
-                } else {
-                    Some(icon_el.into_any_element())
-                }
-            } else if !read_only {
-                let indicator_props = [("state", if open { "expanded" } else { "collapsed" })];
-                let indicator_style =
-                    base.component(Component::SelectorIndicatorIcon, &indicator_props);
-                let chevron_color = indicator_style
-                    .color(Property::Color, t.color.icon_secondary)
-                    .unwrap_or(t.color.icon_secondary);
-                let chevron_size = indicator_style.length(Property::FontSize).unwrap_or(rem);
-                let degrees = if open { 180.0 } else { 0.0 };
-                Some(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .size(px(chevron_size))
-                        .text_color(chevron_color.hsla())
-                        .child(super::icon::current_color_icon(
-                            Glyph::ChevronDown.of(icons),
-                            chevron_size,
-                            degrees,
-                        ))
-                        .into_any_element(),
-                )
-            } else {
-                None
-            };
+        let trailing = trailing_icon(
+            &id,
+            TARGETS,
+            self.status.as_ref(),
+            status_variant,
+            open,
+            read_only,
+            t,
+            window,
+            cx,
+        );
 
         let placement = self.placement.unwrap_or(PopoverPlacement::Below);
         let gap = cx.tokens().space.s1;
         let placed = place(&id, placement, PopoverAlignment::Start, gap, window, cx);
-        let min_popup_width = placed.trigger_width(cx);
+        let boundary = placed.boundary;
         let measure_trigger = placed.clone();
-        let measure_layer = placed.clone();
 
-        let trigger_box = match self.variant {
-            SelectorVariant::Input => {
-                let focused = shows_focus(&trigger_handle, disabled, window);
-                let frame = FieldFrame::new(t, &themed, status_type, focused, disabled);
-                let bw = frame.border_width;
-                let text_color = if has_value {
-                    t.color.text_primary
-                } else {
-                    t.color.text_secondary
-                };
-                div()
-                    .id(named("control"))
-                    .group(group.clone())
-                    .relative()
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .gap(px(t.space.s2))
-                    .min_h(px(min_h))
-                    .pt(px(bw + pad_top))
-                    .pb(px(bw + pad_bottom))
-                    .pl(px(bw + pad_start))
-                    .pr(px(bw + pad_end))
-                    .font_stack(cx.theme().body_font())
-                    .text_size(px(t.text.label.size))
-                    .line_height(px(line_height))
-                    .text_color(text_color.hsla())
-                    .when(can_open, |this| this.cursor_pointer())
-                    .child(frame.render(t, group))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_1()
-                            .min_w_0()
-                            .items_center()
-                            .gap(px(t.space.s2))
-                            .when(disabled, |this| this.opacity(0.5))
-                            .when_some(leading_icon, |this, icon_el| {
-                                this.child(
-                                    div()
-                                        .flex()
-                                        .flex_none()
-                                        .items_center()
-                                        .justify_center()
-                                        .size(px(rem))
-                                        .text_color(t.color.icon_secondary.hsla())
-                                        .child(icon_el),
-                                )
-                            })
-                            .child(
-                                gpui::base::Button::new(named("trigger"))
-                                    .role(Role::ComboBox)
-                                    .track_focus(&trigger_handle)
-                                    .accessibility_label(self.label.clone())
-                                    .flex()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .justify_start()
-                                    .items_center()
-                                    .line_height(px(line_height))
-                                    .when(can_open, |this| this.cursor_pointer())
-                                    .child(trigger_text(display_text)),
-                            )
-                            .when(self.loading, |this| {
-                                this.child(
-                                    Spinner::new(named("spinner"))
-                                        .size(SpinnerSize::Sm)
-                                        .decorative(),
-                                )
-                            })
-                            .children(clear_button)
-                            .children(trailing_icon),
-                    )
-            }
-            SelectorVariant::Secondary | SelectorVariant::Ghost => {
-                let default_text = if has_value {
-                    t.color.text_primary
-                } else {
-                    t.color.text_secondary
-                };
-                let themed_text = themed.color(Property::Color, default_text);
-                let text_color = if has_value {
-                    themed_text.unwrap_or(t.color.text_primary)
-                } else {
-                    t.color.text_secondary
-                };
-                let resting_bg = match self.variant {
-                    SelectorVariant::Secondary => themed
-                        .color(Property::BackgroundColor, text_color)
-                        .unwrap_or(t.color.neutral),
-                    SelectorVariant::Ghost => themed
-                        .color(Property::BackgroundColor, text_color)
-                        .unwrap_or(Color::rgba(0)),
-                    SelectorVariant::Input => unreachable!(),
-                };
-                let frame = ThemedBox::new(&themed, t.radius.element, text_color);
-                let bw = frame.border.0;
-                let hover_bg = themed
-                    .state(":hover")
-                    .color(Property::BackgroundColor, text_color)
-                    .unwrap_or_else(|| t.color.overlay_hover.over(resting_bg));
-                let active_bg = t.color.overlay_pressed.over(resting_bg);
-                let radius = frame.corners[0];
-
-                div()
-                    .id(named("control"))
-                    .group(group)
-                    .relative()
-                    .flex()
-                    .items_center()
-                    .gap(px(t.space.s2))
-                    .min_h(px(min_h))
-                    .pt(px(pad_top))
-                    .pb(px(pad_bottom))
-                    .pl(px(pad_start))
-                    .pr(px(pad_end))
-                    .map(|this| frame.apply(this))
-                    .bg(resting_bg.hsla())
-                    .font_stack(cx.theme().body_font())
-                    .text_size(px(t.text.label.size))
-                    .line_height(px(line_height))
-                    .font_weight(FontWeight(t.font.weight.medium))
-                    .text_color(text_color.hsla())
-                    .when(disabled, |this| this.opacity(0.5))
-                    .when(can_open, |this| {
-                        this.cursor_pointer()
-                            .hover(move |s| s.bg(hover_bg.hsla()))
-                            .active(move |s| s.bg(active_bg.hsla()))
-                    })
-                    .when_some(leading_icon, |this, icon_el| {
-                        this.child(
-                            div()
-                                .flex()
-                                .flex_none()
-                                .items_center()
-                                .justify_center()
-                                .size(px(rem))
-                                .text_color(t.color.icon_secondary.hsla())
-                                .child(icon_el),
-                        )
-                    })
-                    .child(
-                        gpui::base::Button::new(named("trigger"))
-                            .role(Role::ComboBox)
-                            .track_focus(&trigger_handle)
-                            .accessibility_label(self.label.clone())
-                            .flex()
-                            .flex_1()
-                            .min_w_0()
-                            .justify_start()
-                            .items_center()
-                            .line_height(px(line_height))
-                            .when(can_open, |this| this.cursor_pointer())
-                            .child(trigger_text(display_text)),
-                    )
-                    .when(self.loading, |this| {
-                        this.child(
-                            Spinner::new(named("spinner"))
-                                .size(SpinnerSize::Sm)
-                                .decorative(),
-                        )
-                    })
-                    .children(clear_button)
-                    .children(trailing_icon)
-                    .children(trigger_focus.ring(t, t.focus.outline_color, radius, bw))
-            }
-        };
+        let trigger_box = TriggerBox {
+            id: &id,
+            label: self.label.clone(),
+            variant: self.variant,
+            size: self.size,
+            fixed_height: false,
+            status: status_type,
+            disabled,
+            can_open,
+            has_value,
+            loading: self.loading,
+            leading: leading_icon,
+            content: Box::new(move |_, _| trigger_text(display_text)),
+            clear: clear_button,
+            trailing,
+            themed: &themed,
+            focus: &trigger_focus,
+        }
+        .render(t, window, cx);
 
         if !open {
             entrance(id.clone(), false, gap, window, cx);
         }
-        let toward = toward(placed.side, cx);
 
         let popup_id = id.clone();
         let selector_label = self.label.clone();
@@ -1395,7 +1041,7 @@ impl RenderOnce for Selector {
         let popover = gpui::base::Popover::new(id.clone())
             .anchor(anchor(placement, PopoverAlignment::Start))
             .offset(px(gap))
-            .when_some(placed.boundary, gpui::base::Popover::boundary)
+            .when_some(boundary, gpui::base::Popover::boundary)
             .default_open(default_open)
             .open(open)
             .when(!has_search, |p| p.track_focus(&trigger_handle))
@@ -1421,10 +1067,8 @@ impl RenderOnce for Selector {
             })
             .content(move |_, window, cx| {
                 let opening = !state.shown.replace(true);
-                let named =
-                    |name: &str| ElementId::NamedChild(Arc::new(popup_id.clone()), name.into());
                 let list_focus = window
-                    .use_keyed_state(named("listbox"), cx, |_, cx| {
+                    .use_keyed_state(named(&popup_id, "listbox"), cx, |_, cx| {
                         cx.focus_handle().tab_stop(false)
                     })
                     .read(cx)
@@ -1481,58 +1125,28 @@ impl RenderOnce for Selector {
                 }
 
                 let base = cx.tokens();
-                let popup_scoped = scoped_tokens(base, Component::SelectorPopup, &[], cx);
+                let popup_scoped = scoped_tokens(base, TARGETS.popup, &[], cx);
                 let t = popup_scoped.unwrap_or(base);
-                let icons = &cx.theme().astryx().icons;
-                let rem = f32::from(window.rem_size());
-
-                // Optional search input.
-                let search_slot = has_search.then(|| {
-                    let search_label = translate(cx, "@astryx.selector.searchOptions", &[]);
-                    let slot = window.use_keyed_state(named("search-slot"), cx, |window, cx| {
-                        EditorSlot::<InputState>::new(
-                            TextEntryTraits {
-                                enter_key_hint: Some(super::EnterKeyHint::Search),
-                                auto_correct: Some(false),
-                                ..Default::default()
-                            },
-                            window,
-                            cx,
-                        )
-                    });
-                    let state_change = state.clone();
-                    let sync = Sync {
-                        config: EngineConfig {
-                            placeholder: search_placeholder.clone(),
-                            label: search_label,
-                            disabled: false,
-                            read_only: false,
-                            masked: false,
-                            rows: 1,
-                        },
-                        style: editor_style(t),
-                        paddings: Default::default(),
-                        value: query_str.clone(),
-                        handlers: Handlers {
-                            change: Some(Rc::new(move |next: &SharedString, window, _| {
-                                *state_change.query.borrow_mut() = next.clone();
-                                state_change.highlighted.set(None);
-                                window.refresh();
-                            })),
-                            ..Handlers::default()
-                        },
-                        traits: TextEntryTraits {
-                            enter_key_hint: Some(super::EnterKeyHint::Search),
-                            auto_correct: Some(false),
-                            ..Default::default()
-                        },
-                        autofocus: false,
-                    };
-                    slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
-                    slot.read(cx).editor.clone()
+                let pad_inline = if variant == SelectorVariant::Input {
+                    t.space.s1 + t.size.border_width
+                } else {
+                    t.space.s1
+                };
+                let search = has_search.then(|| {
+                    let label = translate(cx, "@astryx.selector.searchOptions", &[]);
+                    search_row(
+                        &popup_id,
+                        TARGETS,
+                        label,
+                        search_placeholder,
+                        pad_inline,
+                        &state,
+                        t,
+                        window,
+                        cx,
+                    )
                 });
-
-                let search_focus = search_slot.as_ref().map(|ed| ed.read(cx).focus_handle(cx));
+                let (search_focus, search) = search.unzip();
                 state.inside.set(
                     list_focus.contains_focused(window, cx)
                         || search_focus.as_ref().is_some_and(|f| f.is_focused(window)),
@@ -1543,120 +1157,17 @@ impl RenderOnce for Selector {
                     window.defer(cx, move |window, cx| window.focus(&target, cx));
                 }
 
-                let pad_inline = if variant == SelectorVariant::Input {
-                    t.space.s1 + t.size.border_width
-                } else {
-                    t.space.s1
-                };
-
-                let search_row = search_slot.map(|editor| {
-                    let _ = base.component(Component::SelectorSearch, &[]);
-                    let sf = editor.read(cx).focus_handle(cx);
-                    let kb_focus = is_focus_visible(&sf, window);
-                    let ring = gpui::BoxShadow {
-                        color: t.color.accent.hsla(),
-                        offset: gpui::point(px(0.0), px(0.0)),
-                        blur_radius: px(0.0),
-                        spread_radius: px(2.0),
-                        inset: true,
-                    };
-                    let state_clear = state.clone();
-                    let sf_clear = sf;
-                    let has_query = !query_str.is_empty();
-                    let clear_btn = has_query.then(|| {
-                        let search_options = translate(cx, "@astryx.selector.searchOptions", &[]);
-                        let clear_label = translate(
-                            cx,
-                            "@astryx.textInput.clearLabel",
-                            &[("label", search_options.as_ref().into())],
-                        );
-                        let hover_bg = t.color.overlay_hover.hsla();
-                        gpui::base::Button::new(named("search-clear"))
-                            .accessibility_label(clear_label)
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .justify_center()
-                            .w(px(CLEAR_BUTTON_HEIGHT))
-                            .h(px(CLEAR_BUTTON_HEIGHT))
-                            .rounded(px(t.radius.element))
-                            .cursor_pointer()
-                            .hover(move |s| s.bg(hover_bg))
-                            .on_click(move |_, window, cx| {
-                                *state_clear.query.borrow_mut() = SharedString::default();
-                                state_clear.highlighted.set(None);
-                                window.focus(&sf_clear, cx);
-                                window.refresh();
-                            })
-                            .child(icon(
-                                Glyph::Close.of(icons),
-                                rem,
-                                t.color.icon_secondary.hsla(),
-                            ))
-                    });
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div().py(px(t.space.s1)).px(px(pad_inline)).child(
-                                div()
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(t.space.s2))
-                                    .w_full()
-                                    .py(px(t.space.s1_5))
-                                    .px(px(t.space.s2))
-                                    .rounded(px(t.radius.element))
-                                    .when(kb_focus, |this| this.shadow(vec![ring]))
-                                    .child(
-                                        div()
-                                            .flex()
-                                            .flex_none()
-                                            .items_center()
-                                            .size(px(rem))
-                                            .child(icon(
-                                                Glyph::Search.of(icons),
-                                                rem,
-                                                t.color.icon_secondary.hsla(),
-                                            )),
-                                    )
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .font_stack(cx.theme().body_font())
-                                            .type_style(&t.text.label)
-                                            .child(Input::new(&editor)),
-                                    )
-                                    .children(clear_btn),
-                            ),
-                        )
-                        .child(Divider::horizontal())
-                });
-
                 let highlighted = state.highlighted.get();
                 let kb_highlight = state.keyboard_highlight.get();
                 let is_searching = has_search && !query_lower.is_empty();
                 let mut list_children: Vec<AnyElement> = Vec::new();
                 if filtered_rc.is_empty() && !loading {
-                    let _ = base.component(Component::SelectorEmptyState, &[]);
-                    let msg = if is_searching {
-                        empty_search_text.clone()
+                    let message = if is_searching {
+                        empty_search_text
                     } else {
-                        empty_text.clone()
+                        empty_text
                     };
-                    list_children.push(
-                        div()
-                            .p(px(t.space.s3))
-                            .flex()
-                            .justify_center()
-                            .font_stack(cx.theme().body_font())
-                            .type_style(&t.text.label)
-                            .font_weight(FontWeight(t.font.weight.normal))
-                            .text_color(t.color.text_secondary.hsla())
-                            .child(msg)
-                            .into_any_element(),
-                    );
+                    list_children.push(empty_row(TARGETS, message, t, cx));
                 } else {
                     let mut flat_idx = 0usize;
                     let mut group_idx = 0usize;
@@ -1712,12 +1223,7 @@ impl RenderOnce for Selector {
                         match entry {
                             SelectorEntry::Divider => {
                                 if !is_searching {
-                                    list_children.push(
-                                        div()
-                                            .my(px(t.space.s1))
-                                            .child(Divider::horizontal())
-                                            .into_any_element(),
-                                    );
+                                    list_children.push(divider_row(t));
                                 }
                             }
                             SelectorEntry::Section(section) => {
@@ -1735,36 +1241,14 @@ impl RenderOnce for Selector {
                                 }
                                 if !rows.is_empty() {
                                     group_idx += 1;
-                                    let _ = base.component(Component::SelectorSectionHeading, &[]);
-                                    list_children.push(
-                                        div()
-                                            .id(ElementId::NamedChild(
-                                                Arc::new(popup_id.clone()),
-                                                format!("section-{group_idx}").into(),
-                                            ))
-                                            .role(Role::Group)
-                                            .when_some(section.title.clone(), |this, title| {
-                                                this.aria_label(title)
-                                            })
-                                            .flex()
-                                            .flex_col()
-                                            .when_some(section.title, |this, title| {
-                                                this.child(
-                                                    div()
-                                                        .py(px(t.space.s1))
-                                                        .px(px(t.space.s2))
-                                                        .font_stack(cx.theme().body_font())
-                                                        .type_style(&t.text.supporting)
-                                                        .font_weight(FontWeight(
-                                                            t.font.weight.normal,
-                                                        ))
-                                                        .text_color(t.color.text_secondary.hsla())
-                                                        .child(title),
-                                                )
-                                            })
-                                            .children(rows)
-                                            .into_any_element(),
-                                    );
+                                    list_children.push(section_group(
+                                        named(&popup_id, &format!("section-{group_idx}")),
+                                        TARGETS,
+                                        section.title,
+                                        rows,
+                                        t,
+                                        cx,
+                                    ));
                                 }
                             }
                             SelectorEntry::Option(opt) => {
@@ -1783,21 +1267,15 @@ impl RenderOnce for Selector {
                 }
 
                 // Keyboard actions inside the popup.
-                let move_hl = |motion: Motion| {
+                let on_move = {
                     let (state, items) = (state.clone(), filtered_rc.clone());
-                    move |window: &mut Window, _: &mut App| {
+                    move |motion: Motion, window: &mut Window, _: &mut App| {
                         let next = step_highlight(&items, state.highlighted.get(), motion);
                         state.highlighted.set(next);
                         state.keyboard_highlight.set(true);
                         window.refresh();
                     }
                 };
-                let (next_hl, prev_hl, first_hl, last_hl) = (
-                    move_hl(Motion::Next),
-                    move_hl(Motion::Previous),
-                    move_hl(Motion::First),
-                    move_hl(Motion::Last),
-                );
                 let select_hl = {
                     let (state, items, on_change, request) = (
                         state.clone(),
@@ -1818,7 +1296,7 @@ impl RenderOnce for Selector {
                     }
                 };
                 let popup_keys = {
-                    let (state, items, select_hl) = (state.clone(), filtered_rc.clone(), select_hl);
+                    let (state, items, select_hl) = (state.clone(), filtered_rc, select_hl);
                     move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                         let key = event.keystroke.key.as_str();
                         if key == "enter" || (!has_search && key == "space") {
@@ -1839,106 +1317,43 @@ impl RenderOnce for Selector {
                     }
                 };
 
-                let entering = entrance(popup_id.clone(), true, gap, window, cx);
-                let radius = t.radius.container;
-                let viewport = window.viewport_size();
-                let room = viewport.width - px(2.0 * t.space.s4);
-                let max_h = px(MAX_HEIGHT).min(viewport.height - px(2.0 * t.space.s4));
-                let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
-                    .into_iter()
-                    .partition(|shadow| shadow.inset);
-
-                let listbox = div()
-                    .id(named("options"))
-                    .role(Role::ListBox)
-                    .aria_label(selector_label.clone())
-                    .flex()
-                    .flex_col()
-                    .min_h_0()
-                    .py(px(t.space.s1))
-                    .px(px(pad_inline))
-                    .max_h(max_h)
-                    .overflow_y_scroll()
-                    .children(list_children);
-
-                let panel = div()
-                    .id(named("panel"))
-                    .track_focus(&list_focus)
-                    .key_context(if has_search {
-                        SEARCH_CONTEXT
-                    } else {
-                        LISTBOX_CONTEXT
-                    })
-                    .on_action(move |_: &SelectDown, window, cx| next_hl(window, cx))
-                    .on_action(move |_: &SelectUp, window, cx| prev_hl(window, cx))
-                    .on_action(move |_: &SelectFirst, window, cx| first_hl(window, cx))
-                    .on_action(move |_: &SelectLast, window, cx| last_hl(window, cx))
-                    .on_key_down(popup_keys)
-                    .flex()
-                    .flex_col()
-                    .children(search_row)
-                    .child(listbox);
-
-                let surface = div()
-                    .relative()
-                    .left(px(toward.0 * entering.step))
-                    .top(px(toward.1 * entering.step))
-                    .when(entering.opacity < 1.0, |this| {
-                        this.opacity(entering.opacity)
-                    })
-                    .flex()
-                    .flex_col()
-                    .rounded(px(radius))
-                    .bg(t.color.background_popover.hsla())
-                    .max_w(room)
-                    .min_w(min_popup_width.min(room))
-                    .when(!outset.is_empty(), |this| {
-                        this.child(drop_shadows(outset, [radius; 4], 0.0))
-                    })
-                    .when(!inset.is_empty(), |this| {
-                        this.child(padding_box(0.0, [radius; 4]).shadow(inset))
-                    })
-                    .child(fade::publish_backdrop(
-                        t.color.background_popover,
-                        panel,
-                        cx,
-                    ))
-                    .child(measure_layer.measure_layer());
-
-                scope(popup_scoped, surface)
+                ListSurface {
+                    id: popup_id,
+                    label: selector_label,
+                    search,
+                    rows: list_children,
+                    pad_inline,
+                    focus: list_focus,
+                    placed,
+                    gap,
+                    on_move: Rc::new(on_move),
+                    on_key: Rc::new(popup_keys),
+                }
+                .render(t, popup_scoped, window, cx)
             });
 
-        let overlap = self.size.element(t) / 2.0;
-        let field_status = self
-            .status
-            .and_then(|status| match effective_status_variant {
-                FieldStatusVariant::Attached => status.attached(overlap),
-                FieldStatusVariant::Detached => status.detached(),
-                FieldStatusVariant::Tooltip => None,
-            });
-
-        // Astryx's disabled-reason tooltip, on the trigger.
-        let popover = match self.disabled_message.filter(|_| disabled) {
-            Some(message) => Tooltip::new(named("disabled-message"), popover)
-                .content(message)
-                .trigger_style(gpui::StyleRefinement::default().flex().flex_col())
-                .into_any_element(),
-            None => popover.into_any_element(),
-        };
-        let wrapped = Field {
+        let wrapper = Field {
             description: self.description,
             label_tooltip: self
                 .label_tooltip
-                .map(|help| (named("label-tooltip"), help)),
+                .map(|help| (named(&id, "label-tooltip"), help)),
             label_hidden: self.label_hidden,
             disabled,
             optionality: Optionality::new(self.optional, self.required),
-            status: field_status,
             width: self.width.map(Into::into),
             ..Field::new(self.label)
-        }
-        .render(popover, cx);
-
+        };
+        let wrapped = field(
+            &id,
+            wrapper,
+            popover.into_any_element(),
+            self.size,
+            self.status,
+            status_variant,
+            self.disabled_message.filter(|_| disabled),
+            t,
+            cx,
+        );
         scope(scoped, wrapped)
     }
 }
@@ -1957,7 +1372,7 @@ struct OptionRow {
 }
 
 impl RenderOnce for OptionRow {
-    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
         let mut props = vec![("size", self.size.astryx_name())];
         if self.highlighted {
@@ -1974,7 +1389,6 @@ impl RenderOnce for OptionRow {
         let _ = base.component(Component::SelectorCheck, &[]);
         let icons = &cx.theme().astryx().icons;
         let rem = f32::from(window.rem_size());
-        let option_icon = self.option.take_icon(icons, rem);
         let block = match self.size {
             ElementSize::Sm => t.space.s1,
             ElementSize::Md => t.space.s1_5,
@@ -2000,89 +1414,12 @@ impl RenderOnce for OptionRow {
                 .child(icon(Glyph::Check.of(icons), rem, check_color.hsla()))
         });
 
-        let text_block = match self.option.layout {
-            SelectorOptionLayout::Stacked => div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .type_style(&t.text.body)
-                        .font_weight(FontWeight(if self.selected {
-                            t.font.weight.medium
-                        } else {
-                            t.font.weight.normal
-                        }))
-                        .text_color(t.color.text_primary.hsla())
-                        .child(self.option.label),
-                )
-                .when_some(self.option.description, |this, desc| {
-                    this.child(
-                        div()
-                            .type_style(&t.text.supporting)
-                            .font_weight(FontWeight(t.font.weight.normal))
-                            .text_color(t.color.text_secondary.hsla())
-                            .child(desc),
-                    )
-                }),
-            SelectorOptionLayout::Inline => div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(t.space.s1))
-                .flex_1()
-                .min_w_0()
-                .child(
-                    div()
-                        .flex_none()
-                        .type_style(&t.text.body)
-                        .font_weight(FontWeight(if self.selected {
-                            t.font.weight.medium
-                        } else {
-                            t.font.weight.normal
-                        }))
-                        .text_color(t.color.text_primary.hsla())
-                        .child(self.option.label),
-                )
-                .when_some(self.option.description, |this, desc| {
-                    this.child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .type_style(&t.text.supporting)
-                            .font_weight(FontWeight(t.font.weight.normal))
-                            .text_color(t.color.text_secondary.hsla())
-                            .child(desc),
-                    )
-                }),
+        let weight = if self.selected {
+            t.font.weight.medium
+        } else {
+            t.font.weight.normal
         };
-
-        // Astryx's option is an `Item` the row does not stretch, so end
-        // content follows the text and the mark takes the row's end.
-        let content = div()
-            .flex()
-            .flex_initial()
-            .min_w_0()
-            .items_center()
-            .gap(px(t.space.s2))
-            .when_some(option_icon, |this, icon_el| {
-                this.child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .size(px(rem))
-                        .text_color(t.color.icon_secondary.hsla())
-                        .child(icon_el),
-                )
-            })
-            .child(text_block)
-            .when_some(self.option.end_content, |this, end| {
-                this.child(div().flex().flex_none().items_center().child(end))
-            });
+        let content = self.option.content(weight, t, icons, rem);
 
         let ring = self.keyboard_highlighted.then(|| {
             div()
@@ -2123,17 +1460,6 @@ impl RenderOnce for OptionRow {
             })
             .children(ring)
     }
-}
-
-/// The trigger's value or placeholder on one line, cut with an ellipsis
-/// where Chrome cuts it.
-fn trigger_text(text: SharedString) -> impl IntoElement {
-    div()
-        .flex_1()
-        .min_w_0()
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .child(truncated_line(text))
 }
 
 #[cfg(test)]

@@ -12,8 +12,8 @@ use gpui::{
 };
 
 use super::{
-    Button, ButtonVariant, ElementSize, NumberInput, Popover, PopoverAlignment, PopoverPlacement,
-    Selector, SelectorOption, TextInput,
+    Button, ButtonVariant, ElementSize, MultiSelector, NumberInput, Popover, PopoverAlignment,
+    PopoverPlacement, Selector, SelectorOption, TextInput,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
 };
@@ -37,6 +37,9 @@ pub enum TableFilter {
     },
     /// A selector with one option per `(value, label)` pair (`enum`).
     Choice(Vec<(SharedString, SharedString)>),
+    /// A multi-selector with one option per `(value, label)` pair
+    /// (`enum_list`).
+    Choices(Vec<(SharedString, SharedString)>),
 }
 
 impl TableFilter {
@@ -71,12 +74,15 @@ impl TableFilter {
     pub fn choice<V: Into<SharedString>, L: Into<SharedString>>(
         options: impl IntoIterator<Item = (V, L)>,
     ) -> Self {
-        Self::Choice(
-            options
-                .into_iter()
-                .map(|(value, label)| (value.into(), label.into()))
-                .collect(),
-        )
+        Self::Choice(pairs(options))
+    }
+
+    /// Filters on any of `options`, each a `(value, label)` pair.
+    #[must_use]
+    pub fn choices<V: Into<SharedString>, L: Into<SharedString>>(
+        options: impl IntoIterator<Item = (V, L)>,
+    ) -> Self {
+        Self::Choices(pairs(options))
     }
 
     /// The smallest number a number filter takes; no effect on others.
@@ -98,11 +104,22 @@ impl TableFilter {
     }
 }
 
-/// A column's filter value: text (a choice's value too) or a number.
+fn pairs<V: Into<SharedString>, L: Into<SharedString>>(
+    options: impl IntoIterator<Item = (V, L)>,
+) -> Vec<(SharedString, SharedString)> {
+    options
+        .into_iter()
+        .map(|(value, label)| (value.into(), label.into()))
+        .collect()
+}
+
+/// A column's filter value: text (a choice's value too), a number, or the
+/// values of several choices.
 #[derive(Clone, Debug, PartialEq)]
 pub enum TableFilterValue {
     Text(SharedString),
     Number(f64),
+    Choices(Vec<SharedString>),
 }
 
 impl From<&str> for TableFilterValue {
@@ -114,6 +131,12 @@ impl From<&str> for TableFilterValue {
 impl From<SharedString> for TableFilterValue {
     fn from(text: SharedString) -> Self {
         Self::Text(text)
+    }
+}
+
+impl From<Vec<SharedString>> for TableFilterValue {
+    fn from(choices: Vec<SharedString>) -> Self {
+        Self::Choices(choices)
     }
 }
 
@@ -253,6 +276,30 @@ fn control(
                     sink(next, window, cx);
                 })
                 .on_clear(move |_, window, cx| clear_sink(None, window, cx))
+                .into_any_element()
+        }
+        TableFilter::Choices(options) => {
+            let chosen = match value {
+                Some(TableFilterValue::Choices(values)) => values.clone(),
+                _ => Vec::new(),
+            };
+            MultiSelector::new(id, label)
+                .label_hidden(true)
+                .options(
+                    options
+                        .iter()
+                        .map(|(value, label)| SelectorOption::new(value.clone(), label.clone())),
+                )
+                .value(chosen)
+                .placeholder(translate(cx, "@astryx.table.filter.allPlaceholder", &[]))
+                .size(size)
+                .has_select_all(true)
+                .has_clear(has_clear)
+                .on_change(move |values, window, cx| {
+                    let next =
+                        (!values.is_empty()).then(|| TableFilterValue::Choices(values.to_vec()));
+                    sink(next, window, cx);
+                })
                 .into_any_element()
         }
     }
@@ -497,6 +544,14 @@ mod tests {
         assert_eq!(
             TableFilter::choice([("paid", "Paid")]),
             TableFilter::Choice(vec![("paid".into(), "Paid".into())])
+        );
+        assert_eq!(
+            TableFilter::choices([("paid", "Paid")]),
+            TableFilter::Choices(vec![("paid".into(), "Paid".into())])
+        );
+        assert_eq!(
+            TableFilterValue::from(vec![SharedString::from("a")]),
+            TableFilterValue::Choices(vec!["a".into()])
         );
         assert_eq!(
             TableFilterValue::from("a"),

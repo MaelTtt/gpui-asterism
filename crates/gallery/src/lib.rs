@@ -119,6 +119,8 @@ pub struct Gallery {
     sort: SharedString,
     fruit: Option<SharedString>,
     timezone: Option<SharedString>,
+    teams: Vec<SharedString>,
+    team_options: Vec<SharedString>,
     sort_by: SharedString,
     nav_selected: SharedString,
     nav_collapsed: bool,
@@ -241,6 +243,10 @@ impl Gallery {
             sort: "newest".into(),
             fruit: Some("apple".into()),
             timezone: Some("utc".into()),
+            teams: vec!["Design".into(), "Research".into()],
+            team_options: ["Design", "Engineering", "Marketing", "Research", "Sales"]
+                .map(SharedString::from)
+                .into(),
             sort_by: "Newest".into(),
             nav_selected: "dashboard".into(),
             nav_collapsed: false,
@@ -263,7 +269,10 @@ impl Gallery {
             load_shown: 3,
             load_busy: false,
             column_widths: Vec::new(),
-            table_filters: vec![("status".into(), TableFilterValue::from("paid"))],
+            table_filters: vec![(
+                "status".into(),
+                TableFilterValue::Choices(vec!["paid".into(), "pending".into()]),
+            )],
             filter_variant: TableFilterVariant::Popover,
         }
     }
@@ -2848,6 +2857,69 @@ impl Render for Gallery {
                     .value("Europe"),
             );
 
+        let pick_teams = || {
+            cx.listener(|this, value: &[SharedString], _, cx| {
+                this.teams = value.to_vec();
+                cx.notify();
+            })
+        };
+        let multi_selectors = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .w(px(320.0))
+            .child(
+                MultiSelector::new("multi-teams", "Teams")
+                    .description("Search, select all, or type a new name to add it.")
+                    .has_search(true)
+                    .has_select_all(true)
+                    .has_clear(true)
+                    .has_create(true)
+                    .value(self.teams.clone())
+                    .options(self.team_options.clone())
+                    .on_create(cx.listener(|this, name: &SharedString, _, cx| {
+                        this.team_options.push(name.clone());
+                        cx.notify();
+                    }))
+                    .on_change(pick_teams()),
+            )
+            .child(
+                MultiSelector::new("multi-badges", "Teams as badges")
+                    .trigger_display(MultiSelectorTriggerDisplay::Badges)
+                    .max_badges(2)
+                    .value(self.teams.clone())
+                    .options(self.team_options.clone())
+                    .on_change(pick_teams()),
+            )
+            .child(
+                row()
+                    .child(
+                        MultiSelector::new("multi-labels", "Teams by name")
+                            .label_hidden(true)
+                            .variant(SelectorVariant::Secondary)
+                            .trigger_display(MultiSelectorTriggerDisplay::Labels)
+                            .value(self.teams.clone())
+                            .options(self.team_options.clone())
+                            .on_change(pick_teams()),
+                    )
+                    .child(
+                        MultiSelector::new("multi-ghost", "Teams, ghost")
+                            .label_hidden(true)
+                            .variant(SelectorVariant::Ghost)
+                            .value(self.teams.clone())
+                            .options(self.team_options.clone())
+                            .on_change(pick_teams()),
+                    ),
+            )
+            .child(
+                MultiSelector::new("multi-disabled", "Regions")
+                    .size(ElementSize::Sm)
+                    .disabled(true)
+                    .disabled_message("Set by your organization's admin")
+                    .value(["Europe", "Asia"])
+                    .options(["Europe", "Americas", "Asia"]),
+            );
+
         let context_menus = div()
             .flex()
             .flex_col()
@@ -3957,7 +4029,7 @@ impl Render for Gallery {
                             TableColumn::new("amount", "Min amount")
                                 .align(TableColumnAlign::End)
                                 .filter(TableFilter::integer().min(0.0)),
-                            TableColumn::new("status", "Status").filter(TableFilter::choice([
+                            TableColumn::new("status", "Status").filter(TableFilter::choices([
                                 ("paid", "Paid"),
                                 ("pending", "Pending"),
                                 ("refunded", "Refunded"),
@@ -3978,7 +4050,9 @@ impl Render for Gallery {
                                         _ => true,
                                     };
                                     let status_ok = match &status_filter {
-                                        Some(TableFilterValue::Text(s)) => s.as_ref() == *status,
+                                        Some(TableFilterValue::Choices(chosen)) => {
+                                            chosen.iter().any(|s| s.as_ref() == *status)
+                                        }
                                         _ => true,
                                     };
                                     name_ok && amount_ok && status_ok
@@ -4259,6 +4333,11 @@ impl Render for Gallery {
                 "Selector",
                 "Controlled dropdown field; arrows, typeahead, search and clear.",
                 selectors,
+            ),
+            Demo::new(
+                "MultiSelector",
+                "Pick any number of options; the list stays open, and the selected ones come first the next time it opens.",
+                multi_selectors,
             ),
             Demo::new(
                 "DropdownMenu",

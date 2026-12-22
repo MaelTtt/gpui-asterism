@@ -49,6 +49,7 @@ fn category(title: &str) -> &'static str {
         | "CheckboxList"
         | "RadioList"
         | "Selector"
+        | "MultiSelector"
         | "NumberInput"
         | "Slider"
         | "TextArea"

@@ -1,0 +1,86 @@
+{
+  "component": "MultiSelector",
+  "cases": [
+    {"name": "placeholder", "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": [], "width": 220}},
+    {"name": "placeholder-text", "props": {"label": "Teams", "options": ["Design", "Web"], "value": [], "placeholder": "Pick teams", "labelTooltip": "Who can see this", "width": 220}},
+    {"name": "count", "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Design", "Sales"], "onChange": true, "width": 220}},
+    {"name": "small", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "size": "sm", "width": 220}},
+    {"name": "large", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "size": "lg", "width": 220}},
+    {"name": "labels", "props": {"label": "Teams", "options": [{"value": "d", "label": "Design"}, {"value": "w", "label": "Web"}, {"value": "s", "label": "Sales"}], "value": ["s", "d"], "triggerDisplay": "labels", "width": 240}},
+    {"name": "labels-overflow", "props": {"label": "Teams", "options": ["A", "B", "C", "D", "E"], "value": ["A", "B", "C", "D", "E"], "triggerDisplay": "labels", "width": 240}},
+    {"name": "labels-cut", "props": {"label": "Teams", "options": ["Design systems", "Web platform", "Sales"], "value": ["Design systems", "Web platform", "Sales"], "triggerDisplay": "labels", "width": 200}},
+    {"name": "labels-cut-between", "props": {"label": "Teams", "options": ["Design systems", "Web platform", "Sales"], "value": ["Design systems", "Web platform", "Sales"], "triggerDisplay": "labels", "width": 180}},
+    {"name": "badges", "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Design", "Web"], "triggerDisplay": "badges", "width": 260}},
+    {"name": "badges-overflow", "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Design", "Web", "Sales"], "triggerDisplay": "badges", "maxBadges": 1, "width": 260}},
+    {"name": "badges-small", "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Design", "Web"], "triggerDisplay": "badges", "size": "sm", "width": 260}},
+    {"name": "format-value", "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Design", "Web"], "formatValue": "{count} teams", "width": 220}},
+    {"name": "secondary", "props": {"label": "Teams", "isLabelHidden": true, "variant": "secondary", "options": ["Design", "Web"], "value": ["Web"]}},
+    {"name": "ghost", "props": {"label": "Teams", "isLabelHidden": true, "variant": "ghost", "options": ["Design", "Web"], "value": ["Web"]}},
+    {"name": "ghost-hover", "state": "hover", "props": {"label": "Teams", "isLabelHidden": true, "variant": "ghost", "options": ["Design", "Web"], "value": ["Web"]}},
+    {"name": "ghost-placeholder", "props": {"label": "Teams", "isLabelHidden": true, "variant": "ghost", "options": ["Design", "Web"], "value": []}},
+    {"name": "description-optional", "props": {"label": "Teams", "description": "Who sees the report", "isOptional": true, "options": ["Design", "Web"], "value": [], "width": 240}},
+    {"name": "required", "props": {"label": "Teams", "isRequired": true, "options": ["Design", "Web"], "value": ["Web"], "width": 220}},
+    {"name": "disabled", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "isDisabled": true, "disabledMessage": "Ask an editor", "width": 220}},
+    {"name": "disabled-secondary", "props": {"label": "Teams", "variant": "secondary", "options": ["Design", "Web"], "value": ["Web"], "isDisabled": true, "width": 220}},
+    {"name": "disabled-badges", "props": {"label": "Teams", "variant": "secondary", "options": ["Design", "Web"], "value": ["Design", "Web"], "maxBadges": 1, "triggerDisplay": "badges", "isDisabled": true, "width": 220}},
+    {"name": "disabled-badges-input", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "triggerDisplay": "badges", "isDisabled": true, "width": 220}},
+    {"name": "readonly", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "isReadOnly": true, "hasClear": true, "width": 220}},
+    {"name": "clearable", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "hasClear": true, "width": 220}},
+    {"name": "loading", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "isLoading": true, "width": 220}},
+    {"name": "start-icon", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "startIcon": "search", "width": 220}},
+    {"name": "error", "props": {"label": "Teams", "options": ["Design", "Web"], "value": [], "status": {"type": "error", "message": "Pick a team."}, "width": 220}},
+    {"name": "warning-tooltip", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "status": {"type": "warning", "message": "Web is archived."}, "statusVariant": "tooltip", "width": 220}},
+    {"name": "success-detached", "props": {"label": "Teams", "variant": "secondary", "options": ["Design", "Web"], "value": ["Web"], "status": {"type": "success", "message": "Saved."}, "width": 220}},
+    {"name": "focus", "state": "focus", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "width": 220}},
+    {"name": "focus-secondary", "state": "focus", "props": {"label": "Teams", "variant": "secondary", "options": ["Design", "Web"], "value": ["Web"], "width": 220}},
+    {"name": "open", "overlay": true, "props": {"label": "Teams", "options": ["Design", "Web", "Sales", "Legal"], "value": ["Sales"], "isDefaultOpen": true, "width": 220}},
+    {"name": "open-small", "overlay": true, "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Design"], "size": "sm", "hasSelectAll": true, "isDefaultOpen": true, "width": 220}},
+    {"name": "open-large", "overlay": true, "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Design"], "size": "lg", "hasSelectAll": true, "isDefaultOpen": true, "width": 220}},
+    {"name": "open-select-all", "overlay": true, "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Design", "Web"], "hasSelectAll": true, "selectAllLabel": "All teams", "isDefaultOpen": true, "width": 220}},
+    {
+      "name": "open-sections",
+      "overlay": true,
+      "props": {
+        "label": "Teams",
+        "options": [
+          {"type": "section", "title": "Product", "options": [
+            {"value": "design", "label": "Design"},
+            {"value": "web", "label": "Web"}
+          ]},
+          {"type": "divider"},
+          {"type": "section", "title": "Company", "options": [
+            {"value": "sales", "label": "Sales", "disabled": true},
+            {"value": "legal", "label": "Legal", "disabled": true}
+          ]}
+        ],
+        "value": ["web", "legal"],
+        "hasSelectAll": true,
+        "isDefaultOpen": true,
+        "width": 240
+      }
+    },
+    {"name": "open-indicator-end", "overlay": true, "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "indicatorPosition": "end", "hasSelectAll": true, "isDefaultOpen": true, "width": 220}},
+    {"name": "open-search", "overlay": true, "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "hasSearch": true, "searchPlaceholder": "Find a team", "emptySearchText": "No team", "isDefaultOpen": true, "width": 320}},
+    {"name": "open-empty", "overlay": true, "props": {"label": "Teams", "options": [], "value": [], "hasSelectAll": true, "isDefaultOpen": true, "width": 220}},
+    {"name": "open-empty-text", "overlay": true, "props": {"label": "Teams", "options": [], "value": [], "emptyText": "No team yet", "isDefaultOpen": true, "width": 220}},
+    {"name": "open-ghost", "overlay": true, "props": {"label": "Teams", "isLabelHidden": true, "variant": "ghost", "options": ["Design systems", "Web"], "value": ["Web"], "isDefaultOpen": true}},
+    {"name": "open-keyboard", "overlay": true, "state": "focus", "keys": ["ArrowDown", "ArrowDown"], "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Sales"], "width": 220}},
+    {"name": "open-create", "overlay": true, "state": "focus", "keys": ["Enter", "w", "e"], "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Web"], "hasSearch": true, "hasCreate": true, "hasSelectAll": true, "width": 320}},
+    {"name": "open-no-match", "overlay": true, "state": "focus", "keys": ["Enter", "w", "w"], "props": {"label": "Teams", "options": ["Design", "Web"], "value": [], "hasSearch": true, "width": 320}},
+    {
+      "name": "open-rich",
+      "overlay": true,
+      "props": {
+        "label": "Teams",
+        "options": [
+          {"value": "design", "label": "Design", "description": "12 people", "icon": "search"},
+          {"value": "web", "label": "Web", "description": "Remote", "layout": "inline"},
+          {"value": "sales", "label": "Sales", "endContent": {"component": "Text", "props": {"color": "secondary"}, "children": "New"}}
+        ],
+        "value": ["design"],
+        "isDefaultOpen": true,
+        "width": 260
+      }
+    }
+  ]
+}

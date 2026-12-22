@@ -332,6 +332,7 @@
     {"name": "option-icon", "props": {"label": "View", "options": [{"value": "list", "label": "List", "icon": "search"}, {"value": "grid", "label": "Grid", "icon": "funnel"}, {"value": "plain", "label": "Plain"}], "value": "list", "width": 220}},
     {"name": "start-icon-wins", "props": {"label": "View", "options": [{"value": "list", "label": "List", "icon": "search"}, {"value": "grid", "label": "Grid", "icon": "funnel"}, {"value": "plain", "label": "Plain"}], "value": "list", "startIcon": "funnel", "width": 220}},
     {"name": "option-icons-open", "overlay": true, "props": {"label": "View", "options": [{"value": "list", "label": "List", "icon": "search"}, {"value": "grid", "label": "Grid", "icon": "funnel"}, {"value": "plain", "label": "Plain"}], "value": "grid", "placement": "below", "isDefaultOpen": true, "width": 220}},
+    {"name": "disabled-secondary", "props": {"label": "Fruit", "variant": "secondary", "options": ["Apple", "Banana"], "value": "Apple", "isDisabled": true, "width": 220}},
     {"name": "disabled-message", "props": {"label": "Fruit", "options": ["Apple", "Banana"], "value": "Apple", "isDisabled": true, "disabledMessage": "Ask an editor to change this.", "width": 220}}
   ]
 }

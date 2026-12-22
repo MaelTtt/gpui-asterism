@@ -25,10 +25,10 @@ use gpui_astryx::{
     InputStatus, InputStatusType, InteractiveElement as _, IntoElement, ItemAlign, Kbd,
     KeyDownEvent, KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader,
     LayoutPanel, Link, List, ListItem, ListStyle, MetadataList, MetadataListItem, Modifiers,
-    MoreMenu, MouseButton, NavIcon, NumberInput, Outline, OutlineItem, Overlay, OverlayShowOn,
-    Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ScrollDelta, ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem,
+    MoreMenu, MouseButton, MultiSelector, NavIcon, NumberInput, Outline, OutlineItem, Overlay,
+    OverlayShowOn, Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState,
+    ResizeHandle, ScrollDelta, ScrollEvent, ScrollableArea, SegmentedControl, SegmentedControlItem,
     SegmentedControlLayout, SelectableCard, SelectableCardGroup, SelectableCardGroupType, Selector,
     SelectorEntry, SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading,
     SideNavItem, SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay,
@@ -5961,10 +5961,190 @@ fn selector_search_filters_and_disabled_or_readonly_stay_closed(cx: &mut TestApp
     assert_eq!(value.borrow().as_deref(), Some("Cherry"));
     assert_eq!(*opened.borrow(), [true, false]);
 
-    // Move to the read-only selector: Down must not open it.
+    // Move to the read-only selector: neither Down nor Enter opens it.
     press(cx, "tab");
     press_settled(cx, "down");
+    press_settled(cx, "enter");
     assert_eq!(*opened.borrow(), [true, false]);
+}
+
+type Picked = Rc<RefCell<Vec<SharedString>>>;
+
+/// A controlled MultiSelector over Design, Web (disabled), Sales and Legal,
+/// configured by `with`.
+fn mount_multi_selector<'a>(
+    cx: &'a mut TestAppContext,
+    value: &[&'static str],
+    with: impl Fn(MultiSelector) -> MultiSelector + 'static,
+) -> (&'a mut VisualTestContext, Picked, Rc<RefCell<Vec<bool>>>) {
+    let picked: Picked = Rc::new(RefCell::new(
+        value.iter().map(|v| SharedString::from(*v)).collect(),
+    ));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (picked, opened) = (picked.clone(), opened.clone());
+        move || {
+            let (on_change, on_open) = (picked.clone(), opened.clone());
+            with(
+                MultiSelector::new("teams", "Teams")
+                    .width(px(260.0))
+                    .value(picked.borrow().clone())
+                    .options([
+                        SelectorOption::new("design", "Design"),
+                        SelectorOption::new("web", "Web").disabled(true),
+                        SelectorOption::new("sales", "Sales"),
+                        SelectorOption::new("legal", "Legal"),
+                    ])
+                    .on_change(move |next, _, _| *on_change.borrow_mut() = next.to_vec())
+                    .on_open_change(move |open, _, _| on_open.borrow_mut().push(*open)),
+            )
+            .into_any_element()
+        }
+    });
+    activate(cx);
+    press(cx, "tab");
+    (cx, picked, opened)
+}
+
+#[gpui::test]
+fn multi_selector_toggles_by_keyboard_and_stays_open(cx: &mut TestAppContext) {
+    let (cx, picked, opened) = mount_multi_selector(cx, &[], |s| s.has_clear(true));
+    press_settled(cx, "down");
+    assert_eq!(*opened.borrow(), [true]);
+    press_settled(cx, "space");
+    assert_eq!(*picked.borrow(), ["design"]);
+    // Down skips Web, which is disabled.
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["design", "sales"]);
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["design"]);
+    // A letter moves to the row it starts.
+    press_settled(cx, "l");
+    press_settled(cx, "space");
+    assert_eq!(*picked.borrow(), ["design", "legal"]);
+    assert_eq!(*opened.borrow(), [true], "a choice leaves the list open");
+    press_settled(cx, "escape");
+    assert_eq!(*opened.borrow(), [true, false]);
+    // Focus is back on the trigger, where Backspace clears.
+    press_settled(cx, "backspace");
+    assert!(picked.borrow().is_empty());
+}
+
+#[gpui::test]
+fn multi_selector_lists_the_selection_first_from_the_next_opening(cx: &mut TestAppContext) {
+    let (cx, picked, _) = mount_multi_selector(cx, &["legal"], |s| s);
+    // Legal is selected, so it opens as the first row.
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert!(picked.borrow().is_empty());
+    // It keeps its place until the list closes.
+    press_settled(cx, "down");
+    press_settled(cx, "home");
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["legal"]);
+    press_settled(cx, "enter");
+    press_settled(cx, "escape");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["design"]);
+}
+
+#[gpui::test]
+fn multi_selector_select_all_leaves_disabled_options(cx: &mut TestAppContext) {
+    let (cx, picked, _) = mount_multi_selector(cx, &["web", "sales"], |s| s.has_select_all(true));
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["web", "sales", "design", "legal"]);
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["web"]);
+}
+
+#[gpui::test]
+fn multi_selector_searches_and_creates(cx: &mut TestAppContext) {
+    let created: Picked = Rc::default();
+    let on_create = created.clone();
+    let (cx, picked, opened) = mount_multi_selector(cx, &[], move |s| {
+        let on_create = on_create.clone();
+        s.has_search(true)
+            .has_create(true)
+            .on_create(move |text, _, _| on_create.borrow_mut().push(text.clone()))
+    });
+    press_settled(cx, "enter");
+    assert_eq!(*opened.borrow(), [true]);
+    // "sa" leaves Sales, after the row that offers to create "sa".
+    cx.simulate_input("sa");
+    settle(cx);
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["sales"]);
+    // With no row highlighted, Enter creates what was typed and clears it.
+    cx.simulate_input("les team");
+    settle(cx);
+    press_settled(cx, "enter");
+    assert_eq!(*created.borrow(), ["sales team"]);
+    assert_eq!(*picked.borrow(), ["sales", "sales team"]);
+    // With the search empty again, Design is the first enabled row.
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["sales", "sales team", "design"]);
+    assert_eq!(*opened.borrow(), [true]);
+}
+
+#[gpui::test]
+fn multi_selector_keeps_typing_in_the_search_after_a_press_between_rows(cx: &mut TestAppContext) {
+    let (cx, picked, opened) = mount_multi_selector(cx, &[], |s| s.has_search(true));
+    press_settled(cx, "enter");
+    // The entrance paints nothing until the clock moves.
+    wait(cx, 300);
+    let (left, top) = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .map(|q| q.bounds)
+            .find(|b| b.size.width.0 / scale == 260.0 && b.size.height.0 / scale > 100.0)
+            .map(|b| (b.origin.x.0 / scale, b.origin.y.0 / scale))
+            .expect("the popup's surface")
+    });
+    // The padding above the search input, then the padding above the first
+    // row, under the 40px search row and its divider.
+    for offset in [2.0, 43.0] {
+        click(cx, left + 130.0, top + offset);
+        settle(cx);
+        cx.simulate_input("l");
+        settle(cx);
+    }
+    // "ll" matches nothing, so both letters reached the search field.
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert!(picked.borrow().is_empty());
+    press_settled(cx, "backspace");
+    press_settled(cx, "backspace");
+    cx.simulate_input("legal");
+    settle(cx);
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(*picked.borrow(), ["legal"]);
+    assert_eq!(*opened.borrow(), [true]);
+}
+
+#[gpui::test]
+fn multi_selector_disabled_and_readonly_stay_closed(cx: &mut TestAppContext) {
+    for read_only in [false, true] {
+        let mut cx = cx.clone();
+        let (cx, picked, opened) = mount_multi_selector(&mut cx, &["design"], move |s| {
+            s.has_clear(true).disabled(!read_only).read_only(read_only)
+        });
+        for key in ["down", "enter", "space", "d", "backspace"] {
+            press_settled(cx, key);
+        }
+        assert!(opened.borrow().is_empty());
+        assert_eq!(*picked.borrow(), ["design"]);
+    }
 }
 
 #[gpui::test]
@@ -8901,6 +9081,42 @@ fn table_inline_number_filter_applies_as_it_is_typed(cx: &mut TestAppContext) {
         Some(&("name".into(), Some(TableFilterValue::Number(1.0))))
     );
     press(cx, "enter");
+    assert_eq!(reported.borrow().last(), Some(&("name".into(), None)));
+}
+
+#[gpui::test]
+fn table_multi_choice_filter_reports_every_choice(cx: &mut TestAppContext) {
+    let reported = FilterReports::default();
+    let choices = |values: &[&'static str]| {
+        let values = values.iter().map(|v| SharedString::from(*v)).collect();
+        Some(TableFilterValue::Choices(values))
+    };
+    let cx = mount_in_root(
+        cx,
+        filtered_table(
+            TableFilter::choices([("paid", "Paid"), ("late", "Late")]),
+            TableFilterVariant::Inline,
+            &reported,
+        ),
+    );
+    activate(cx);
+    press(cx, "tab");
+    // Select all is the first row, then Paid and Late.
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    assert_eq!(
+        *reported.borrow(),
+        [
+            ("name".into(), choices(&["paid"])),
+            ("name".into(), choices(&["paid", "late"])),
+        ]
+    );
+    // With nothing selected, the column is unfiltered.
+    press_settled(cx, "home");
+    press_settled(cx, "enter");
     assert_eq!(reported.borrow().last(), Some(&("name".into(), None)));
 }
 

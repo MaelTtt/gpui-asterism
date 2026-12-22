@@ -407,6 +407,45 @@
     "more-menu": {
       "reads": []
     },
+    "multi-selector": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "border-width",
+        "color",
+        "padding",
+        "padding-block",
+        "padding-inline"
+      ]
+    },
+    "multi-selector-empty-state": {
+      "reads": []
+    },
+    "multi-selector-indicator-icon": {
+      "reads": [
+        "color",
+        "font-size"
+      ]
+    },
+    "multi-selector-option": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "multi-selector-popup": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "multi-selector-search": {
+      "reads": []
+    },
+    "multi-selector-section-heading": {
+      "reads": []
+    },
     "nav-icon": {
       "reads": []
     },

@@ -32,30 +32,30 @@ use gpui_astryx::{
     IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
     LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, MediaTheme,
     MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
-    MoreMenu, NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
-    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
-    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
-    ScrollableAreaRole, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
-    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
-    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
-    StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
-    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
-    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
-    TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastType, ToggleButton,
-    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
-    TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline,
+    OutlineDensity, OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim,
+    OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ResizeHandlePosition, ScrollAxis, ScrollableArea, ScrollableAreaRole, Section, SectionDivider,
+    SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus, Stepper,
+    StepperCollapsedVariant, StepperDensity, Styled as _, Switch, SwitchLabelPosition,
+    SwitchLabelSpacing, Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu,
+    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
+    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
+    TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, Toast,
+    ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar,
+    Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -159,6 +159,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ScrollableAreaProps>("ScrollableArea", true, scrollable_area),
     mapping::<MetadataListProps>("MetadataList", true, metadata_list),
     mapping::<SelectorProps>("Selector", false, selector),
+    mapping::<MultiSelectorProps>("MultiSelector", false, multi_selector),
     mapping::<LayoutProps>("Layout", true, layout),
     mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
     mapping::<LayoutContentProps>("LayoutContent", true, layout_content),
@@ -5172,6 +5173,107 @@ fn selector(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MultiSelectorProps {
+    label: String,
+    options: Vec<SelectorOptionItem>,
+    value: Vec<String>,
+    /// Astryx requires a handler; the harness always passes a no-op.
+    on_change: Option<bool>,
+    #[serde(default)]
+    has_clear: bool,
+    #[serde(default)]
+    trigger_display: Astryx<MultiSelectorTriggerDisplay>,
+    /// Written as a template: `{count}` takes the number of items.
+    format_value: Option<String>,
+    max_badges: Option<usize>,
+    #[serde(default)]
+    has_select_all: bool,
+    select_all_label: Option<String>,
+    #[serde(default)]
+    has_search: bool,
+    search_placeholder: Option<String>,
+    empty_text: Option<String>,
+    empty_search_text: Option<String>,
+    #[serde(default)]
+    has_create: bool,
+    placeholder: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    #[serde(default)]
+    variant: Astryx<SelectorVariant>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_read_only: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    start_icon: Option<String>,
+    disabled_message: Option<String>,
+    indicator_position: Option<Astryx<SelectorIndicatorPosition>>,
+    #[serde(default)]
+    is_default_open: bool,
+    width: Option<f32>,
+    #[serde(default)]
+    is_loading: bool,
+}
+
+fn multi_selector(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: MultiSelectorProps = parse(props)?;
+    let _ = p.on_change;
+    let entries = selector_entries(p.options, &id)?;
+    Ok(MultiSelector::new(id, p.label)
+        .options(entries)
+        .value(p.value)
+        .has_clear(p.has_clear)
+        .trigger_display(p.trigger_display.0)
+        .when_some(p.format_value, |sel, template| {
+            sel.format_value(move |items| {
+                template.replace("{count}", &items.len().to_string()).into()
+            })
+        })
+        .when_some(p.max_badges, MultiSelector::max_badges)
+        .has_select_all(p.has_select_all)
+        .when_some(p.select_all_label, MultiSelector::select_all_label)
+        .has_search(p.has_search)
+        .when_some(p.search_placeholder, MultiSelector::search_placeholder)
+        .when_some(p.empty_text, MultiSelector::empty_text)
+        .when_some(p.empty_search_text, MultiSelector::empty_search_text)
+        .has_create(p.has_create)
+        .when_some(p.placeholder, MultiSelector::placeholder)
+        .size(p.size.0)
+        .variant(p.variant.0)
+        .disabled(p.is_disabled)
+        .read_only(p.is_read_only)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.description, MultiSelector::description)
+        .when_some(p.label_tooltip, MultiSelector::label_tooltip)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .when_some(p.status, |sel, status| sel.status(status.status()))
+        .when_some(p.status_variant, |sel, v| sel.status_variant(v.0))
+        .when_some(p.start_icon, |sel, name| sel.start_icon_named(&name))
+        .when_some(p.disabled_message, MultiSelector::disabled_message)
+        .when_some(p.indicator_position, |sel, v| sel.indicator_position(v.0))
+        .default_open(p.is_default_open)
+        .when_some(p.width, |sel, w| sel.width(px(w)))
+        .loading(p.is_loading)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct InfoTipProps {
     content: String,
     label: Option<String>,
@@ -6004,6 +6106,9 @@ enum TableFilterFieldProp {
     Enum {
         values: Vec<TableFilterEnumItemProp>,
     },
+    EnumList {
+        values: Vec<TableFilterEnumItemProp>,
+    },
 }
 
 #[derive(Deserialize)]
@@ -6025,6 +6130,12 @@ impl TableFilterFieldProp {
                 None => filter,
             }
         };
+        let pairs = |values: &[TableFilterEnumItemProp]| {
+            values
+                .iter()
+                .map(|item| (item.value.clone(), item.label.clone()))
+                .collect::<Vec<_>>()
+        };
         match self {
             Self::String => TableFilter::text(),
             Self::Integer {
@@ -6035,11 +6146,8 @@ impl TableFilterFieldProp {
                 min_value,
                 max_value,
             } => range(TableFilter::float(), *min_value, *max_value),
-            Self::Enum { values } => TableFilter::choice(
-                values
-                    .iter()
-                    .map(|item| (item.value.clone(), item.label.clone())),
-            ),
+            Self::Enum { values } => TableFilter::choice(pairs(values)),
+            Self::EnumList { values } => TableFilter::choices(pairs(values)),
         }
     }
 }
@@ -6438,6 +6546,13 @@ fn table(
                                 n.as_f64().ok_or("filters: a number out of range")?,
                             ),
                             Value::String(s) => TableFilterValue::Text(s.clone().into()),
+                            Value::Array(values) => TableFilterValue::Choices(
+                                values
+                                    .iter()
+                                    .map(|v| v.as_str().map(|v| v.to_owned().into()))
+                                    .collect::<Option<_>>()
+                                    .ok_or_else(|| format!("filters: {key} lists a non-string"))?,
+                            ),
                             other => return Err(format!("filters: {key} is {other}")),
                         };
                         Ok((key.clone(), value))
@@ -6670,18 +6785,19 @@ mod tests {
         Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant,
         FormLayoutDirection, FormOptionality, GridAlign, HeadingType, InfoTipSize, InputStatusType,
         ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode,
-        MetadataLabelPosition, MetadataListColumns, OutlineDensity, OverlayAlign, OverlayPosition,
-        OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement,
-        PopoverAlignment, PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole,
-        SectionVariant, SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
-        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
-        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
-        StepIndicator, StepIndicatorPosition, StepStatus, StepperCollapsedVariant, StepperDensity,
-        SwitchLabelPosition, SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow,
-        TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
-        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextJustify, TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat,
-        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
+        MetadataLabelPosition, MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity,
+        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
+        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
+        SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
+        StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
+        StepStatus, StepperCollapsedVariant, StepperDensity, SwitchLabelPosition,
+        SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow, TableDensity,
+        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
+        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
+        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
+        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
     };
     use serde_json::{Map, Value, json};
 
@@ -7102,6 +7218,23 @@ mod tests {
             ),
             ("Selector", "placement", names::<PopoverPlacement>()),
             ("SelectorOption", "layout", names::<SelectorOptionLayout>()),
+            ("MultiSelector", "size", names::<ElementSize>()),
+            ("MultiSelector", "variant", names::<SelectorVariant>()),
+            (
+                "MultiSelector",
+                "statusVariant",
+                names::<FieldStatusVariant>(),
+            ),
+            (
+                "MultiSelector",
+                "triggerDisplay",
+                names::<MultiSelectorTriggerDisplay>(),
+            ),
+            (
+                "MultiSelector",
+                "indicatorPosition",
+                names::<SelectorIndicatorPosition>(),
+            ),
             ("Slider", "orientation", names::<Axis>()),
             ("ResizeHandle", "direction", names::<Axis>()),
             ("ResizeHandle", "pillPlacement", names::<PillPlacement>()),

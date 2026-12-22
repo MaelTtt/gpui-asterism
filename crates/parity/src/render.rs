@@ -14,9 +14,9 @@ use std::{
 use gpui::{DevicePixels, PlatformAtlas, PlatformHeadlessRenderer, Scene, Size};
 use gpui_astryx::{
     ActiveTheme as _, AnyWindowHandle, AppContext as _, AstryxStyled as _, Bounds, ContentMask,
-    Context, Corners, Edges, HeadlessAppContext, IntoElement, MouseButton, ParentElement as _,
-    Pixels, Point, Quad, Render, Rgba, ScaledPixels, Styled as _, Theme, Window, WindowBounds,
-    WindowOptions, div, point,
+    Context, Corners, Edges, HeadlessAppContext, IntoElement, Keystroke, MouseButton,
+    ParentElement as _, Pixels, Point, Quad, Render, Rgba, ScaledPixels, Styled as _, Theme,
+    Window, WindowBounds, WindowOptions, div, point,
     prelude::FluentBuilder as _,
     px, size,
     test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
@@ -564,13 +564,34 @@ fn capture(
         .map_err(|e| e.to_string())?;
     }
     for key in &case.keys {
-        let key = gpui_key(key)?;
-        cx.update_window(handle, |_, window, cx| {
-            window.key_down(key, false, cx);
-            window.key_up(key, cx);
-            window.render_frame(cx);
-        })
-        .map_err(|e| e.to_string())?;
+        if key.chars().count() == 1 {
+            // Without a frame in the same update: the editor's change event
+            // is delivered after it, and drawing sooner would put a
+            // controlled field's old value back.
+            let typed = Keystroke {
+                key: key.clone(),
+                key_char: Some(key.clone()),
+                ..Default::default()
+            };
+            cx.update_window(handle, |_, window, cx| window.dispatch_keystroke(typed, cx))
+                .map_err(|e| e.to_string())?;
+            page.frame(cx)?;
+        } else {
+            let key = gpui_key(key)?;
+            cx.update_window(handle, |_, window, cx| {
+                window.key_down(key, false, cx);
+                window.key_up(key, cx);
+                window.render_frame(cx);
+            })
+            .map_err(|e| e.to_string())?;
+        }
+        if case.overlay {
+            // The next key goes to the layer this one opened, which takes
+            // focus once it has rendered.
+            for _ in 0..3 {
+                page.frame(cx)?;
+            }
+        }
     }
     if let Some(text_system) = opened {
         // A popup shows its content from the frame after it measures its

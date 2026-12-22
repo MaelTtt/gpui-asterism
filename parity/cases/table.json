@@ -1866,6 +1866,78 @@
           "status": {"type": "enum", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}]}
         }}}
       }
+    },
+    {
+      "name": "filter-popover-open-choices",
+      "width": 480,
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Enter"],
+      "props": {
+        "columns": [
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"status": "Paid", "region": "EMEA"},
+          {"status": "Pending", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"filters": {"status": ["paid", "late"]}, "fields": {
+          "status": {"type": "enum_list", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}, {"value": "late", "label": "Late"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline-choices",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"status": "Paid", "region": "EMEA"},
+          {"status": "Pending", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline", "filters": {"status": ["paid", "late"]}, "fields": {
+          "status": {"type": "enum_list", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}, {"value": "late", "label": "Late"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline-choices-empty",
+      "width": 480,
+      "props": {
+        "columns": [
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"status": "Paid", "region": "EMEA"},
+          {"status": "Pending", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline", "fields": {
+          "status": {"type": "enum_list", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}, {"value": "late", "label": "Late"}]}
+        }}}
+      }
+    },
+    {
+      "name": "filter-inline-compact-choices",
+      "width": 480,
+      "props": {
+        "density": "compact",
+        "columns": [
+          {"key": "status", "header": "Status", "filter": "status"},
+          {"key": "region", "header": "Region"}
+        ],
+        "data": [
+          {"status": "Paid", "region": "EMEA"},
+          {"status": "Pending", "region": "Americas"}
+        ],
+        "plugins": {"filtering": {"variant": "inline-compact", "filters": {"status": ["pending"]}, "fields": {
+          "status": {"type": "enum_list", "values": [{"value": "paid", "label": "Paid"}, {"value": "pending", "label": "Pending"}, {"value": "late", "label": "Late"}]}
+        }}}
+      }
     }
   ]
 }
