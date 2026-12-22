@@ -120,15 +120,18 @@ Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
 | `table_page_swipe` | scrolls the Table page | 2.5 ms |
 | `list_500_swipe` | scrolls a `List` of 500 items | 7.6 ms |
 | `table_500_swipe` | scrolls a `Table` of 500 rows of four cells | 10.7 ms |
-| `form_typing` | types a character | 0.5 ms |
+| `form_typing` | types or deletes a character | 0.6 ms |
 
 A frame rebuilds everything in its view, whatever changed, so an animation
 costs as much as scrolling, and `List` and `Table` build every row, on screen
 or not. Put what seldom changes in a view of its own and embed it with
 `Entity::cached`, as the gallery does its sidebar; but not while
 `Window::is_a11y_active`, since GPUI leaves a cached view out of what it tells
-a screen reader. `cargo run` is a debug build, whose frames take about 2.5
-times as long; judge smoothness with `cargo run --release`.
+a screen reader. `cargo run` is a debug build; its dependencies are optimized,
+so its frames take only a little longer, but judge smoothness with
+`cargo run --release`. An app needs the same `[profile.dev.package]` as this
+workspace's `Cargo.toml` for smooth debug builds: Cargo reads profiles only
+from the app's own.
 
 To see how evenly frames come on a machine, let the gallery scroll by itself
 in its real window, by touchpad and then by wheel, for about 20 seconds. Leave

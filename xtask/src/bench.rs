@@ -16,9 +16,8 @@ use crate::util::{self, Result, read_json, repo_root};
 /// The recorded heap allocations per frame, by scenario.
 const RECORDED: &str = "crates/bench/allocations.json";
 
-/// How far a frame's allocations may exceed the recorded ones. Runs of
-/// `form_typing` differ by about 3%, as each stops at another length of text;
-/// the others by under 1%.
+/// How far a frame's allocations may exceed the recorded ones. Runs differ by
+/// about 1%, and CI's renderer adds as much.
 const TOLERANCE: f64 = 0.10;
 
 /// `bench [name...] [--check | --save]`

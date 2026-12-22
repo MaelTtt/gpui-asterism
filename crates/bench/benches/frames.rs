@@ -315,7 +315,8 @@ fn form_typing(cx: &mut BenchAppContext<'_, '_>) {
 
     let mut keys = 0_usize;
     window.bench_window(|window| {
-        let deleting = (keys / 40) % 2 == 1;
+        // By turns, so that a frame's work does not depend on how many ran.
+        let deleting = keys % 2 == 1;
         keys += 1;
         let mut key =
             Keystroke::parse(if deleting { "backspace" } else { "a" }).expect("a keystroke");

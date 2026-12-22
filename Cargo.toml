@@ -67,35 +67,17 @@ module_inception = "allow"
 debug = "limited"
 split-debuginfo = "unpacked"
 
-# GPUI's layout, text shaping and rendering crates are hot even in debug
-# builds; optimizing them costs little compile time and keeps the gallery
-# smooth. Proc-macro crates are left alone on purpose.
+# A frame runs through most of these crates, and unoptimized it takes too long
+# for the display on a laptop. Dependencies compile once, so optimizing all of
+# them slows clean builds only; ours are optimized lightly, which edits hardly
+# notice.
 [profile.dev.package]
-gpui = { opt-level = 3 }
-gpui_platform = { opt-level = 3 }
-taffy = { opt-level = 3 }
-cosmic-text = { opt-level = 3 }
-harfrust = { opt-level = 3 }
-skrifa = { opt-level = 3 }
-swash = { opt-level = 3 }
-ttf-parser = { opt-level = 3 }
-resvg = { opt-level = 3 }
-smol = { opt-level = 3 }
+"*" = { opt-level = 3 }
+gpui-astryx = { opt-level = 1 }
+gallery = { opt-level = 1 }
 # The parity check decodes, compares and encodes thousands of screenshots;
 # unoptimized, that is most of its run time.
 astryx-parity = { opt-level = 3 }
-image = { opt-level = 3 }
-png = { opt-level = 3 }
-fdeflate = { opt-level = 3 }
-flate2 = { opt-level = 3 }
-miniz_oxide = { opt-level = 3 }
-crc32fast = { opt-level = 3 }
-adler2 = { opt-level = 3 }
-simd-adler32 = { opt-level = 3 }
-wgpu = { opt-level = 3 }
-wgpu-core = { opt-level = 3 }
-wgpu-hal = { opt-level = 3 }
-tiny-skia = { opt-level = 3 }
 
 [profile.release]
 lto = "thin"
