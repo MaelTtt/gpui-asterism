@@ -216,19 +216,135 @@ fn preview_link(
         .on_click(on_click)
 }
 
+const NAV_WIDTH: Pixels = px(220.0);
+
+/// The library's sidebar: a search and a link to each component. A view of
+/// its own, so the frames of the page beside it do not rebuild it.
+pub(crate) struct Nav {
+    gallery: WeakEntity<Gallery>,
+    titles: Vec<&'static str>,
+}
+
+impl Nav {
+    fn link(
+        &self,
+        id: SharedString,
+        label: &'static str,
+        target: Option<SharedString>,
+        shown: &Page,
+    ) -> Button {
+        let gallery = self.gallery.clone();
+        let page = Page::Components(target);
+        Button::new(id, label)
+            .variant(ButtonVariant::Ghost)
+            .size(ElementSize::Sm)
+            .selected(page == *shown)
+            .justify_start()
+            .w_full()
+            .on_click(move |_, _, cx| {
+                gallery
+                    .update(cx, |gallery, cx| gallery.show(page.clone(), cx))
+                    .ok();
+            })
+    }
+}
+
+impl Render for Nav {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let Some(gallery) = self.gallery.upgrade() else {
+            return div();
+        };
+        let (page, search, scroll) = {
+            let gallery = gallery.read(cx);
+            (
+                gallery.page.clone(),
+                gallery.component_query.clone(),
+                gallery.nav_scroll.clone(),
+            )
+        };
+        let t = cx.tokens();
+        let query = search.to_lowercase();
+        let links = self
+            .titles
+            .iter()
+            .filter(|title| title.to_lowercase().contains(&query))
+            .map(|&title| {
+                let id = SharedString::from(format!("nav-{title}"));
+                self.link(id, title, Some(title.into()), &page)
+            });
+        // The search stays above the list as it scrolls.
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(NAV_WIDTH)
+            .h_full()
+            .child(
+                div().flex_none().p(px(t.space.s2)).child(
+                    TextInput::new("component-search", "Search components")
+                        .label_hidden(true)
+                        .size(ElementSize::Sm)
+                        .placeholder("Search components…")
+                        .start_icon_named("search")
+                        .has_clear(true)
+                        .value(search)
+                        .on_change({
+                            let gallery = self.gallery.clone();
+                            move |value: &SharedString, _, cx| {
+                                gallery
+                                    .update(cx, |gallery, cx| {
+                                        gallery.component_query = value.clone();
+                                        gallery.nav_changed(cx);
+                                        cx.notify();
+                                    })
+                                    .ok();
+                            }
+                        }),
+                ),
+            )
+            .child(
+                div()
+                    .id("components-nav")
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .contain_scroll(&scroll)
+                    .restrict_scroll_to_axis()
+                    .gap(px(t.space.s0_5))
+                    .px(px(t.space.s2))
+                    .pb(px(t.space.s2))
+                    .child(self.link("nav-overview".into(), "Overview", None, &page))
+                    .children(links),
+            )
+    }
+}
+
 impl Gallery {
     /// A click handler showing `page`.
     fn go(
         page: Page,
         cx: &mut Context<'_, Self>,
     ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-        cx.listener(move |this, _: &ClickEvent, _, cx| {
-            if this.page != page {
-                this.page_scroll.set_offset(Point::default());
-            }
-            this.page = page.clone();
-            cx.notify();
-        })
+        cx.listener(move |this, _: &ClickEvent, _, cx| this.show(page.clone(), cx))
+    }
+
+    fn show(&mut self, page: Page, cx: &mut Context<'_, Self>) {
+        if self.page != page {
+            self.page_scroll.set_offset(Point::default());
+        }
+        self.page = page;
+        self.nav_changed(cx);
+        cx.notify();
+    }
+
+    /// Redraws the sidebar, which does not follow the gallery's own redraws.
+    fn nav_changed(&self, cx: &mut App) {
+        if let Some(nav) = &self.nav {
+            nav.update(cx, |_, cx| cx.notify());
+        }
     }
 
     pub(crate) fn site(
@@ -238,7 +354,7 @@ impl Gallery {
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
         let body = match self.page.clone() {
-            Page::Components(selected) => self.components(selected, demos, cx),
+            Page::Components(selected) => self.components(selected, demos, window, cx),
             Page::Templates(None) => self.templates_index(cx),
             Page::Templates(Some(template)) => self.template_page(template, window, cx),
         };
@@ -349,73 +465,19 @@ impl Gallery {
         &mut self,
         selected: Option<SharedString>,
         demos: Vec<Demo>,
+        window: &Window,
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
-        let t = cx.tokens();
-        let query = self.component_query.to_lowercase();
         let mut titles: Vec<&'static str> = demos.iter().map(|demo| demo.title).collect();
         titles.sort_unstable_by_key(|title| title.to_lowercase());
-        let mut nav = vec![
-            Button::new("nav-overview", "Overview")
-                .variant(ButtonVariant::Ghost)
-                .size(ElementSize::Sm)
-                .selected(selected.is_none())
-                .justify_start()
-                .w_full()
-                .on_click(Self::go(Page::Components(None), cx)),
-        ];
-        for &title in titles
-            .iter()
-            .filter(|title| title.to_lowercase().contains(&query))
-        {
-            nav.push(
-                Button::new(SharedString::from(format!("nav-{title}")), title)
-                    .variant(ButtonVariant::Ghost)
-                    .size(ElementSize::Sm)
-                    .selected(selected.as_deref() == Some(title))
-                    .justify_start()
-                    .w_full()
-                    .on_click(Self::go(Page::Components(Some(title.into())), cx)),
-            );
-        }
-        // The search stays above the list as it scrolls.
-        let sidebar = div()
-            .flex()
-            .flex_col()
-            .flex_none()
-            .w(px(220.0))
-            .h_full()
-            .child(
-                div().flex_none().p(px(t.space.s2)).child(
-                    TextInput::new("component-search", "Search components")
-                        .label_hidden(true)
-                        .size(ElementSize::Sm)
-                        .placeholder("Search components…")
-                        .start_icon_named("search")
-                        .has_clear(true)
-                        .value(self.component_query.clone())
-                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                            this.component_query = value.clone();
-                            cx.notify();
-                        })),
-                ),
-            )
-            .child(
-                div()
-                    .id("components-nav")
-                    .flex()
-                    .flex_col()
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .track_scroll(&self.nav_scroll)
-                    .contain_scroll(&self.nav_scroll)
-                    .restrict_scroll_to_axis()
-                    .gap(px(t.space.s0_5))
-                    .px(px(t.space.s2))
-                    .pb(px(t.space.s2))
-                    .children(nav),
-            );
+        let gallery = cx.weak_entity();
+        let nav = self
+            .nav
+            .get_or_insert_with(|| {
+                let titles = titles.clone();
+                cx.new(|_| Nav { gallery, titles })
+            })
+            .clone();
         let index =
             selected.and_then(|title| demos.iter().position(|demo| demo.title == title.as_ref()));
         let main = match index {
@@ -425,7 +487,14 @@ impl Gallery {
         div()
             .flex()
             .size_full()
-            .child(sidebar)
+            // GPUI leaves the elements of a cached view out of what it tells
+            // assistive technology, so the sidebar is only cached without any.
+            .child(if window.is_a11y_active() {
+                nav.into_any_element()
+            } else {
+                nav.cached(StyleRefinement::default().flex_none().w(NAV_WIDTH).h_full())
+                    .into_any_element()
+            })
             .child(main)
             .into_any_element()
     }

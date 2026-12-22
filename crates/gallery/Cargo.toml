@@ -10,6 +10,8 @@ publish = false
 [features]
 driver = ["gpui-astryx/driver"]
 gpui-fast = ["gpui-astryx/gpui-fast"]
+# `--smoothness`, which measures scrolling in the real window.
+profiler = ["gpui-astryx/profiler"]
 
 [dependencies]
 gpui-astryx.workspace = true

@@ -10,12 +10,17 @@ use gpui_astryx::{
     tokens::{Mode, themes},
     *,
 };
+
+#[cfg(feature = "profiler")]
+mod smoothness;
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let mut theme = None;
     let mut mode = None;
     let mut locale = None;
     let mut page = Page::default();
+    let mut smoothness = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--theme" => theme = args.next(),
@@ -25,8 +30,13 @@ fn main() {
                 Some(Some(parsed)) => page = parsed,
                 _ => eprintln!("unknown page; use components[/<title>] or templates[/<name>]"),
             },
+            "--smoothness" => smoothness = true,
             _ => {}
         }
+    }
+    if smoothness && !cfg!(feature = "profiler") {
+        eprintln!("--smoothness needs `cargo run --release --features profiler`");
+        return;
     }
 
     gpui_astryx::application().run(move |cx| {
@@ -63,8 +73,13 @@ fn main() {
             app_id: Some("gpui-astryx-gallery".into()),
             ..Default::default()
         };
-        gpui_astryx::open_window(options, cx, |_, cx| {
-            cx.new(|_| Gallery::new().with_page(page))
+        gpui_astryx::open_window(options, cx, move |_window, cx| {
+            let gallery = cx.new(|_| Gallery::new().with_page(page));
+            #[cfg(feature = "profiler")]
+            if smoothness {
+                smoothness::measure(gallery.read(cx).scroll().clone(), _window);
+            }
+            gallery
         })
         .detach_and_log_err(cx);
         cx.activate(true);

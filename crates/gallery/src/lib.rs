@@ -31,6 +31,8 @@ pub struct Gallery {
     nav_scroll: ScrollHandle,
     page_scroll: ScrollHandle,
     dash_scroll: ScrollHandle,
+    /// The library's sidebar, once shown.
+    nav: Option<Entity<site::Nav>>,
     /// Where each overview tile's preview was last painted, and the
     /// overview's scroll offset then: a preview far from the viewport is left
     /// empty, since laying out every component's example made each scrolled
@@ -181,6 +183,7 @@ impl Gallery {
             nav_scroll: ScrollHandle::new(),
             page_scroll: ScrollHandle::new(),
             dash_scroll: ScrollHandle::new(),
+            nav: None,
             tile_bounds: site::TileBounds::default(),
             outline_scroll: ScrollHandle::new(),
             dash_range: "30d".into(),

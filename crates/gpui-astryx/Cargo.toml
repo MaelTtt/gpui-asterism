@@ -20,6 +20,8 @@ gpui-fast = ["gpui-kit/gpui-fast"]
 # GPUI's headless test harness, for UI tests in this crate and in apps.
 test-support = ["gpui-kit/test-support"]
 inspector = ["gpui-kit/inspector"]
+# Record how long each window's frames take (`Window::frame_duration_snapshot`).
+profiler = ["gpui-kit/profiler"]
 # Drive the app's real windows from a script (`GPUI_KIT_DRIVER`): clicks, keys,
 # element queries, screenshots and recordings (not on Linux).
 # Debug builds only.

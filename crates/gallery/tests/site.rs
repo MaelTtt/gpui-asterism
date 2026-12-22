@@ -178,6 +178,43 @@ fn the_component_search_stays_above_the_scrolled_sidebar(cx: &mut TestAppContext
         "the search does not scroll with it"
     );
 }
+
+#[gpui::test]
+fn the_sidebar_follows_the_search_and_the_page(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
+    let links = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| {
+            window
+                .find_all_by_label(label)
+                .into_iter()
+                .filter(|element| element.bounds().center().x < px(220.0))
+                .count()
+        })
+    };
+    // Frames in which only the page beside the sidebar changed.
+    let draw_page = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            gallery.update(cx, |_, cx| cx.notify());
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    };
+    draw_page(cx);
+    assert_eq!(links(cx, "Avatar"), 1, "the sidebar stays across frames");
+
+    click_label(cx, "Search components", |x| x < 220.0);
+    cx.simulate_input("table");
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    draw_page(cx);
+    assert_eq!(links(cx, "Avatar"), 0, "the search filters the links");
+    assert_eq!(links(cx, "Table"), 1);
+
+    click_label(cx, "Table", |x| x < 220.0);
+    assert_eq!(page(&gallery, cx), Page::Components(Some("Table".into())));
+    draw_page(cx);
+    click_label(cx, "Overview", |x| x < 220.0);
+    assert_eq!(page(&gallery, cx), Page::Components(None));
+}
+
 #[test]
 fn pages_parse_from_their_names() {
     assert_eq!(Page::parse("components"), Some(Page::Components(None)));
