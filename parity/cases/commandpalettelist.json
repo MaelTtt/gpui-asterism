@@ -1,0 +1,36 @@
+{
+  "component": "CommandPaletteList",
+  "cases": [
+    {"name": "items", "width": 320, "props": {"label": "Pages"}, "children": [
+      {"component": "CommandPaletteItem", "props": {"value": "a", "onSelect": true}, "children": "Home"},
+      {"component": "CommandPaletteItem", "props": {"value": "b", "isHighlighted": true}, "children": "Highlighted"},
+      {"component": "CommandPaletteItem", "props": {"value": "c", "isSelected": true}, "children": "Selected"},
+      {"component": "CommandPaletteItem", "props": {"value": "d", "isSelected": true, "isHighlighted": true}, "children": "Both"},
+      {"component": "CommandPaletteItem", "props": {"value": "e", "isDisabled": true}, "children": "Disabled"}
+    ]},
+    {"name": "groups", "width": 320, "children": [
+      {"component": "CommandPaletteGroup", "props": {"heading": "File"}, "children": [
+        {"component": "CommandPaletteItem", "props": {"value": "a"}, "children": "New file"},
+        {"component": "CommandPaletteItem", "props": {"value": "b"}, "children": "Open file"}
+      ]},
+      {"component": "CommandPaletteGroup", "props": {"heading": "Go to"}, "children": [
+        {"component": "CommandPaletteItem", "props": {"value": "c"}, "children": [
+          {"component": "Kbd", "props": {"keys": "mod+h"}},
+          {"component": "Text", "children": "Home"}
+        ]}
+      ]}
+    ]},
+    {"name": "empty", "width": 240, "children": [
+      {"component": "CommandPaletteEmpty", "children": "Nothing matches those words"}
+    ]},
+    {"name": "hover", "width": 320, "state": "hover", "children": [
+      {"component": "CommandPaletteItem", "props": {"value": "a"}, "children": "Home"}
+    ]},
+    {"name": "pressed", "width": 320, "state": "pressed", "children": [
+      {"component": "CommandPaletteItem", "props": {"value": "a"}, "children": "Home"}
+    ]},
+    {"name": "hover-disabled", "width": 320, "state": "hover", "children": [
+      {"component": "CommandPaletteItem", "props": {"value": "a", "isDisabled": true}, "children": "Home"}
+    ]}
+  ]
+}

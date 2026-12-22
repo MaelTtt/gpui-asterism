@@ -382,17 +382,20 @@ impl ScrollRegion {
     fn new(
         id: &ElementId,
         scrollable: bool,
+        tracked: Option<ScrollHandle>,
         landmark: Landmark,
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
-        let handle = (scrollable && landmark.role.is_none()).then(|| {
+        let own = tracked.is_none() && scrollable && landmark.role.is_none();
+        let handle = own.then(|| {
             let key = ElementId::NamedChild(Arc::new(id.clone()), "scroll".into());
             window
                 .use_keyed_state(key, cx, |_, _| ScrollHandle::new())
                 .read(cx)
                 .clone()
         });
+        let handle = tracked.or(handle);
         let overflows = handle.as_ref().is_some_and(overflowing);
         let (role, default_name) = scroll_region_role(landmark.role, overflows);
         Self {
@@ -752,6 +755,7 @@ pub struct LayoutContent {
     landmark: Landmark,
     padding: Option<f32>,
     scrollable: bool,
+    scroll: Option<ScrollHandle>,
     children: Vec<AnyElement>,
 }
 
@@ -765,6 +769,7 @@ impl LayoutContent {
             landmark: Landmark::default(),
             padding: None,
             scrollable: true,
+            scroll: None,
             children: Vec::new(),
         }
     }
@@ -781,6 +786,13 @@ impl LayoutContent {
     #[must_use]
     pub fn padding(mut self, padding: f32) -> Self {
         self.padding = Some(padding);
+        self
+    }
+
+    /// Scrolls through `handle`, for an owner that moves its content.
+    #[must_use]
+    pub(crate) fn track_scroll(mut self, handle: &ScrollHandle) -> Self {
+        self.scroll = Some(handle.clone());
         self
     }
 
@@ -807,7 +819,14 @@ impl ParentElement for LayoutContent {
 
 impl RenderOnce for LayoutContent {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let scroll = ScrollRegion::new(&self.id, self.scrollable, self.landmark, window, cx);
+        let scroll = ScrollRegion::new(
+            &self.id,
+            self.scrollable,
+            self.scroll,
+            self.landmark,
+            window,
+            cx,
+        );
         let (vars, corners, fallback) = region_vars(cx);
         let slot = slot_of(&vars);
         let [outer_x, outer_y] = vars.outer(fallback);
@@ -959,7 +978,7 @@ impl RenderOnce for LayoutPanel {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let zero_width = self.width.is_some_and(|w| w <= px(0.0));
         let scrolls = self.scrollable && !zero_width;
-        let scroll = ScrollRegion::new(&self.id, scrolls, self.landmark, window, cx);
+        let scroll = ScrollRegion::new(&self.id, scrolls, None, self.landmark, window, cx);
         let t = cx.tokens();
         let (vars, corners, fallback) = region_vars(cx);
         let slot = slot_of(&vars);

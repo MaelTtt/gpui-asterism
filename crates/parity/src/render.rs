@@ -635,7 +635,7 @@ fn capture(
     let reach = shot_end(case_bounds, shot_of(case, &paint, case_bounds));
     let screenshot = renderer.screenshot(cx, handle, reach)?;
     let captured = finish(case, i, paint, fonts, case_bounds, &screenshot);
-    cx.update_window(handle, |_, window, cx| reset_state(window, case.state, cx))
+    cx.update_window(handle, |_, window, cx| reset_state(window, case, cx))
         .map_err(|e| e.to_string())?;
     if case.reduced_motion {
         cx.update(|cx| set_motion(false, cx));
@@ -784,10 +784,13 @@ fn tab_once(
         .map_err(|e| e.to_string())
 }
 
-fn reset_state(window: &mut Window, state: Option<State>, cx: &mut gpui_astryx::App) {
+fn reset_state(window: &mut Window, case: &Case, cx: &mut gpui_astryx::App) {
     let away = point(px(2.0), px(2.0));
-    match state {
-        None => return,
+    match case.state {
+        None if case.keys.is_empty() => return,
+        // The web side clicks before it opens each overlay. After a key, the
+        // next one here would ring the focus it takes as it opens.
+        None => window.pointer_move(away, None, cx),
         Some(State::Hover | State::ContextMenu) => window.pointer_move(away, None, cx),
         Some(State::Pressed) => {
             window.pointer_move(away, Some(MouseButton::Left), cx);

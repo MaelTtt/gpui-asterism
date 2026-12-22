@@ -1,0 +1,10 @@
+{
+  "component": "CommandPaletteInput",
+  "cases": [
+    {"name": "empty", "width": 320, "props": {"style": {"width": 320}, "hasAutoFocus": false}},
+    {"name": "value", "width": 320, "props": {"style": {"width": 320}, "hasAutoFocus": false, "value": "settings", "label": "Find a setting"}},
+    {"name": "placeholder-end", "width": 320, "props": {"style": {"width": 320}, "hasAutoFocus": false, "placeholder": "Find a page",
+      "endContent": {"component": "Kbd", "props": {"keys": "mod+k"}}}},
+    {"name": "focus", "width": 320, "state": "focus", "props": {"style": {"width": 320}, "hasAutoFocus": false}}
+  ]
+}

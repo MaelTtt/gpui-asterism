@@ -19,6 +19,7 @@ mod citation;
 mod clickable_card;
 mod code;
 mod collapsible;
+mod command_palette;
 mod comment_pin;
 mod context_menu;
 mod dialog;
@@ -58,6 +59,7 @@ mod radio;
 mod resizable;
 mod scroll_chain;
 mod scrollable_area;
+mod search_source;
 mod section;
 mod segmented;
 mod selectable_card;
@@ -114,6 +116,10 @@ pub use collapsible::{
     Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
     CollapsibleGroupType,
 };
+pub use command_palette::{
+    CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
+    CommandPaletteInput, CommandPaletteItem, CommandPaletteList,
+};
 pub use comment_pin::{CommentPin, CommentUser, CommentUserKind};
 pub use context_menu::{
     ContextMenu, ContextMenuCheckboxItem, ContextMenuDivider, ContextMenuGroup, ContextMenuItem,
@@ -161,6 +167,7 @@ pub use radio::{RadioList, RadioListItem};
 pub use resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition};
 pub use scroll_chain::{ContainScroll, ScrollGlide};
 pub use scrollable_area::{ScrollAxis, ScrollableArea, ScrollableAreaRole};
+pub use search_source::{SearchSource, SearchableItem};
 pub use section::{Section, SectionDivider, SectionVariant};
 pub use segmented::{SegmentedControl, SegmentedControlItem, SegmentedControlLayout};
 pub use selectable_card::{SelectableCard, SelectableCardGroup, SelectableCardGroupType};
@@ -215,6 +222,7 @@ pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
 
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {
+    command_palette::init(cx);
     context_menu::init(cx);
     drawer::init(cx);
     dropdown_menu::init(cx);

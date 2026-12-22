@@ -126,6 +126,9 @@ pub(super) struct EngineConfig {
     pub(super) masked: bool,
     /// Multi-line fields only: the visible rows.
     pub(super) rows: usize,
+    /// One-line fields only: that it searches, and when it does so over a
+    /// list of options, whether it has any.
+    pub(super) search: Option<Option<bool>>,
 }
 
 /// The props Astryx's text fields share, and what a field builds from them.
@@ -221,6 +224,7 @@ impl FieldProps {
             read_only: self.read_only,
             masked,
             rows,
+            search: None,
         }
     }
 
@@ -459,14 +463,13 @@ impl Engine for InputState {
         self.set_masked(config.masked, window, cx);
         self.set_disabled(config.disabled, cx);
         self.set_readonly(config.read_only, cx);
-        self.set_accessibility(accessibility(
-            config,
-            if config.masked {
-                gpui::Role::PasswordInput
-            } else {
-                gpui::Role::TextInput
-            },
-        ));
+        let role = match config.search {
+            _ if config.masked => gpui::Role::PasswordInput,
+            None => gpui::Role::TextInput,
+            Some(None) => gpui::Role::SearchInput,
+            Some(Some(_)) => gpui::Role::ComboBox,
+        };
+        self.set_accessibility(accessibility(config, role).with_expanded(config.search.flatten()));
     }
 
     fn present(&mut self, style: InputEditorStyle, _: Edges<Pixels>) {

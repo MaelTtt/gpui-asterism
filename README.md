@@ -152,6 +152,7 @@ printf 'wait 500\nfind role:button\nquit\n' |
 | `InfoTip` | xsm, sm, md, lg; help previewed on hover and keyboard focus, pinned open by a click, Enter or Space, closed by a second press, Escape, a press outside or focus leaving; accessible label (a translated "More information" by default); as a field's label tooltip |
 | `Dialog`, `DialogHeader` | controlled; standard, fullscreen; required, form, info purposes (what may dismiss it); width, max height; padding; position from the window's edges; inline preview; header with subtitle, start and end content, end content edge compensation, close button, divider; composes with `Layout` (header, scrolling content, footer); slides in from the control that opened it; focus moves in, is trapped and comes back; Enter goes to the focused control and never closes it |
 | `AlertDialog` | a confirmation over a form-purpose `Dialog`: title in the heading font, secondary description, ghost Cancel and an action (destructive by default, or any button variant) with its loading state; Cancel takes focus on opening; Cancel and Escape report closing, the backdrop does not, and the action leaves closing to its handler; on a window up to 640px wide the actions stack, the action above Cancel; width; inline preview; announced as an alert dialog named by its title and described by its description |
+| `CommandPalette`, `CommandPaletteInput`, `CommandPaletteList`, `CommandPaletteGroup`, `CommandPaletteItem`, `CommandPaletteEmpty`, `CommandPaletteFooter` | a controlled `Dialog` that searches commands as you type; a fixed list of items, found by label or keywords, or a search of your own (`SearchSource`) whose older answers are dropped, with the last results narrowing meanwhile and a spinner once it takes 150 ms; items under group headings; a chosen value, marked and highlighted on opening; Up, Down, Page Up and Page Down move the highlight and scroll to it, hover moves it too, Enter or a click picks and closes; custom item content; texts for nothing found and nothing typed; the search field's placeholder, label and end content; key hints or your own footer; width, max height; inline preview; result counts announced |
 | `Drawer`, `DrawerHeader` | controlled; a full-height panel from the end or start edge (mirrored right to left), sliding in and out; width (400 by default, never wider than the window; on a window up to 640px wide it leaves 56px of the page showing, or fills it); padding; with a scrim it is modal (focus moves in, is trapped and comes back), without one the page stays usable and focus stays put; required, form, info purposes (what may dismiss it), as `Dialog`; a scrolling content area that `Section` and `Layout` reach the edges of; header as `DialogHeader`, composing with `Layout`; announced as a dialog (an alert dialog when modal and required) named by its label |
 | `DropdownMenu` | controlled or uncontrolled; a `Button` or any trigger, with or without a chevron; items with icons, descriptions, end content, links, destructive and disabled; checkbox items; radio groups; titled groups; dividers; submenus that fly out (with hover intent and a safe triangle toward the flyout) or drill in with a Back row; a header and footer around the rows; a trigger click callback; sm, md, lg from the trigger; menu width, max height; above, below, start, end; start, center, end alignment; flips and stays inside the window; arrow keys, Home, End and typeahead move between rows, hover follows the pointer; Enter, Space or a click activates; Escape and Tab close and focus goes back to the trigger |
 | `ContextMenu` | a `DropdownMenu`'s rows, opened by a right-click below and after the pointer (flipped at the window's edges, following the trigger as it moves), or by Shift-F10 or the Menu key at the trigger's bottom-start corner; a right-click while open opens it again at the pointer; the first row takes focus; the trigger area styled as any element; rows as children-style entries (items, dividers, groups, checkbox and radio rows, submenus); sm, md, lg rows; menu width (160 by default); a label ("Context menu" by default); disabled; open-change callback |
@@ -519,6 +520,19 @@ the pinned packages.
   a press sliding across the actions), as GPUI reports no pointer type.
   Its `width` is in pixels, where Astryx also takes a CSS length, and its
   inline preview is not announced as a group.
+- `CommandPalette` does not announce the highlighted command to screen
+  readers: Astryx points the search field at it (`aria-activedescendant`),
+  and GPUI allows that only for an element inside the focused one. When a
+  search finds nothing it announces "No results", also when
+  `empty_search_text` shows something else. An item has no `aria-disabled`,
+  which GPUI lacks, and a `CommandPaletteItem` with content of its own needs
+  an `aria_label`. A message that wraps sits half a space left of Astryx's
+  on each wrapped line, as GPUI centers a line with the space it broke at. A
+  search's task has no error to report, so one that fails answers with an
+  empty list. Its `width` and `max_height` are in pixels, where Astryx also
+  takes a CSS length. A `CommandPaletteInput` outside a palette fills the
+  width it is given, and has none of its own, where a browser gives a text
+  field one.
 - `Drawer` is not a native `<dialog>`: without a scrim it is a panel drawn
   over the page that leaves the page usable, and Escape closes it while
   focus is on the page unless another modal layer holds focus, where
@@ -854,7 +868,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-121 of 209 Astryx components are ported. For each, the Astryx props its
+128 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -943,6 +957,13 @@ ported (see above) or ported without a parity mapping yet:
 | `MetadataList` | `children`, `columns`, `label`, `maxNumOfItems`, `orientation`, `title`, `style` | `xstyle`, `className` |
 | `Selector` | `label`, `options`, `value`, `onChange`, `hasClear`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `placeholder`, `size`, `variant`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `status`, `statusVariant`, `indicatorPosition`, `placement`, `isDefaultOpen`, `width`, `startIcon`, `isLoading` | `changeAction`, `htmlName`, `renderOption`, `renderValue`, `presentation`, `onClick`, `onFocus`, `onKeyDown`, `ref`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `MultiSelector` | `label`, `options`, `value`, `onChange`, `placeholder`, `size`, `variant`, `triggerDisplay`, `formatValue`, `maxBadges`, `hasSelectAll`, `selectAllLabel`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `hasCreate`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `isLoading`, `status`, `statusVariant`, `indicatorPosition`, `width`, `startIcon`, `hasClear`, `isDefaultOpen` | `changeAction`, `htmlName`, `renderOption`, `presentation`, `renderTrigger`, `handleRef`, `onOpenChange`, `onClick`, `onFocus`, `onKeyDown`, `ref`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `CommandPalette` | `isOpen`, `onOpenChange`, `searchSource`, `input`, `footer`, `renderItem`, `emptySearchText`, `emptyBootstrapText`, `value`, `label`, `width`, `maxHeight`, `isInline` | `onValueChange` |
+| `CommandPaletteInput` | `placeholder`, `label`, `hasAutoFocus`, `endContent`, `value` | `onValueChange`, `onChange`, `xstyle` |
+| `CommandPaletteList` | `children`, `label` | `xstyle` |
+| `CommandPaletteGroup` | `heading`, `children` | `xstyle` |
+| `CommandPaletteItem` | `value`, `children`, `onSelect`, `isHighlighted`, `isSelected`, `isDisabled` | `xstyle` |
+| `CommandPaletteEmpty` | `children` | none |
+| `CommandPaletteFooter` | `children` | `xstyle` |
 | `Layout` | `content`, `header`, `footer`, `start`, `end`, `height`, `contentWidth`, `padding`, `children`, `defaultHasDividers` | `ref` |
 | `LayoutHeader` | `children`, `hasDivider`, `height`, `label`, `padding`, `paddingBlockEnd`, `role` | `ref` |
 | `LayoutContent` | `children`, `padding`, `isScrollable`, `label`, `role` | `ref` |

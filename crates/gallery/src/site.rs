@@ -57,9 +57,8 @@ fn category(title: &str) -> &'static str {
         | "InputGroup" => "Form Controls",
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
         | "Stepper" => "Navigation",
-        "Dialog" | "AlertDialog" | "Drawer" | "Overlay" | "Popover" | "Tooltip" | "HoverCard" => {
-            "Overlay"
-        }
+        "Dialog" | "AlertDialog" | "CommandPalette" | "Drawer" | "Overlay" | "Popover"
+        | "Tooltip" | "HoverCard" => "Overlay",
         "List" | "MetadataList" | "Table" | "TreeList" => "Table & List",
         _ => "Layout",
     }
@@ -77,6 +76,7 @@ fn usage(title: &str) -> String {
         "ContextMenu" => "ContextMenu, ContextMenuItem".to_owned(),
         "Stepper" => "Step, Stepper".to_owned(),
         "TreeList" => "TreeList, TreeListItem".to_owned(),
+        "CommandPalette" => "CommandPalette, SearchableItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),
         other => other.replace(" and ", ", "),
     };

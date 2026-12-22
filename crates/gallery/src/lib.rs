@@ -105,6 +105,9 @@ pub struct Gallery {
     /// The AlertDialog example's state, and how often it deleted.
     alert_open: bool,
     alert_deletes: usize,
+    /// The CommandPalette example's state, and the last command run.
+    palette_open: bool,
+    palette_ran: Option<SharedString>,
     /// The Drawer example: the host shown, whether it is open, its edge
     /// and its scrim.
     drawer_host: usize,
@@ -233,6 +236,8 @@ impl Gallery {
             delete_dialog: false,
             alert_open: false,
             alert_deletes: 0,
+            palette_open: false,
+            palette_ran: None,
             drawer_host: 0,
             drawer_open: false,
             drawer_start: false,
@@ -3319,6 +3324,73 @@ impl Render for Gallery {
                 .open(true)
                 .inline(true),
             );
+        let commands = || {
+            [
+                SearchableItem::new("New file", "New file").group("File"),
+                SearchableItem::new("Open file", "Open file").group("File"),
+                SearchableItem::new("Go home", "Go home").group("Go to"),
+                SearchableItem::new("Open settings", "Open settings")
+                    .group("Go to")
+                    .keywords(["preferences"]),
+                SearchableItem::new("Change theme", "Change theme"),
+            ]
+        };
+        let palettes = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                row()
+                    .items_center()
+                    .child(
+                        Button::new("open-palette", "Search commands")
+                            .variant(ButtonVariant::Secondary)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.palette_open = true;
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        Text::new(match &self.palette_ran {
+                            None => "No command run yet.".to_owned(),
+                            Some(command) => format!("Ran “{command}”."),
+                        })
+                        .color(TextColor::Secondary),
+                    ),
+            )
+            .child(
+                CommandPalette::new("palette", commands())
+                    .open(self.palette_open)
+                    .on_value_change(cx.listener(|this, command: &SharedString, _, cx| {
+                        this.palette_ran = Some(command.clone());
+                        cx.notify();
+                    }))
+                    .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                        this.palette_open = *open;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                CommandPalette::new("palette-preview", commands())
+                    .open(true)
+                    .inline(true)
+                    .value("Open settings")
+                    .width(px(420.0))
+                    .render_item(|item, _, _, _| {
+                        let keys = match item.id().as_ref() {
+                            "New file" => Some("mod+n"),
+                            "Open file" => Some("mod+o"),
+                            _ => None,
+                        };
+                        div()
+                            .flex()
+                            .flex_1()
+                            .items_center()
+                            .justify_between()
+                            .child(item.label().clone())
+                            .children(keys.map(Kbd::new))
+                    }),
+            );
         let open_host = |host: usize| {
             cx.listener(move |this, _, _, cx| {
                 this.drawer_host = host;
@@ -4439,6 +4511,11 @@ impl Render for Gallery {
                 "AlertDialog",
                 "A confirmation: Cancel takes focus, Escape cancels, the backdrop does not; and an inline preview.",
                 alerts,
+            ),
+            Demo::new(
+                "CommandPalette",
+                "Type to filter, arrows to move, Enter to run; and an inline preview with a chosen command and shortcuts.",
+                palettes,
             ),
             Demo::new(
                 "Drawer",

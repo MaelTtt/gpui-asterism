@@ -1,0 +1,7 @@
+{
+  "component": "CommandPaletteFooter",
+  "cases": [
+    {"name": "hints", "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [16, 8, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"}, "width": 420},
+    {"name": "children", "width": 420, "children": "Type to filter the commands."}
+  ]
+}

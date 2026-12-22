@@ -189,6 +189,27 @@
     "collapsible-trigger": {
       "reads": []
     },
+    "command-palette-empty": {
+      "reads": []
+    },
+    "command-palette-footer": {
+      "reads": []
+    },
+    "command-palette-group": {
+      "reads": []
+    },
+    "command-palette-group-heading": {
+      "reads": []
+    },
+    "command-palette-input": {
+      "reads": []
+    },
+    "command-palette-item": {
+      "reads": []
+    },
+    "command-palette-list": {
+      "reads": []
+    },
     "comment-pin": {
       "reads": [
         "--*",

@@ -19,13 +19,14 @@ use gpui_astryx::{
     ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, CheckboxList, CheckboxListItem,
     Citation, CitationVariant, ClickableCard, Code, CodeColor, CodeSize, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
-    ColumnWidth, CommentPin, CommentUser, CommentUserKind, ContextMenu, ControlSize, Dialog,
-    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
-    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
-    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
+    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
+    CommentUserKind, ContextMenu, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose,
+    DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
+    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
+    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
     FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
     GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
     IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
@@ -37,25 +38,26 @@ use gpui_astryx::{
     OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
     PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
     RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ResizeHandlePosition, ScrollAxis, ScrollableArea, ScrollableAreaRole, Section, SectionDivider,
-    SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
-    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus, Stepper,
-    StepperCollapsedVariant, StepperDensity, Styled as _, Switch, SwitchLabelPosition,
-    SwitchLabelSpacing, Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
-    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
-    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
-    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
-    TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, Toast,
-    ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar,
-    Tooltip, TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack,
+    ResizeHandlePosition, ScrollAxis, ScrollableArea, ScrollableAreaRole, SearchSource,
+    SearchableItem, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
+    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
+    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
+    StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
+    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
+    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
+    TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastType, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
+    TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack,
     ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
@@ -162,6 +164,13 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<MetadataListProps>("MetadataList", true, metadata_list),
     mapping::<SelectorProps>("Selector", false, selector),
     mapping::<MultiSelectorProps>("MultiSelector", false, multi_selector),
+    mapping::<CommandPaletteProps>("CommandPalette", false, command_palette),
+    mapping::<CommandPaletteInputProps>("CommandPaletteInput", false, command_palette_input),
+    mapping::<CommandPaletteListProps>("CommandPaletteList", true, command_palette_list),
+    mapping::<CommandPaletteGroupProps>("CommandPaletteGroup", true, command_palette_group),
+    mapping::<CommandPaletteItemProps>("CommandPaletteItem", true, command_palette_item),
+    mapping::<NoProps>("CommandPaletteEmpty", true, command_palette_empty),
+    mapping::<NoProps>("CommandPaletteFooter", true, command_palette_footer),
     mapping::<LayoutProps>("Layout", true, layout),
     mapping::<LayoutHeaderProps>("LayoutHeader", true, layout_header),
     mapping::<LayoutContentProps>("LayoutContent", true, layout_content),
@@ -3889,6 +3898,260 @@ fn dialog(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CommandPaletteProps {
+    is_open: bool,
+    /// Astryx requires a handler; the harness passes a no-op for `true`.
+    on_open_change: Option<bool>,
+    search_source: SearchSourceProp,
+    input: Option<ElementProp>,
+    footer: Option<ElementProp>,
+    /// What `renderItem` draws, by item id.
+    render_item: Option<Map<String, Value>>,
+    empty_search_text: Option<String>,
+    empty_bootstrap_text: Option<String>,
+    value: Option<String>,
+    label: Option<String>,
+    width: Option<f32>,
+    max_height: Option<f32>,
+    #[serde(default)]
+    is_inline: bool,
+}
+
+/// Astryx's `SearchSource`, written as the items it finds, or as one that
+/// never answers.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct SearchSourceProp {
+    items: Vec<SearchItemProp>,
+    #[serde(default)]
+    is_pending: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SearchItemProp {
+    id: String,
+    label: String,
+    group: Option<String>,
+    #[serde(default)]
+    keywords: Vec<String>,
+}
+
+fn command_palette(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CommandPaletteProps = parse(props)?;
+    let source = if p.search_source.is_pending {
+        SearchSource::search(|_, _, cx| {
+            gpui_astryx::AppContext::background_spawn(cx, std::future::pending())
+        })
+    } else {
+        SearchSource::new(p.search_source.items.into_iter().map(|item| {
+            let found = SearchableItem::new(item.id, item.label).keywords(item.keywords);
+            match item.group {
+                Some(group) => found.group(group),
+                None => found,
+            }
+        }))
+    };
+    let input = p
+        .input
+        .map(|input| match input.component.as_str() {
+            "CommandPaletteInput" => typed_command_palette_input(
+                &input.props,
+                ElementId::Name(format!("{id}-input").into()),
+            ),
+            other => Err(format!("input: {other} is no CommandPaletteInput")),
+        })
+        .transpose()?;
+    let footer = p
+        .footer
+        .map(|footer| match footer.component.as_str() {
+            "CommandPaletteFooter" => typed_command_palette_footer(
+                &mut Children {
+                    value: footer.children.as_ref(),
+                    used: false,
+                },
+                &id,
+            ),
+            other => Err(format!("footer: {other} is no CommandPaletteFooter")),
+        })
+        .transpose()?;
+    let rows = p
+        .render_item
+        .map(|rows| {
+            rows.into_iter()
+                .map(|(item, row)| {
+                    let row = ElementProp::deserialize(row).map_err(|e| e.to_string())?;
+                    // Built once here to report a mistake in the case.
+                    row.build(&id, &item)?;
+                    Ok((item, row))
+                })
+                .collect::<Result<std::collections::HashMap<_, _>, String>>()
+        })
+        .transpose()?;
+    let parent = id.clone();
+    Ok(CommandPalette::new(id, source)
+        .open(p.is_open)
+        .inline(p.is_inline)
+        .when(p.on_open_change == Some(true), |palette| {
+            palette.on_open_change(|_, _, _| {})
+        })
+        .when_some(input, CommandPalette::input)
+        .when_some(footer, CommandPalette::footer)
+        .when_some(rows, |palette, rows| {
+            palette.render_item(move |item, _, _, _| {
+                rows.get(item.id().as_ref())
+                    .and_then(|row| row.build(&parent, item.id()).ok())
+                    .unwrap_or_else(|| item.label().clone().into_any_element())
+            })
+        })
+        .when_some(p.empty_search_text, CommandPalette::empty_search_text)
+        .when_some(p.empty_bootstrap_text, CommandPalette::empty_bootstrap_text)
+        .when_some(p.value, CommandPalette::value)
+        .when_some(p.label, CommandPalette::label)
+        .when_some(p.width, |palette, width| palette.width(px(width)))
+        .when_some(p.max_height, |palette, height| {
+            palette.max_height(px(height))
+        })
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CommandPaletteInputProps {
+    value: Option<String>,
+    placeholder: Option<String>,
+    label: Option<String>,
+    has_auto_focus: Option<bool>,
+    end_content: Option<ElementProp>,
+    style: Option<WidthStyle>,
+}
+
+fn typed_command_palette_input(
+    props: &Map<String, Value>,
+    id: ElementId,
+) -> Result<CommandPaletteInput, String> {
+    let p: CommandPaletteInputProps = parse(props)?;
+    let end = p.end_content.map(|e| e.build(&id, "end")).transpose()?;
+    Ok(CommandPaletteInput::new(id)
+        .when_some(p.value, CommandPaletteInput::value)
+        .when_some(p.placeholder, CommandPaletteInput::placeholder)
+        .when_some(p.label, CommandPaletteInput::label)
+        .when_some(p.has_auto_focus, CommandPaletteInput::autofocus)
+        .when_some(end, CommandPaletteInput::end_content)
+        .when_some(p.style, |input, style| input.w(px(style.width))))
+}
+
+fn command_palette_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    typed_command_palette_input(props, id).map(IntoElement::into_any_element)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandPaletteListProps {
+    label: Option<String>,
+}
+
+fn command_palette_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CommandPaletteListProps = parse(props)?;
+    Ok(CommandPaletteList::new(id.clone())
+        .when_some(p.label, CommandPaletteList::label)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandPaletteGroupProps {
+    heading: String,
+}
+
+fn command_palette_group(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CommandPaletteGroupProps = parse(props)?;
+    Ok(CommandPaletteGroup::new(p.heading)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CommandPaletteItemProps {
+    value: String,
+    on_select: Option<bool>,
+    #[serde(default)]
+    is_highlighted: bool,
+    #[serde(default)]
+    is_selected: bool,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+fn command_palette_item(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CommandPaletteItemProps = parse(props)?;
+    Ok(CommandPaletteItem::new(p.value)
+        .highlighted(p.is_highlighted)
+        .selected(p.is_selected)
+        .disabled(p.is_disabled)
+        .when(p.on_select == Some(true), |item| {
+            item.on_select(|_, _, _| {})
+        })
+        .children(children.text_or_elements(&id)?)
+        .into_any_element())
+}
+
+/// The props of a component whose mapping reads its children alone.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoProps {}
+
+fn command_palette_empty(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let NoProps {} = parse(props)?;
+    Ok(CommandPaletteEmpty::new()
+        .children(children.text_or_elements(&id)?)
+        .into_any_element())
+}
+
+fn typed_command_palette_footer(
+    children: &mut Children<'_>,
+    id: &ElementId,
+) -> Result<CommandPaletteFooter, String> {
+    Ok(CommandPaletteFooter::new().children(children.text_or_elements(id)?))
+}
+
+fn command_palette_footer(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let NoProps {} = parse(props)?;
+    typed_command_palette_footer(children, &id).map(IntoElement::into_any_element)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct AlertDialogProps {
     is_open: bool,
     /// Astryx requires both handlers; the harness passes no-ops for `true`.
@@ -6794,6 +7057,14 @@ impl<'a> Children<'a> {
                 node(child.component, child.props, child.children, id)
             })
             .collect()
+    }
+
+    /// Children that are either text or components.
+    fn text_or_elements(&mut self, parent: &ElementId) -> Result<Vec<AnyElement>, String> {
+        match self.value {
+            Some(Value::String(_)) => Ok(vec![self.text()?.into_any_element()]),
+            _ => self.elements(parent),
+        }
     }
 
     /// Child components, for a parent that reads them as data rather than

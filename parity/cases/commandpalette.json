@@ -1,0 +1,178 @@
+{
+  "component": "CommandPalette",
+  "cases": [
+    {
+      "name": "open",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 449, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "searchSource": {"items": [
+        {"id": "home", "label": "Go home"},
+        {"id": "settings", "label": "Open settings"},
+        {"id": "theme", "label": "Change theme"}
+      ]}}
+    },
+    {
+      "name": "groups",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 503, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "searchSource": {"items": [
+        {"id": "help", "label": "Help"},
+        {"id": "new", "label": "New file", "group": "File"},
+        {"id": "home", "label": "Home", "group": "Go to"},
+        {"id": "open", "label": "Open file", "group": "File"}
+      ]}}
+    },
+    {
+      "name": "selected",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 430, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "value": "settings", "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings"}
+      ]}}
+    },
+    {
+      "name": "scrolls",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [282, 478, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "width": 420, "maxHeight": 260, "searchSource": {"items": [
+        {"id": "1", "label": "January"}, {"id": "2", "label": "February"}, {"id": "3", "label": "March"},
+        {"id": "4", "label": "April"}, {"id": "5", "label": "May"}, {"id": "6", "label": "June"},
+        {"id": "7", "label": "July"}, {"id": "8", "label": "August"}
+      ]}}
+    },
+    {
+      "name": "bootstrap-empty",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 433, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "searchSource": {"items": []}}
+    },
+    {
+      "name": "bootstrap-text",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 433, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "emptyBootstrapText": "Find a page or a person", "searchSource": {"items": []}}
+    },
+    {
+      "name": "pending",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 433, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "searchSource": {"items": [], "isPending": true}}
+    },
+    {
+      "name": "typed",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 430, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "keys": ["h"],
+      "props": {"isOpen": true, "onOpenChange": true, "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings", "keywords": ["preferences"]},
+        {"id": "help", "label": "Help"}
+      ]}}
+    },
+    {
+      "name": "typed-keyword",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 411, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "keys": ["r", "e", "f"],
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Go to", "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings", "keywords": ["preferences"]},
+        {"id": "help", "label": "Help"}
+      ]}}
+    },
+    {
+      "name": "typed-empty",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 433, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "keys": ["x", "y"],
+      "props": {"isOpen": true, "onOpenChange": true, "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings", "keywords": ["preferences"]},
+        {"id": "help", "label": "Help"}
+      ]}}
+    },
+    {
+      "name": "typed-empty-text",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 433, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "keys": ["x"],
+      "props": {"isOpen": true, "onOpenChange": true, "emptySearchText": "Nothing goes by that name", "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings", "keywords": ["preferences"]},
+        {"id": "help", "label": "Help"}
+      ]}}
+    },
+    {
+      "name": "highlighted",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 449, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "keys": ["ArrowDown", "ArrowDown"],
+      "props": {"isOpen": true, "onOpenChange": true, "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings", "keywords": ["preferences"]},
+        {"id": "help", "label": "Help"}
+      ]}}
+    },
+    {
+      "name": "render-item",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [172, 454, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings", "keywords": ["preferences"]},
+        {"id": "help", "label": "Help"}
+      ]},
+        "renderItem": {
+          "home": {"component": "HStack", "props": {"gap": 2}, "children": [
+            {"component": "Text", "children": "Home"},
+            {"component": "Badge", "props": {"label": "New"}}
+          ]},
+          "help": {"component": "Kbd", "props": {"keys": "mod+h"}}
+        }}
+    },
+    {
+      "name": "slots",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "width": 480,
+        "input": {"component": "CommandPaletteInput", "props": {"placeholder": "Search files", "endContent": {"component": "Kbd", "props": {"keys": "mod+k"}}}},
+        "footer": {"component": "CommandPaletteFooter", "children": "Only files you can open are listed."},
+        "searchSource": {"items": [{"id": "readme", "label": "README.md"}]}}
+    },
+    {
+      "name": "inline",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [16, 136, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "width": 480,
+      "props": {"isOpen": true, "isInline": true, "onOpenChange": true, "width": 440, "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings"}
+      ]}}
+    },
+    {
+      "name": "inline-long",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [16, 156, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "width": 400,
+      "props": {"isOpen": true, "isInline": true, "onOpenChange": true, "width": 320, "searchSource": {"items": [
+        {"id": "long", "label": "Copy the address of this page and its title to the clipboard"},
+        {"id": "short", "label": "Print"}
+      ]}}
+    },
+    {
+      "name": "inline-narrow",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [16, 143, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "width": 400,
+      "props": {"isOpen": true, "isInline": true, "onOpenChange": true, "width": 200, "emptyBootstrapText": "Type a name", "searchSource": {"items": []}}
+    },
+    {
+      "name": "inline-hover",
+      "fuzzy": {"pixels": 10, "maxDelta": 51, "rect": [16, 136, 44, 21], "reason": "Chrome spreads an arrow key's one-pixel shaft over two device rows and GPUI draws it on one, so in butter only GPUI's shaft clears the half-contrast ink threshold"},
+      "width": 480,
+      "state": "hover",
+      "pointer": [120, 66],
+      "props": {"isOpen": true, "isInline": true, "onOpenChange": true, "width": 440, "searchSource": {"items": [
+        {"id": "home", "label": "Home"},
+        {"id": "settings", "label": "Settings"}
+      ]}}
+    }
+  ]
+}

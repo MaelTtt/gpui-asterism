@@ -371,7 +371,28 @@ function treeListProps({items, ...rest}) {
   return {...props(rest), items: items.map(item)};
 }
 
+// A CommandPalette's `searchSource` is written as the items it finds
+// (`group` names an item's heading), or as one that never answers, and
+// `renderItem` as what it draws for each item, by id.
+function commandPaletteProps({searchSource, renderItem, ...rest}) {
+  const never = () => new Promise(() => {});
+  const items = searchSource.items.map(({group, ...item}) => ({
+    ...item,
+    ...(group == null ? {} : {auxiliaryData: {group}}),
+  }));
+  return {
+    ...props(rest),
+    searchSource: searchSource.isPending
+      ? {bootstrap: never, search: never}
+      : Core.createStaticSource(items, {keywords: item => item.keywords ?? []}),
+    ...(renderItem == null
+      ? {}
+      : {renderItem: item => children(renderItem[item.id]) ?? item.label}),
+  };
+}
+
 function caseProps(component, raw) {
+  if (component === 'CommandPalette') return commandPaletteProps(raw);
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);
   if (component === 'MultiSelector') return multiSelectorProps(raw);
@@ -461,6 +482,9 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
   flushSync(() => root.render(null));
   flushSync(() => root.render(tree()));
   await document.fonts.ready;
+  // A component may render again once it has mounted, at another height: a
+  // CommandPalette asks its source for the first list in an effect.
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   for (const slot of document.querySelectorAll('[data-parity-slot]')) {
     slot.style.height = `${Math.ceil(slot.firstElementChild.getBoundingClientRect().height)}px`;
   }

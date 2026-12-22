@@ -660,6 +660,7 @@ pub(super) fn search_row(
             read_only: false,
             masked: false,
             rows: 1,
+            search: None,
         },
         style: editor_style(t),
         paddings: Default::default(),
