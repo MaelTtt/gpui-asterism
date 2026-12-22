@@ -24,9 +24,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+          # Nothing here compiles.
+          cache: false
       - run: cargo fmt --all --check
       # The tokens job checks generated.rs against tokens.json and Astryx.
       - name: The publishable crates package their licenses and README
@@ -60,7 +61,7 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: tools/pnpm-lock.yaml
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: cargo xtask export-tokens --check
@@ -92,7 +93,7 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: tools/pnpm-lock.yaml
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Cache the pinned Chrome
@@ -107,13 +108,27 @@ jobs:
           echo "hash=$(dpkg-query -W fonts-liberation fonts-jetbrains-mono fonts-noto-core fonts-noto-mono | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       # The xtask checks each restored capture's web.key and recaptures only
       # what changed, so a partial match still helps.
-      - name: Cache web captures
-        uses: actions/cache@v6
+      - name: Restore web captures
+        id: web
+        uses: actions/cache/restore@v6
         with:
           path: target/parity/*/*/web*
-          key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml') }}
-          restore-keys: parity-web-${{ steps.fonts.outputs.hash }}-
+          key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml') }}-
+            parity-web-${{ steps.fonts.outputs.hash }}-
+      - name: Note the restored captures
+        id: restored
+        run: echo "keys=${{ hashFiles('target/parity/*/*/web.key') }}" >> "$GITHUB_OUTPUT"
       - run: cargo xtask parity all
+      # Whenever this run captured something, even if a case does not match:
+      # a failed run's web captures are as good.
+      - name: Save web captures
+        if: ${{ !cancelled() && steps.web.outcome == 'success' && hashFiles('target/parity/*/*/web.key') != steps.restored.outputs.keys }}
+        uses: actions/cache/save@v6
+        with:
+          path: target/parity/*/*/web*
+          key: ${{ steps.web.outputs.cache-primary-key }}
       - name: Upload reports and diff images
         if: failure()
         uses: actions/upload-artifact@v7
@@ -156,14 +171,11 @@ jobs:
           if ! xcrun -sdk macosx metal --version; then
             xcodebuild -downloadComponent MetalToolchain
           fi
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-          # The action's default RUSTFLAGS ("-D warnings") would override
-          # .cargo/config.toml's target rustflags, dropping the 8 MB Windows
-          # stack. Clippy below denies warnings instead.
-          rustflags: ""
-      # Fails if the stack flag stops reaching rustc on Windows.
+      # Fails if the 8 MB stack flag in .cargo/config.toml stops reaching
+      # rustc on Windows, as when a RUSTFLAGS variable overrides it.
       - name: Check the Windows stack flag
         if: runner.os == 'Windows'
         run: |
