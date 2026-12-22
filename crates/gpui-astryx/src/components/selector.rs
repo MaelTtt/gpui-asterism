@@ -21,11 +21,12 @@ use super::{
     selector_field::{
         ClearHandler, FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening,
         SelectorState, Targets, TriggerBox, divider_row, empty_row, field, find_opening_index,
-        flatten_options, matches_query, named, printable_char, resolve_status_variant, search_row,
-        section_group, step_highlight, track_open, trailing_icon, trigger_text,
-        trigger_theme_props, typeahead_match,
+        flatten_options, matches_query, named, resolve_status_variant, search_row, section_group,
+        step_highlight, track_open, trailing_icon, trigger_text, trigger_theme_props,
+        typeahead_match,
     },
     tooltip::entrance,
+    typeahead::printable_char,
 };
 use crate::{
     AstryxStyled as _,
@@ -890,7 +891,7 @@ impl RenderOnce for Selector {
                         cx.stop_propagation();
                     }
                     "backspace" | "delete" if has_clear && current_value.is_some() => {
-                        state.typed.borrow_mut().0.clear();
+                        state.typed.clear();
                         if let Some(on_clear) = &on_clear {
                             on_clear(&(), window, cx);
                         }
@@ -967,7 +968,7 @@ impl RenderOnce for Selector {
                 named(&id, "clear"),
                 clear_label,
                 move |window, cx| {
-                    state.typed.borrow_mut().0.clear();
+                    state.typed.clear();
                     if let Some(on_clear) = &on_clear {
                         on_clear(&(), window, cx);
                     }

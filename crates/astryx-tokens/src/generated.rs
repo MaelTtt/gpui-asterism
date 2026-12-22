@@ -406,11 +406,21 @@ pub enum Component {
     Toolbar,
     /// `tooltip`
     Tooltip,
+    /// `tree-list`
+    TreeList,
+    /// `tree-list-chevron`
+    TreeListChevron,
+    /// `tree-list-guide`
+    TreeListGuide,
+    /// `tree-list-item`
+    TreeListItem,
+    /// `tree-list-item-label`
+    TreeListItemLabel,
 }
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 195;
+    pub const COUNT: usize = 200;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -609,6 +619,11 @@ impl Component {
         Self::Token,
         Self::Toolbar,
         Self::Tooltip,
+        Self::TreeList,
+        Self::TreeListChevron,
+        Self::TreeListGuide,
+        Self::TreeListItem,
+        Self::TreeListItemLabel,
     ];
 
     /// The Astryx theme target name, such as `"button"`.
@@ -810,6 +825,11 @@ impl Component {
             Self::Token => "token",
             Self::Toolbar => "toolbar",
             Self::Tooltip => "tooltip",
+            Self::TreeList => "tree-list",
+            Self::TreeListChevron => "tree-list-chevron",
+            Self::TreeListGuide => "tree-list-guide",
+            Self::TreeListItem => "tree-list-item",
+            Self::TreeListItemLabel => "tree-list-item-label",
         }
     }
 }
@@ -1861,6 +1881,11 @@ const DEFAULT_ICONS: Icons = Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -4803,6 +4828,11 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    BUTTER_LIGHT_ITEM_RULES,
+    &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -4999,6 +5029,11 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    BUTTER_DARK_ITEM_RULES,
     &[],
 ];
 const BUTTER_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -6768,6 +6803,11 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -6950,6 +6990,11 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -9125,6 +9170,11 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0xE8F1F6FF),
@@ -10725,6 +10775,11 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -10907,6 +10962,11 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_TEXT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12989,6 +13049,11 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    NEUTRAL_LIGHT_ITEM_RULES,
+    &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -13185,6 +13250,11 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    NEUTRAL_DARK_ITEM_RULES,
     &[],
 ];
 const NEUTRAL_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -15714,6 +15784,11 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -15900,6 +15975,11 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_NUMBER_INPUT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -18228,6 +18308,11 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    Y2K_LIGHT_ITEM_RULES,
+    &[],
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -18425,6 +18510,11 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    Y2K_DARK_ITEM_RULES,
+    &[],
 ];
 const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -18621,6 +18711,11 @@ const Y2K_ON_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    Y2K_DARK_ITEM_RULES,
     &[],
 ];
 const Y2K_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -19817,6 +19912,7 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.toast.dismiss", "Dismiss notification"),
     ("@astryx.toast.viewport", "Notifications"),
     ("@astryx.token.remove", "Remove {label}"),
+    ("@astryx.treeList.toggleChildren", "Toggle children"),
 ];
 
 /// Astryx's translated catalogs (`locales/<tag>.json`) for the same keys, sorted by tag, each sorted by key: only the messages a catalog translates; the others fall back to the English.
@@ -20120,6 +20216,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Maak kennisgewing toe"),
             ("@astryx.toast.viewport", "Kennisgewings"),
             ("@astryx.token.remove", "Verwyder {label}"),
+            ("@astryx.treeList.toggleChildren", "Wissel subitems"),
         ],
     ),
     (
@@ -20411,6 +20508,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "تجاهل الإشعار"),
             ("@astryx.toast.viewport", "الإشعارات"),
             ("@astryx.token.remove", "إزالة {label}"),
+            ("@astryx.treeList.toggleChildren", "تبديل العناصر الفرعية"),
         ],
     ),
     (
@@ -20744,6 +20842,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Descarta la notificació"),
             ("@astryx.toast.viewport", "Notificacions"),
             ("@astryx.token.remove", "Elimina {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Mostra/amaga els elements secundaris",
+            ),
         ],
     ),
     (
@@ -21054,6 +21156,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Zavřít oznámení"),
             ("@astryx.toast.viewport", "Oznámení"),
             ("@astryx.token.remove", "Odebrat {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Přepnout podřízené položky",
+            ),
         ],
     ),
     (
@@ -21341,6 +21447,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Luk notifikation"),
             ("@astryx.toast.viewport", "Notifikationer"),
             ("@astryx.token.remove", "Fjern {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Slå underelementer til/fra",
+            ),
         ],
     ),
     (
@@ -21657,6 +21767,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Benachrichtigung schließen"),
             ("@astryx.toast.viewport", "Benachrichtigungen"),
             ("@astryx.token.remove", "{label} entfernen"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Untereinträge umschalten",
+            ),
         ],
     ),
     (
@@ -21994,6 +22108,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Παράβλεψη ειδοποίησης"),
             ("@astryx.toast.viewport", "Ειδοποιήσεις"),
             ("@astryx.token.remove", "Αφαίρεση {label}"),
+            ("@astryx.treeList.toggleChildren", "Εναλλαγή θυγατρικών"),
         ],
     ),
     (
@@ -22330,6 +22445,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Descartar la notificación"),
             ("@astryx.toast.viewport", "Notificaciones"),
             ("@astryx.token.remove", "Quitar {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Mostrar/ocultar los elementos secundarios",
+            ),
         ],
     ),
     (
@@ -22636,6 +22755,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "بستن اعلان"),
             ("@astryx.toast.viewport", "اعلان\u{200c}ها"),
             ("@astryx.token.remove", "حذف {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "تغییر وضعیت زیرشاخه\u{200c}ها",
+            ),
         ],
     ),
     (
@@ -22955,6 +23078,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Hylkää ilmoitus"),
             ("@astryx.toast.viewport", "Ilmoitukset"),
             ("@astryx.token.remove", "Poista {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Näytä tai piilota alakohteet",
+            ),
         ],
     ),
     (
@@ -23291,6 +23418,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.timestamp.detailsLabel", "Détails de l’horodatage"),
             ("@astryx.toast.dismiss", "Ignorer la notification"),
             ("@astryx.token.remove", "Supprimer {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Afficher/masquer les éléments enfants",
+            ),
         ],
     ),
     (
@@ -23581,6 +23712,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "סגור את ההתראה"),
             ("@astryx.toast.viewport", "התראות"),
             ("@astryx.token.remove", "הסר את {label}"),
+            ("@astryx.treeList.toggleChildren", "הצג/הסתר פריטי משנה"),
         ],
     ),
     (
@@ -23904,6 +24036,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Értesítés elvetése"),
             ("@astryx.toast.viewport", "Értesítések"),
             ("@astryx.token.remove", "{label} eltávolítása"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Alelemek megjelenítése/elrejtése",
+            ),
         ],
     ),
     (
@@ -24242,6 +24378,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Ignora la notifica"),
             ("@astryx.toast.viewport", "Notifiche"),
             ("@astryx.token.remove", "Rimuovi {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Mostra/nascondi gli elementi figlio",
+            ),
         ],
     ),
     (
@@ -24556,6 +24696,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "通知を閉じる"),
             ("@astryx.toast.viewport", "通知"),
             ("@astryx.token.remove", "{label} を削除"),
+            ("@astryx.treeList.toggleChildren", "子要素の表示を切り替え"),
         ],
     ),
     (
@@ -24843,6 +24984,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "알림 닫기"),
             ("@astryx.toast.viewport", "알림"),
             ("@astryx.token.remove", "{label} 제거"),
+            ("@astryx.treeList.toggleChildren", "하위 항목 전환"),
         ],
     ),
     (
@@ -25137,6 +25279,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Melding sluiten"),
             ("@astryx.toast.viewport", "Meldingen"),
             ("@astryx.token.remove", "{label} verwijderen"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Onderliggende items in-/uitklappen",
+            ),
         ],
     ),
     (
@@ -25433,6 +25579,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Lukk varsel"),
             ("@astryx.toast.viewport", "Varsler"),
             ("@astryx.token.remove", "Fjern {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Vis/skjul underelementer",
+            ),
         ],
     ),
     (
@@ -25754,6 +25904,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Zamknij powiadomienie"),
             ("@astryx.toast.viewport", "Powiadomienia"),
             ("@astryx.token.remove", "Usuń {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Przełącz elementy podrzędne",
+            ),
         ],
     ),
     (
@@ -26068,6 +26222,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "⟦Ðíšɱíšš ñóţíƒíçàţíóñ⟧"),
             ("@astryx.toast.viewport", "⟦Ñóţíƒíçàţíóñš⟧"),
             ("@astryx.token.remove", "⟦Řéɱóṽé {label}⟧"),
+            ("@astryx.treeList.toggleChildren", "⟦Ţóĝĝłé çĥíłðřéñ⟧"),
         ],
     ),
     (
@@ -26391,6 +26546,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Dispensar notificação"),
             ("@astryx.toast.viewport", "Notificações"),
             ("@astryx.token.remove", "Remover {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Mostrar/ocultar itens filhos",
+            ),
         ],
     ),
     (
@@ -26711,6 +26870,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Dispensar notificação"),
             ("@astryx.toast.viewport", "Notificações"),
             ("@astryx.token.remove", "Remover {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Mostrar/ocultar itens subordinados",
+            ),
         ],
     ),
     (
@@ -27032,6 +27195,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Închide notificarea"),
             ("@astryx.toast.viewport", "Notificări"),
             ("@astryx.token.remove", "Elimină {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Comută elementele secundare",
+            ),
         ],
     ),
     (
@@ -27360,6 +27527,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Закрыть уведомление"),
             ("@astryx.toast.viewport", "Уведомления"),
             ("@astryx.token.remove", "Удалить {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Развернуть или свернуть дочерние элементы",
+            ),
         ],
     ),
     (
@@ -27670,6 +27841,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Одбаци обавештење"),
             ("@astryx.toast.viewport", "Обавештења"),
             ("@astryx.token.remove", "Уклони {label}"),
+            ("@astryx.treeList.toggleChildren", "Пребаци подставке"),
         ],
     ),
     (
@@ -27977,6 +28149,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Stäng avisering"),
             ("@astryx.toast.viewport", "Aviseringar"),
             ("@astryx.token.remove", "Ta bort {label}"),
+            ("@astryx.treeList.toggleChildren", "Växla underelement"),
         ],
     ),
     (
@@ -28288,6 +28461,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Bildirimi kapat"),
             ("@astryx.toast.viewport", "Bildirimler"),
             ("@astryx.token.remove", "{label} kaldır"),
+            ("@astryx.treeList.toggleChildren", "Alt öğeleri aç/kapat"),
         ],
     ),
     (
@@ -28604,6 +28778,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Закрити сповіщення"),
             ("@astryx.toast.viewport", "Сповіщення"),
             ("@astryx.token.remove", "Видалити {label}"),
+            (
+                "@astryx.treeList.toggleChildren",
+                "Перемкнути дочірні елементи",
+            ),
         ],
     ),
     (
@@ -28895,6 +29073,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Bỏ qua thông báo"),
             ("@astryx.toast.viewport", "Thông báo"),
             ("@astryx.token.remove", "Xóa {label}"),
+            ("@astryx.treeList.toggleChildren", "Bật/tắt mục con"),
         ],
     ),
     (
@@ -29166,6 +29345,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "关闭通知"),
             ("@astryx.toast.viewport", "通知"),
             ("@astryx.token.remove", "移除 {label}"),
+            ("@astryx.treeList.toggleChildren", "切换子项"),
         ],
     ),
     (
@@ -29440,6 +29620,7 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "關閉通知"),
             ("@astryx.toast.viewport", "通知"),
             ("@astryx.token.remove", "移除 {label}"),
+            ("@astryx.treeList.toggleChildren", "切換子項目"),
         ],
     ),
 ];

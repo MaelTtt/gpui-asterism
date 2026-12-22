@@ -55,7 +55,8 @@ use gpui_astryx::{
     TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
     TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, Toast,
     ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar,
-    Tooltip, TooltipFocusTrigger, VStack, ViewElement, Window, div,
+    Tooltip, TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack,
+    ViewElement, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -134,6 +135,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<ListProps>("List", true, list),
+    mapping::<TreeListProps>("TreeList", false, tree_list),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
     mapping::<NumberInputProps>("NumberInput", false, number_input),
@@ -3577,6 +3579,98 @@ fn list(
     }
     Ok(list.into_any_element())
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TreeListProps {
+    items: Vec<TreeListItemProps>,
+    #[serde(default)]
+    density: Astryx<TreeListDensity>,
+    #[serde(default)]
+    variant: Astryx<TreeListVariant>,
+    header: Option<ElementProp>,
+    style: Option<WidthStyle>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TreeListItemProps {
+    id: String,
+    label: String,
+    description: Option<String>,
+    start_content: Option<ElementProp>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    children: Vec<TreeListItemProps>,
+    #[serde(default)]
+    on_click: bool,
+    href: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_selected: bool,
+    #[serde(default)]
+    is_expanded: bool,
+}
+
+impl TreeListItemProps {
+    fn build(self, tree: &ElementId) -> Result<TreeListItem, String> {
+        let row = ElementId::Name(format!("{tree}-{}", self.id).into());
+        let start = self
+            .start_content
+            .map(|e| e.build(&row, "start"))
+            .transpose()?;
+        let end = self.end_content.map(|e| e.build(&row, "end")).transpose()?;
+        let children = self
+            .children
+            .into_iter()
+            .map(|child| child.build(tree))
+            .collect::<Result<Vec<_>, _>>()?;
+        let mut item = TreeListItem::new(self.id, self.label)
+            .disabled(self.is_disabled)
+            .selected(self.is_selected)
+            .expanded(self.is_expanded)
+            .items(children);
+        if self.on_click {
+            item = item.on_click(|_, _, _| {});
+        }
+        if let Some(description) = self.description {
+            item = item.description(description);
+        }
+        if let Some(href) = self.href {
+            item = item.href(href);
+        }
+        if let Some(start) = start {
+            item = item.start_content(start);
+        }
+        if let Some(end) = end {
+            item = item.end_content(end);
+        }
+        Ok(item)
+    }
+}
+
+fn tree_list(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TreeListProps = parse(props)?;
+    let header = p.header.map(|e| e.build(&id, "header")).transpose()?;
+    let items = p
+        .items
+        .into_iter()
+        .map(|item| item.build(&id))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(TreeList::new(id)
+        .density(p.density.0)
+        .variant(p.variant.0)
+        .items(items)
+        .when_some(header, TreeList::header)
+        .when_some(p.style, |tree, style| tree.w(px(style.width)))
+        .into_any_element())
+}
+
 /// Astryx's `collapsible`: on or off, or a `CollapsibleConfig`.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -6797,7 +6891,8 @@ mod tests {
         TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
         TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
         TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
-        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
+        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity,
+        TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -7107,6 +7202,8 @@ mod tests {
             ("TabList", "overflow", names::<TabListOverflow>()),
             ("List", "density", names::<ListDensity>()),
             ("List", "edge", names::<ListEdge>()),
+            ("TreeList", "density", names::<TreeListDensity>()),
+            ("TreeList", "variant", names::<TreeListVariant>()),
             ("Code", "color", names::<CodeColor>()),
             ("Citation", "variant", names::<CitationVariant>()),
             ("Breadcrumbs", "variant", names::<BreadcrumbsVariant>()),

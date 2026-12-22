@@ -854,6 +854,23 @@
       "reads": [
         "--*"
       ]
+    },
+    "tree-list": {
+      "reads": []
+    },
+    "tree-list-chevron": {
+      "reads": []
+    },
+    "tree-list-guide": {
+      "reads": []
+    },
+    "tree-list-item": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "tree-list-item-label": {
+      "reads": []
     }
   }
 }

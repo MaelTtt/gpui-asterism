@@ -73,6 +73,8 @@ pub struct Gallery {
     card_opens: usize,
     /// The Stepper examples' active step.
     checkout_step: usize,
+    /// The file open in the TreeList example.
+    open_file: SharedString,
     /// The gallery's selected selectable cards, by id.
     selected_cards: std::collections::HashSet<&'static str>,
     /// The SelectableCardGroup examples' chosen plan and add-ons.
@@ -207,6 +209,7 @@ impl Gallery {
             build_started: std::time::SystemTime::now() - std::time::Duration::from_secs(3725),
             card_opens: 0,
             checkout_step: 1,
+            open_file: "button.rs".into(),
             selected_cards: ["selectable-pro"].into_iter().collect(),
             plan: vec!["pro".into()],
             addons: vec!["backups".into()],
@@ -1877,6 +1880,69 @@ impl Render for Gallery {
                         self.groceries
                             .iter()
                             .map(|&key| ListItem::new(key, key).item_key(key)),
+                    ),
+            );
+
+        let file = |name: &'static str| {
+            TreeListItem::new(name, name)
+                .selected(self.open_file == name)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.open_file = name.into();
+                    cx.notify();
+                }))
+        };
+        let trees = div()
+            .flex()
+            .flex_col()
+            .gap_4()
+            .child(
+                TreeList::new("tree-files").header("Files").items([
+                    TreeListItem::new("src", "src").expanded(true).items([
+                        TreeListItem::new("components", "components")
+                            .expanded(true)
+                            .items([
+                                file("button.rs"),
+                                file("tree_list.rs")
+                                    .end_content(Badge::new("New").variant(BadgeVariant::Info)),
+                            ]),
+                        TreeListItem::new("theme", "theme").items([file("mod.rs")]),
+                        file("lib.rs"),
+                    ]),
+                    TreeListItem::new("target", "target")
+                        .description("Ignored by git")
+                        .disabled(true),
+                    file("README.md"),
+                ]),
+            )
+            .child(
+                TreeList::new("tree-teams")
+                    .aria_label("Teams")
+                    .variant(TreeListVariant::NoGuides)
+                    .density(TreeListDensity::Compact)
+                    .item(
+                        TreeListItem::new("design", "Design")
+                            .expanded(true)
+                            .end_content(Badge::new("2"))
+                            .items([
+                                TreeListItem::new("systems", "Systems").start_content(
+                                    StatusDot::new(
+                                        "team-systems",
+                                        StatusDotVariant::Success,
+                                        "Online",
+                                    ),
+                                ),
+                                TreeListItem::new("research", "Research").start_content(
+                                    StatusDot::new(
+                                        "team-research",
+                                        StatusDotVariant::Warning,
+                                        "Away",
+                                    ),
+                                ),
+                            ]),
+                    )
+                    .item(
+                        TreeListItem::new("engineering", "Engineering")
+                            .item(TreeListItem::new("platform", "Platform")),
                     ),
             );
 
@@ -4414,6 +4480,11 @@ impl Render for Gallery {
                 "List",
                 "Rows with content, selection, dividers and numbers.",
                 lists,
+            ),
+            Demo::new(
+                "TreeList",
+                "Nested rows with guide lines; arrows move between rows, expand and collapse them.",
+                trees,
             ),
             Demo::new(
                 "TabList",

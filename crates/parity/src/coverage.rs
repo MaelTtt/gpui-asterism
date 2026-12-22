@@ -36,6 +36,11 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case widens the empty state as a page would; Astryx passes it to the root",
     ),
     (
+        "TreeList",
+        "style",
+        "a case sets the tree's width as a page would; Astryx passes it to the root",
+    ),
+    (
         "Blockquote",
         "style",
         "a case gives the quote a width to wrap in; Astryx passes it to the element",

@@ -41,6 +41,7 @@ use super::{
     popover::{Placed, anchor, place, toward},
     radio,
     tooltip::entrance,
+    typeahead::{Typeahead, printable_char},
 };
 use crate::{
     AstryxStyled as _,
@@ -95,8 +96,6 @@ pub(crate) fn init(cx: &mut App) {
         KeyBinding::new("shift-tab", NoAction, Some(FLYOUT_CONTEXT)),
     ]);
 }
-/// How long typed characters build one typeahead search.
-const TYPEAHEAD_RESET: Duration = Duration::from_millis(500);
 
 /// A [`DropdownMenuItem`]'s emphasis.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -927,8 +926,7 @@ struct MenuState {
     /// Set by a key that opens the menu; a pointer clears it, leaving
     /// focus on the menu itself.
     pending: Cell<Option<Edge>>,
-    /// The typeahead search so far and when it was last typed.
-    typed: RefCell<(String, Option<Instant>)>,
+    typed: Typeahead,
     /// Whether the menu was open in the last render, to catch it closing.
     was_open: Cell<bool>,
     /// What had focus as the menu opened, which gets it back as it closes.
@@ -1393,22 +1391,10 @@ fn search(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    let keystroke = &event.keystroke;
-    let modifiers = &keystroke.modifiers;
-    if modifiers.control || modifiers.alt || modifiers.platform || modifiers.function {
-        return false;
-    }
-    let current = stops.iter().position(|stop| stop.focus.is_focused(window));
-    // What the key types, or a printable key's own name where the platform
-    // reports no text for it.
-    let Some(typed) = keystroke
-        .key_char
-        .as_deref()
-        .or(Some(keystroke.key.as_str()))
-        .filter(|typed| typed.chars().count() == 1 && !typed.trim().is_empty())
-    else {
+    let Some(typed) = printable_char(event) else {
         return false;
     };
+    let current = stops.iter().position(|stop| stop.focus.is_focused(window));
     if let Some(target) = typeahead(stops, current, state, typed) {
         window.focus(&stops[target].focus, cx);
         cx.stop_propagation();
@@ -1425,38 +1411,16 @@ fn is_tab(event: &KeyDownEvent) -> bool {
 }
 
 /// The next row whose label starts with what was typed lately, searching
-/// on from the focused row. Typing one character again moves through the
-/// rows starting with it.
+/// on from the focused row.
 fn typeahead(
     stops: &[RowStop],
     current: Option<usize>,
     state: &MenuState,
     typed: &str,
 ) -> Option<usize> {
-    let now = Instant::now();
-    let mut search = state.typed.borrow_mut();
-    if search
-        .1
-        .is_none_or(|at| now.duration_since(at) > TYPEAHEAD_RESET)
-    {
-        search.0.clear();
-    }
-    search.0.push_str(&typed.to_lowercase());
-    search.1 = Some(now);
-    let query = search.0.as_str();
-    let mut chars = query.chars();
-    let first = chars.next()?;
-    let repeated = chars.all(|c| c == first);
-    let count = stops.len();
-    // A fresh or repeated character moves past the focused row; a longer
-    // search may still match it.
-    let start = current.map_or(0, |i| if repeated { i + 1 } else { i });
-    (0..count)
-        .map(|offset| (start + offset) % count)
-        .find(|&i| {
-            let label = &stops[i].label;
-            label.starts_with(query) || (repeated && label.starts_with(first))
-        })
+    state.typed.find(typed, stops.len(), current, |i| {
+        Some(stops[i].label.as_str())
+    })
 }
 
 /// Builds one level's rows, numbering them and collecting their focus

@@ -60,7 +60,7 @@ fn category(title: &str) -> &'static str {
         "Dialog" | "AlertDialog" | "Drawer" | "Overlay" | "Popover" | "Tooltip" | "HoverCard" => {
             "Overlay"
         }
-        "List" | "MetadataList" | "Table" => "Table & List",
+        "List" | "MetadataList" | "Table" | "TreeList" => "Table & List",
         _ => "Layout",
     }
 }
@@ -76,6 +76,7 @@ fn usage(title: &str) -> String {
         "Outline" => "Outline, OutlineItem".to_owned(),
         "ContextMenu" => "ContextMenu, ContextMenuItem".to_owned(),
         "Stepper" => "Step, Stepper".to_owned(),
+        "TreeList" => "TreeList, TreeListItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),
         other => other.replace(" and ", ", "),
     };

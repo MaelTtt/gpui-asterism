@@ -362,12 +362,22 @@ function citationProps(raw) {
   return {...props(rest), source: {...source, icon: children(source.icon)}};
 }
 
+// A TreeList's items hold their content elements at every depth.
+function treeListProps({items, ...rest}) {
+  const item = ({children: nested, ...own}) => ({
+    ...props(own),
+    ...(nested == null ? {} : {children: nested.map(item)}),
+  });
+  return {...props(rest), items: items.map(item)};
+}
+
 function caseProps(component, raw) {
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);
   if (component === 'MultiSelector') return multiSelectorProps(raw);
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'List') return listProps(raw);
+  if (component === 'TreeList') return treeListProps(raw);
   return props(raw);
 }
 

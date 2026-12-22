@@ -5,7 +5,6 @@ use std::{
     cell::{Cell, RefCell},
     rc::Rc,
     sync::Arc,
-    time::{Duration, Instant},
 };
 
 use astryx_tokens::{Color, Component, ComponentStyle, Property, Tokens};
@@ -38,6 +37,7 @@ use super::{
     themed_padding_block, themed_padding_inline,
     tooltip::entrance,
     truncate::truncated_line,
+    typeahead::Typeahead,
 };
 use crate::{
     AstryxStyled as _,
@@ -52,8 +52,6 @@ const MAX_HEIGHT: f32 = 300.0;
 /// Minimum trigger line box, matching `max(..., 20px, 1rem)` in
 /// `inputStyles.stylex.ts`.
 const MIN_TRIGGER_LINE_HEIGHT: f32 = 20.0;
-/// How long typed characters build one typeahead search.
-const TYPEAHEAD_RESET: Duration = Duration::from_millis(500);
 
 /// Key context for an open listbox without a search field.
 const LISTBOX_CONTEXT: &str = "SelectorListbox";
@@ -112,7 +110,7 @@ pub(super) struct SelectorState {
     pub(super) highlighted: Cell<Option<usize>>,
     pub(super) keyboard_highlight: Cell<bool>,
     pub(super) query: RefCell<SharedString>,
-    pub(super) typed: RefCell<(String, Option<Instant>)>,
+    pub(super) typed: Typeahead,
     pub(super) was_open: Cell<bool>,
     pub(super) opener: RefCell<Option<FocusHandle>>,
     pub(super) inside: Cell<bool>,
@@ -217,44 +215,9 @@ pub(super) fn typeahead_match(
     state: &SelectorState,
     typed: &str,
 ) -> Option<usize> {
-    let now = Instant::now();
-    let mut search = state.typed.borrow_mut();
-    if search
-        .1
-        .is_none_or(|at| now.duration_since(at) > TYPEAHEAD_RESET)
-    {
-        search.0.clear();
-    }
-    search.0.push_str(&typed.to_lowercase());
-    search.1 = Some(now);
-    let query = search.0.as_str();
-    let mut chars = query.chars();
-    let first = chars.next()?;
-    let repeated = chars.all(|c| c == first);
-    let count = items.len();
-    if count == 0 {
-        return None;
-    }
-    let start = current.map_or(0, |i| if repeated { i + 1 } else { i });
-    (0..count)
-        .map(|offset| (start + offset) % count)
-        .find(|&i| {
-            !items[i].disabled
-                && (items[i].label_lower.starts_with(query)
-                    || (repeated && items[i].label_lower.starts_with(first)))
-        })
-}
-
-pub(super) fn printable_char(event: &KeyDownEvent) -> Option<&str> {
-    let ks = &event.keystroke;
-    let m = &ks.modifiers;
-    if m.control || m.alt || m.platform || m.function {
-        return None;
-    }
-    ks.key_char
-        .as_deref()
-        .or(Some(ks.key.as_str()))
-        .filter(|typed| typed.chars().count() == 1 && !typed.trim().is_empty())
+    state.typed.find(typed, items.len(), current, |i| {
+        (!items[i].disabled).then_some(items[i].label_lower.as_str())
+    })
 }
 
 /// Computes the trigger's line height and block padding, matching `Selector.tsx`.
@@ -353,7 +316,7 @@ pub(super) fn track_open(
         *state.opener.borrow_mut() = window.focused(cx);
     } else if !open && was_open {
         *state.query.borrow_mut() = SharedString::default();
-        state.typed.borrow_mut().0.clear();
+        state.typed.clear();
         state.highlighted.set(None);
         state.keyboard_highlight.set(false);
         let opener = state.opener.borrow_mut().take();

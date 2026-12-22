@@ -89,7 +89,9 @@ mod toggle_button;
 mod token;
 mod toolbar;
 mod tooltip;
+mod tree_list;
 mod truncate;
+mod typeahead;
 
 pub use alert_dialog::AlertDialog;
 pub use aspect_ratio::{AspectRatio, AspectRatioFit};
@@ -209,6 +211,7 @@ pub use toggle_button::{ToggleButton, ToggleButtonGroup, ToggleButtonGroupType};
 pub use token::{Token, TokenColor};
 pub use toolbar::Toolbar;
 pub use tooltip::{Tooltip, TooltipFocusTrigger};
+pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
 
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {
@@ -217,6 +220,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     dropdown_menu::init(cx);
     selector_field::init(cx);
     tabs::init(cx);
+    tree_list::init(cx);
 }
 
 use astryx_tokens::{Color, ComponentStyle, Property, ShadowLayer, Tokens};

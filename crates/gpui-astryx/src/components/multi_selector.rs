@@ -26,12 +26,12 @@ use super::{
     selector_field::{
         FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening, SelectorState,
         Targets, TriggerBox, TriggerContent, divider_row, empty_row, field, flatten_options,
-        matches_query, named, printable_char, resolve_status_variant, search_row, section_group,
-        step_highlight, track_open, trailing_icon, trigger_text, trigger_theme_props,
-        typeahead_match,
+        matches_query, named, resolve_status_variant, search_row, section_group, step_highlight,
+        track_open, trailing_icon, trigger_text, trigger_theme_props, typeahead_match,
     },
     tooltip::entrance,
     truncate::truncated_line,
+    typeahead::printable_char,
 };
 use crate::{
     AstryxStyled as _,
@@ -830,7 +830,7 @@ impl RenderOnce for MultiSelector {
                     "down" => OpenMode::KeyboardFirst,
                     "up" => OpenMode::KeyboardLast,
                     "backspace" | "delete" if can_clear && !has_search => {
-                        state.typed.borrow_mut().0.clear();
+                        state.typed.clear();
                         clear(window, cx);
                         cx.stop_propagation();
                         return;
@@ -891,7 +891,7 @@ impl RenderOnce for MultiSelector {
                 named(&id, "clear"),
                 label,
                 move |window, cx| {
-                    state.typed.borrow_mut().0.clear();
+                    state.typed.clear();
                     clear(window, cx);
                     // The button goes with the selection. Focus in the open
                     // list's search field stays there.
