@@ -5,22 +5,28 @@
 use std::{
     cell::{Cell, RefCell},
     fs,
+    io::BufWriter,
     path::Path,
     rc::Rc,
     sync::Arc,
 };
 
+use gpui::{DevicePixels, PlatformAtlas, PlatformHeadlessRenderer, Scene, Size};
 use gpui_astryx::{
-    ActiveTheme as _, AppContext as _, AstryxStyled as _, Bounds, ContentMask, Context, Corners,
-    Edges, HeadlessAppContext, IntoElement, MouseButton, ParentElement as _, Pixels, Point, Quad,
-    Render, Rgba, ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions, div,
-    point,
+    ActiveTheme as _, AnyWindowHandle, AppContext as _, AstryxStyled as _, Bounds, ContentMask,
+    Context, Corners, Edges, HeadlessAppContext, IntoElement, MouseButton, ParentElement as _,
+    Pixels, Point, Quad, Render, Rgba, ScaledPixels, Styled as _, Theme, Window, WindowBounds,
+    WindowOptions, div, point,
     prelude::FluentBuilder as _,
     px, size,
     test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
     tokens::Mode,
 };
-use image::{RgbaImage, imageops};
+use image::{
+    RgbaImage,
+    codecs::png::{CompressionType, FilterType, PngEncoder},
+    imageops,
+};
 
 use crate::{
     cases,
@@ -113,9 +119,117 @@ impl Render for Page {
     }
 }
 
+/// The offscreen renderer every window a thread opens draws with: making one
+/// compiles its shaders, which took longer than drawing most components.
+#[derive(Clone)]
+struct SharedRenderer(Rc<RefCell<Offscreen>>);
+
+struct Offscreen {
+    renderer: Box<dyn PlatformHeadlessRenderer>,
+    /// How far down the next screenshot needs to reach, in device pixels:
+    /// reading a page back costs more than drawing it.
+    bottom: Option<i32>,
+}
+
+impl PlatformHeadlessRenderer for SharedRenderer {
+    fn render_scene_to_image(
+        &mut self,
+        scene: &Scene,
+        mut size: Size<DevicePixels>,
+    ) -> gpui_astryx::Result<RgbaImage> {
+        let mut offscreen = self.0.borrow_mut();
+        if let Some(bottom) = offscreen.bottom.take() {
+            size.height = DevicePixels(size.height.0.min(bottom.max(1)));
+        }
+        offscreen.renderer.render_scene_to_image(scene, size)
+    }
+
+    /// Nobody sees a frame that is not read back.
+    fn render_scene(&mut self, _: &Scene, _: Size<DevicePixels>) -> gpui_astryx::Result<()> {
+        Ok(())
+    }
+
+    fn sprite_atlas(&self) -> Arc<dyn PlatformAtlas> {
+        self.0.borrow().renderer.sprite_atlas()
+    }
+}
+
+/// What a thread keeps from one capture to the next: the fonts it loaded and
+/// its offscreen renderer.
+pub(crate) struct Renderer {
+    text_system: Arc<RecordingTextSystem>,
+    offscreen: SharedRenderer,
+}
+
+impl Renderer {
+    pub(crate) fn new() -> Result<Self, String> {
+        let unavailable = |e: String| format!("GPUI's offscreen renderer is unavailable: {e}");
+        let renderer = gpui_astryx::platform::current_headless_renderer()
+            .map_err(|e| unavailable(e.to_string()))?
+            .ok_or_else(|| unavailable("this platform has none".into()))?;
+        Ok(Self {
+            text_system: Arc::new(RecordingTextSystem::new(
+                gpui_astryx::platform::current_platform(true).text_system(),
+            )),
+            offscreen: SharedRenderer(Rc::new(RefCell::new(Offscreen {
+                renderer,
+                bottom: None,
+            }))),
+        })
+    }
+
+    fn context(&self) -> HeadlessAppContext {
+        let offscreen = self.offscreen.clone();
+        let mut cx =
+            HeadlessAppContext::with_platform(self.text_system.clone(), Arc::new(()), move || {
+                Ok(Some(Box::new(offscreen.clone())))
+            });
+        cx.update(|cx| {
+            gpui_astryx::init(cx);
+            // The web side hides its caret (`caret-color: transparent`), and a
+            // blinking one would make captures depend on timing.
+            gpui_astryx::base::Theme::global_mut(cx).cursor_blink =
+                gpui_astryx::base::input::CursorBlink::steady();
+            gpui_astryx::components::hide_carets(cx);
+            // Headless Chrome allows motion; the system's setting must not leak in.
+            set_motion(false, cx);
+            // The web harness pins the clock Timer and Timestamp cases read.
+            gpui_astryx::clock::set_now(
+                cx,
+                Some(crate::cases::epoch_millis(crate::cases::PARITY_NOW)),
+            );
+        });
+        cx
+    }
+
+    /// The window's last frame, down to `bottom` CSS pixels.
+    fn screenshot(
+        &self,
+        cx: &mut HeadlessAppContext,
+        window: AnyWindowHandle,
+        bottom: Option<f32>,
+    ) -> Result<Screenshot, String> {
+        let scale = cx
+            .update_window(window, |_, window, _| window.scale_factor())
+            .map_err(|e| e.to_string())?;
+        #[expect(clippy::cast_possible_truncation, reason = "a page's height")]
+        let bottom = bottom.map(|bottom| (bottom * scale).ceil() as i32);
+        self.offscreen.0.borrow_mut().bottom = bottom;
+        let image = cx
+            .capture_screenshot(window)
+            .map_err(|e| format!("GPUI's offscreen renderer failed: {e}"))?;
+        Ok(Screenshot { image, scale })
+    }
+}
+
+struct Screenshot {
+    image: RgbaImage,
+    scale: f32,
+}
+
 /// One headless window of cases: the page it draws and what it reports back.
 struct Win {
-    handle: gpui_astryx::AnyWindowHandle,
+    handle: AnyWindowHandle,
     bounds: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     slots: Rc<RefCell<Vec<f32>>>,
     show: Rc<Cell<Show>>,
@@ -179,6 +293,24 @@ impl Win {
             .collect())
     }
 
+    /// Draws until the cases stay where the frame before had them: some
+    /// components place something by what they measured a frame earlier. The
+    /// tasks a frame starts (loading an image) finish before the next.
+    fn settle(&self, cx: &mut HeadlessAppContext) -> Result<(), String> {
+        self.frame(cx)?;
+        for _ in 0..MAX_SETTLING_FRAMES {
+            cx.run_until_parked();
+            let before = self.bounds.borrow().clone();
+            self.frame(cx)?;
+            if *self.bounds.borrow() == before {
+                return Ok(());
+            }
+        }
+        Err(format!(
+            "the page still moves after {MAX_SETTLING_FRAMES} frames"
+        ))
+    }
+
     fn frame(&self, cx: &mut HeadlessAppContext) -> Result<(), String> {
         cx.update_window(self.handle, |_, window, cx| window.render_frame(cx))
             .map_err(|e| e.to_string())
@@ -216,16 +348,11 @@ type Fonts = (
 /// The most flat cases one window draws, and the tallest window.
 const PAGE_CASES: usize = 16;
 const MAX_PAGE_HEIGHT: f32 = 8000.0;
+/// Far more frames than any component takes to settle.
+const MAX_SETTLING_FRAMES: usize = 12;
 
-/// Renders the cases at the `selected` indices of `file`. Overlay cases are
-/// drawn alone, each in turn, in a window of the web side's viewport; the
-/// others together in one window, as the web side draws them.
-pub(crate) fn render(
-    file: &CaseFile,
-    selected: &[usize],
-    out: &Path,
-    combos: &[(&'static gpui_astryx::tokens::Theme, Mode)],
-) -> Result<(), String> {
+/// Checks that every case names props gpui-astryx has.
+pub(crate) fn validate(file: &CaseFile, selected: &[usize]) -> Result<(), String> {
     for &i in selected {
         let case = &file.cases[i];
         cases::build(&file.component, case, ("parity", i).into(), None)
@@ -237,133 +364,161 @@ pub(crate) fn render(
             ));
         }
     }
+    Ok(())
+}
 
-    let text_system = Arc::new(RecordingTextSystem::new(
-        gpui_astryx::platform::current_platform(true).text_system(),
-    ));
-    let mut cx = HeadlessAppContext::with_platform(
-        text_system.clone(),
-        Arc::new(()),
-        gpui_astryx::platform::current_headless_renderer,
-    );
+/// Renders the cases at the `selected` indices of `file` in one theme and
+/// mode, writes `gpui.json` and the screenshots to `dir`, and hands each
+/// case's index, capture and screenshot to `emit`. Overlay cases are drawn
+/// alone, each in turn, in a window of the web side's viewport; the others
+/// together in one window, as the web side draws them.
+pub(crate) fn render(
+    renderer: &Renderer,
+    file: &CaseFile,
+    selected: &[usize],
+    dir: &Path,
+    theme: &'static gpui_astryx::tokens::Theme,
+    mode: Mode,
+    mut emit: impl FnMut(usize, &CasePaint, RgbaImage) -> Result<(), String>,
+) -> Result<(), String> {
+    fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let text_system = renderer.text_system.as_ref();
+    let cx = &mut renderer.context();
     cx.update(|cx| {
-        gpui_astryx::init(cx);
-        // The web side hides its caret (`caret-color: transparent`), and a
-        // blinking one would make captures depend on timing.
-        gpui_astryx::base::Theme::global_mut(cx).cursor_blink =
-            gpui_astryx::base::input::CursorBlink::steady();
-        gpui_astryx::components::hide_carets(cx);
-        // Headless Chrome allows motion; the system's setting must not leak in.
-        set_motion(false, cx);
-        // The web harness pins the clock Timer and Timestamp cases read.
-        gpui_astryx::clock::set_now(
-            cx,
-            Some(crate::cases::epoch_millis(crate::cases::PARITY_NOW)),
-        );
+        Theme::set_theme(theme, cx);
+        Theme::set_mode(mode, cx);
     });
     let (overlays, flat): (Vec<usize>, Vec<usize>) = selected
         .iter()
         .copied()
         .partition(|&i| file.cases[i].overlay);
     let page_cases = |list: &[usize]| list.iter().map(|&i| file.cases[i].clone()).collect();
+    let mut paints: Vec<Option<CasePaint>> = file.cases.iter().map(|_| None).collect();
+    let mut done = |i: usize, (paint, shot): (CasePaint, RgbaImage)| -> Result<(), String> {
+        save_png(&shot, &dir.join(&paint.shot))?;
+        emit(i, &paint, shot)?;
+        paints[i] = Some(paint);
+        Ok(())
+    };
+
     // A window holds at most `MAX_PAGE_HEIGHT` of cases, so the flat cases
     // are spread over pages of `PAGE_CASES`.
-    let chunks: Vec<&[usize]> = flat.chunks(PAGE_CASES).collect();
-    let mut pages = Vec::with_capacity(chunks.len());
-    for chunk in &chunks {
+    for chunk in flat.chunks(PAGE_CASES) {
         let height = (chunk.len() as f32 * 160.0 + 100.0).min(MAX_PAGE_HEIGHT);
-        pages.push((
-            Win::open(&mut cx, &file.component, page_cases(chunk), height)?,
-            height,
-        ));
-    }
-    let overlay_page = (!overlays.is_empty())
-        .then(|| Win::open(&mut cx, &file.component, page_cases(&overlays), VIEWPORT[1]))
-        .transpose()?;
+        let mut page = Win::open(cx, &file.component, page_cases(chunk), height)?;
+        let mut fonts = Vec::new();
+        for k in 0..chunk.len() {
+            fonts.push(page.record_fonts(cx, text_system, k, 1)?);
+        }
+        let mut slots = page.lay_out(cx)?;
+        // The first guess at the page's height can fall short in a theme
+        // with large type, and a case below the window's bottom draws
+        // nothing: such a theme gets a taller window.
+        let needed = slots.iter().map(|h| h + 24.0).sum::<f32>() + 48.0;
+        if needed > MAX_PAGE_HEIGHT {
+            return Err(format!(
+                "{} cases need a {needed}px page, more than a window's {MAX_PAGE_HEIGHT}px; lower PAGE_CASES",
+                chunk.len()
+            ));
+        }
+        if needed > height {
+            page = Win::open(cx, &file.component, page_cases(chunk), needed)?;
+            slots = page.lay_out(cx)?;
+        }
+        *page.slots.borrow_mut() = slots;
+        page.settle(cx)?;
 
-    for &(theme, mode) in combos {
-        cx.update(|cx| {
-            Theme::set_theme(theme, cx);
-            Theme::set_mode(mode, cx);
-            // Overlay captures advance the mock clock past entrance animations;
-            // reset spinner phase so the next theme matches Chrome's frozen 0°.
-            gpui_astryx::Spinner::reset_clock(cx);
-        });
-        let dir = out.join(crate::combos::stem(theme, mode));
-        fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        let mut paints: Vec<Option<CasePaint>> = selected.iter().map(|_| None).collect();
-        let position = |i: usize| selected.iter().position(|&s| s == i).unwrap_or_default();
-
-        for (chunk, (page, height)) in chunks.iter().zip(pages.iter_mut()) {
-            let mut fonts = Vec::new();
-            for k in 0..chunk.len() {
-                fonts.push(page.record_fonts(&mut cx, &text_system, k, 1)?);
-            }
-            let mut slots = page.lay_out(&mut cx)?;
-            // The first guess at the page's height can fall short in a theme
-            // with large type, and a case below the window's bottom draws
-            // nothing: such a theme gets a taller window.
-            let needed = slots.iter().map(|h| h + 24.0).sum::<f32>() + 48.0;
-            if needed > MAX_PAGE_HEIGHT {
-                return Err(format!(
-                    "{} cases need a {needed}px page, more than a window's {MAX_PAGE_HEIGHT}px; lower PAGE_CASES",
-                    chunk.len()
-                ));
-            }
-            if needed > *height {
-                *height = needed;
-                *page = Win::open(&mut cx, &file.component, page_cases(chunk), needed)?;
-                slots = page.lay_out(&mut cx)?;
-            }
-            *page.slots.borrow_mut() = slots;
-            cx.update_window(page.handle, |_, window, _| window.refresh())
+        // The cases at rest are all on the page as it is: one screenshot
+        // and one reading of its scene serve them all.
+        let at_rest =
+            |case: &Case| case.state.is_none() && case.keys.is_empty() && !case.reduced_motion;
+        let resting: Vec<(usize, usize, Bounds<Pixels>)> = chunk
+            .iter()
+            .enumerate()
+            .filter(|&(_, &i)| at_rest(&file.cases[i]))
+            .map(|(k, &i)| Ok((k, i, laid_out(&page.bounds, k)?)))
+            .collect::<Result<_, String>>()?;
+        if let Some(bottom) = resting
+            .iter()
+            .map(|(_, _, bounds)| shot_bottom(*bounds))
+            .reduce(f32::max)
+        {
+            let captured: Vec<_> = cx
+                .update_window(page.handle, |_, window, _| {
+                    let painted = Painted::read(window);
+                    resting
+                        .iter()
+                        .map(|&(k, i, bounds)| (k, i, bounds, painted.extract(bounds, false)))
+                        .collect()
+                })
                 .map_err(|e| e.to_string())?;
-            page.frame(&mut cx)?;
-            for (k, &i) in chunk.iter().enumerate() {
-                let paint = capture(
-                    &mut cx,
-                    page,
-                    k,
+            let screenshot = renderer.screenshot(cx, page.handle, Some(bottom))?;
+            for (k, i, bounds, paint) in captured {
+                let fonts = std::mem::take(&mut fonts[k]);
+                done(
                     i,
-                    &file.cases[i],
-                    fonts[k].clone(),
-                    None,
-                    &dir,
+                    finish(&file.cases[i], i, paint, fonts, bounds, &screenshot),
                 )?;
-                paints[position(i)] = Some(paint);
             }
         }
-
-        if let Some(overlay_page) = &overlay_page {
-            for (k, &i) in overlays.iter().enumerate() {
-                // Left drawn alone, open, for the capture.
-                let fonts = overlay_page.record_fonts(&mut cx, &text_system, k, 2)?;
-                let case = &file.cases[i];
-                // A case with a state opens its overlay through it, in
-                // `capture`, which then settles it.
-                let opened = if case.state.is_some() {
-                    Some(text_system.as_ref())
-                } else {
-                    past_entrance(&mut cx);
-                    overlay_page.frame(&mut cx)?;
-                    None
-                };
-                let paint = capture(&mut cx, overlay_page, k, i, case, fonts, opened, &dir)?;
-                paints[position(i)] = Some(paint);
+        for (k, &i) in chunk.iter().enumerate() {
+            if !at_rest(&file.cases[i]) {
+                let fonts = std::mem::take(&mut fonts[k]);
+                done(
+                    i,
+                    capture(renderer, cx, &page, k, i, &file.cases[i], fonts, None)?,
+                )?;
             }
         }
-
-        let capture = Capture {
-            component: file.component.clone(),
-            theme: theme.name.into(),
-            mode: mode.name().into(),
-            margin: MARGIN,
-            cases: paints.into_iter().flatten().collect(),
-        };
-        let json = serde_json::to_string_pretty(&capture).map_err(|e| e.to_string())?;
-        fs::write(dir.join("gpui.json"), json + "\n").map_err(|e| e.to_string())?;
     }
-    Ok(())
+
+    if !overlays.is_empty() {
+        let page = Win::open(cx, &file.component, page_cases(&overlays), VIEWPORT[1])?;
+        for (k, &i) in overlays.iter().enumerate() {
+            // Left drawn alone, open, for the capture.
+            let fonts = page.record_fonts(cx, text_system, k, 2)?;
+            let case = &file.cases[i];
+            // A case with a state opens its overlay through it, in
+            // `capture`, which then settles it.
+            let opened = if case.state.is_some() {
+                Some(text_system)
+            } else {
+                past_entrance(cx);
+                page.frame(cx)?;
+                None
+            };
+            done(i, capture(renderer, cx, &page, k, i, case, fonts, opened)?)?;
+        }
+    }
+
+    let capture = Capture {
+        component: file.component.clone(),
+        theme: theme.name.into(),
+        mode: mode.name().into(),
+        margin: MARGIN,
+        cases: selected.iter().filter_map(|&i| paints[i].take()).collect(),
+    };
+    let json = serde_json::to_string(&capture).map_err(|e| e.to_string())?;
+    fs::write(dir.join("gpui.json"), json + "\n").map_err(|e| e.to_string())
+}
+
+/// Writes a screenshot with the row filter that packs them best: trying every
+/// filter on each row, the default, takes longer and saves nothing.
+pub(crate) fn save_png(image: &RgbaImage, path: &Path) -> Result<(), String> {
+    let error = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+    let file = fs::File::create(path).map_err(|e| error(&e))?;
+    image
+        .write_with_encoder(PngEncoder::new_with_quality(
+            BufWriter::new(file),
+            CompressionType::Fast,
+            FilterType::Paeth,
+        ))
+        .map_err(|e| error(&e))
+}
+
+/// How far down the page a flat case's screenshot reaches, in CSS pixels.
+fn shot_bottom(case: Bounds<Pixels>) -> f32 {
+    f32::from(case.origin.y) + f32::from(case.size.height).ceil() + MARGIN
 }
 
 /// The web side turns animations off; here a layer's entrance runs on the
@@ -382,6 +537,7 @@ fn past_entrance(cx: &mut HeadlessAppContext) {
 /// fonts are recorded until it has settled.
 #[allow(clippy::too_many_arguments)]
 fn capture(
+    renderer: &Renderer,
     cx: &mut HeadlessAppContext,
     page: &Win,
     k: usize,
@@ -389,8 +545,7 @@ fn capture(
     case: &Case,
     mut fonts: Fonts,
     opened: Option<&RecordingTextSystem>,
-    dir: &Path,
-) -> Result<CasePaint, String> {
+) -> Result<(CasePaint, RgbaImage), String> {
     let handle = page.handle;
     let focus = case.state == Some(State::Focus);
     if case.reduced_motion {
@@ -437,40 +592,14 @@ fn capture(
         }
     }
     let case_bounds = laid_out(&page.bounds, k)?;
-    let mut paint = cx
+    let paint = cx
         .update_window(handle, |_, window, _| {
-            extract(window, case_bounds, case.overlay)
+            Painted::read(window).extract(case_bounds, case.overlay)
         })
         .map_err(|e| e.to_string())?;
-    let scale = cx
-        .update_window(handle, |_, window, _| window.scale_factor())
-        .map_err(|e| e.to_string())?;
-    let screenshot = cx
-        .capture_screenshot(handle)
-        .map_err(|e| format!("GPUI's offscreen renderer is unavailable: {e}"))?;
-    paint.name = case.name.clone();
-    (paint.fonts, paint.font_metrics) = fonts;
-    paint.shot = format!("gpui-{i}.png");
-    let shot = if case.overlay {
-        let origin = case_bounds.origin;
-        let shot = overlay_shot(&paint, MARGIN, [f32::from(origin.x), f32::from(origin.y)]);
-        paint.shot_origin = Some([shot[0], shot[1]]);
-        shot
-    } else {
-        let (w, h) = (
-            f32::from(case_bounds.size.width),
-            f32::from(case_bounds.size.height),
-        );
-        [
-            -MARGIN,
-            -MARGIN,
-            w.ceil() + 2.0 * MARGIN,
-            h.ceil() + 2.0 * MARGIN,
-        ]
-    };
-    crop(&screenshot, case_bounds.origin, shot, scale)
-        .save(dir.join(&paint.shot))
-        .map_err(|e| e.to_string())?;
+    let bottom = (!case.overlay).then(|| shot_bottom(case_bounds));
+    let screenshot = renderer.screenshot(cx, handle, bottom)?;
+    let captured = finish(case, i, paint, fonts, case_bounds, &screenshot);
     cx.update_window(handle, |_, window, cx| reset_state(window, case.state, cx))
         .map_err(|e| e.to_string())?;
     if case.reduced_motion {
@@ -480,8 +609,40 @@ fn capture(
         page.show.set(Show::All);
         page.frame(cx)?;
     }
-    Ok(paint)
+    Ok(captured)
 }
+
+/// Completes the case file's `i`th case's capture, and cuts its screenshot
+/// out of its page's.
+fn finish(
+    case: &Case,
+    i: usize,
+    mut paint: CasePaint,
+    fonts: Fonts,
+    bounds: Bounds<Pixels>,
+    screenshot: &Screenshot,
+) -> (CasePaint, RgbaImage) {
+    paint.name = case.name.clone();
+    (paint.fonts, paint.font_metrics) = fonts;
+    paint.shot = format!("gpui-{i}.png");
+    let shot = if case.overlay {
+        let origin = bounds.origin;
+        let shot = overlay_shot(&paint, MARGIN, [f32::from(origin.x), f32::from(origin.y)]);
+        paint.shot_origin = Some([shot[0], shot[1]]);
+        shot
+    } else {
+        let (w, h) = (f32::from(bounds.size.width), f32::from(bounds.size.height));
+        [
+            -MARGIN,
+            -MARGIN,
+            w.ceil() + 2.0 * MARGIN,
+            h.ceil() + 2.0 * MARGIN,
+        ]
+    };
+    let image = crop(&screenshot.image, bounds.origin, shot, screenshot.scale);
+    (paint, image)
+}
+
 fn center(b: Bounds<Pixels>) -> Point<Pixels> {
     b.center()
 }
@@ -553,7 +714,7 @@ fn laid_out(bounds: &RefCell<Vec<Bounds<Pixels>>>, k: usize) -> Result<Bounds<Pi
 /// case is alone on the page, so one Tab must land in it.
 fn tab_once(
     cx: &mut HeadlessAppContext,
-    handle: gpui_astryx::AnyWindowHandle,
+    handle: AnyWindowHandle,
     bounds: &RefCell<Vec<Bounds<Pixels>>>,
     k: usize,
     overlay: bool,
@@ -1035,285 +1196,314 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
     }
     out
 }
-/// What the scene paints for the case at `case`. An overlay case is alone
-/// on its page, so all the page paints but its background is the case's.
-fn extract(window: &Window, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
-    let scale = window.scale_factor();
-    let scene = window.rendered_scene();
-    let viewport = window.viewport_size();
-    let page = Bounds {
-        origin: Point::default(),
-        size: size(viewport.width.scale(scale), viewport.height.scale(scale)),
-    };
-    let (ox, oy) = (f32::from(case.origin.x), f32::from(case.origin.y));
-    let (cw, ch) = (f32::from(case.size.width), f32::from(case.size.height));
-    let rect = |b: &Bounds<ScaledPixels>| {
-        [
-            round2(b.origin.x.0 / scale - ox),
-            round2(b.origin.y.0 / scale - oy),
-            round2(b.size.width.0 / scale),
-            round2(b.size.height.0 / scale),
-        ]
-    };
-    // A primitive belongs to the case when it lies within the case and its
-    // screenshot margin. Alone on its page, an overlay case owns all the page
-    // paints but the page itself: its background, the first quad filling the
-    // window, and a translucent scrim filling it (a modal's backdrop, which
-    // the web capture does not report either). A fullscreen surface counts.
-    let page_background = scene.quads.iter().position(|q| q.bounds == page);
-    let page_fill = |n: usize, quad: &gpui_astryx::Quad| {
-        quad.bounds == page
-            && (Some(n) == page_background || quad.background.as_solid().is_some_and(|c| c.a < 1.0))
-    };
-    let within = |b: &Bounds<ScaledPixels>| {
-        if overlay {
-            return true;
-        }
-        let [x, y, w, h] = rect(b);
-        x >= -MARGIN - 0.01
-            && y >= -MARGIN - 0.01
-            && x + w <= cw + MARGIN + 0.01
-            && y + h <= ch + MARGIN + 0.01
-    };
-    let shown =
-        |b: &Bounds<ScaledPixels>, mask: &ContentMask<ScaledPixels>| b.intersects(&mask.bounds);
-    // A color whose alpha rounds to zero in 8 bits paints nothing (a hidden
-    // caret is such a quad: the editor reads an exact zero as "unset").
-    let color = |c: gpui_astryx::Hsla| {
-        let rgba = Rgba::from(c);
-        ((rgba.a * 255.0).round() > 0.0).then(|| hex(rgba))
-    };
-    let corners = |c: &Corners<ScaledPixels>| {
-        [
-            c.top_left.0,
-            c.top_right.0,
-            c.bottom_right.0,
-            c.bottom_left.0,
-        ]
-        .map(|v| v / scale)
-    };
+/// A frame's scene, read once for all the cases on its page.
+struct Painted<'a> {
+    scene: &'a Scene,
+    scale: f32,
+    page: Bounds<ScaledPixels>,
+    quads: Vec<(usize, Quad)>,
+    /// Opaque boxes and their draw order: a glyph one paints over is
+    /// `covered`, as the web capture marks a glyph under an opaque box.
+    opaque: Vec<(Bounds<ScaledPixels>, u32)>,
+}
 
-    let mut paint = CasePaint {
-        size: [round2(cw), round2(ch)],
-        ..CasePaint::default()
-    };
-
-    let sprites: Vec<_> = scene
-        .monochrome_sprites
-        .iter()
-        .map(|s| (s.bounds, s.content_mask.bounds))
-        .chain(
-            scene
-                .subpixel_sprites
-                .iter()
-                .map(|s| (s.bounds, s.content_mask.bounds)),
-        )
-        .chain(
-            scene
-                .polychrome_sprites
-                .iter()
-                .map(|s| (s.bounds, s.content_mask.bounds)),
-        )
-        .map(|(b, mask)| b.intersect(&mask))
-        .chain(scene.paths.iter().filter_map(|path| {
-            let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
-            path.append_to(&mut paints, &mut curves, &mut tiles);
-            paints.first().map(|p| p.bounds)
-        }))
-        .collect();
-    for (n, quad) in &logical_quads(&scene.quads, &sprites) {
-        // What shows of it: an overflow clip may cut a box reaching past the
-        // case down to the part inside, as the web capture reports it.
-        if !within(&quad.bounds.intersect(&quad.content_mask.bounds))
-            || (overlay && page_fill(*n, quad))
-            || !shown(&quad.bounds, &quad.content_mask)
-        {
-            continue;
-        }
-        let (background, gradient) = match quad.background.as_solid() {
-            Some(solid) => (color(solid), None),
-            None => (None, Some(gradient_text(&quad.background))),
-        };
-        let w = &quad.border_widths;
-        let border_color = color(quad.border_color);
-        let border = if border_color.is_some() {
-            [w.top.0, w.right.0, w.bottom.0, w.left.0].map(|v| round2(v / scale))
-        } else {
-            [0.0; 4]
-        };
-        if background.is_none() && gradient.is_none() && border.iter().all(|w| *w == 0.0) {
-            continue;
-        }
-        // What the content mask (an overflow clip) lets show, as the web
-        // capture reports a clipped box.
-        let r = rect(&quad.bounds.intersect(&quad.content_mask.bounds));
-        paint.boxes.push(PaintBox {
-            rect: r,
-            background,
-            gradient,
-            border,
-            border_color: border_color.filter(|_| border.iter().any(|w| *w > 0.0)),
-            radii: normalize_radii(corners(&quad.corner_radii), r[2], r[3]),
-            what: format!("quad #{n}"),
-            opacity: None,
-        });
-    }
-
-    // A shadow painted in pieces, each clipped to its own content mask (a
-    // drop shadow kept outside its box), is one shadow.
-    let mut seen: Vec<&gpui_astryx::Shadow> = Vec::new();
-    for (n, shadow) in scene.shadows.iter().enumerate() {
-        if !within(&shadow.shape_bounds) || !shown(&shadow.bounds, &shadow.content_mask) {
-            continue;
-        }
-        let same = |s: &&gpui_astryx::Shadow| {
-            s.shape_bounds == shadow.shape_bounds
-                && s.shape_corner_radii == shadow.shape_corner_radii
-                && s.blur_radius == shadow.blur_radius
-                && s.color == shadow.color
-                && s.inset == shadow.inset
-        };
-        if seen.iter().any(same) {
-            continue;
-        }
-        seen.push(shadow);
-        let Some(c) = color(shadow.color) else {
-            continue;
-        };
-        let cast = rect(&shadow.shape_bounds);
-        paint.shadows.push(PaintShadow {
-            cast,
-            radii: normalize_radii(corners(&shadow.shape_corner_radii), cast[2], cast[3]),
-            element_radii: None,
-            // GPUI's blur radius is the Gaussian's standard deviation; CSS's
-            // blur radius is twice that.
-            blur: round2(shadow.blur_radius.0 / scale * 2.0),
-            color: c,
-            inset: shadow.inset.as_bool(),
-            what: format!("shadow #{n}"),
-        });
-    }
-
-    // Opaque boxes and their draw order: a glyph one paints over is
-    // `covered`, as the web capture marks a glyph under an opaque box.
-    let opaque: Vec<(Bounds<ScaledPixels>, u32)> = scene
-        .quads
-        .iter()
-        .filter(|q| q.background.as_solid().is_some_and(|c| c.a >= 1.0))
-        .map(|q| (q.bounds.intersect(&q.content_mask.bounds), q.order))
-        .filter(|(b, _)| !b.is_empty())
-        .collect();
-    let covered = |bounds: &Bounds<ScaledPixels>, order: u32| {
-        opaque
+impl<'a> Painted<'a> {
+    fn read(window: &'a Window) -> Self {
+        let scale = window.scale_factor();
+        let scene = window.rendered_scene();
+        let viewport = window.viewport_size();
+        let sprites: Vec<_> = scene
+            .monochrome_sprites
             .iter()
-            .any(|(b, o)| *o > order && b.intersects(bounds))
-    };
-    let mut ink = |bounds: &Bounds<ScaledPixels>,
-                   mask: &ContentMask<ScaledPixels>,
-                   c: Option<String>,
-                   what: String,
-                   glyph: bool,
-                   covered: bool| {
-        // A glyph counts when more than a device pixel of its ink shows
-        // inside its clip, as in the web capture; one clipped to a sliver at
-        // the edge does not. A sprite's bounds are its ink rounded out to
-        // device pixels, so that is two of them.
-        let showing = bounds.intersect(&mask.bounds);
-        if within(bounds)
-            && showing.size.width.0 >= 2.0
-            && showing.size.height.0 >= 2.0
-            && let Some(color) = c
-        {
-            paint.ink.push(Ink {
-                rect: rect(bounds),
-                color,
-                what,
-                text: None,
-                glyph,
+            .map(|s| (s.bounds, s.content_mask.bounds))
+            .chain(
+                scene
+                    .subpixel_sprites
+                    .iter()
+                    .map(|s| (s.bounds, s.content_mask.bounds)),
+            )
+            .chain(
+                scene
+                    .polychrome_sprites
+                    .iter()
+                    .map(|s| (s.bounds, s.content_mask.bounds)),
+            )
+            .map(|(b, mask)| b.intersect(&mask))
+            .chain(scene.paths.iter().filter_map(|path| {
+                let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+                path.append_to(&mut paints, &mut curves, &mut tiles);
+                paints.first().map(|p| p.bounds)
+            }))
+            .collect();
+        let opaque: Vec<(Bounds<ScaledPixels>, u32)> = scene
+            .quads
+            .iter()
+            .filter(|q| q.background.as_solid().is_some_and(|c| c.a >= 1.0))
+            .map(|q| (q.bounds.intersect(&q.content_mask.bounds), q.order))
+            .filter(|(b, _)| !b.is_empty())
+            .collect();
+        Self {
+            scene,
+            scale,
+            page: Bounds {
+                origin: Point::default(),
+                size: size(viewport.width.scale(scale), viewport.height.scale(scale)),
+            },
+            quads: logical_quads(&scene.quads, &sprites),
+            opaque,
+        }
+    }
+
+    /// What the scene paints for the case at `case`. An overlay case is alone
+    /// on its page, so all the page paints but its background is the case's.
+    fn extract(&self, case: Bounds<Pixels>, overlay: bool) -> CasePaint {
+        let Self {
+            scene,
+            scale,
+            page,
+            quads,
+            opaque,
+        } = self;
+        let (scale, page) = (*scale, *page);
+        let (ox, oy) = (f32::from(case.origin.x), f32::from(case.origin.y));
+        let (cw, ch) = (f32::from(case.size.width), f32::from(case.size.height));
+        let rect = |b: &Bounds<ScaledPixels>| {
+            [
+                round2(b.origin.x.0 / scale - ox),
+                round2(b.origin.y.0 / scale - oy),
+                round2(b.size.width.0 / scale),
+                round2(b.size.height.0 / scale),
+            ]
+        };
+        // A primitive belongs to the case when it lies within the case and its
+        // screenshot margin. Alone on its page, an overlay case owns all the page
+        // paints but the page itself: its background, the first quad filling the
+        // window, and a translucent scrim filling it (a modal's backdrop, which
+        // the web capture does not report either). A fullscreen surface counts.
+        let page_background = scene.quads.iter().position(|q| q.bounds == page);
+        let page_fill = |n: usize, quad: &gpui_astryx::Quad| {
+            quad.bounds == page
+                && (Some(n) == page_background
+                    || quad.background.as_solid().is_some_and(|c| c.a < 1.0))
+        };
+        let within = |b: &Bounds<ScaledPixels>| {
+            if overlay {
+                return true;
+            }
+            let [x, y, w, h] = rect(b);
+            x >= -MARGIN - 0.01
+                && y >= -MARGIN - 0.01
+                && x + w <= cw + MARGIN + 0.01
+                && y + h <= ch + MARGIN + 0.01
+        };
+        let shown =
+            |b: &Bounds<ScaledPixels>, mask: &ContentMask<ScaledPixels>| b.intersects(&mask.bounds);
+        // A color whose alpha rounds to zero in 8 bits paints nothing (a hidden
+        // caret is such a quad: the editor reads an exact zero as "unset").
+        let color = |c: gpui_astryx::Hsla| {
+            let rgba = Rgba::from(c);
+            ((rgba.a * 255.0).round() > 0.0).then(|| hex(rgba))
+        };
+        let corners = |c: &Corners<ScaledPixels>| {
+            [
+                c.top_left.0,
+                c.top_right.0,
+                c.bottom_right.0,
+                c.bottom_left.0,
+            ]
+            .map(|v| v / scale)
+        };
+
+        let mut paint = CasePaint {
+            size: [round2(cw), round2(ch)],
+            ..CasePaint::default()
+        };
+
+        for (n, quad) in quads {
+            // What shows of it: an overflow clip may cut a box reaching past the
+            // case down to the part inside, as the web capture reports it.
+            if !within(&quad.bounds.intersect(&quad.content_mask.bounds))
+                || (overlay && page_fill(*n, quad))
+                || !shown(&quad.bounds, &quad.content_mask)
+            {
+                continue;
+            }
+            let (background, gradient) = match quad.background.as_solid() {
+                Some(solid) => (color(solid), None),
+                None => (None, Some(gradient_text(&quad.background))),
+            };
+            let w = &quad.border_widths;
+            let border_color = color(quad.border_color);
+            let border = if border_color.is_some() {
+                [w.top.0, w.right.0, w.bottom.0, w.left.0].map(|v| round2(v / scale))
+            } else {
+                [0.0; 4]
+            };
+            if background.is_none() && gradient.is_none() && border.iter().all(|w| *w == 0.0) {
+                continue;
+            }
+            // What the content mask (an overflow clip) lets show, as the web
+            // capture reports a clipped box.
+            let r = rect(&quad.bounds.intersect(&quad.content_mask.bounds));
+            paint.boxes.push(PaintBox {
+                rect: r,
+                background,
+                gradient,
+                border,
+                border_color: border_color.filter(|_| border.iter().any(|w| *w > 0.0)),
+                radii: normalize_radii(corners(&quad.corner_radii), r[2], r[3]),
+                what: format!("quad #{n}"),
                 opacity: None,
-                covered,
-                shown: (showing != *bounds).then(|| rect(&showing)),
             });
         }
-    };
-    for (n, s) in scene.monochrome_sprites.iter().enumerate() {
-        ink(
-            &s.bounds,
-            &s.content_mask,
-            color(s.color),
-            format!("sprite #{n}"),
-            true,
-            covered(&s.bounds, s.order),
-        );
-    }
-    for (n, s) in scene.subpixel_sprites.iter().enumerate() {
-        ink(
-            &s.bounds,
-            &s.content_mask,
-            color(s.color),
-            format!("subpixel sprite #{n}"),
-            true,
-            covered(&s.bounds, s.order),
-        );
-    }
-    for (n, s) in scene.polychrome_sprites.iter().enumerate() {
-        ink(
-            &s.bounds,
-            &s.content_mask,
-            Some("#FFFFFFFF".into()),
-            format!("image #{n}"),
-            false,
-            false,
-        );
-    }
-    for (n, path) in scene.paths.iter().enumerate() {
-        let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
-        path.append_to(&mut paints, &mut curves, &mut tiles);
-        // A text area's resize grip is browser chrome on the web side,
-        // painted outside the DOM; the screenshots still compare it.
-        let grip = paints
-            .first()
-            .and_then(|p| p.color.as_solid())
-            .is_some_and(gpui_astryx::components::is_grip_ink);
-        if let Some(p) = paints.first().filter(|_| !grip) {
-            ink(
-                &p.bounds,
-                &p.content_mask,
-                p.color.as_solid().and_then(color),
-                format!("path #{n}"),
-                false,
-                false,
-            );
+
+        // A shadow painted in pieces, each clipped to its own content mask (a
+        // drop shadow kept outside its box), is one shadow.
+        let mut seen: Vec<&gpui_astryx::Shadow> = Vec::new();
+        for (n, shadow) in scene.shadows.iter().enumerate() {
+            if !within(&shadow.shape_bounds) || !shown(&shadow.bounds, &shadow.content_mask) {
+                continue;
+            }
+            let same = |s: &&gpui_astryx::Shadow| {
+                s.shape_bounds == shadow.shape_bounds
+                    && s.shape_corner_radii == shadow.shape_corner_radii
+                    && s.blur_radius == shadow.blur_radius
+                    && s.color == shadow.color
+                    && s.inset == shadow.inset
+            };
+            if seen.iter().any(same) {
+                continue;
+            }
+            seen.push(shadow);
+            let Some(c) = color(shadow.color) else {
+                continue;
+            };
+            let cast = rect(&shadow.shape_bounds);
+            paint.shadows.push(PaintShadow {
+                cast,
+                radii: normalize_radii(corners(&shadow.shape_corner_radii), cast[2], cast[3]),
+                element_radii: None,
+                // GPUI's blur radius is the Gaussian's standard deviation; CSS's
+                // blur radius is twice that.
+                blur: round2(shadow.blur_radius.0 / scale * 2.0),
+                color: c,
+                inset: shadow.inset.as_bool(),
+                what: format!("shadow #{n}"),
+            });
         }
-    }
-    for (n, u) in scene.underlines.iter().enumerate() {
-        if !within(&u.bounds) || !shown(&u.bounds, &u.content_mask) {
-            continue;
-        }
-        if u.wavy.as_bool() {
-            paint.warnings.push(format!(
-                "underline #{n} is wavy; wavy underlines are not compared yet"
-            ));
-        }
-        // gpui-pre-wgpu's shader applies a straight underline's alpha twice
-        // (`fs_underline`): that is what shows.
-        let shown_color = if u.wavy.as_bool() {
-            u.color
-        } else {
-            gpui_astryx::Hsla {
-                a: u.color.a * u.color.a,
-                ..u.color
+
+        let covered = |bounds: &Bounds<ScaledPixels>, order: u32| {
+            opaque
+                .iter()
+                .any(|(b, o)| *o > order && b.intersects(bounds))
+        };
+        let mut ink = |bounds: &Bounds<ScaledPixels>,
+                       mask: &ContentMask<ScaledPixels>,
+                       c: Option<String>,
+                       what: String,
+                       glyph: bool,
+                       order: Option<u32>| {
+            // A glyph counts when more than a device pixel of its ink shows
+            // inside its clip, as in the web capture; one clipped to a sliver at
+            // the edge does not. A sprite's bounds are its ink rounded out to
+            // device pixels, so that is two of them.
+            let showing = bounds.intersect(&mask.bounds);
+            if within(bounds)
+                && showing.size.width.0 >= 2.0
+                && showing.size.height.0 >= 2.0
+                && let Some(color) = c
+            {
+                paint.ink.push(Ink {
+                    rect: rect(bounds),
+                    color,
+                    what,
+                    text: None,
+                    glyph,
+                    opacity: None,
+                    covered: order.is_some_and(|order| covered(bounds, order)),
+                    shown: (showing != *bounds).then(|| rect(&showing)),
+                });
             }
         };
-        if let Some(c) = color(shown_color) {
-            paint.decorations.push(Decoration {
-                rect: rect(&u.bounds),
-                color: c,
-                what: format!("underline #{n}"),
-            });
+        for (n, s) in scene.monochrome_sprites.iter().enumerate() {
+            ink(
+                &s.bounds,
+                &s.content_mask,
+                color(s.color),
+                format!("sprite #{n}"),
+                true,
+                Some(s.order),
+            );
         }
+        for (n, s) in scene.subpixel_sprites.iter().enumerate() {
+            ink(
+                &s.bounds,
+                &s.content_mask,
+                color(s.color),
+                format!("subpixel sprite #{n}"),
+                true,
+                Some(s.order),
+            );
+        }
+        for (n, s) in scene.polychrome_sprites.iter().enumerate() {
+            ink(
+                &s.bounds,
+                &s.content_mask,
+                Some("#FFFFFFFF".into()),
+                format!("image #{n}"),
+                false,
+                None,
+            );
+        }
+        for (n, path) in scene.paths.iter().enumerate() {
+            let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+            path.append_to(&mut paints, &mut curves, &mut tiles);
+            // A text area's resize grip is browser chrome on the web side,
+            // painted outside the DOM; the screenshots still compare it.
+            let grip = paints
+                .first()
+                .and_then(|p| p.color.as_solid())
+                .is_some_and(gpui_astryx::components::is_grip_ink);
+            if let Some(p) = paints.first().filter(|_| !grip) {
+                ink(
+                    &p.bounds,
+                    &p.content_mask,
+                    p.color.as_solid().and_then(color),
+                    format!("path #{n}"),
+                    false,
+                    None,
+                );
+            }
+        }
+        for (n, u) in scene.underlines.iter().enumerate() {
+            if !within(&u.bounds) || !shown(&u.bounds, &u.content_mask) {
+                continue;
+            }
+            if u.wavy.as_bool() {
+                paint.warnings.push(format!(
+                    "underline #{n} is wavy; wavy underlines are not compared yet"
+                ));
+            }
+            // gpui-pre-wgpu's shader applies a straight underline's alpha twice
+            // (`fs_underline`): that is what shows.
+            let shown_color = if u.wavy.as_bool() {
+                u.color
+            } else {
+                gpui_astryx::Hsla {
+                    a: u.color.a * u.color.a,
+                    ..u.color
+                }
+            };
+            if let Some(c) = color(shown_color) {
+                paint.decorations.push(Decoration {
+                    rect: rect(&u.bounds),
+                    color: c,
+                    what: format!("underline #{n}"),
+                });
+            }
+        }
+        paint
     }
-    paint
 }
 
 #[cfg(test)]

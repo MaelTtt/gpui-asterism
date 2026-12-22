@@ -136,6 +136,10 @@ pub(crate) struct CasePaint {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub run_fonts: BTreeMap<u32, String>,
     pub shot: String,
+    /// The part of `shot` that is the case's, `[x, y, width, height]` in
+    /// device pixels, when it holds several cases (web only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shot_rect: Option<[u32; 4]>,
     /// Where the screenshot's top-left corner lies, in CSS pixels from the
     /// case's: `overlay_shot`'s origin for an overlay case. Without it the
     /// screenshot is the case grown by the capture's margin.

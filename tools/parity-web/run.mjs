@@ -1,6 +1,7 @@
 // Renders one component's parity cases with the real Astryx web package in
 // headless Chrome and writes, per theme and mode, what each case paints
-// (web.json) and a screenshot of it (web-<case>.png).
+// (web.json) and a screenshot of it: web-<case>.png, or for the cases at
+// rest, part of one of their page (web-page-<n>.png).
 //
 // Usage: node run.mjs --cases <cases.json> --out <dir> --combos <theme:mode,...>
 //        [--jobs <browsers>]
@@ -23,6 +24,9 @@ const SCALE = 2;
 // The viewport; the GPUI side draws overlay cases in one this size
 // (`VIEWPORT` in crates/parity/src/format.rs).
 const VIEWPORT = {width: 1000, height: 800};
+// The tallest stretch of the page one screenshot holds, in CSS pixels: a
+// screenshot holds 4 bytes for each device pixel, on both sides.
+const MAX_SHOT_HEIGHT = 2000;
 // What shows an overlay case's overlay: an open popover or modal dialog.
 const OPEN_LAYER = ':popover-open, dialog[open]';
 
@@ -115,10 +119,10 @@ async function bundle(dir) {
   return pathToFileURL(path.join(dir, 'index.html')).href;
 }
 
-async function platformFonts(client, i) {
-  const {root} = await client.send('DOM.getDocument', {depth: -1});
+// `root`: the document's node id.
+async function platformFonts(client, root, i) {
   const {nodeIds} = await client.send('DOM.querySelectorAll', {
-    nodeId: root.nodeId,
+    nodeId: root,
     selector: `[data-parity-case="${i}"] *`,
   });
   const families = new Map();
@@ -135,9 +139,8 @@ async function platformFonts(client, i) {
 
 // The family Chrome drew each text run with (extract.js tags each run's
 // element), where it drew the element's text with one; the tags go after.
-async function runFonts(client, page) {
-  const {root} = await client.send('DOM.getDocument', {depth: -1});
-  const {nodeIds} = await client.send('DOM.querySelectorAll', {nodeId: root.nodeId, selector: '[data-parity-runs]'});
+async function runFonts(client, root, page) {
+  const {nodeIds} = await client.send('DOM.querySelectorAll', {nodeId: root, selector: '[data-parity-runs]'});
   const out = {};
   for (const nodeId of nodeIds) {
     const {attributes} = await client.send('DOM.getAttributes', {nodeId});
@@ -208,6 +211,57 @@ async function resetState(page, state) {
   });
 }
 
+// The case's box in page coordinates; hovering a case can scroll it.
+const pageBox = i => {
+  const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();
+  return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height};
+};
+
+// The screenshot of a case that is no overlay, from its top-left corner: its
+// size on the device pixel grid, as GPUI lays it out, then rounded up to a
+// whole pixel as in crates/parity/src/render.rs, grown by MARGIN.
+function flatRect(box) {
+  const snapped = v => Math.ceil(Math.round(v * SCALE) / SCALE);
+  return {x: -MARGIN, y: -MARGIN, width: snapped(box.width) + 2 * MARGIN, height: snapped(box.height) + 2 * MARGIN};
+}
+
+const atRest = c => !c.overlay && !c.state && !c.keys?.length && !c.reducedMotion;
+
+// Screenshots of the page that hold every case at rest: a case's own costs
+// Chrome about as much as a whole page's. Returns, by case index, the
+// screenshot's file and the case's `[x, y, width, height]` in it, in device
+// pixels.
+async function pageShots(page, cases, dir) {
+  const groups = [];
+  for (const [i, c] of cases.entries()) {
+    if (!atRest(c)) continue;
+    const box = await page.evaluate(pageBox, i);
+    const rect = flatRect(box);
+    const clip = {i, x: Math.round(box.x + rect.x), y: Math.round(box.y + rect.y), width: rect.width, height: rect.height};
+    const group = groups.at(-1);
+    if (group && clip.y + clip.height - group[0].y <= MAX_SHOT_HEIGHT) group.push(clip);
+    else groups.push([clip]);
+  }
+  const shots = new Map();
+  for (const [n, group] of groups.entries()) {
+    const shot = `web-page-${n}.png`;
+    const [x, y] = [Math.min(...group.map(c => c.x)), group[0].y];
+    const clip = {
+      x,
+      y,
+      width: Math.max(...group.map(c => c.x + c.width)) - x,
+      height: Math.max(...group.map(c => c.y + c.height)) - y,
+    };
+    await page.screenshot({path: path.join(dir, shot), clip, captureBeyondViewport: true}).catch(e => {
+      throw new Error(`cases at rest: screenshot of ${JSON.stringify(clip)} failed: ${e.message}`);
+    });
+    for (const c of group) {
+      shots.set(c.i, {shot, shotRect: [c.x - x, c.y - y, c.width, c.height].map(v => v * SCALE)});
+    }
+  }
+  return shots;
+}
+
 async function capture(browser, url, spec, out, combos) {
   const page = await browser.newPage();
   const errors = [];
@@ -218,6 +272,8 @@ async function capture(browser, url, spec, out, combos) {
   const client = await page.createCDPSession();
   await client.send('DOM.enable');
   await client.send('CSS.enable');
+  // One page load, so one document for every theme and case.
+  const root = (await client.send('DOM.getDocument', {depth: 0})).root.nodeId;
 
   for (const [theme, mode] of combos) {
     // `only`: an overlay case's index, to draw it alone.
@@ -232,6 +288,7 @@ async function capture(browser, url, spec, out, combos) {
     let alone = false;
     const dir = path.join(out, `${theme}-${mode}`);
     fs.mkdirSync(dir, {recursive: true});
+    const shots = await pageShots(page, spec.cases, dir);
     const cases = [];
     for (const [i, c] of spec.cases.entries()) {
       if (c.at && !c.overlay) throw new Error(`case ${c.name}: only an overlay case is drawn \`at\` a place`);
@@ -267,17 +324,8 @@ async function capture(browser, url, spec, out, combos) {
       }
       if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys, c.pointer);
       const paint = await page.evaluate(i => window.__parityExtract(i), i);
-      const box = await page.evaluate(i => {
-        const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();
-        // The clip is in page coordinates; hovering a case can scroll it.
-        return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height};
-      }, i);
-      // The case's size on the device pixel grid, as GPUI lays it out, then
-      // rounded up to a whole pixel as in crates/parity/src/render.rs.
-      const snapped = v => Math.ceil(Math.round(v * SCALE) / SCALE);
-      const rect = c.overlay
-        ? captureRect(paint, box)
-        : {x: -MARGIN, y: -MARGIN, width: snapped(box.width) + 2 * MARGIN, height: snapped(box.height) + 2 * MARGIN};
+      const box = await page.evaluate(pageBox, i);
+      const rect = c.overlay ? captureRect(paint, box) : flatRect(box);
       // The GPUI capture keeps the glyphs its screenshot holds whole
       // (`within` in crates/parity/src/render.rs); text spilling out of a
       // case is left out of both.
@@ -286,16 +334,19 @@ async function capture(browser, url, spec, out, combos) {
         paint.ink = paint.ink.filter(({rect: [x, y, w, h]}) =>
           x >= rect.x - 0.01 && y >= rect.y - 0.01 && x + w <= right + 0.01 && y + h <= bottom + 0.01);
       }
-      const shot = `web-${i}.png`;
-      const clip = {x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height};
-      await page.screenshot({path: path.join(dir, shot), clip, captureBeyondViewport: true}).catch(e => {
-        throw new Error(`case ${c.name}: screenshot of ${JSON.stringify(clip)} failed: ${e.message}`);
-      });
-      const fonts = await platformFonts(client, i);
-      const fontsByRun = await runFonts(client, page);
+      const shared = shots.get(i);
+      const shot = shared?.shot ?? `web-${i}.png`;
+      if (!shared) {
+        const clip = {x: box.x + rect.x, y: box.y + rect.y, width: rect.width, height: rect.height};
+        await page.screenshot({path: path.join(dir, shot), clip, captureBeyondViewport: true}).catch(e => {
+          throw new Error(`case ${c.name}: screenshot of ${JSON.stringify(clip)} failed: ${e.message}`);
+        });
+      }
+      const fonts = await platformFonts(client, root, i);
+      const fontsByRun = await runFonts(client, root, page);
       await resetState(page, c.state);
       if (c.reducedMotion) await page.emulateMediaFeatures([]);
-      cases.push({name: c.name, ...paint, fonts, runFonts: fontsByRun, shot, ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})});
+      cases.push({name: c.name, ...paint, fonts, runFonts: fontsByRun, shot, ...(shared && {shotRect: shared.shotRect}), ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})});
     }
     fs.writeFileSync(
       path.join(dir, 'web.json'),
@@ -310,7 +361,8 @@ async function main(argv) {
   const combos = arg(argv, '--combos').split(',').map(c => c.split(':'));
   const jobs = argv.includes('--jobs') ? Number(arg(argv, '--jobs')) : 1;
 
-  const url = await bundle(path.join(out, '.web'));
+  const web = path.join(out, '.web');
+  const url = await bundle(web);
   const options = {
     ...(await chrome()),
     args: ['--force-color-profile=srgb', '--hide-scrollbars'],
@@ -329,6 +381,8 @@ async function main(argv) {
       }
     }),
   );
+  // Several megabytes, the same for every component.
+  fs.rmSync(web, {recursive: true});
 }
 try {
   await main(process.argv.slice(2));

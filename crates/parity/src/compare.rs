@@ -4,7 +4,7 @@
 
 use std::{cell::RefCell, collections::BTreeMap, fmt::Write as _, fs, path::Path};
 
-use image::{Rgba, RgbaImage};
+use image::{Rgba, RgbaImage, imageops};
 use serde::Serialize;
 
 use crate::{
@@ -12,7 +12,7 @@ use crate::{
         Capture, Case, CasePaint, Decoration, Fuzzy, Gradient, Ink, Mask, PaintBox, PaintShadow,
         RunWidth, TextLine, parse_hex,
     },
-    render::SCALE,
+    render::{MARGIN, SCALE, save_png},
 };
 use gpui_astryx::tokens::{Mode, themes};
 
@@ -61,148 +61,174 @@ pub(crate) struct CaseResult {
     /// top-left corner, as a case's `fuzzy.rect`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub diff_bounds: Option<[f32; 4]>,
-    pub diff_image: String,
+    /// The side-by-side image, when a pixel differs or the case fails.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub diff_image: Option<String>,
 }
 
+/// Reads the web side's screenshots from `dir`, keeping the last that held
+/// several cases for the next of them.
+pub(crate) struct WebShots<'a> {
+    dir: &'a Path,
+    page: Option<(String, RgbaImage)>,
+}
+
+impl<'a> WebShots<'a> {
+    pub(crate) fn new(dir: &'a Path) -> Self {
+        Self { dir, page: None }
+    }
+
+    fn get(&mut self, case: &CasePaint) -> Result<RgbaImage, String> {
+        let Some([x, y, w, h]) = case.shot_rect else {
+            return load(&self.dir.join(&case.shot));
+        };
+        if self
+            .page
+            .as_ref()
+            .is_none_or(|(name, _)| *name != case.shot)
+        {
+            self.page = Some((case.shot.clone(), load(&self.dir.join(&case.shot))?));
+        }
+        let (_, page) = self.page.as_ref().expect("loaded above");
+        Ok(imageops::crop_imm(page, x, y, w, h).to_image())
+    }
+}
+
+/// Compares one case's two captures: `web`'s `index`th, whose screenshot is
+/// among `shots`, and GPUI's with its screenshot.
 pub(crate) fn compare(
-    cases: &[Case],
+    case: &Case,
     web: &Capture,
-    gpui: &Capture,
-    dir: &Path,
-) -> Result<Vec<CaseResult>, String> {
-    if web.cases.len() != gpui.cases.len() || web.cases.len() != cases.len() {
-        return Err(format!(
-            "web captured {} cases, GPUI {}",
-            web.cases.len(),
-            gpui.cases.len()
+    index: usize,
+    g: &CasePaint,
+    mut gpui_shot: RgbaImage,
+    shots: &mut WebShots<'_>,
+) -> Result<CaseResult, String> {
+    let w = &web.cases[index];
+    let mut findings = Vec::new();
+    let mut notes = Vec::new();
+    let (w, g, unseen) = &without_hidden(w, g, &mut notes);
+    let runs = TextRuns::new(&w.ink, &w.runs, &w.boxes);
+    // CSS pixels from the case's corner to device pixels in its
+    // screenshots, which start where the web side's does.
+    let origin = w.shot_origin(web.margin);
+    let to_shot = |[x, y, right, bottom]: [f32; 4]| {
+        [
+            x - origin[0],
+            y - origin[1],
+            right - origin[0],
+            bottom - origin[1],
+        ]
+        .map(|v| v * SCALE)
+    };
+    // An overlay's screenshot runs from the whole pixel before what it
+    // paints to the one after, so a box Chrome places 0.06px left of
+    // GPUI's can start or end the web's a pixel further out. The boxes
+    // are compared on their own; the screenshots over the same area.
+    let gpui_origin = g.shot_origin(MARGIN);
+    if (0..2).any(|k| (gpui_origin[k] - origin[k]).abs() > 1.0) {
+        findings.push(format!(
+            "screenshot origin: web {origin:?}, gpui {gpui_origin:?} from the case's corner"
         ));
     }
-    let mut results = Vec::new();
-    for (i, (w, g)) in web.cases.iter().zip(&gpui.cases).enumerate() {
-        let mut findings = Vec::new();
-        let mut notes = Vec::new();
-        let (w, g, unseen) = &without_hidden(w, g, &mut notes);
-        let runs = TextRuns::new(&w.ink, &w.runs, &w.boxes);
-        // CSS pixels from the case's corner to device pixels in its
-        // screenshots, which start where the web side's does.
-        let origin = w.shot_origin(web.margin);
-        let to_shot = |[x, y, right, bottom]: [f32; 4]| {
-            [
-                x - origin[0],
-                y - origin[1],
-                right - origin[0],
-                bottom - origin[1],
-            ]
-            .map(|v| v * SCALE)
-        };
-        // An overlay's screenshot runs from the whole pixel before what it
-        // paints to the one after, so a box Chrome places 0.06px left of
-        // GPUI's can start or end the web's a pixel further out. The boxes
-        // are compared on their own; the screenshots over the same area.
-        let gpui_origin = g.shot_origin(gpui.margin);
-        if (0..2).any(|k| (gpui_origin[k] - origin[k]).abs() > 1.0) {
-            findings.push(format!(
-                "screenshot origin: web {origin:?}, gpui {gpui_origin:?} from the case's corner"
-            ));
-        }
-        compare_case(
-            w,
-            g,
-            &runs,
-            origin,
-            page_color(&web.theme, &web.mode),
-            &mut findings,
-            &mut notes,
-        );
-        let diff_image = w.shot.replacen("web-", "diff-", 1);
-        let (web_shot, mut gpui_shot) = (load(&dir.join(&w.shot))?, load(&dir.join(&g.shot))?);
-        if g.shot_origin.is_some() {
-            #[expect(clippy::cast_possible_truncation, reason = "whole CSS pixels")]
-            let by = [0, 1].map(|k| ((gpui_origin[k] - origin[k]) * SCALE).round() as i64);
-            gpui_shot = reframe(&gpui_shot, by, web_shot.dimensions());
-        }
-        let masks = text_masks(w, g, &Faces::of(w, g));
-        // A decoration's line crosses its text's masks; the glyphs' ink is
-        // what lies off it.
-        let bands = decoration_bands(&w.decorations, &g.decorations);
-        let ink_masks: Vec<TextMask> = masks
-            .iter()
-            .map(|m| TextMask {
-                areas: without_bands(&m.areas, &bands),
-                covered: Vec::new(),
-                text: m.text.clone(),
-                ..*m
-            })
-            .collect();
-        text_ink(
-            &mut findings,
-            &mut notes,
-            &runs,
-            &ink_masks,
-            &web_shot,
-            &gpui_shot,
-            origin,
-            cases[i].fuzzy.as_ref(),
-        );
-        let glyphs = masks
-            .iter()
-            .flat_map(|m| m.areas.iter().chain(&m.covered))
-            .chain(unseen)
-            .map(|[x, y, width, height]| to_shot([*x, *y, x + width, y + height]))
-            .collect::<Vec<_>>();
-        // What text rounding moved may move as far in the screenshots,
-        // there and nowhere else.
-        let moved = runs
-            .moved
-            .borrow()
-            .iter()
-            .map(|&([x, y, width, height], by)| {
-                let area = to_shot([x - 1.0, y - 1.0, x + width + by + 1.0, y + height + 1.0]);
-                (area, [SHIFT.max((by * SCALE).ceil() as i64), SHIFT])
-            })
-            .chain(
-                runs.lifted
-                    .borrow()
-                    .iter()
-                    .map(|&([x, y, width, height], by)| {
-                        let area =
-                            to_shot([x - 1.0, y - 1.0, x + width + 1.0, y + height + by + 1.0]);
-                        (area, [SHIFT, SHIFT.max((by * SCALE).ceil() as i64)])
-                    }),
-            )
-            .collect::<Vec<_>>();
-        let fuzzy = cases[i].fuzzy.as_ref();
-        let diff = pixel_diff(
-            &web_shot,
-            &gpui_shot,
-            &dir.join(&diff_image),
-            &glyphs,
-            &moved,
-            fuzzy.map(|f| {
-                let [x, y, width, height] = f.rect;
-                to_shot([x, y, x + width, y + height])
-            }),
-        )?;
-        judge_pixels(&diff, fuzzy, &mut findings, &mut notes);
-        results.push(CaseResult {
-            theme: web.theme.clone(),
-            mode: web.mode.clone(),
-            case: w.name.clone(),
-            pass: findings.is_empty(),
-            findings,
-            notes,
-            differing_pixels: diff.pixels,
-            max_delta: diff.max_delta,
-            diff_bounds: diff.bounds.map(|[l, t, r, b]| {
-                #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
-                let css = |v: u32, at: f32| v as f32 / SCALE + at;
-                let (l, t) = (css(l, origin[0]), css(t, origin[1]));
-                [l, t, css(r, origin[0]) - l, css(b, origin[1]) - t]
-            }),
-            diff_image: dir.join(diff_image).display().to_string(),
-        });
+    compare_case(
+        w,
+        g,
+        &runs,
+        origin,
+        page_color(&web.theme, &web.mode),
+        &mut findings,
+        &mut notes,
+    );
+    let web_shot = shots.get(w)?;
+    if g.shot_origin.is_some() {
+        #[expect(clippy::cast_possible_truncation, reason = "whole CSS pixels")]
+        let by = [0, 1].map(|k| ((gpui_origin[k] - origin[k]) * SCALE).round() as i64);
+        gpui_shot = reframe(&gpui_shot, by, web_shot.dimensions());
     }
-    Ok(results)
+    let masks = text_masks(w, g, &Faces::of(w, g));
+    // A decoration's line crosses its text's masks; the glyphs' ink is
+    // what lies off it.
+    let bands = decoration_bands(&w.decorations, &g.decorations);
+    let ink_masks: Vec<TextMask> = masks
+        .iter()
+        .map(|m| TextMask {
+            areas: without_bands(&m.areas, &bands),
+            covered: Vec::new(),
+            text: m.text.clone(),
+            ..*m
+        })
+        .collect();
+    text_ink(
+        &mut findings,
+        &mut notes,
+        &runs,
+        &ink_masks,
+        &web_shot,
+        &gpui_shot,
+        origin,
+        case.fuzzy.as_ref(),
+    );
+    let glyphs = masks
+        .iter()
+        .flat_map(|m| m.areas.iter().chain(&m.covered))
+        .chain(unseen)
+        .map(|[x, y, width, height]| to_shot([*x, *y, x + width, y + height]))
+        .collect::<Vec<_>>();
+    // What text rounding moved may move as far in the screenshots,
+    // there and nowhere else.
+    let moved = runs
+        .moved
+        .borrow()
+        .iter()
+        .map(|&([x, y, width, height], by)| {
+            let area = to_shot([x - 1.0, y - 1.0, x + width + by + 1.0, y + height + 1.0]);
+            (area, [SHIFT.max((by * SCALE).ceil() as i64), SHIFT])
+        })
+        .chain(
+            runs.lifted
+                .borrow()
+                .iter()
+                .map(|&([x, y, width, height], by)| {
+                    let area = to_shot([x - 1.0, y - 1.0, x + width + 1.0, y + height + by + 1.0]);
+                    (area, [SHIFT, SHIFT.max((by * SCALE).ceil() as i64)])
+                }),
+        )
+        .collect::<Vec<_>>();
+    let fuzzy = case.fuzzy.as_ref();
+    let fuzzy_rect = fuzzy.map(|f| {
+        let [x, y, width, height] = f.rect;
+        to_shot([x, y, x + width, y + height])
+    });
+    let diff = pixel_diff(&web_shot, &gpui_shot, &glyphs, &moved, fuzzy_rect);
+    judge_pixels(&diff, fuzzy, &mut findings, &mut notes);
+    // A case that matches pixel for pixel has nothing to look at.
+    let path = shots.dir.join(format!("diff-{index}.png"));
+    let _ = fs::remove_file(&path);
+    let diff_image = (!findings.is_empty() || diff.pixels > 0)
+        .then(|| {
+            let sheet = diff_sheet(&web_shot, &gpui_shot, &diff, &glyphs, fuzzy_rect);
+            save_png(&sheet, &path)?;
+            Ok::<_, String>(path.display().to_string())
+        })
+        .transpose()?;
+    Ok(CaseResult {
+        theme: web.theme.clone(),
+        mode: web.mode.clone(),
+        case: w.name.clone(),
+        pass: findings.is_empty(),
+        findings,
+        notes,
+        differing_pixels: diff.pixels,
+        max_delta: diff.max_delta,
+        diff_bounds: diff.bounds.map(|[l, t, r, b]| {
+            #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
+            let css = |v: u32, at: f32| v as f32 / SCALE + at;
+            let (l, t) = (css(l, origin[0]), css(t, origin[1]));
+            [l, t, css(r, origin[0]) - l, css(b, origin[1]) - t]
+        }),
+        diff_image,
+    })
 }
 
 fn compare_case(
@@ -1983,21 +2009,84 @@ struct ShotInk {
     strongest: u8,
 }
 
-fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
-    let inside = |x: u32, y: u32| {
-        #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
-        let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
-        areas
+/// The columns or rows whose pixel centers lie in `from..to`, of `len`.
+fn span(from: f32, to: f32, len: u32) -> std::ops::Range<u32> {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a float cast saturates, and `min` keeps it in the image"
+    )]
+    let edge = |v: f32| ((v - 0.5).ceil() as u32).min(len);
+    edge(from)..edge(to)
+}
+
+/// Which pixels of a part of a screenshot have their center inside any of
+/// some areas. Reading it costs the areas' own pixels, where testing every
+/// pixel against every glyph's area made most of a run.
+struct Cover {
+    /// Left, top, right, bottom of the part that holds every area.
+    bounds: [u32; 4],
+    inside: Vec<bool>,
+}
+
+impl Cover {
+    /// `areas` as left, top, right, bottom in pixels, in a `width` by
+    /// `height` screenshot.
+    fn new(areas: &[[f32; 4]], width: u32, height: u32) -> Self {
+        let spans: Vec<_> = areas
             .iter()
-            .any(|[l, t, r, b]| cx >= *l && cx < *r && cy >= *t && cy < *b)
-    };
-    let pixels = || {
-        (0..img.height())
-            .flat_map(|y| (0..img.width()).map(move |x| (x, y)))
-            .filter(|&(x, y)| inside(x, y))
-    };
+            .map(|&[l, t, r, b]| (span(l, r, width), span(t, b, height)))
+            .filter(|(x, y)| !x.is_empty() && !y.is_empty())
+            .collect();
+        let bounds = spans
+            .iter()
+            .map(|(x, y)| [x.start, y.start, x.end, y.end])
+            .reduce(|a, b| {
+                [
+                    a[0].min(b[0]),
+                    a[1].min(b[1]),
+                    a[2].max(b[2]),
+                    a[3].max(b[3]),
+                ]
+            })
+            .unwrap_or_default();
+        let [left, top, right, bottom] = bounds;
+        let stride = (right - left) as usize;
+        let mut inside = vec![false; stride * (bottom - top) as usize];
+        for (x, y) in spans {
+            for row in y {
+                let row = (row - top) as usize * stride;
+                inside[row + (x.start - left) as usize..row + (x.end - left) as usize].fill(true);
+            }
+        }
+        Self { bounds, inside }
+    }
+
+    fn contains(&self, x: u32, y: u32) -> bool {
+        let [left, top, right, bottom] = self.bounds;
+        (left..right).contains(&x)
+            && (top..bottom).contains(&y)
+            && self.inside[((y - top) * (right - left) + (x - left)) as usize]
+    }
+
+    /// The covered pixels, row by row.
+    fn pixels(&self) -> impl Iterator<Item = (u32, u32)> + '_ {
+        let [left, top, right, _] = self.bounds;
+        self.inside
+            .chunks((right - left).max(1) as usize)
+            .zip(top..)
+            .flat_map(move |(row, y)| {
+                row.iter()
+                    .zip(left..)
+                    .filter_map(move |(&inside, x)| inside.then_some((x, y)))
+            })
+    }
+}
+
+fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
+    let cover = Cover::new(areas, img.width(), img.height());
     let mut counts = BTreeMap::<[u8; 4], u32>::new();
-    for (x, y) in pixels() {
+    for (x, y) in cover.pixels() {
         *counts.entry(img.get_pixel(x, y).0).or_default() += 1;
     }
     let mut ink = ShotInk {
@@ -2010,30 +2099,31 @@ fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
     // glyph area; counted together they are the background.
     let near = |a: &[u8; 4], b: &[u8; 4]| a.iter().zip(b).all(|(p, q)| p.abs_diff(*q) <= 1);
     let Some(&background) = counts.keys().max_by_key(|&color| {
+        // The map is in channel order: every near color lies in this range.
+        let (from, to) = (color[0].saturating_sub(1), color[0].saturating_add(1));
         counts
-            .iter()
+            .range([from, 0, 0, 0]..=[to, u8::MAX, u8::MAX, u8::MAX])
             .filter(|(other, _)| near(color, other))
             .map(|(_, n)| n)
             .sum::<u32>()
     }) else {
         return ink;
     };
-    let delta = |x, y| {
-        let p: [u8; 4] = img.get_pixel(x, y).0;
+    let delta = |p: &[u8; 4]| {
         p.iter()
             .zip(background)
             .map(|(p, q)| p.abs_diff(q))
             .max()
             .unwrap_or(0)
     };
-    ink.strongest = pixels().map(|(x, y)| delta(x, y)).max().unwrap_or(0);
+    ink.strongest = counts.keys().map(delta).max().unwrap_or(0);
     if ink.strongest <= TOLERANCE.pixel / 2 {
         return ink;
     }
     let half = ink.strongest.div_ceil(2);
     let bounds = &mut ink.bounds;
-    for (x, y) in pixels() {
-        if delta(x, y) >= half {
+    for (x, y) in cover.pixels() {
+        if delta(&img.get_pixel(x, y).0) >= half {
             let [l, t, r, b] = bounds.get_or_insert([x, y, x + 1, y + 1]);
             (*l, *t, *r, *b) = ((*l).min(x), (*t).min(y), (*r).max(x + 1), (*b).max(y + 1));
         }
@@ -2181,6 +2271,8 @@ pub(crate) struct PixelDiff {
     /// Those inside the case's fuzzy rect, and the rest.
     pub inside: Tally,
     pub outside: Tally,
+    /// Each of them and its channel difference, for the diff image.
+    pub at: Vec<([u32; 2], u8)>,
 }
 
 /// Some differing pixels: how many, and the largest channel difference.
@@ -2203,33 +2295,24 @@ impl Tally {
 /// recolored or moved further still differs.
 const SHIFT: i64 = 1;
 
-/// Writes web | GPUI | difference side by side; the difference shows the
-/// pixels `PixelDiff` counts in red, the skipped `glyphs` (left, top,
-/// right, bottom in screenshot pixels) in gray and the `fuzzy` rect (the
-/// same edges) in blue. Within each `moved` area, a pixel may move across
-/// and up or down by the area's shifts.
+/// Outside a smaller screenshot, a color no component paints.
+const NOWHERE: Rgba<u8> = Rgba([255, 0, 255, 255]);
+
+/// Finds the pixels that differ, but for those under `glyphs` (left, top,
+/// right, bottom in screenshot pixels). Within each `moved` area, a pixel
+/// may move across and up or down by the area's shifts. `fuzzy` (the same
+/// edges) splits the count.
 fn pixel_diff(
     a: &RgbaImage,
     b: &RgbaImage,
-    out: &Path,
     glyphs: &[[f32; 4]],
     moved: &[([f32; 4], [i64; 2])],
     fuzzy: Option<[f32; 4]>,
-) -> Result<PixelDiff, String> {
+) -> PixelDiff {
     let (w, h) = (a.width().max(b.width()), a.height().max(b.height()));
-    // Outside a smaller screenshot, a color no component paints.
-    let px = |img: &RgbaImage, x: i64, y: i64| {
-        let inside = x >= 0 && y >= 0 && x < i64::from(img.width()) && y < i64::from(img.height());
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "checked"
-        )]
-        if inside {
-            *img.get_pixel(x as u32, y as u32)
-        } else {
-            Rgba([255, 0, 255, 255])
-        }
+    let px = |img: &RgbaImage, x: i64, y: i64| match (u32::try_from(x), u32::try_from(y)) {
+        (Ok(x), Ok(y)) => img.get_pixel_checked(x, y).copied().unwrap_or(NOWHERE),
+        _ => NOWHERE,
     };
     let delta = |p: Rgba<u8>, q: Rgba<u8>| {
         p.0.iter()
@@ -2238,79 +2321,112 @@ fn pixel_diff(
             .max()
             .unwrap_or(0)
     };
-    // The closest any pixel near (x, y) in `other` comes to `p`.
+    // The closest any pixel near (x, y) in `other` comes to `p`; any match
+    // within the tolerance is as good as the closest.
     let nearest = |p: Rgba<u8>, other: &RgbaImage, x: i64, y: i64, [shift_x, shift_y]: [i64; 2]| {
         let mut best = u8::MAX;
         for dy in -shift_y..=shift_y {
             for dx in -shift_x..=shift_x {
                 best = best.min(delta(p, px(other, x + dx, y + dy)));
+                if best <= TOLERANCE.pixel {
+                    return best;
+                }
             }
         }
         best
     };
-    let mut sheet = RgbaImage::new(w * 3, h);
+    let row = |img: &RgbaImage, y: u32| {
+        let stride = img.width() as usize * 4;
+        let start = y as usize * stride;
+        (y < img.height()).then_some(start..start + stride)
+    };
+    let skipped = Cover::new(glyphs, w, h);
     let mut diff = PixelDiff {
         pixels: 0,
         max_delta: 0,
         bounds: None,
         inside: Tally::default(),
         outside: Tally::default(),
+        at: Vec::new(),
     };
-    for y in 0..i64::from(h) {
-        for x in 0..i64::from(w) {
+    for sy in 0..h {
+        // Most rows hold only background, the same on both sides.
+        if let (Some(ra), Some(rb)) = (row(a, sy), row(b, sy))
+            && a.as_raw()[ra] == b.as_raw()[rb]
+        {
+            continue;
+        }
+        for sx in 0..w {
+            let (x, y) = (i64::from(sx), i64::from(sy));
             let (pa, pb) = (px(a, x, y), px(b, x, y));
+            if delta(pa, pb) <= TOLERANCE.pixel || skipped.contains(sx, sy) {
+                continue;
+            }
             #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
-            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let (cx, cy) = (sx as f32 + 0.5, sy as f32 + 0.5);
             let inside = |[l, t, r, b]: &[f32; 4]| cx >= *l && cx < *r && cy >= *t && cy < *b;
-            let skipped = glyphs.iter().any(inside);
-            let allowed = fuzzy.as_ref().is_some_and(inside);
             let shift = moved
                 .iter()
                 .filter(|(area, _)| inside(area))
                 .fold([SHIFT; 2], |[sx, sy], (_, [x, y])| [sx.max(*x), sy.max(*y)]);
-            let worst = if skipped {
-                0
-            } else {
-                nearest(pa, b, x, y, shift).max(nearest(pb, a, x, y, shift))
-            };
-            let differs = worst > TOLERANCE.pixel;
-            #[expect(
-                clippy::cast_possible_truncation,
-                clippy::cast_sign_loss,
-                reason = "within the sheet"
-            )]
-            let (sx, sy) = (x as u32, y as u32);
-            if differs {
-                diff.pixels += 1;
-                diff.max_delta = diff.max_delta.max(worst);
-                if allowed {
-                    diff.inside.add(worst);
-                } else {
-                    diff.outside.add(worst);
-                }
-                let [l, t, r, b] = diff.bounds.get_or_insert([sx, sy, sx + 1, sy + 1]);
-                (*l, *t, *r, *b) = (
-                    (*l).min(sx),
-                    (*t).min(sy),
-                    (*r).max(sx + 1),
-                    (*b).max(sy + 1),
-                );
+            let worst = nearest(pa, b, x, y, shift).max(nearest(pb, a, x, y, shift));
+            if worst <= TOLERANCE.pixel {
+                continue;
             }
-            sheet.put_pixel(sx, sy, pa);
-            sheet.put_pixel(w + sx, sy, pb);
-            let shown = match (differs, skipped, allowed) {
-                (true, ..) => Rgba([255, 255 - worst, 255 - worst, 255]),
-                (false, true, _) => Rgba([228, 228, 228, 255]),
-                (false, false, true) => Rgba([224, 236, 255, 255]),
-                (false, false, false) => Rgba([255, 255, 255, 255]),
-            };
-            sheet.put_pixel(2 * w + sx, sy, shown);
+            diff.at.push(([sx, sy], worst));
+            diff.pixels += 1;
+            diff.max_delta = diff.max_delta.max(worst);
+            if fuzzy.as_ref().is_some_and(inside) {
+                diff.inside.add(worst);
+            } else {
+                diff.outside.add(worst);
+            }
+            let [l, t, r, b] = diff.bounds.get_or_insert([sx, sy, sx + 1, sy + 1]);
+            (*l, *t, *r, *b) = (
+                (*l).min(sx),
+                (*t).min(sy),
+                (*r).max(sx + 1),
+                (*b).max(sy + 1),
+            );
         }
     }
+    diff
+}
+
+/// Web | GPUI | difference side by side; the difference shows the pixels
+/// `diff` counts in red, the skipped `glyphs` in gray and the `fuzzy` rect
+/// in blue.
+fn diff_sheet(
+    a: &RgbaImage,
+    b: &RgbaImage,
+    diff: &PixelDiff,
+    glyphs: &[[f32; 4]],
+    fuzzy: Option<[f32; 4]>,
+) -> RgbaImage {
+    let (w, h) = (a.width().max(b.width()), a.height().max(b.height()));
+    let mut sheet = RgbaImage::new(w * 3, h);
+    let skipped = Cover::new(glyphs, w, h);
+    let allowed = Cover::new(fuzzy.as_slice(), w, h);
+    for y in 0..h {
+        for x in 0..w {
+            for (k, img) in [a, b].into_iter().enumerate() {
+                let pixel = img.get_pixel_checked(x, y).copied().unwrap_or(NOWHERE);
+                sheet.put_pixel(k as u32 * w + x, y, pixel);
+            }
+            let shown = if skipped.contains(x, y) {
+                Rgba([228, 228, 228, 255])
+            } else if allowed.contains(x, y) {
+                Rgba([224, 236, 255, 255])
+            } else {
+                Rgba([255, 255, 255, 255])
+            };
+            sheet.put_pixel(2 * w + x, y, shown);
+        }
+    }
+    for &([x, y], worst) in &diff.at {
+        sheet.put_pixel(2 * w + x, y, Rgba([255, 255 - worst, 255 - worst, 255]));
+    }
     sheet
-        .save(out)
-        .map_err(|e| format!("{}: {e}", out.display()))?;
-    Ok(diff)
 }
 
 /// Findings and notes for a case's screenshot difference. Undeclared, it
@@ -2415,13 +2531,16 @@ pub(crate) fn report(component: &str, results: &[CaseResult]) -> String {
     for r in results {
         let _ = writeln!(
             md,
-            "## {} {}-{}: {}\n\n{} differing pixels · `{}`\n",
+            "## {} {}-{}: {}\n\n{} differing pixels{}\n",
             r.case,
             r.theme,
             r.mode,
             if r.pass { "PASS" } else { "FAIL" },
             r.differing_pixels,
             r.diff_image
+                .as_ref()
+                .map(|path| format!(" · `{path}`"))
+                .unwrap_or_default()
         );
         for f in &r.findings {
             let _ = writeln!(md, "- {f}");
@@ -2469,6 +2588,7 @@ mod tests {
             bounds: None,
             inside,
             outside,
+            at: Vec::new(),
         }
     }
 
@@ -3650,17 +3770,7 @@ mod tests {
         moved: &[([f32; 4], [i64; 2])],
         fuzzy: Option<[f32; 4]>,
     ) -> PixelDiff {
-        // One file per call: tests run in parallel threads of one process,
-        // and Windows refuses to write a file another thread has open.
-        static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let call = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let out = std::env::temp_dir().join(format!(
-            "astryx-parity-diff-{}-{call}.png",
-            std::process::id()
-        ));
-        let diff = pixel_diff(&square(5), gpui, &out, glyphs, moved, fuzzy).unwrap();
-        let _ = fs::remove_file(out);
-        diff
+        pixel_diff(&square(5), gpui, glyphs, moved, fuzzy)
     }
 
     #[test]

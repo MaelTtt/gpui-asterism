@@ -2,7 +2,6 @@
 
 use std::{
     fs,
-    io::Write as _,
     path::{Path, PathBuf},
     process::Command,
     sync::{Mutex, PoisonError},
@@ -49,7 +48,9 @@ impl Args {
 /// [--case a,b] [--fresh]`
 ///
 /// Captures `parity/cases/<component>.json` with Astryx web in headless
-/// Chrome, renders the same cases with gpui-astryx headless, and compares.
+/// Chrome, then renders the same cases with gpui-astryx headless and compares,
+/// all components in one process: starting one costs more than most
+/// components take.
 /// Exits non-zero unless every case matches. A web capture is reused while
 /// nothing it depends on changed (see `web_key`); `--fresh` recaptures.
 /// `--case` renders and compares only the named cases.
@@ -61,40 +62,75 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     if component != "all" && !cases.exists() {
         return Err(format!("no cases at {}", cases.display()).into());
     }
-    // One build up front: the runs below call the binary directly, so that
-    // components can run side by side without contending for Cargo's lock.
     util::run(
         Command::new(env!("CARGO"))
             .args(["build", "--quiet", "--package", "astryx-parity"])
             .current_dir(&root),
     )?;
     install_node_tools(&root)?;
-    let browsers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
-    if component != "all" {
-        snapshot(&root, &component.to_lowercase())?;
-        return parity_one(&root, component, args, &combos, browsers, &mut |line| {
-            println!("{line}");
-        });
-    }
-    let dir = root.join("parity/cases");
-    let mut names: Vec<String> = fs::read_dir(&dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))?
-        .filter_map(|entry| {
-            let path = entry.ok()?.path();
-            (path.extension()? == "json").then(|| path.file_stem()?.to_str().map(str::to_owned))?
-        })
-        .collect();
-    names.sort();
+    let names = if component == "all" {
+        let dir = root.join("parity/cases");
+        let mut names: Vec<String> = fs::read_dir(&dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?
+            .filter_map(|entry| {
+                let path = entry.ok()?.path();
+                (path.extension()? == "json")
+                    .then(|| path.file_stem()?.to_str().map(str::to_owned))?
+            })
+            .collect();
+        names.sort();
+        names
+    } else {
+        vec![component.to_lowercase()]
+    };
     for name in &names {
         snapshot(&root, name)?;
     }
-    // Each component is one Chrome and one GPUI process at a time; a few
-    // side by side keep every core busy without starving any of them.
-    let workers = std::thread::available_parallelism()
-        .map_or(2, |n| (n.get() / 3).clamp(1, 4))
-        .min(names.len());
-    let browsers = (browsers / workers).max(1);
-    let queue = Mutex::new(names.iter());
+    let uncaptured = capture_web(&root, &names, &combos, args.fresh);
+
+    let captured: Vec<&str> = names
+        .iter()
+        .filter(|name| !uncaptured.contains(name))
+        .map(String::as_str)
+        .collect();
+    if !captured.is_empty() {
+        let mut gpui = Command::new(parity_binary(&root));
+        gpui.arg(root.join("target/parity"))
+            .arg(combos.join(","))
+            .arg(captured.join(","))
+            .current_dir(&root);
+        if let Some(list) = &args.cases {
+            gpui.args(["--case", list]);
+        }
+        let status = gpui
+            .status()
+            .map_err(|e| format!("could not run astryx-parity: {e}"))?;
+        match status.code() {
+            Some(0) => {}
+            Some(1) => return Err("not every case matches Astryx yet".into()),
+            _ => return Err(format!("astryx-parity failed with {status}").into()),
+        }
+    }
+    if uncaptured.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("no web capture of {}", uncaptured.join(", ")).into())
+    }
+}
+
+/// Brings the components' web captures up to date, a few side by side, and
+/// returns the components it could not capture.
+fn capture_web(root: &Path, names: &[String], combos: &[String], fresh: bool) -> Vec<String> {
+    let browsers = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).clamp(1, 4));
+    let workers = browsers.min(names.len());
+    let browsers = browsers / workers;
+    // The most cases first, so that no long capture is left to run alone.
+    let size = |name: &&String| {
+        fs::metadata(root.join("parity/cases").join(format!("{name}.json"))).map_or(0, |m| m.len())
+    };
+    let mut queue: Vec<&String> = names.iter().collect();
+    queue.sort_by_key(|name| std::cmp::Reverse(size(name)));
+    let queue = Mutex::new(queue.into_iter());
     let failed = Mutex::new(Vec::new());
     std::thread::scope(|scope| {
         for _ in 0..workers {
@@ -104,17 +140,8 @@ pub(crate) fn run(args: &Args) -> Result<()> {
                     else {
                         break;
                     };
-                    let mut log = Vec::new();
-                    let result = parity_one(&root, name, args, &combos, browsers, &mut |line| {
-                        log.push(line);
-                    });
-                    // A component's output stays together.
-                    let mut out = std::io::stdout().lock();
-                    for line in &log {
-                        let _ = writeln!(out, "{line}");
-                    }
-                    if let Err(e) = result {
-                        let _ = writeln!(out, "error: {e}");
+                    if let Err(e) = capture_one(root, name, combos, fresh, browsers) {
+                        eprintln!("error: {name}: {e}");
                         failed
                             .lock()
                             .unwrap_or_else(PoisonError::into_inner)
@@ -126,34 +153,26 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     });
     let mut failed = failed.into_inner().unwrap_or_else(PoisonError::into_inner);
     failed.sort();
-    if failed.is_empty() {
-        Ok(())
-    } else {
-        Err(format!("no parity for {}", failed.join(", ")).into())
-    }
+    failed
 }
 
-fn parity_one(
+fn capture_one(
     root: &Path,
-    component: &str,
-    args: &Args,
+    name: &str,
     combos: &[String],
-    jobs: usize,
-    log: &mut dyn FnMut(String),
+    fresh: bool,
+    browsers: usize,
 ) -> Result<()> {
-    let name = component.to_lowercase();
-    let out = root.join("target/parity").join(&name);
+    let out = root.join("target/parity").join(name);
     let cases = out.join("cases.json");
-
-    let combo_dir = |combo: &str| out.join(combo.replace(':', "-"));
     let mut stale = Vec::new();
     let mut keys = Vec::new();
     for combo in combos {
         let key = web_key(root, &cases, combo)?;
-        let dir = combo_dir(combo);
+        let dir = out.join(combo.replace(':', "-"));
         let cached = fs::read_to_string(dir.join("web.key")).is_ok_and(|k| k == key)
             && dir.join("web.json").exists();
-        if args.fresh || !cached {
+        if fresh || !cached {
             if dir.exists() {
                 fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             }
@@ -162,48 +181,34 @@ fn parity_one(
         }
     }
     if stale.is_empty() {
-        log(format!(
-            "parity {component}: web captures are current; reusing them"
-        ));
-    } else {
-        let output = Command::new("node")
-            .arg(root.join("tools/parity-web/run.mjs"))
-            .arg("--cases")
-            .arg(&cases)
-            .arg("--out")
-            .arg(&out)
-            .arg("--combos")
-            .arg(stale.join(","))
-            .arg("--jobs")
-            .arg(jobs.to_string())
-            .output()
-            .map_err(|e| format!("could not run node: {e}"))?;
-        log_output(&output, log);
-        if !output.status.success() {
-            return Err(format!("the web capture failed with {}", output.status).into());
-        }
-        for (dir, key) in keys {
-            fs::write(dir.join("web.key"), key).map_err(|e| format!("{}: {e}", dir.display()))?;
-        }
+        return Ok(());
     }
-
-    let mut gpui = Command::new(parity_binary(root));
-    gpui.arg(&cases)
+    println!("parity {name}: capturing Astryx web");
+    let output = Command::new("node")
+        .arg(root.join("tools/parity-web/run.mjs"))
+        .arg("--cases")
+        .arg(&cases)
+        .arg("--out")
         .arg(&out)
-        .arg(combos.join(","))
-        .current_dir(root);
-    if let Some(list) = &args.cases {
-        gpui.args(["--case", list]);
-    }
-    let output = gpui
+        .arg("--combos")
+        .arg(stale.join(","))
+        .arg("--jobs")
+        .arg(browsers.to_string())
         .output()
-        .map_err(|e| format!("could not run astryx-parity: {e}"))?;
-    log_output(&output, log);
-    match output.status.code() {
-        Some(0) => Ok(()),
-        Some(1) => Err(format!("{component} does not match Astryx yet").into()),
-        _ => Err(format!("astryx-parity failed with {}", output.status).into()),
+        .map_err(|e| format!("could not run node: {e}"))?;
+    // Printed at once: a component's output stays together.
+    eprint!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    if !output.status.success() {
+        return Err(format!("the web capture failed with {}", output.status).into());
     }
+    for (dir, key) in keys {
+        fs::write(dir.join("web.key"), key).map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    Ok(())
 }
 
 /// Copies `parity/cases/<name>.json` to `target/parity/<name>/cases.json`,
@@ -215,14 +220,6 @@ fn snapshot(root: &Path, name: &str) -> Result<()> {
     fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
     fs::copy(&from, out.join("cases.json")).map_err(|e| format!("{}: {e}", from.display()))?;
     Ok(())
-}
-
-fn log_output(output: &std::process::Output, log: &mut dyn FnMut(String)) {
-    for stream in [&output.stdout, &output.stderr] {
-        for line in String::from_utf8_lossy(stream).lines() {
-            log(line.to_owned());
-        }
-    }
 }
 
 pub(crate) fn parity_binary(root: &Path) -> PathBuf {

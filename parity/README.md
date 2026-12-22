@@ -17,11 +17,15 @@ the `tools/parity-web` harness, the `tools` lockfile, `$CHROME`, and the
 theme and mode (a hash of them is `web.key` next to each `web.json`). `--case`
 narrows the GPUI side only: a stale web capture is recaptured whole. Each run
 first copies the case file to `target/parity/<component>/cases.json`, which both
-sides read, so editing a case file mid-run cannot split them. Under `all`, a
-few components run in parallel and share the Chrome instances a lone component
-would get (half the cores, at most 4), so `all` mostly costs the GPUI side.
-The optimized dev profile for the rasterizer and PNG crates (root
-`Cargo.toml`) keeps that side fast in debug builds.
+sides read, so editing a case file mid-run cannot split them.
+
+The web captures come first: under `all`, up to 4 components at a time (half
+the cores), which share the Chrome instances a lone component would get. Then
+one GPUI process renders and compares every component on all cores, a theme and
+mode of one component at a time per thread. On both sides, cases at rest share
+screenshots of their page; a case with a state gets its own. The optimized dev
+profile for the rasterizer and PNG crates (root `Cargo.toml`) keeps that fast
+in debug builds.
 
 Requirements: Node with pnpm. Each run first installs the locked packages
 (`pnpm install --frozen-lockfile` in `tools`, quick when nothing changed), so
@@ -111,8 +115,10 @@ Output goes to `target/parity/<component>/`:
   the same groups), then every finding and note, per case.
 - `summary.json`: the same, machine-readable.
 - `<theme>-<mode>/web.json`, `gpui.json`: the captures.
-- `<theme>-<mode>/web-<n>.png`, `gpui-<n>.png`: each case's screenshots.
-- `<theme>-<mode>/diff-<n>.png`: web, GPUI and the pixel diff side by side.
+- `<theme>-<mode>/gpui-<n>.png`, `web-<n>.png`: each case's screenshots; on
+  the web side, the cases at rest share `web-page-<n>.png` instead.
+- `<theme>-<mode>/diff-<n>.png`: web, GPUI and the pixel diff side by side,
+  for a case that fails or has a differing pixel.
 
 ## Reading findings
 
