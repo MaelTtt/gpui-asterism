@@ -25,7 +25,7 @@
     {"name": "no-tooltip", "props": {"value": 1767218400000, "hasTooltip": false}},
     {"name": "live", "props": {"value": 1767225570000, "isLive": true}},
     {"name": "link", "props": {"value": 1767218400000, "href": "https://example.com/comment/1"}},
-    {"name": "link-hover", "state": "hover", "props": {"value": 1767236400000, "href": "https://example.com/comment/1"}},
+    {"name": "link-hover", "state": "hover", "props": {"value": 1767236400000, "href": "https://example.com/comment/1", "hasTooltip": false}},
     {
       "name": "card",
       "state": "focus",
