@@ -955,7 +955,7 @@ export function extractCase(root) {
         background: null,
         border: seen,
         borderColor: oc,
-        radii: rad.map(v => (v > 0 ? round(v + grow) : 0)),
+        radii: clipRadii(shown, rad.map(v => (v > 0 ? round(v + grow) : 0)), clip, false, seen),
         what: `${what} outline`,
       });
     }

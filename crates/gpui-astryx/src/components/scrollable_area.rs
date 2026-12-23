@@ -82,6 +82,8 @@ pub struct ScrollableArea {
     height: Option<Length>,
     max_width: Option<Length>,
     min_height: Option<Length>,
+    max_height: Option<Length>,
+    ring_inside: Option<[f32; 2]>,
     padding: SpacingStep,
     padding_inline: Option<SpacingStep>,
     padding_inline_start: Option<SpacingStep>,
@@ -105,6 +107,8 @@ impl ScrollableArea {
             height: None,
             max_width: None,
             min_height: None,
+            max_height: None,
+            ring_inside: None,
             padding: SpacingStep::S0,
             padding_inline: None,
             padding_inline_start: None,
@@ -150,6 +154,22 @@ impl ScrollableArea {
     #[must_use]
     pub fn min_height(mut self, min_height: impl Into<Length>) -> Self {
         self.min_height = Some(min_height.into());
+        self
+    }
+
+    /// How tall the viewport grows with its content before it scrolls.
+    #[must_use]
+    pub(crate) fn max_height(mut self, max_height: impl Into<Length>) -> Self {
+        self.max_height = Some(max_height.into());
+        self
+    }
+
+    /// Draws the focus ring inside the viewport, for one its parent clips.
+    /// `corners` are the parent's inner radii at the viewport's top and
+    /// bottom: GPUI clips to a rectangle, so the ring rounds itself.
+    #[must_use]
+    pub(crate) fn ring_inside(mut self, corners: [f32; 2]) -> Self {
+        self.ring_inside = Some(corners);
         self
     }
 
@@ -351,8 +371,12 @@ impl RenderOnce for ScrollableArea {
             .aria_label(self.label)
             .track_focus(&focus.handle.clone().tab_stop(scrollable))
             .size_full()
+            .when_some(self.max_height, |this, max| this.h_auto().max_h(max))
             .flex()
             .when(axis.block() && !axis.inline(), |this| this.flex_col())
+            // Stretched to the viewport's height, the content would never
+            // overflow it.
+            .when(axis == ScrollAxis::Both, |this| this.items_start())
             .map(|this| match axis {
                 ScrollAxis::Inline => this.overflow_x_scroll(),
                 ScrollAxis::Block => this.overflow_y_scroll(),
@@ -394,12 +418,12 @@ impl RenderOnce for ScrollableArea {
             .mb(px(-bleed[2]))
             .ml(px(-bleed[3]))
             .child(viewport)
-            .children(
-                focus
-                    .visible
-                    .then(|| focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
-                    .flatten(),
-            );
+            .children(match self.ring_inside {
+                Some([top, bottom]) => focus
+                    .inset_ring(&t, t.focus.outline_color, 0.0)
+                    .map(|ring| ring.rounded_t(px(top)).rounded_b(px(bottom))),
+                None => focus.ring(&t, t.focus.outline_color, 0.0, 0.0),
+            });
         scope(scoped, area)
     }
 }

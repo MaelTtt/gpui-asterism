@@ -17,16 +17,17 @@ use gpui_astryx::{
     AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
     ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, CheckboxList, CheckboxListItem,
-    Citation, CitationVariant, ClickableCard, Code, CodeColor, CodeSize, Collapsible,
-    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
-    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
-    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
-    CommentUserKind, ContextMenu, ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose,
-    DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
-    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
-    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    Citation, CitationVariant, ClickableCard, Code, CodeBlock, CodeBlockContainer, CodeBlockSize,
+    CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity,
+    CollapsibleGroup, CollapsibleGroupType, ColumnWidth, CommandPalette, CommandPaletteEmpty,
+    CommandPaletteFooter, CommandPaletteGroup, CommandPaletteInput, CommandPaletteItem,
+    CommandPaletteList, CommentPin, CommentUser, CommentUserKind, ContextMenu, ControlSize, Dialog,
+    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
+    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
+    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
     FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
     GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
     IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
@@ -91,6 +92,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<KbdProps>("Kbd", false, kbd),
     mapping::<BlockquoteProps>("Blockquote", true, blockquote),
     mapping::<CodeProps>("Code", true, code),
+    mapping::<CodeBlockProps>("CodeBlock", false, code_block),
     mapping::<AspectRatioProps>("AspectRatio", true, aspect_ratio),
     mapping::<CenterProps>("Center", true, center),
     mapping::<EmptyStateProps>("EmptyState", false, empty_state),
@@ -935,6 +937,57 @@ fn code(
         None => code,
     }
     .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CodeBlockProps {
+    code: String,
+    language: Option<String>,
+    title: Option<String>,
+    has_language_label: Option<bool>,
+    #[serde(default)]
+    has_line_numbers: bool,
+    start_line_number: Option<usize>,
+    #[serde(default)]
+    highlight_lines: Vec<usize>,
+    has_copy_button: Option<bool>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    is_wrapped: bool,
+    max_height: Option<CssLength>,
+    #[serde(default)]
+    size: Astryx<CodeBlockSize>,
+    width: Option<CssLength>,
+    #[serde(default)]
+    container: Astryx<CodeBlockContainer>,
+}
+
+fn code_block(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CodeBlockProps = parse(props)?;
+    let rem = 16.0;
+    let max_height = p.max_height.map(|l| l.length(rem)).transpose()?;
+    let width = p.width.map(|l| l.length(rem)).transpose()?;
+    let end = p.end_content.map(|e| e.build(&id, "end")).transpose()?;
+    Ok(CodeBlock::new(id, p.code)
+        .when_some(p.language, CodeBlock::language)
+        .when_some(p.title, CodeBlock::title)
+        .when_some(p.has_language_label, CodeBlock::language_label)
+        .line_numbers(p.has_line_numbers)
+        .when_some(p.start_line_number, CodeBlock::start_line_number)
+        .highlight_lines(p.highlight_lines)
+        .when_some(p.has_copy_button, CodeBlock::copy_button)
+        .when_some(end, |block, end| block.end_content(end))
+        .wrapped(p.is_wrapped)
+        .when_some(max_height, |block, height| block.max_height(height))
+        .size(p.size.0)
+        .when_some(width, |block, width| block.width(width))
+        .container(p.container.0)
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -7143,27 +7196,27 @@ mod tests {
     use gpui_astryx::{
         AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
         AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus,
-        BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, CitationVariant, CodeColor,
-        CodeSize, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType,
-        ControlSize, DialogPurpose, DialogVariant, DividerVariant, DrawerSide,
-        DropdownMenuItemVariant, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize,
-        Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant,
-        FormLayoutDirection, FormOptionality, GridAlign, HeadingType, InfoTipSize, InputStatusType,
-        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode,
-        MetadataLabelPosition, MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity,
-        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
-        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
-        SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
-        StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
-        StepStatus, StepperCollapsedVariant, StepperDensity, SwitchLabelPosition,
-        SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow, TableDensity,
-        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
-        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
-        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity,
-        TreeListVariant,
+        BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, CitationVariant,
+        CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, CollapsibleChevronPosition,
+        CollapsibleDensity, CollapsibleGroupType, ControlSize, DialogPurpose, DialogVariant,
+        DividerVariant, DrawerSide, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation,
+        EdgeCompensation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
+        FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection, FormOptionality, GridAlign,
+        HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
+        ListStyle, MediaThemeMode, MetadataLabelPosition, MetadataListColumns,
+        MultiSelectorTriggerDisplay, OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim,
+        OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
+        PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant,
+        SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
+        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
+        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
+        StepIndicator, StepIndicatorPosition, StepStatus, StepperCollapsedVariant, StepperDensity,
+        SwitchLabelPosition, SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow,
+        TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
+        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
+        TextColor, TextJustify, TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat,
+        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
+        TreeListDensity, TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -7482,6 +7535,8 @@ mod tests {
             ("Center", "axis", names::<CenterAxis>()),
             ("AspectRatio", "fit", names::<AspectRatioFit>()),
             ("Code", "size", names::<CodeSize>()),
+            ("CodeBlock", "size", names::<CodeBlockSize>()),
+            ("CodeBlock", "container", names::<CodeBlockContainer>()),
             (
                 "DialogHeader",
                 "endContentEdgeCompensation",

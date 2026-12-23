@@ -9,10 +9,52 @@ use std::{
 };
 
 use gpui_astryx::{
-    Bounds, DevicePixels, Font, FontId, FontMetrics, FontRun, GlyphId, Hsla, LineLayout,
-    MissingGlyphSink, Pixels, PlatformTextSystem, RenderGlyphParams, Result, Size,
+    Bounds, DevicePixels, Font, FontId, FontMetrics, FontRun, FontWeight, GlyphId, Hsla,
+    LineLayout, MissingGlyphSink, Pixels, PlatformTextSystem, RenderGlyphParams, Result, Size,
     TextRenderingMode, font,
 };
+
+/// The weights a font's static files name in their family, as Chrome
+/// reports them ("JetBrains Mono Medium"). Regular and bold files keep the
+/// plain family name.
+const NAMED_WEIGHTS: [(FontWeight, &str); 7] = [
+    (FontWeight::THIN, "Thin"),
+    (FontWeight::EXTRA_LIGHT, "ExtraLight"),
+    (FontWeight::LIGHT, "Light"),
+    (FontWeight::MEDIUM, "Medium"),
+    (FontWeight::SEMIBOLD, "SemiBold"),
+    (FontWeight::EXTRA_BOLD, "ExtraBold"),
+    (FontWeight::BLACK, "Black"),
+];
+
+fn weight_name(weight: FontWeight) -> Option<&'static str> {
+    NAMED_WEIGHTS
+        .iter()
+        .find(|(named, _)| *named == weight)
+        .map(|(_, name)| *name)
+}
+
+/// GPUI's fonts under the names Chrome has for them: a face GPUI drew at
+/// another weight ("Figtree SemiBold") is its plain family where Chrome
+/// reports no such face, as for a variable font. A face Chrome names and
+/// GPUI did not draw stays missing.
+pub(crate) fn named_as_web<T: Clone>(
+    gpui: &BTreeMap<String, T>,
+    web: &BTreeMap<String, u32>,
+) -> BTreeMap<String, T> {
+    let mut named = BTreeMap::new();
+    for (name, value) in gpui {
+        let family = NAMED_WEIGHTS
+            .iter()
+            .find_map(|(_, weight)| name.strip_suffix(weight)?.strip_suffix(' '))
+            .filter(|_| !web.contains_key(name))
+            .unwrap_or(name);
+        named
+            .entry(family.to_owned())
+            .or_insert_with(|| value.clone());
+    }
+    named
+}
 
 /// A shaped line: its text and the font of each glyph, by the glyph's byte
 /// offset in the text, in offset order.
@@ -112,7 +154,19 @@ impl PlatformTextSystem for RecordingTextSystem {
             .lock()
             .expect("families")
             .entry(id)
-            .or_insert_with(|| descriptor.family.to_string());
+            .or_insert_with(|| {
+                let regular = self.inner.font_id(&Font {
+                    weight: FontWeight::NORMAL,
+                    ..descriptor.clone()
+                });
+                let family = &descriptor.family;
+                match weight_name(descriptor.weight) {
+                    Some(weight) if regular.is_ok_and(|regular| regular != id) => {
+                        format!("{family} {weight}")
+                    }
+                    _ => family.to_string(),
+                }
+            });
         Ok(id)
     }
 
@@ -169,5 +223,26 @@ impl PlatformTextSystem for RecordingTextSystem {
 
     fn glyph_dilation_for_color(&self, color: Hsla) -> u8 {
         self.inner.glyph_dilation_for_color(color)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_face_is_named_as_chrome_names_it() {
+        let named = |gpui: &[&str], web: &[&str]| {
+            let of = |names: &[&str]| names.iter().map(|n| ((*n).to_owned(), 1)).collect();
+            named_as_web::<u32>(&of(gpui), &of(web))
+                .into_keys()
+                .collect::<Vec<_>>()
+        };
+        let mono = ["Mono", "Mono Medium"];
+        assert_eq!(named(&mono, &mono), mono);
+        // Chrome gives a variable font's weights one name.
+        assert_eq!(named(&["Sans", "Sans SemiBold"], &["Sans"]), ["Sans"]);
+        // A medium face GPUI drew as regular is not made up.
+        assert_eq!(named(&["Mono"], &mono), ["Mono"]);
     }
 }

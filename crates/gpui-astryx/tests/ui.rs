@@ -15,7 +15,7 @@ use gpui_astryx::{
     AvatarGroup, AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge,
     BadgeVariant, Banner, BannerStatus, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup,
     ButtonVariant, Card, CardVariant, Checkbox, CheckboxList, CheckboxListItem, Citation,
-    CitationVariant, ClickableCard, ClipboardItem, Collapsible, CollapsibleGroup,
+    CitationVariant, ClickableCard, ClipboardItem, CodeBlock, Collapsible, CollapsibleGroup,
     CollapsibleGroupType, ColorExt as _, ColumnWidth, CommandPalette, CommandPaletteEmpty,
     CommentPin, CommentUser, ContainScroll as _, Context, ContextMenu, ContextMenuItem,
     ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant,
@@ -11187,6 +11187,92 @@ fn selecting_text_in_a_card_does_not_click_it(cx: &mut TestAppContext) {
 
     click(cx, text.0, text.1);
     assert_eq!(clicks.get(), 1, "a plain click still opens the card");
+}
+
+/// Lines of code, ending in a line break as a file does.
+const CODE: &str = "[\n  1,\n  2,\n  3,\n  4,\n  5,\n  6,\n  7\n]\n";
+
+#[gpui::test]
+fn a_code_block_copies_its_code_and_shows_it_was_copied(cx: &mut TestAppContext) {
+    let copies = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let copies = copies.clone();
+        move || {
+            let copies = copies.clone();
+            CodeBlock::new("config", CODE)
+                .language("json")
+                .line_numbers(true)
+                .on_copy(move |_, _| copies.set(copies.get() + 1))
+                .into_any_element()
+        }
+    });
+    let labelled = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| window.find_all_by_label(label).len())
+    };
+    assert_eq!(labelled(cx, "Copied"), 0);
+    let (x, y) = center_of_label(cx, "Copy code");
+    click(cx, x, y);
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some(CODE), "all of it, as given");
+    assert_eq!(copies.get(), 1);
+    assert!(labelled(cx, "Copied") > 0, "the button says it copied");
+    wait(cx, 1600);
+    assert_eq!(labelled(cx, "Copied"), 0, "and turns back");
+}
+
+#[gpui::test]
+fn selected_code_leaves_out_its_line_numbers(cx: &mut TestAppContext) {
+    for wrapped in [false, true] {
+        let cx = mount_in_root(cx, move || {
+            CodeBlock::new("config", "{\n  \"a\": 1\n}")
+                .line_numbers(true)
+                .copy_button(false)
+                .wrapped(wrapped)
+                .width(px(280.0))
+                .into_any_element()
+        });
+        // From the first line's number to past the end of the last line.
+        drag(cx, (4.0, 16.0), (250.0, 70.0));
+        assert_eq!(selected(cx), "{\n  \"a\": 1\n}", "wrapped: {wrapped}");
+    }
+}
+
+#[gpui::test]
+fn a_code_block_takes_focus_only_while_it_scrolls(cx: &mut TestAppContext) {
+    let max_height = Rc::new(Cell::new(None));
+    let cx = mount_in_root(cx, {
+        let max_height = max_height.clone();
+        move || {
+            CodeBlock::new("config", CODE)
+                .copy_button(false)
+                .when_some(max_height.get(), CodeBlock::max_height)
+                .into_any_element()
+        }
+    });
+    let ring = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let width = cx.tokens().focus.outline_width * window.scale_factor();
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .any(|quad| quad.border_widths.top.0 == width)
+        })
+    };
+    activate(cx);
+    press(cx, "tab");
+    assert!(!ring(cx), "all of the code shows");
+    max_height.set(Some(px(90.0)));
+    // It becomes a tab stop in the frame after the one that overflows.
+    for _ in 0..2 {
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+    }
+    press(cx, "tab");
+    assert!(ring(cx), "the code scrolls");
 }
 
 #[gpui::test]

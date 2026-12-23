@@ -2386,6 +2386,7 @@ dependencies = [
  "icu_locale_core",
  "icu_time",
  "jiff 1.1.1",
+ "regex",
  "serde_json",
  "unicode-segmentation",
  "writeable",

@@ -7,15 +7,16 @@ use std::{
 };
 
 use gpui::{
-    App, ClipboardItem, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window,
-    div, prelude::FluentBuilder as _, px,
+    App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, Role,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 use jiff::tz::TimeZone;
 
 use super::{
     ButtonVariant, ElementSize, HoverCard, HoverCardFocusTrigger, IconButton, Link,
     PopoverPlacement, Text, TextColor, TextRole, TextSize, TextWeight, astryx_values,
+    copied::{Copied, announcement},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
 };
@@ -27,8 +28,6 @@ use crate::{
 
 /// Astryx's `DEFAULT_AUTO_THRESHOLD`: seven days.
 const DEFAULT_AUTO_THRESHOLD: Duration = Duration::from_secs(7 * 86_400);
-/// Astryx's `COPY_FEEDBACK_MS`: how long a copy button shows its check.
-const COPY_FEEDBACK: Duration = Duration::from_millis(1500);
 /// The spelling of the viewer's own zone (Astryx's `LOCAL_ZONE_ALIAS`).
 const LOCAL_ZONE: &str = "local";
 
@@ -706,16 +705,9 @@ impl RenderOnce for TimestampCard {
     }
 }
 
-/// Whether a copy button shows its check, and the wait to put it back.
-#[derive(Default)]
-struct Copied {
-    copied: bool,
-    reset: Option<Task<()>>,
-}
-
 /// A card line's copy button (Astryx's `CopyButton`): a small ghost icon
-/// button that writes the line to the clipboard, shows a check for
-/// [`COPY_FEEDBACK`] and announces the copy.
+/// button that writes the line to the clipboard, shows a check for a moment
+/// and announces the copy.
 #[derive(IntoElement)]
 struct CopyButton {
     id: ElementId,
@@ -724,12 +716,8 @@ struct CopyButton {
 
 impl RenderOnce for CopyButton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let state = window.use_keyed_state(
-            ElementId::NamedChild(Arc::new(self.id.clone()), "copied".into()),
-            cx,
-            |_, _| Copied::default(),
-        );
-        let copied = state.read(cx).copied;
+        let state = Copied::of(&self.id, window, cx);
+        let copied = state.read(cx).shown();
         let copied_label = translate(cx, "@astryx.timestamp.copied", &[]);
         let (label, tooltip) = if copied {
             (copied_label.clone(), copied_label.clone())
@@ -755,31 +743,10 @@ impl RenderOnce for CopyButton {
                     .variant(ButtonVariant::Ghost)
                     .size(ElementSize::Sm)
                     .tooltip(tooltip)
-                    .on_click(move |_, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(value.to_string()));
-                        state.update(cx, |state, cx| {
-                            state.copied = true;
-                            state.reset = Some(cx.spawn(async move |state, cx| {
-                                cx.background_executor().timer(COPY_FEEDBACK).await;
-                                let _ = state.update(cx, |state, cx| {
-                                    state.copied = false;
-                                    cx.notify();
-                                });
-                            }));
-                            cx.notify();
-                        });
-                    }),
+                    .on_click(move |_, _, cx| Copied::copy(&state, &value, cx)),
             )
-            // A swapped name alone is not reliably announced.
             .when(copied, |this| {
-                this.child(
-                    div()
-                        .id(ElementId::NamedChild(Arc::new(self.id), "announce".into()))
-                        .role(Role::Status)
-                        .aria_label(copied_label)
-                        .absolute()
-                        .size_0(),
-                )
+                this.child(announcement(self.id, copied_label))
             })
     }
 }

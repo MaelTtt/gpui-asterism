@@ -18,10 +18,13 @@ mod checkbox_list;
 mod citation;
 mod clickable_card;
 mod code;
+mod code_block;
+mod code_tokens;
 mod collapsible;
 mod command_palette;
 mod comment_pin;
 mod context_menu;
+mod copied;
 mod dialog;
 mod divider;
 mod drawer;
@@ -114,6 +117,7 @@ pub use checkbox_list::{CheckboxList, CheckboxListItem};
 pub use citation::{Citation, CitationVariant};
 pub use clickable_card::ClickableCard;
 pub use code::{Code, CodeColor, CodeSize};
+pub use code_block::{CodeBlock, CodeBlockContainer, CodeBlockSize};
 pub use collapsible::{
     Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
     CollapsibleGroupType,

@@ -35,6 +35,7 @@ icu_datetime.workspace = true
 icu_locale_core.workspace = true
 icu_time.workspace = true
 jiff.workspace = true
+regex.workspace = true
 unicode-segmentation.workspace = true
 writeable.workspace = true
 

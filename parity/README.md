@@ -88,7 +88,9 @@ top-left corner:
   element's own: with a fill of its own it is a box with the divider and the
   element has none there; with none (a row at rest) it only redraws the
   element's divider over the element's base, so the element keeps it and
-  the layer is no box.
+  the layer is no box. A vertical rule drawn as the one side border of an
+  empty box (CodeBlock's gutter divider) is compared as the filled
+  rectangle it paints.
 - `shadows`: the cast rect, radii, blur (as a CSS blur radius), color, inset.
   An inset shadow is cast inside the border, from the padding box.
 - `ink`: one rect and color per glyph or icon, in reading order (text lines,
@@ -100,7 +102,10 @@ top-left corner:
   path in GPUI.
 - `fonts`: the font families each side drew the case's text with, and how
   many characters each. A case whose two sides used different fonts fails,
-  and so does a side that drew glyphs but recorded no font.
+  and so does a side that drew glyphs but recorded no font. Chrome names a
+  static file's weight in its family (`JetBrains Mono Medium`), so GPUI's
+  faces are named so too, or by the plain family where Chrome has no such
+  face (a variable font).
 - `decorations`: a text decoration line (an underline) and its color. On
   the web, the decorated element's rows across the in-flow text in it
   (Chrome draws no line under an inline-block or an icon, nor past a
@@ -161,7 +166,8 @@ accepted because no port could remove them:
   the one glyph the font draws. When the web side has more glyphs,
   consecutive ones on a text element's line that one GPUI glyph spans (and
   no GPUI glyph spans the first of alone) are joined before they are
-  counted and compared.
+  counted and compared. A ligature narrower than its characters apart
+  (`//`) is compared by its center.
 - Chrome rounds a font's ascent and descent to whole pixels before it centers
   a line, so its baseline can sit up to a couple of pixels from GPUI's. GPUI
   glyphs are moved onto Chrome's baseline before they are compared, and the

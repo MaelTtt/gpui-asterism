@@ -52,8 +52,8 @@ fn category(title: &str) -> &'static str {
         "Card" | "ClickableCard" | "SelectableCard" | "SelectableCardGroup" | "Collapsible" => {
             "Container"
         }
-        "Avatar" | "Blockquote" | "Citation" | "Code" | "EmptyState" | "Typography" | "Kbd"
-        | "Thumbnail" | "Timer" | "Timestamp" | "Token" => "Content",
+        "Avatar" | "Blockquote" | "Citation" | "Code" | "CodeBlock" | "EmptyState"
+        | "Typography" | "Kbd" | "Thumbnail" | "Timer" | "Timestamp" | "Token" => "Content",
         "Badge" | "Banner" | "ProgressBar" | "Skeleton" | "Spinner" | "StatusDot"
         | "FieldStatus" | "Toast" => "Feedback & Status",
         "Switch and Checkbox"
@@ -265,53 +265,6 @@ fn preview_link(
             cx.stop_propagation();
         })
         .on_click(on_click)
-}
-
-/// A block of code to copy.
-pub(crate) fn code_block(
-    id: &'static str,
-    language: &'static str,
-    code: SharedString,
-    cx: &App,
-) -> Div {
-    let t = cx.tokens();
-    let copied = code.clone();
-    div()
-        .flex()
-        .flex_col()
-        .rounded(px(t.radius.container))
-        .border(px(t.size.border_width))
-        .border_color(t.color.border.hsla())
-        .overflow_hidden()
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .px(px(t.space.s3))
-                .py(px(t.space.s1))
-                .bg(t.color.background_muted.hsla())
-                .child(
-                    Text::new(language)
-                        .role(TextRole::Supporting)
-                        .color(TextColor::Secondary),
-                )
-                .child(
-                    Button::new(id, "Copy")
-                        .variant(ButtonVariant::Ghost)
-                        .size(ElementSize::Sm)
-                        .on_click(move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(copied.to_string()));
-                        }),
-                ),
-        )
-        .child(
-            div()
-                .px(px(t.space.s3))
-                .py(px(t.space.s3))
-                .bg(t.color.background_body.hsla())
-                .child(Text::new(code).role(TextRole::Code)),
-        )
 }
 
 const NAV_WIDTH: Pixels = px(220.0);
@@ -879,7 +832,11 @@ impl Gallery {
                             )
                             .child(Heading::new(2, "Usage"))
                             .child(Text::new(demo.description))
-                            .child(code_block("usage-copy", "rust", code, cx))
+                            .child(
+                                CodeBlock::new("usage", code)
+                                    .language("rust")
+                                    .width(relative(1.0)),
+                            )
                             .child(
                                 div()
                                     .flex()

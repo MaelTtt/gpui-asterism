@@ -21,6 +21,11 @@ for (const [name, module] of Object.entries(themeModules)) {
 
 const root = createRoot(document.getElementById('root'));
 
+// CodeBlock colors tokens with the CSS Custom Highlight API, which computed
+// styles do not show the extractor. Without the API it draws each token as a
+// span in the same color.
+delete CSS.highlights;
+
 // Timer and Timestamp cases read the time from Date.now() and new Date(),
 // pinned for them to this instant so each shows the same text on every run
 // (`PARITY_NOW` in crates/parity/src/cases.rs places their times on the GPUI

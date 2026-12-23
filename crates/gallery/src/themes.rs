@@ -16,8 +16,6 @@ use gpui_astryx::{
     *,
 };
 
-use crate::site::code_block;
-
 const CONTROLS_WIDTH: Pixels = px(320.0);
 
 /// How many matches a search shows.
@@ -1246,9 +1244,9 @@ impl ThemeEditor {
 
     fn export(&self, cx: &mut Context<'_, Self>) -> Div {
         let t = cx.tokens();
-        let (id, language, code, note) = if self.view == View::Json {
+        let (title, language, code, note) = if self.view == View::Json {
             (
-                "theme-copy-json",
+                "theme.json",
                 "json",
                 self.file.to_json(),
                 "Save it as theme.json and draw with it with Theme::load_file, or \
@@ -1257,7 +1255,7 @@ impl ThemeEditor {
         } else {
             let theme = self.file.build().expect("the file only has what fits");
             (
-                "theme-copy-rust",
+                "theme.rs",
                 "rust",
                 rust::source(&self.file, &theme),
                 "The theme as part of the app, with nothing to read at runtime.",
@@ -1268,7 +1266,13 @@ impl ThemeEditor {
             .flex_col()
             .gap(px(t.space.s4))
             .child(Text::new(note).color(TextColor::Secondary))
-            .child(code_block(id, language, code.into(), cx))
+            .child(
+                CodeBlock::new(title, code)
+                    .title(title)
+                    .language(language)
+                    .line_numbers(true)
+                    .width(relative(1.0)),
+            )
     }
 }
 

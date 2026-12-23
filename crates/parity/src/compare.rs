@@ -8,6 +8,7 @@ use image::{DynamicImage, Rgba, RgbaImage, imageops};
 use serde::Serialize;
 
 use crate::{
+    fonts::named_as_web,
     format::{
         Capture, Case, CasePaint, Decoration, Fuzzy, Gradient, Ink, Mask, PaintBox, PaintShadow,
         RunWidth, TextLine, parse_hex,
@@ -107,7 +108,9 @@ pub(crate) fn compare(
     let w = &web.cases[index];
     let mut findings = Vec::new();
     let mut notes = Vec::new();
-    let (w, g, unseen) = &without_hidden(w, g, &mut notes);
+    let (mut w, g, unseen) = without_hidden(w, g, &mut notes);
+    w.boxes.iter_mut().for_each(fill_side_rule);
+    let (w, g, unseen) = (&w, &g, &unseen);
     let runs = TextRuns::new(&w.ink, &w.runs, &w.boxes);
     // CSS pixels from the case's corner to device pixels in its
     // screenshots, which start where the web side's does.
@@ -338,11 +341,12 @@ fn compare_case(
             ));
         }
     }
-    if !w.fonts.is_empty() && !g.fonts.is_empty() && !w.fonts.keys().eq(g.fonts.keys()) {
+    let g_fonts = named_as_web(&g.fonts, &w.fonts);
+    if !w.fonts.is_empty() && !g_fonts.is_empty() && !w.fonts.keys().eq(g_fonts.keys()) {
         findings.push(format!(
             "fonts: web {:?}, gpui {:?}",
             w.fonts.keys().collect::<Vec<_>>(),
-            g.fonts.keys().collect::<Vec<_>>()
+            g_fonts.keys().collect::<Vec<_>>()
         ));
     }
 
@@ -471,7 +475,7 @@ struct Faces {
 impl Faces {
     fn of(w: &CasePaint, g: &CasePaint) -> Self {
         Self {
-            metrics: g.font_metrics.clone(),
+            metrics: named_as_web(&g.font_metrics, &w.fonts),
             runs: w.run_fonts.clone(),
         }
     }
@@ -1547,8 +1551,8 @@ fn join_ligatures(web: &[&Ink], gpui: &[&Ink]) -> (Vec<Ink>, Vec<String>) {
         .filter(|g| g.is_glyph())
         .map(|g| g.rect)
         .collect();
-    let spanned = |r: [f32; 4]| {
-        painted.iter().any(|p| {
+    let spanning = |r: [f32; 4]| {
+        painted.iter().find(|p| {
             (p[0] - r[0]).abs() <= NEAR
                 && (p[0] + p[2] - r[0] - r[2]).abs() <= NEAR
                 && p[1] < r[1] + r[3]
@@ -1566,7 +1570,7 @@ fn join_ligatures(web: &[&Ink], gpui: &[&Ink]) -> (Vec<Ink>, Vec<String>) {
     while i < web.len() {
         let first = web[i];
         let mut ligature = None;
-        if let Some(line) = first.text.filter(|_| !spanned(first.rect)) {
+        if let Some(line) = first.text.filter(|_| spanning(first.rect).is_none()) {
             let mut rect = first.rect;
             let last = (i + LONGEST).min(web.len());
             for (end, next) in web.iter().enumerate().take(last).skip(i + 1) {
@@ -1575,7 +1579,13 @@ fn join_ligatures(web: &[&Ink], gpui: &[&Ink]) -> (Vec<Ink>, Vec<String>) {
                     _ => break,
                 }
                 rect = union(rect, next.rect);
-                if spanned(rect) {
+                if let Some(drawn) = spanning(rect) {
+                    // The font can draw a ligature's characters closer
+                    // together than apart (`//`): narrower, about the same
+                    // center, which a misplaced glyph still misses.
+                    let inset = ((rect[2] - drawn[2]) / 2.0).max(0.0);
+                    rect[0] += inset;
+                    rect[2] -= 2.0 * inset;
                     ligature = Some((end + 1, rect));
                     break;
                 }
@@ -1816,6 +1826,22 @@ fn describe_shadow(s: &PaintShadow) -> String {
         s.radii,
         if s.inset { " inset" } else { "" }
     )
+}
+
+/// Writes a vertical rule drawn as the one side border of an empty box as the
+/// filled rectangle it paints, which is how GPUI's scene holds it.
+fn fill_side_rule(rule: &mut PaintBox) {
+    let [top, right, bottom, left] = rule.border;
+    let all_border = (left > 0.0) != (right > 0.0)
+        && top == 0.0
+        && bottom == 0.0
+        && rule.rect[2] == left + right
+        && rule.radii == [0.0; 4]
+        && rule.gradient.is_none();
+    if all_border {
+        rule.background = rule.border_color.take();
+        rule.border = [0.0; 4];
+    }
 }
 
 /// Both sides less the glyphs neither shows: those whose visible part lies
@@ -3493,6 +3519,29 @@ mod tests {
     type Change<T> = (&'static str, fn(&mut T));
 
     #[test]
+    fn a_box_that_is_all_one_side_border_reads_as_a_fill() {
+        let mut rule = PaintBox {
+            rect: [8.0, 0.0, 1.0, 20.0],
+            background: None,
+            border: [0.0, 0.0, 0.0, 1.0],
+            radii: [0.0; 4],
+            ..paint_box()
+        };
+        fill_side_rule(&mut rule);
+        assert_eq!(rule.background.as_deref(), Some("#000000FF"));
+        assert_eq!((rule.border, rule.border_color), ([0.0; 4], None));
+
+        let mut wider = PaintBox {
+            rect: [8.0, 0.0, 2.0, 20.0],
+            border: [0.0, 0.0, 0.0, 1.0],
+            radii: [0.0; 4],
+            ..paint_box()
+        };
+        fill_side_rule(&mut wider);
+        assert_eq!(wider.border, [0.0, 0.0, 0.0, 1.0], "its inside shows");
+    }
+
+    #[test]
     fn a_corner_gpui_caps_at_half_the_shorter_side_is_noted() {
         let web = PaintBox {
             rect: [0.0, 0.0, 15.0, 14.5],
@@ -3732,6 +3781,17 @@ mod tests {
         ]);
         assert!(findings.is_empty(), "{findings:?}");
         assert!(notes.iter().any(|n| n.contains("'xx'")), "{notes:?}");
+        // A ligature drawn tighter about the same center matches; one drawn
+        // off that center does not.
+        let tighter = |left: f32| {
+            check(&[
+                gpui_glyph([left, 11.0, 12.5, 1.5]),
+                gpui_glyph([25.5, 5.5, 8.0, 11.5]),
+            ])
+            .0
+        };
+        assert!(tighter(9.3).is_empty(), "{:?}", tighter(9.3));
+        assert!(!tighter(10.4).is_empty());
         // Without a glyph spanning both, the count still differs.
         let (findings, _) = check(&[
             gpui_glyph([8.0, 11.0, 5.5, 1.5]),

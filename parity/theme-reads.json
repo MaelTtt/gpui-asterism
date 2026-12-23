@@ -177,6 +177,20 @@
         "--*"
       ]
     },
+    "code-block": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "code-block-copy-button": {
+      "reads": []
+    },
+    "code-block-header": {
+      "reads": []
+    },
+    "code-block-title": {
+      "reads": []
+    },
     "collapsible": {
       "reads": []
     },

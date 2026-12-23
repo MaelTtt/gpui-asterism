@@ -1,0 +1,30 @@
+{
+  "component": "CodeBlock",
+  "cases": [
+    {"name": "plain", "width": 480, "props": {"code": "cargo run --release"}},
+    {"name": "plain-lines", "width": 480, "props": {"code": "first\n\n  third\n"}},
+    {"name": "json", "width": 480, "props": {"language": "json", "code": "{\n  \"extends\": \"neutral\",\n  \"radius\": {\"base\": 4, \"multiplier\": 1.5},\n  \"accents\": [\"#0064E0\", null, true, -2e3]\n}"}},
+    {"name": "rust", "width": 640, "props": {"language": "rust", "title": "src/main.rs", "code": "//! Entry point.\nuse gpui::{App, Window};\n\n#[derive(Debug)]\nstruct Name<'a>(&'a str);\n\nfn main() {\n    let raw = r#\"a \"b\"\"#;\n    println!(\"{raw} {}\", 0xff_u8 + 1); /* done */\n}"}},
+    {"name": "rust-numbers", "width": 480, "props": {"language": "rs", "hasLineNumbers": true, "code": "fn double(x: u32) -> u32 {\n    x * 2\n}"}},
+    {"name": "numbers-highlight", "width": 480, "props": {"language": "json", "title": "theme.json", "hasLineNumbers": true, "startLineNumber": 98, "highlightLines": [99, 101, 400], "code": "{\n  \"name\": \"acme\",\n  \"mode\": \"dark\",\n  \"size\": 14\n}"}},
+    {"name": "highlight-plain", "width": 480, "props": {"highlightLines": [2], "code": "one\ntwo\nthree"}},
+    {"name": "numbers-plain", "width": 480, "props": {"hasLineNumbers": true, "code": "one\ntwo"}},
+    {"name": "title-only", "width": 480, "props": {"title": "notes.txt", "code": "one\ntwo"}},
+    {"name": "no-label", "width": 480, "props": {"language": "json", "hasLanguageLabel": false, "code": "[1, 2]"}},
+    {"name": "no-copy", "width": 480, "props": {"language": "json", "hasCopyButton": false, "code": "[1, 2]"}},
+    {"name": "no-copy-no-header", "width": 480, "props": {"hasCopyButton": false, "code": "[1, 2]"}},
+    {"name": "end-content", "width": 480, "props": {"language": "json", "endContent": {"component": "MoreMenu", "props": {"size": "sm", "items": [{"label": "Edit"}]}}, "code": "[1, 2]"}},
+    {"name": "end-content-corner", "width": 480, "props": {"endContent": {"component": "MoreMenu", "props": {"size": "sm", "items": [{"label": "Edit"}]}}, "code": "[1, 2]"}},
+    {"name": "sm", "width": 480, "props": {"language": "json", "size": "sm", "hasLineNumbers": true, "code": "{\"a\": 1}"}},
+    {"name": "sm-corner", "width": 480, "props": {"size": "sm", "code": "cargo run"}},
+    {"name": "section", "width": 480, "props": {"language": "json", "container": "section", "hasLineNumbers": true, "code": "{\n  \"a\": 1\n}"}},
+    {"name": "wide", "width": 640, "props": {"language": "json", "width": "100%", "code": "[1, 2]"}},
+    {"name": "small-parent", "width": 260, "props": {"language": "json", "code": "{\"a long name\": \"a long value that runs past the block\"}"}},
+    {"name": "narrow", "props": {"language": "json", "width": "240px", "code": "{\"a long name\": \"a loud value that runs past the block\"}"}},
+    {"name": "wrapped", "props": {"language": "json", "width": "260px", "isWrapped": true, "code": "{\n  \"a long name\": \"a long value that runs past the block\",\n  \"b\": 2\n}"}},
+    {"name": "wrapped-numbers", "props": {"language": "json", "width": "320px", "isWrapped": true, "hasLineNumbers": true, "highlightLines": [2], "code": "{\n  \"a long name\": \"a long value that runs past the block\",\n  \"b\": 2\n}"}},
+    {"name": "max-height", "props": {"language": "json", "width": "300px", "maxHeight": 95, "hasLineNumbers": true, "code": "[\n  1,\n  2,\n  3,\n  4,\n  5,\n  6,\n  7\n]"}},
+    {"name": "copy-hover", "state": "hover", "width": 480, "pointer": [376, 22], "props": {"code": "cargo run"}},
+    {"name": "focus", "state": "focus", "fuzzy": {"pixels": 130, "maxDelta": 234, "rect": [0, 110, 300, 26], "reason": "Chrome cuts the square inset ring along the block's rounded corners; GPUI clips to rectangles, so the ring is rounded itself and keeps its width around the corner. Only matcha's 12px corners differ by more pixels than the default budget."}, "props": {"language": "json", "width": "300px", "maxHeight": 90, "hasCopyButton": false, "code": "[\n  1\n\n\n\n\n\n\n]"}}
+  ]
+}

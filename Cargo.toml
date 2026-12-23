@@ -36,6 +36,8 @@ gpui_platform = { version = "=0.3.0", default-features = false }
 fontconfig = "0.11.0"
 # Astryx counts a text area's characters as grapheme clusters.
 unicode-segmentation = "1.13.3"
+# Code highlighting; GPUI already links it.
+regex = "1.13"
 # Dates: ICU4X fills in the patterns Astryx's `Intl` uses, with CLDR names;
 # jiff resolves time zones.
 icu_calendar = "2.4"

@@ -743,6 +743,32 @@ impl Render for Gallery {
                 .child(Code::new("fn main()").size(CodeSize::Inherit))
         });
 
+        let code_blocks = shown.has("CodeBlock").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(
+                    CodeBlock::new(
+                        "code-rust",
+                        "fn main() {\n    // Select a few lines, or copy them all.\n    \
+                         let port = 8080;\n    println!(\"listening on {port}\");\n}",
+                    )
+                    .language("rust")
+                    .title("src/main.rs")
+                    .line_numbers(true)
+                    .highlight_lines([3]),
+                )
+                .child(
+                    CodeBlock::new(
+                        "code-json",
+                        "{\"name\": \"ocean\", \"radius\": 8, \"dense\": false}",
+                    )
+                    .language("json"),
+                )
+                .child(CodeBlock::new("code-plain", "cargo run -- --theme matcha"))
+        });
+
         let centers = shown.has("Center").then(|| {
             row()
                 .child(
@@ -4720,6 +4746,11 @@ impl Render for Gallery {
                 "Code",
                 "Code in running text: primary, secondary, inherited size.",
                 codes,
+            ),
+            Demo::new(
+                "CodeBlock",
+                "Read-only JSON or Rust in syntax colors, to select or copy; a title, line numbers and marked lines.",
+                code_blocks,
             ),
             Demo::new(
                 "EmptyState",

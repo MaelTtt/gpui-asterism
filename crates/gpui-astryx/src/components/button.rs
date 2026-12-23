@@ -787,6 +787,13 @@ impl IconButton {
         self.button.is_ghost()
     }
 
+    /// See [`Button::text_primary`].
+    #[must_use]
+    pub(crate) fn text_primary(mut self, color: Color) -> Self {
+        self.button = self.button.text_primary(color);
+        self
+    }
+
     /// See [`Button::loading`].
     #[must_use]
     pub fn loading(mut self, loading: bool) -> Self {

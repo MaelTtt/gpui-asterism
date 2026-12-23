@@ -87,7 +87,7 @@ fn tokens(cx: &mut VisualTestContext) -> std::rc::Rc<Tokens> {
 /// What the export on the `tab` tab copies.
 fn exported(cx: &mut VisualTestContext, tab: &str) -> String {
     click(cx, tab);
-    click(cx, "Copy");
+    click(cx, "Copy code");
     let code = cx.update(|_, cx| cx.read_from_clipboard().unwrap().text().unwrap());
     click(cx, "Preview");
     code
