@@ -235,7 +235,7 @@ fn a_file_opens_on_the_page_and_exports_make_its_theme(cx: &mut TestAppContext) 
     }
     assert_eq!(
         rust,
-        include_str!("theme.rs"),
+        include_str!("theme.rs").replace("\r\n", "\n"),
         "set UPDATE_THEME=1 to accept it"
     );
     let compiled = theme::acme_theme();
