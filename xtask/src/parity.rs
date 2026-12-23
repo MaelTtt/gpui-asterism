@@ -1,4 +1,4 @@
-//! `cargo xtask parity`: Astryx web against gpui-astryx, per component.
+//! `cargo xtask parity`: Astryx web against gpui-asterism, per component.
 
 use std::{
     fs,
@@ -51,7 +51,7 @@ impl Args {
 /// [--case a,b] [--fresh]`
 ///
 /// Captures `parity/cases/<component>.json` with Astryx web in headless
-/// Chrome, then renders the same cases with gpui-astryx headless and compares,
+/// Chrome, then renders the same cases with gpui-asterism headless and compares,
 /// all components in one process: starting one costs more than most
 /// components take.
 /// Exits non-zero unless every case matches. A web capture is reused while
@@ -71,9 +71,9 @@ pub(crate) fn run(args: &Args) -> Result<()> {
                 "build",
                 "--quiet",
                 "--package",
-                "astryx-parity",
+                "asterism-parity",
                 "--bin",
-                "astryx-parity",
+                "asterism-parity",
             ])
             .current_dir(&root),
     )?;
@@ -115,11 +115,11 @@ pub(crate) fn run(args: &Args) -> Result<()> {
         }
         let status = gpui
             .status()
-            .map_err(|e| format!("could not run astryx-parity: {e}"))?;
+            .map_err(|e| format!("could not run asterism-parity: {e}"))?;
         match status.code() {
             Some(0) => {}
             Some(1) => return Err("not every case matches Astryx yet".into()),
-            _ => return Err(format!("astryx-parity failed with {status}").into()),
+            _ => return Err(format!("asterism-parity failed with {status}").into()),
         }
     }
     if uncaptured.is_empty() {
@@ -213,7 +213,7 @@ pub(crate) fn parity_binary(root: &Path) -> PathBuf {
         std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), PathBuf::from);
     target
         .join("debug")
-        .join(format!("astryx-parity{}", std::env::consts::EXE_SUFFIX))
+        .join(format!("asterism-parity{}", std::env::consts::EXE_SUFFIX))
 }
 
 /// What one web capture depends on: the cases, the capture code and its

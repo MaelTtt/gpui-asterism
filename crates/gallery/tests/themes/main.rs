@@ -9,7 +9,7 @@ extern crate gpui_kit as gpui;
 mod theme;
 
 use gallery::{Gallery, Page};
-use gpui_astryx::{
+use gpui_asterism::{
     ActiveTheme as _, AppContext as _, Entity, Modifiers, MouseButton, Pixels, Point,
     TestAppContext, Theme, ThemeSource, VisualTestContext, point, px, size,
     test::TestQueryExt as _,
@@ -22,8 +22,8 @@ fn mount<'a>(
     page: Page,
     file: Option<&'static str>,
 ) -> (Entity<Gallery>, &'a mut VisualTestContext) {
-    cx.update(gpui_astryx::init);
-    cx.update(|cx| Theme::set_mode(gpui_astryx::Mode::Light, cx));
+    cx.update(gpui_asterism::init);
+    cx.update(|cx| Theme::set_mode(gpui_asterism::Mode::Light, cx));
     let mut gallery = None;
     let (_, cx) = cx.add_window_view(|window, cx| {
         let view = cx.new(|cx| {

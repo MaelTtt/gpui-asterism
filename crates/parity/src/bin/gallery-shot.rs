@@ -15,7 +15,7 @@ use std::{path::Path, process::ExitCode, sync::Arc};
 #[path = "../combos.rs"]
 mod combos;
 
-use gpui_astryx::{
+use gpui_asterism::{
     AppContext as _, Bounds, HeadlessAppContext, Point, Theme, WindowBounds, WindowOptions, px,
     size, test::TestWindowExt as _,
 };
@@ -59,20 +59,20 @@ fn run() -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
 
     let mut cx = HeadlessAppContext::with_platform(
-        gpui_astryx::platform::current_platform(true).text_system(),
+        gpui_asterism::platform::current_platform(true).text_system(),
         Arc::new(()),
-        gpui_astryx::platform::current_headless_renderer,
+        gpui_asterism::platform::current_headless_renderer,
     );
-    cx.update(gpui_astryx::init);
+    cx.update(gpui_asterism::init);
     if let Some(locale) = locale {
-        cx.update(|cx| gpui_astryx::i18n::set_locale(cx, locale));
+        cx.update(|cx| gpui_asterism::i18n::set_locale(cx, locale));
     }
     let start_page = page
         .as_ref()
         .map(|(_, page)| page.clone())
         .unwrap_or_default();
     let opening = cx.update(|cx| {
-        gpui_astryx::open_window(
+        gpui_asterism::open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(Bounds {
                     origin: Point::default(),

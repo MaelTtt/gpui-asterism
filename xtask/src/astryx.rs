@@ -104,7 +104,7 @@ pub(crate) fn run(component: Option<&str>) -> Result<()> {
     }
     Ok(())
 }
-/// What gpui-astryx reads of each theme target's rules, from
+/// What gpui-asterism reads of each theme target's rules, from
 /// `parity/theme-reads.json` (kept current by the parity crate's
 /// `every_theme_rule_is_read` test). Silent for unported components.
 fn print_theme_reads(root: &Path, contract: &Value) -> Result<()> {

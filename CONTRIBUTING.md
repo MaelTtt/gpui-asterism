@@ -19,7 +19,7 @@ license in [NOTICE](NOTICE), also when Astryx brings it.
 
 ## Driving the gallery from a script
 
-The `driver` feature (GPUI Kit's, also a feature of `gpui-astryx` for apps)
+The `driver` feature (GPUI Kit's, also a feature of `gpui-asterism` for apps)
 drives the real window in debug builds: clicks, keys, scrolling and element
 queries by role or label. Its screenshots and recordings do not work on
 Linux, where GPUI cannot read a window back; `cargo xtask shot` renders
@@ -34,8 +34,8 @@ printf 'wait 500\nfind role:button\nquit\n' |
 
 | Path | What |
 | --- | --- |
-| `crates/astryx-tokens` | `no_std`, zero-dependency typed tokens for every theme and mode, usable without GPUI |
-| `crates/gpui-astryx` | the theme global and components |
+| `crates/asterism-tokens` | `no_std`, zero-dependency typed tokens for every theme and mode, usable without GPUI |
+| `crates/gpui-asterism` | the theme global and components |
 | `crates/gallery` | the showcase app (`cargo run`) |
 | `crates/bench` | how long frames take (`cargo xtask bench`) |
 | `tools` | the Node tools, one pnpm workspace with one lockfile; the pinned `@astryxdesign/*` versions are its catalog (`pnpm-workspace.yaml`) |
@@ -50,7 +50,7 @@ printf 'wait 500\nfind role:button\nquit\n' |
 1. Bump the `@astryxdesign/*` versions in the catalog in
    `tools/pnpm-workspace.yaml` and run `pnpm install` in `tools`.
 2. Run `cargo xtask export-tokens`, review the diff of
-   `crates/astryx-tokens/data/tokens.json` and `parity/contracts.json`, and
+   `crates/asterism-tokens/data/tokens.json` and `parity/contracts.json`, and
    commit them with the generated Rust.
 3. Run `cargo test --workspace` (the contract test lists option values
    Astryx added) and `cargo xtask parity all`.

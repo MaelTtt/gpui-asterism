@@ -1,5 +1,5 @@
 {
-  "name": "gpui-astryx-token-export",
+  "name": "gpui-asterism-token-export",
   "private": true,
   "type": "module",
   "description": "Build-time exporter: resolves every published Astryx theme with Astryx core's own resolver and writes static token values for the Rust code generator.",

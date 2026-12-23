@@ -1,5 +1,5 @@
 {
-  "name": "gpui-astryx-parity-web",
+  "name": "gpui-asterism-parity-web",
   "private": true,
   "type": "module",
   "description": "Renders Astryx web components in headless Chrome and records what they paint, for `cargo xtask parity`.",

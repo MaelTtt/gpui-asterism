@@ -1,0 +1,1101 @@
+use std::{rc::Rc, sync::Arc, time::Duration};
+
+use asterism_tokens::Component;
+use gpui::{
+    AnyElement, App, Bounds, Context, ElementId, FocusHandle, Hsla, InteractiveElement as _,
+    IntoElement, ParentElement as _, Pixels, Refineable as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Task, Window,
+    base::{
+        Align, LayoutDirection, POPUP_PRIORITY, Placement, Positioner, TOP_PRIORITY,
+        TestSupportExt as _, layer_priority,
+        motion::{self, Transition},
+    },
+    canvas, deferred, div, point,
+    prelude::FluentBuilder as _,
+    px,
+};
+
+use super::{
+    PopoverAlignment, PopoverPlacement, astryx_values, drop_shadows, focus::is_focus_visible,
+    padding_box,
+};
+use crate::{
+    AsterismStyled as _,
+    scope::{scope, scoped_tokens},
+    theme::{ActiveTheme as _, ColorExt as _, shadows},
+};
+
+/// Paints over every other layer, as GPUI Kit's own tooltips do: a tooltip
+/// on a control inside a popover, dialog or toast shows above it.
+const TOOLTIP_PRIORITY: usize = TOP_PRIORITY + 1;
+
+/// Astryx's `maxWidth: 300` on the tooltip content (Tooltip/useTooltip.tsx).
+const MAX_WIDTH: f32 = 300.0;
+
+/// Without a hide delay, the pointer has this long to cross from the trigger
+/// onto the tooltip before it hides (`HOVER_BRIDGE_DELAY` in Astryx's
+/// Tooltip/useTooltip.tsx).
+const HOVER_BRIDGE_DELAY: Duration = Duration::from_millis(100);
+
+type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// Which of Astryx's hover layers a [`Tooltip`] draws.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum LayerKind {
+    /// A short hint on an inverted surface; only keyboard focus opens it.
+    #[default]
+    Tooltip,
+    /// A card of richer content on the surface; any focus opens it, a
+    /// press leaves it, and its hide delay is all the pointer gets to reach
+    /// it.
+    HoverCard,
+}
+
+enum Trigger {
+    Element(AnyElement),
+    Text(SharedString),
+}
+
+/// Which focus opens a [`Tooltip`], as Astryx's `focusTrigger`. Only
+/// keyboard (focus-visible) focus ever does.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum TooltipFocusTrigger {
+    /// Focus on the trigger. Astryx leaves out focus on an element inside a
+    /// trigger that is not focusable itself; a wrapper cannot read the
+    /// trigger's focus handle to tell the two apart, so here it is
+    /// [`Always`](Self::Always).
+    #[default]
+    Auto,
+    /// Focus on the trigger or anything inside it.
+    Always,
+    /// No focus: for a composite widget, whose items show their own hints.
+    Never,
+}
+
+astryx_values!(TooltipFocusTrigger { Auto => "auto", Always => "always", Never => "never" });
+
+/// A short hint that opens next to its trigger on hover or keyboard focus,
+/// as Astryx's `Tooltip`: an inverted surface (the inverted background, the
+/// surface color for text, the container radius) in body type, at most 300
+/// pixels wide.
+///
+/// Resting the pointer on the trigger for the [`delay`](Self::delay) shows
+/// it, and keyboard focus on or inside the trigger shows it at once. It
+/// stays while the pointer is over the trigger or the tooltip, and hides
+/// when both are left, when focus leaves, when the trigger is pressed and on
+/// Escape, which it consumes. With [`open`](Self::open) it is controlled.
+///
+/// [`Tooltip::text`] makes a run of text the trigger: it takes Tab focus,
+/// shows the focus outline and, by default, a dashed underline.
+#[derive(IntoElement)]
+pub struct Tooltip {
+    id: ElementId,
+    trigger: Trigger,
+    content: Option<AnyElement>,
+    placement: PopoverPlacement,
+    alignment: PopoverAlignment,
+    delay: Duration,
+    hide_delay: Duration,
+    enabled: bool,
+    open: Option<bool>,
+    default_open: bool,
+    on_open_change: Option<OpenChange>,
+    hover_indication: bool,
+    focus_trigger: TooltipFocusTrigger,
+    trigger_style: StyleRefinement,
+    press_hides: bool,
+    dismissals: u64,
+    kind: LayerKind,
+    /// The trigger is one line of inline text: the layer places itself
+    /// from the text's content area, as from an inline element's box.
+    inline_trigger: bool,
+}
+
+impl Tooltip {
+    /// A tooltip on `trigger`, typically a control. The trigger keeps its own
+    /// focus behavior; the tooltip opens when focus is on or inside it.
+    pub fn new(id: impl Into<ElementId>, trigger: impl IntoElement) -> Self {
+        Self::with_trigger(id.into(), Trigger::Element(trigger.into_any_element()))
+    }
+
+    /// A tooltip on a run of text in the surrounding font, as Astryx's
+    /// tooltip on text children: the text takes Tab focus and is underlined
+    /// with a dash (see [`hover_indication`](Self::hover_indication)).
+    pub fn text(id: impl Into<ElementId>, text: impl Into<SharedString>) -> Self {
+        Self::with_trigger(id.into(), Trigger::Text(text.into()))
+    }
+
+    fn with_trigger(id: ElementId, trigger: Trigger) -> Self {
+        Self {
+            id,
+            trigger,
+            content: None,
+            placement: PopoverPlacement::Above,
+            alignment: PopoverAlignment::Center,
+            delay: Duration::from_millis(200),
+            hide_delay: Duration::ZERO,
+            enabled: true,
+            open: None,
+            default_open: false,
+            on_open_change: None,
+            hover_indication: true,
+            focus_trigger: TooltipFocusTrigger::Auto,
+            trigger_style: StyleRefinement::default(),
+            press_hides: true,
+            dismissals: 0,
+            kind: LayerKind::Tooltip,
+            inline_trigger: false,
+        }
+    }
+
+    /// Places the layer from the content area of a one-line trigger of
+    /// inline text in the surrounding style (its font's ascent and
+    /// descent), as Chrome measures an inline element, rather than from its
+    /// line box.
+    #[must_use]
+    pub(crate) fn inline_trigger(mut self, inline: bool) -> Self {
+        self.inline_trigger = inline;
+        self
+    }
+
+    /// What the tooltip shows: short, non-interactive text. A string takes
+    /// the tooltip's text color.
+    #[must_use]
+    pub fn content(mut self, content: impl IntoElement) -> Self {
+        self.content = Some(content.into_any_element());
+        self
+    }
+
+    /// Which side of the trigger it opens on: above by default. It flips to
+    /// the other side when it does not fit.
+    #[must_use]
+    pub fn placement(mut self, placement: PopoverPlacement) -> Self {
+        self.placement = placement;
+        self
+    }
+
+    /// Where it lines up along the trigger's side: centered by default.
+    #[must_use]
+    pub fn alignment(mut self, alignment: PopoverAlignment) -> Self {
+        self.alignment = alignment;
+        self
+    }
+
+    /// How long the pointer rests on the trigger before it shows (200 ms by
+    /// default).
+    #[must_use]
+    pub fn delay(mut self, delay: Duration) -> Self {
+        self.delay = delay;
+        self
+    }
+
+    /// How long it stays after the pointer and focus leave. Without one, the
+    /// pointer gets 100 ms to move onto the tooltip.
+    #[must_use]
+    pub fn hide_delay(mut self, delay: Duration) -> Self {
+        self.hide_delay = delay;
+        self
+    }
+
+    /// Whether hover and focus open it (on by default). Disabling it hides
+    /// an uncontrolled tooltip.
+    #[must_use]
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
+    /// Shows the tooltip while `open`, whatever the user does. Focus that
+    /// would show a closed one, and Escape on an open one, are reported with
+    /// [`on_open_change`](Self::on_open_change).
+    #[must_use]
+    pub fn open(mut self, open: bool) -> Self {
+        self.open = Some(open);
+        self
+    }
+
+    /// Opens an uncontrolled tooltip when it first renders.
+    #[must_use]
+    pub fn default_open(mut self, open: bool) -> Self {
+        self.default_open = open;
+        self
+    }
+
+    /// Called when an uncontrolled tooltip shows or hides, and with the
+    /// state a controlled one is asked for, by reference so `cx.listener`
+    /// fits.
+    #[must_use]
+    pub fn on_open_change(
+        mut self,
+        handler: impl Fn(&bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_open_change = Some(Rc::new(handler));
+        self
+    }
+
+    /// Whether a [text](Self::text) trigger is underlined with a dash (on by
+    /// default). Other triggers draw no underline.
+    #[must_use]
+    pub fn hover_indication(mut self, hover_indication: bool) -> Self {
+        self.hover_indication = hover_indication;
+        self
+    }
+
+    /// Which keyboard focus opens it: focus on or inside the trigger by
+    /// default.
+    #[must_use]
+    pub fn focus_trigger(mut self, focus_trigger: TooltipFocusTrigger) -> Self {
+        self.focus_trigger = focus_trigger;
+        self
+    }
+
+    /// Sizes the box around the trigger, for a trigger that fills or is
+    /// capped by its container.
+    #[must_use]
+    pub(crate) fn trigger_style(mut self, style: StyleRefinement) -> Self {
+        self.trigger_style = style;
+        self
+    }
+
+    /// Whether pressing the trigger hides an uncontrolled tooltip (on by
+    /// default). A trigger that pins its tooltip on a press keeps the
+    /// preview up so the pin does not replay the entrance.
+    #[must_use]
+    pub(crate) fn press_hides(mut self, press_hides: bool) -> Self {
+        self.press_hides = press_hides;
+        self
+    }
+
+    /// A count the owner bumps to hide an uncontrolled tooltip: each change
+    /// since the last render hides it, without reporting the change.
+    #[must_use]
+    pub(crate) fn dismissals(mut self, dismissals: u64) -> Self {
+        self.dismissals = dismissals;
+        self
+    }
+
+    /// Which layer it draws: a tooltip by default.
+    #[must_use]
+    pub(crate) fn kind(mut self, kind: LayerKind) -> Self {
+        self.kind = kind;
+        self
+    }
+}
+
+/// A tooltip's state across frames.
+struct TooltipState {
+    /// Whether an uncontrolled tooltip shows.
+    shown: bool,
+    /// The pending show or hide; replacing it cancels the one before.
+    timer: Option<Task<()>>,
+    hovering_surface: bool,
+    /// The trigger's bounds in the last frame, once measured.
+    trigger: Option<Bounds<Pixels>>,
+    focus: FocusHandle,
+    /// What the last render said.
+    controlled: Option<bool>,
+    enabled: bool,
+    opens_on_focus: bool,
+    /// Whether only keyboard (focus-visible) focus opens it.
+    keyboard_focus_only: bool,
+    /// Whether, without a hide delay, the pointer gets
+    /// [`HOVER_BRIDGE_DELAY`] to reach the surface.
+    bridges: bool,
+    press_hides: bool,
+    /// The owner's dismissal count at the last render.
+    dismissals: u64,
+    delay: Duration,
+    hide_delay: Duration,
+    on_open_change: Option<OpenChange>,
+    /// Takes Escape while the tooltip shows.
+    escape: Option<Subscription>,
+    _focus: [Subscription; 2],
+}
+
+impl TooltipState {
+    fn new(shown: bool, window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
+        let focus = cx.focus_handle();
+        let focus_in = cx.on_focus_in(&focus, window, |this, window, cx| {
+            this.focus_in(window, cx);
+        });
+        let focus_out = cx.on_focus_out(&focus, window, |this, _, window, cx| {
+            this.schedule_hide(window, cx);
+        });
+        Self {
+            shown,
+            timer: None,
+            hovering_surface: false,
+            trigger: None,
+            focus,
+            controlled: None,
+            enabled: true,
+            opens_on_focus: true,
+            keyboard_focus_only: true,
+            bridges: true,
+            press_hides: true,
+            dismissals: 0,
+            delay: Duration::ZERO,
+            hide_delay: Duration::ZERO,
+            on_open_change: None,
+            escape: None,
+            _focus: [focus_in, focus_out],
+        }
+    }
+
+    fn report(&self, open: bool, window: &mut Window, cx: &mut App) {
+        if let Some(handler) = self.on_open_change.clone() {
+            handler(&open, window, cx);
+        }
+    }
+
+    /// Shows or hides an uncontrolled tooltip, reporting a change.
+    fn set_shown(&mut self, shown: bool, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.timer = None;
+        if self.controlled.is_some() || self.shown == shown {
+            return;
+        }
+        self.shown = shown;
+        cx.notify();
+        self.report(shown, window, cx);
+    }
+
+    /// Astryx shows a tooltip on focus that matches `:focus-visible`: after
+    /// keyboard input. Held closed, it reports the request instead.
+    fn focus_in(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.enabled
+            || !self.opens_on_focus
+            || (self.keyboard_focus_only && !window.last_input_was_keyboard())
+        {
+            return;
+        }
+        match self.controlled {
+            Some(false) => self.report(true, window, cx),
+            Some(true) => {}
+            None => self.set_shown(true, window, cx),
+        }
+    }
+
+    fn hover_trigger(&mut self, hovered: bool, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if hovered {
+            if self.enabled && self.controlled.is_none() {
+                self.schedule(self.delay, true, window, cx);
+            }
+        } else {
+            self.schedule_hide(window, cx);
+        }
+    }
+
+    fn hover_surface(&mut self, hovered: bool, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.hovering_surface = hovered;
+        if hovered {
+            self.timer = None;
+        } else {
+            self.schedule_hide(window, cx);
+        }
+    }
+
+    fn schedule_hide(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.controlled.is_some() {
+            return;
+        }
+        let delay = if self.hide_delay.is_zero() && self.bridges {
+            HOVER_BRIDGE_DELAY
+        } else {
+            self.hide_delay
+        };
+        self.schedule(delay, false, window, cx);
+    }
+
+    fn schedule(
+        &mut self,
+        delay: Duration,
+        shown: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.timer = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            let _ = this.update_in(cx, |this, window, cx| {
+                if shown || !this.hovering_surface {
+                    this.set_shown(shown, window, cx);
+                }
+            });
+        }));
+    }
+
+    /// Pressing the trigger hides its uncontrolled tooltip: the hint has
+    /// served its purpose.
+    fn press_trigger(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.press_hides {
+            self.set_shown(false, window, cx);
+        }
+    }
+
+    /// Escape hides an uncontrolled tooltip and asks a controlled one to
+    /// close.
+    fn dismiss(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.timer = None;
+        if self.controlled.is_some() {
+            self.report(false, window, cx);
+        } else {
+            self.set_shown(false, window, cx);
+        }
+    }
+
+    /// Takes Escape, in this window only, while the tooltip shows. Astryx's
+    /// visible tooltip is the top-most layer, so it consumes the press: a
+    /// popover under it stays open.
+    fn take_escape(&mut self, shown: bool, window: &Window, cx: &mut Context<'_, Self>) {
+        if !shown {
+            self.escape = None;
+            return;
+        }
+        if self.escape.is_some() {
+            return;
+        }
+        let this = cx.weak_entity();
+        let window_id = window.window_handle().window_id();
+        self.escape = Some(cx.intercept_keystrokes(move |event, window, cx| {
+            if window.window_handle().window_id() != window_id
+                || event.keystroke.key != "escape"
+                || event.keystroke.modifiers.modified()
+            {
+                return;
+            }
+            if let Some(this) = this.upgrade() {
+                this.update(cx, |this, cx| this.dismiss(window, cx));
+                cx.stop_propagation();
+            }
+        }));
+    }
+}
+
+/// GPUI Kit's side and alignment for Astryx's logical ones.
+fn position(
+    placement: PopoverPlacement,
+    alignment: PopoverAlignment,
+    direction: LayoutDirection,
+) -> (Placement, Align) {
+    let placement = match (placement, direction.is_rtl()) {
+        (PopoverPlacement::Above, _) => Placement::Top,
+        (PopoverPlacement::Below, _) => Placement::Bottom,
+        (PopoverPlacement::Start, false) | (PopoverPlacement::End, true) => Placement::Left,
+        (PopoverPlacement::End, false) | (PopoverPlacement::Start, true) => Placement::Right,
+    };
+    let align = match alignment {
+        PopoverAlignment::Start => Align::Start,
+        PopoverAlignment::Center => Align::Center,
+        PopoverAlignment::End => Align::End,
+    };
+    (placement, align)
+}
+
+impl RenderOnce for Tooltip {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let text_trigger = matches!(self.trigger, Trigger::Text(_));
+        let default_open = self.default_open;
+        let state = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
+            TooltipState::new(default_open, window, cx)
+        });
+        let disabled_while_shown = state.update(cx, |state, _| {
+            state.controlled = self.open;
+            state.delay = self.delay;
+            state.hide_delay = self.hide_delay;
+            state.on_open_change = self.on_open_change;
+            state.enabled = self.enabled;
+            state.opens_on_focus = self.focus_trigger != TooltipFocusTrigger::Never;
+            state.press_hides = self.press_hides && self.kind == LayerKind::Tooltip;
+            state.keyboard_focus_only = self.kind == LayerKind::Tooltip;
+            state.bridges = self.kind == LayerKind::Tooltip;
+            if state.dismissals != self.dismissals {
+                state.dismissals = self.dismissals;
+                state.shown = false;
+                state.timer = None;
+            }
+            let hide = !self.enabled && self.open.is_none() && state.shown;
+            if hide {
+                state.shown = false;
+                state.timer = None;
+            }
+            hide
+        });
+        if disabled_while_shown {
+            let state = state.clone();
+            window.defer(cx, move |window, cx| {
+                let handler = state.read(cx).on_open_change.clone();
+                if let Some(handler) = handler {
+                    handler(&false, window, cx);
+                }
+            });
+        }
+        let (shown, trigger_bounds, focus) = {
+            let state = state.read(cx);
+            (
+                self.open.unwrap_or(state.shown),
+                state.trigger,
+                // Astryx's text trigger is a `tabIndex={0}` span; another
+                // trigger keeps its own focus behavior.
+                if text_trigger {
+                    state.focus.clone().tab_index(0).tab_stop(true)
+                } else {
+                    state.focus.clone()
+                },
+            )
+        };
+        state.update(cx, |state, cx| state.take_escape(shown, window, cx));
+
+        let t = cx.tokens();
+        let trigger = match self.trigger {
+            Trigger::Element(element) => element,
+            Trigger::Text(text) => text_trigger_element(
+                text,
+                self.hover_indication,
+                match self.kind {
+                    LayerKind::Tooltip => UNDERLINE_OFFSET,
+                    LayerKind::HoverCard => t.space.s0_5,
+                },
+                is_focus_visible(&focus, window),
+                cx,
+            ),
+        };
+        let measure = state.clone();
+        let inline_trigger = self.inline_trigger;
+        let entering = entrance(self.id.clone(), shown, t.space.s1, window, cx);
+        let t = cx.tokens();
+        let surface = (shown && trigger_bounds.is_some()).then(|| {
+            let (placement, align) =
+                position(self.placement, self.alignment, LayoutDirection::global(cx));
+            // Astryx keeps a layer `--spacing-4` from the viewport edges.
+            let room = window.viewport_size().width - px(2.0 * t.space.s4);
+            let surface = div()
+                .id((self.id.clone(), "surface"))
+                .when(entering.opacity < 1.0, |this| {
+                    this.opacity(entering.opacity)
+                })
+                .on_hover(
+                    window.listener_for(&state, |state, hovered: &bool, window, cx| {
+                        state.hover_surface(*hovered, window, cx);
+                    }),
+                );
+            let (surface, priority) = match self.kind {
+                LayerKind::Tooltip => (
+                    // Themes recolor what is inside the tooltip
+                    // (`astryx-tooltip`).
+                    scope(
+                        scoped_tokens(&t, Component::Tooltip, &[], cx),
+                        surface.child(
+                            gpui::base::Tooltip::new((self.id.clone(), "tooltip"))
+                                .flex()
+                                .flex_col()
+                                .max_w(px(MAX_WIDTH).min(room))
+                                .px(px(t.space.s2))
+                                .py(px(t.space.s1))
+                                .rounded(px(t.radius.container))
+                                .bg(t.color.background_inverted.hsla())
+                                .text_color(t.color.background_surface.hsla())
+                                .font_stack(cx.theme().body_font())
+                                .type_style(&t.text.body)
+                                .children(self.content),
+                        ),
+                    ),
+                    TOOLTIP_PRIORITY,
+                ),
+                LayerKind::HoverCard => {
+                    // Themes restate the text colors on the card
+                    // (`astryx-hover-card`), its own color among them.
+                    let scoped = scoped_tokens(&t, Component::HoverCard, &[], cx);
+                    let t = scoped.clone().unwrap_or_else(|| t.clone());
+                    let radius = t.radius.container;
+                    let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.med)
+                        .into_iter()
+                        .partition(|shadow| shadow.inset);
+                    let card = div()
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        .max_w(room)
+                        .p(px(t.space.s3))
+                        .rounded(px(radius))
+                        .bg(t.color.background_surface.hsla())
+                        .text_color(t.color.text_primary.hsla())
+                        .when(!outset.is_empty(), |this| {
+                            this.child(drop_shadows(outset, [radius; 4], 0.0))
+                        })
+                        // Before the content, so the shadow paints under it.
+                        .when(!inset.is_empty(), |this| {
+                            this.child(padding_box(0.0, [radius; 4]).shadow(inset))
+                        })
+                        .children(self.content);
+                    // A popover of its dialog or of the page.
+                    let priority = layer_priority(POPUP_PRIORITY);
+                    (scope(scoped, surface.child(card)), priority)
+                }
+            };
+            deferred(
+                Positioner::side(trigger_bounds.unwrap_or_default())
+                    .placement(placement)
+                    .align(align)
+                    .offset(px(t.space.s1 - entering.step))
+                    .margin(px(t.space.s4))
+                    .occlude()
+                    .child(surface),
+            )
+            .with_priority(priority)
+        });
+
+        div()
+            .id(self.id)
+            .test_support()
+            .relative()
+            .flex()
+            .track_focus(&focus)
+            .on_hover(
+                window.listener_for(&state, |state, hovered: &bool, window, cx| {
+                    state.hover_trigger(*hovered, window, cx);
+                }),
+            )
+            .capture_any_mouse_down(window.listener_for(&state, |state, _, window, cx| {
+                state.press_trigger(window, cx);
+            }))
+            .child(trigger)
+            .child(
+                canvas(
+                    move |bounds, window, cx| {
+                        let bounds = if inline_trigger {
+                            content_area(bounds, window)
+                        } else {
+                            bounds
+                        };
+                        let moved = measure.update(cx, |state, _| {
+                            let moved = state.trigger != Some(bounds);
+                            state.trigger = Some(bounds);
+                            moved
+                        });
+                        // The tooltip places itself from the last frame's
+                        // bounds, so it draws again where they changed.
+                        if moved && shown {
+                            window.request_animation_frame();
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            )
+            .children(surface)
+            .map(|mut this| {
+                this.style().refine(&self.trigger_style);
+                this
+            })
+    }
+}
+
+/// Where a layer is in Astryx's entrance (`layerAnimations`): its opacity,
+/// and how far short of its place it still is, toward its trigger.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Entrance {
+    pub opacity: f32,
+    pub step: f32,
+}
+
+/// Astryx's layer entrance, keyed by `id`: a shown layer fades in and slides
+/// one step (`--spacing-2`, or the room to the trigger, `gap`, when less)
+/// away from its trigger over `--duration-fast-max` on `--ease-standard`. It
+/// also grows from 95%, which GPUI cannot do: it cannot scale an element.
+/// Under reduced motion the layer appears at once; a hidden one resets, and
+/// one shown from the first frame enters too, as a CSS animation plays.
+pub(crate) fn entrance(
+    id: ElementId,
+    shown: bool,
+    gap: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entrance {
+    let id = ElementId::NamedChild(Arc::new(id), "entrance".into());
+    let seen = window.use_keyed_state(
+        ElementId::NamedChild(Arc::new(id.clone()), "seen".into()),
+        cx,
+        |_, _| false,
+    );
+    if !*seen.read(cx) {
+        seen.update(cx, |seen, _| *seen = true);
+        motion::transition(id.clone(), 0.0, Transition::new(Duration::ZERO), window, cx);
+    }
+    let t = cx.tokens();
+    let (duration, ease, step) = (
+        t.motion.duration.fast_max,
+        t.motion.ease.standard,
+        t.space.s2.min(gap),
+    );
+    let policy = if shown {
+        Transition::new(duration).ease(move |p| ease.ease(p))
+    } else {
+        Transition::new(Duration::ZERO)
+    };
+    let progress = motion::transition(id, f32::from(u8::from(shown)), policy, window, cx);
+    Entrance {
+        opacity: progress,
+        step: step * (1.0 - progress),
+    }
+}
+
+/// A text trigger in the surrounding font: Astryx's `<span>` with a dashed
+/// underline in the emphasized border color, `underline_offset` below the
+/// baseline, and the focus outline around the line. The underline is placed from the
+/// font at paint, where the inherited text style is known.
+fn text_trigger_element(
+    text: SharedString,
+    underline: bool,
+    underline_offset: f32,
+    focus_visible: bool,
+    cx: &mut App,
+) -> AnyElement {
+    let t = cx.tokens();
+    let dash = t.color.border_emphasized.hsla();
+    let ring = t.focus.outline_color.hsla();
+    let ring_width = t.focus.outline_width;
+    let outset = t.focus.outline_offset + ring_width;
+    div()
+        .relative()
+        .child(text.clone())
+        .when(underline || focus_visible, |this| {
+            this.child(
+                canvas(
+                    |_, _, _| {},
+                    move |bounds, (), window, _| {
+                        if underline {
+                            paint_dashed_underline(&text, bounds, dash, underline_offset, window);
+                        }
+                        if focus_visible {
+                            window.paint_quad(gpui::quad(
+                                bounds.dilate(px(outset)),
+                                px(0.0),
+                                gpui::transparent_black(),
+                                px(ring_width),
+                                ring,
+                                gpui::BorderStyle::Solid,
+                            ));
+                        }
+                    },
+                )
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+            )
+        })
+        .into_any_element()
+}
+
+/// Astryx's `textUnderlineOffset: 2px` on a tooltip's text trigger (a hover
+/// card's is `--spacing-0-5`).
+const UNDERLINE_OFFSET: f32 = 2.0;
+
+/// Paints `text`'s dashed underline as Chrome does (`DrawLineAsStroke` in
+/// Blink's decoration_line_painter.cc): a stroke a tenth of the font size
+/// thick (`text-decoration-thickness: auto`), from whole CSS pixels, dashed
+/// by Blink's `StyledStrokeData` rules. GPUI snaps what it paints to device
+/// pixels, so the stroke's partly covered rows are drawn faded, as Skia's
+/// four sub-scanlines antialias them.
+fn paint_dashed_underline(
+    text: &SharedString,
+    bounds: Bounds<Pixels>,
+    color: Hsla,
+    underline_offset: f32,
+    window: &mut Window,
+) {
+    let style = window.text_style();
+    let rem = window.rem_size();
+    let font_size = style.font_size.to_pixels(rem);
+    let text_system = window.text_system();
+    let font_id = text_system.resolve_font(&style.font());
+    let width = text_system
+        .shape_line(text.clone(), font_size, &[style.to_run(text.len())], None)
+        .width;
+    let baseline = chrome_baseline(
+        f32::from(style.line_height_in_pixels(rem)),
+        f32::from(text_system.ascent(font_id, font_size)),
+        f32::from(text_system.descent(font_id, font_size)).abs(),
+    );
+    let thickness = (f32::from(font_size) / 10.0).max(1.0);
+    let left = f32::from(bounds.left());
+    let rows = stroke_rows(
+        f32::from(bounds.top()) + baseline + underline_offset,
+        thickness,
+        window.scale_factor(),
+    );
+    for (x, length) in dashes(left, left + f32::from(width), thickness.round()) {
+        for &(top, height, coverage) in &rows {
+            // gpui_renderer_wgpu's shader (0.3.0) applies a straight
+            // underline's alpha twice (`fs_underline`), so it gets the square root.
+            let color = Hsla {
+                a: (color.a * coverage).sqrt(),
+                ..color
+            };
+            window.paint_underline(
+                point(px(x), px(top)),
+                px(length),
+                &gpui::UnderlineStyle {
+                    thickness: px(height),
+                    color: Some(color),
+                    wavy: false,
+                },
+            );
+        }
+    }
+}
+
+/// Where Chrome puts a line's baseline below its top, on Linux: the font's
+/// ascent and descent rounded to whole pixels, a pixel moved from the
+/// ascent to a descent that rounded down, the line height cut to Blink's
+/// 1/64px layout unit and the rounded-down half of the leading on top.
+pub(super) fn chrome_baseline(line_height: f32, ascent: f32, descent: f32) -> f32 {
+    let (rounded_ascent, rounded_descent) = chrome_ascent_descent(ascent, descent);
+    let line_height = (line_height * 64.0 + 1e-3).floor() / 64.0;
+    ((line_height - rounded_ascent - rounded_descent) / 2.0).floor() + rounded_ascent
+}
+
+/// The box Chrome measures a one-line inline element by across `bounds`
+/// (its outline, a layer's anchor): its text's content area, the font's
+/// ascent and descent as Chrome rounds them, about the baseline.
+pub(super) fn content_area(bounds: Bounds<Pixels>, window: &Window) -> Bounds<Pixels> {
+    let style = window.text_style();
+    let rem = window.rem_size();
+    let font_size = style.font_size.to_pixels(rem);
+    let text_system = window.text_system();
+    let font_id = text_system.resolve_font(&style.font());
+    let (ascent, descent) = (
+        f32::from(text_system.ascent(font_id, font_size)),
+        f32::from(text_system.descent(font_id, font_size)).abs(),
+    );
+    let baseline = chrome_baseline(f32::from(style.line_height_in_pixels(rem)), ascent, descent);
+    let (ascent, descent) = chrome_ascent_descent(ascent, descent);
+    Bounds::new(
+        point(bounds.left(), bounds.top() + px(baseline - ascent)),
+        gpui::size(bounds.size.width, px(ascent + descent)),
+    )
+}
+
+/// A font's ascent and descent as Chrome rounds them on Linux: to whole
+/// pixels, a pixel moved from the ascent to a descent that rounded down.
+pub(super) fn chrome_ascent_descent(ascent: f32, descent: f32) -> (f32, f32) {
+    let (mut rounded_ascent, mut rounded_descent) = (ascent.round(), descent.round());
+    if rounded_descent < descent && rounded_ascent >= 1.0 {
+        rounded_ascent -= 1.0;
+        rounded_descent += 1.0;
+    }
+    (rounded_ascent, rounded_descent)
+}
+
+/// The dashes, `(x, length)`, Blink strokes from `left` to `right` with a
+/// `thickness` (whole pixels) line: it starts and ends on whole pixels, and
+/// dashes three times the thickness (twice from 3px) are spaced so that one
+/// ends the line, with gaps as near twice the thickness (once from 3px) as
+/// that allows (`DashEffectFromStrokeStyle` and `SelectBestDashGap` in
+/// Blink's styled_stroke_data.cc). A line too short for two dashes is solid.
+fn dashes(left: f32, right: f32, thickness: f32) -> Vec<(f32, f32)> {
+    let (start, end) = (left.trunc(), right.trunc());
+    let length = end - start;
+    let (dash_ratio, gap_ratio) = if thickness >= 3.0 {
+        (2.0, 1.0)
+    } else {
+        (3.0, 2.0)
+    };
+    let (dash, gap) = (thickness * dash_ratio, thickness * gap_ratio);
+    if length <= 2.0 * dash {
+        return vec![(start, length.max(0.0))];
+    }
+    let (dash, gap) = if length <= 2.0 * dash + gap {
+        let scale = length / (2.0 * dash + gap);
+        (dash * scale, gap * scale)
+    } else {
+        let fewer = ((length + gap) / (dash + gap)).floor();
+        let more = fewer + 1.0;
+        let fewer_gap = (length - fewer * dash) / (fewer - 1.0);
+        let more_gap = (length - more * dash) / (more - 1.0);
+        let gap = if more_gap <= 0.0 || (fewer_gap - gap).abs() < (more_gap - gap).abs() {
+            fewer_gap
+        } else {
+            more_gap
+        };
+        (dash, gap)
+    };
+    let mut out = Vec::new();
+    let mut x = start;
+    while x < end - 1e-3 {
+        out.push((x, dash.min(end - x)));
+        x += dash + gap;
+    }
+    out
+}
+
+/// The device pixel rows, `(top, height, coverage)` in CSS pixels, that
+/// Skia paints for a horizontal stroke `thickness` thick whose snapped line
+/// lies `y` down (`DrawLineAsStroke`: the line on a whole pixel, half a
+/// pixel lower for an odd rounded thickness). A row's coverage counts its
+/// four sub-scanlines inside the stroke.
+fn stroke_rows(y: f32, thickness: f32, scale: f32) -> Vec<(f32, f32, f32)> {
+    let line = (y + (thickness / 2.0).max(0.5)).floor();
+    let center = if thickness.round() % 2.0 == 1.0 {
+        line + 0.5
+    } else {
+        line
+    };
+    let (top, bottom) = (
+        (center - thickness / 2.0) * scale,
+        (center + thickness / 2.0) * scale,
+    );
+    let mut rows: Vec<(f32, f32, f32)> = Vec::new();
+    let mut row = top.floor();
+    while row < bottom {
+        let covered = (0..4)
+            .filter(|k| {
+                let sample = row + (*k as f32 + 0.5) / 4.0;
+                sample >= top && sample < bottom
+            })
+            .count();
+        if covered > 0 {
+            let coverage = covered as f32 / 4.0;
+            match rows.last_mut() {
+                Some(last) if last.2 == coverage && (last.0 + last.1) * scale == row => {
+                    last.1 += 1.0 / scale;
+                }
+                _ => rows.push((row / scale, 1.0 / scale, coverage)),
+            }
+        }
+        row += 1.0;
+    }
+    rows
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn baseline_follows_chrome_on_linux() {
+        // Liberation Sans: 14px rounds to 13 and 3; at 16px the descent
+        // rounds down, so it takes a pixel from the ascent (13 and 4).
+        assert_eq!(chrome_baseline(20.0004, 12.67, 2.97), 15.0);
+        assert_eq!(chrome_baseline(24.0, 14.48, 3.39), 16.0);
+    }
+
+    #[test]
+    fn dashes_match_chrome() {
+        // "Hover for details" at 14px, 101.94px wide: 21 dashes 1.9px apart,
+        // as Chrome draws them.
+        let d = dashes(0.0, 101.94, 1.0);
+        assert_eq!(d.len(), 21);
+        assert_eq!(d[0], (0.0, 3.0));
+        assert!((d[1].0 - 4.9).abs() < 1e-4, "{:?}", d[1]);
+        let last = d[20];
+        assert!((last.0 + last.1 - 101.0).abs() < 1e-3, "{last:?}");
+        // At 16px the line is 2px: 6px dashes, 4px gaps.
+        let d = dashes(0.0, 116.5, 2.0);
+        assert_eq!(d.len(), 12);
+        assert!((d[11].0 - 110.0).abs() < 1e-3, "{:?}", d[11]);
+        // Too short for two dashes: solid.
+        assert_eq!(dashes(10.4, 15.9, 1.0), vec![(10.0, 5.0)]);
+    }
+
+    #[test]
+    fn stroke_rows_fade_as_chrome_antialiases_them() {
+        // 1.4px at 2x on an odd line: half, full, half rows.
+        assert_eq!(
+            stroke_rows(17.0, 1.4, 2.0),
+            vec![(16.5, 0.5, 0.5), (17.0, 1.0, 1.0), (18.0, 0.5, 0.5)]
+        );
+        // 1.6px on an even line is centred on it.
+        assert_eq!(
+            stroke_rows(18.0, 1.6, 2.0),
+            vec![(17.0, 0.5, 0.5), (17.5, 1.0, 1.0), (18.5, 0.5, 0.5)]
+        );
+    }
+
+    #[test]
+    fn tooltip_builder() {
+        let tooltip = Tooltip::new("save", "Save")
+            .content("Saves the draft")
+            .placement(PopoverPlacement::Below)
+            .alignment(PopoverAlignment::End)
+            .delay(Duration::from_millis(50))
+            .hide_delay(Duration::from_millis(300))
+            .enabled(false)
+            .open(true)
+            .default_open(true)
+            .on_open_change(|_, _, _| {})
+            .hover_indication(false);
+        assert!(tooltip.content.is_some());
+        assert_eq!(tooltip.placement, PopoverPlacement::Below);
+        assert_eq!(tooltip.alignment, PopoverAlignment::End);
+        assert_eq!(tooltip.delay, Duration::from_millis(50));
+        assert_eq!(tooltip.hide_delay, Duration::from_millis(300));
+        assert!(!tooltip.enabled);
+        assert_eq!(tooltip.open, Some(true));
+        assert!(tooltip.default_open);
+        assert!(tooltip.on_open_change.is_some());
+        assert!(!tooltip.hover_indication);
+    }
+
+    #[test]
+    fn defaults_follow_astryx() {
+        let tooltip = Tooltip::text("term", "Term");
+        assert!(matches!(tooltip.trigger, Trigger::Text(_)));
+        assert_eq!(tooltip.placement, PopoverPlacement::Above);
+        assert_eq!(tooltip.alignment, PopoverAlignment::Center);
+        assert_eq!(tooltip.delay, Duration::from_millis(200));
+        assert_eq!(tooltip.hide_delay, Duration::ZERO);
+        assert!(tooltip.enabled && tooltip.hover_indication);
+        assert_eq!(tooltip.open, None);
+    }
+
+    #[test]
+    fn hover_card_builder_and_defaults_follow_astryx() {
+        use super::super::HoverCard;
+        let card = HoverCard::text("term", "Term").inner;
+        assert!(matches!(card.kind, LayerKind::HoverCard));
+        assert!(matches!(card.trigger, Trigger::Text(_)));
+        assert_eq!(card.placement, PopoverPlacement::Above);
+        assert_eq!(card.delay, Duration::from_millis(300));
+        assert_eq!(card.hide_delay, Duration::from_millis(200));
+        assert!(card.enabled && card.hover_indication);
+
+        let card = HoverCard::new("profile", "Ada")
+            .content("Wrote the first program")
+            .placement(PopoverPlacement::End)
+            .alignment(PopoverAlignment::Start)
+            .delay(Duration::from_millis(100))
+            .hide_delay(Duration::from_millis(400))
+            .enabled(false)
+            .open(true)
+            .default_open(true)
+            .on_open_change(|_, _, _| {})
+            .hover_indication(false)
+            .focus_trigger(TooltipFocusTrigger::Never)
+            .inner;
+        assert!(card.content.is_some());
+        assert_eq!(card.placement, PopoverPlacement::End);
+        assert_eq!(card.alignment, PopoverAlignment::Start);
+        assert_eq!(card.delay, Duration::from_millis(100));
+        assert_eq!(card.hide_delay, Duration::from_millis(400));
+        assert!(!card.enabled && !card.hover_indication && card.default_open);
+        assert_eq!(card.open, Some(true));
+        assert!(card.on_open_change.is_some());
+        assert!(matches!(card.focus_trigger, TooltipFocusTrigger::Never));
+    }
+
+    #[test]
+    fn logical_sides_mirror_in_right_to_left_layouts() {
+        use LayoutDirection::{Ltr, Rtl};
+        use PopoverPlacement as P;
+        let side =
+            |placement, direction| position(placement, PopoverAlignment::Center, direction).0;
+        assert_eq!(side(P::Above, Rtl), Placement::Top);
+        assert_eq!(side(P::Below, Ltr), Placement::Bottom);
+        assert_eq!(side(P::Start, Ltr), Placement::Left);
+        assert_eq!(side(P::End, Ltr), Placement::Right);
+        assert_eq!(side(P::Start, Rtl), Placement::Right);
+        assert_eq!(side(P::End, Rtl), Placement::Left);
+    }
+}

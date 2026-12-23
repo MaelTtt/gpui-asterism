@@ -1,6 +1,6 @@
 # Parity with Astryx web
 
-`cargo xtask parity <Component>` checks that a gpui-astryx component paints
+`cargo xtask parity <Component>` checks that a gpui-asterism component paints
 what the Astryx React component paints, case by case, in every theme and mode.
 It exits 0 only when every case matches.
 
@@ -68,7 +68,7 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    and the web side holds the timers the state starts.
 2. `tools/parity-web` renders each case with the pinned `@astryxdesign/*`
    packages in headless Chrome and walks the DOM into `web.json`.
-3. `crates/parity` (`astryx-parity`) renders the same cases with gpui-astryx
+3. `crates/parity` (`asterism-parity`) renders the same cases with gpui-asterism
    in a headless GPUI window and reads GPUI's painted scene into `gpui.json`.
    `crates/parity/src/cases.rs` maps web props to builders through one props
    struct per component. A prop the struct does not have is an error, so a
@@ -187,7 +187,7 @@ accepted because no port could remove them:
   `align-self: baseline`) moves with them: its `y` matches when GPUI's,
   moved as far, does, and the screenshots let it move as far.
 - GPUI fades each primitive on its own where CSS `opacity` fades a group,
-  so gpui-astryx paints what the faded group shows: a layer over another
+  so gpui-asterism paints what the faded group shows: a layer over another
   in the group is painted opaque, mixed with the backdrop. The web side
   records the `opacity` of each box, inset shadow, glyph and icon; a color
   that differs matches when the web color, faded over what lies behind it
@@ -257,7 +257,7 @@ area its differing pixels cover, in the same units as `rect`), so an
 allowance is fitted to what was measured in every theme and mode.
 
 Captures are only comparable with the same fonts on both sides. The web side
-uses whatever Chrome resolves on this machine; gpui-astryx resolves the same
+uses whatever Chrome resolves on this machine; gpui-asterism resolves the same
 stack the same way (`font_stack` in `theme.rs`). The `fonts` field of each case
 records what each side used: on the web, Chrome's fonts for every node in
 the case; in GPUI, the fonts of every line shaped while the case is drawn
@@ -276,7 +276,7 @@ out of both sides' ink and to the screenshots, as either side may keep a
 sliver of one. Each side marks a glyph under an opaque box from its own
 paint order (`covered`: the web capture's document order, GPUI's draw
 order), so a label painted on that box's own fill (a button over table
-text) is still compared. GPUI has no masks; the gradients gpui-astryx
+text) is still compared. GPUI has no masks; the gradients gpui-asterism
 paints over a masked element's faded edge are compared in the screenshots
 alone. A GPUI quad whose color rounds to zero alpha in 8 bits paints
 nothing and is not recorded (a hidden text caret is one). Chrome draws a
@@ -342,7 +342,7 @@ enum offers exactly the values Astryx documents.
 ## Theme rules read
 
 A theme rule can restyle something the web paints nowhere visible (a radius
-on a wrapper with no fill), so parity cannot show that gpui-astryx ignores
+on a wrapper with no fill), so parity cannot show that gpui-asterism ignores
 it. The `every_theme_rule_is_read` test in `crates/parity/src/audit.rs`
 renders every case in every theme and mode with the tokens crate's `audit`
 feature recording each rule property a component asks for; a
@@ -356,4 +356,4 @@ the components with cases, plus the ones they render inside (`COMPOSED` and
 those alone. It writes
 `parity/theme-reads.json`, which `cargo xtask astryx <Component>` prints
 under the theme targets; after a change, refresh it with
-`UPDATE_THEME_READS=1 cargo test -p astryx-parity every_theme_rule_is_read`.
+`UPDATE_THEME_READS=1 cargo test -p asterism-parity every_theme_rule_is_read`.

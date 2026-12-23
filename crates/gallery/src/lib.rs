@@ -7,7 +7,7 @@ mod themes;
 
 use std::path::PathBuf;
 
-use gpui_astryx::{prelude::FluentBuilder as _, tokens::custom::ThemeFile, *};
+use gpui_asterism::{prelude::FluentBuilder as _, tokens::custom::ThemeFile, *};
 
 use site::Demo;
 pub use site::Page;
@@ -1459,7 +1459,7 @@ impl Render for Gallery {
                     InputGroup::new("invite-group", "Invite link")
                         .disabled(true)
                         .child(Button::new("invite-copy", "Copy"))
-                        .child(TextInput::new("invite-link", "Link").value("astryx.dev/i/42")),
+                        .child(TextInput::new("invite-link", "Link").value("example.com/i/42")),
                 )
         });
 
@@ -1793,7 +1793,7 @@ impl Render for Gallery {
                         )
                         .child(
                             Timestamp::new("ts-link", self.build_started - hours(26))
-                                .href("https://github.com/maelttt/gpui-astryx")
+                                .href("https://github.com/maelttt/gpui-asterism")
                                 .role(TextRole::Body)
                                 .color(TextColor::Primary),
                         ),
@@ -2050,7 +2050,7 @@ impl Render for Gallery {
                         .list_style(ListStyle::Decimal)
                         .items([
                             ListItem::new("step-install", "Install the crate"),
-                            ListItem::new("step-init", "Call gpui_astryx::init"),
+                            ListItem::new("step-init", "Call gpui_asterism::init"),
                             ListItem::new("step-root", "Wrap the window in a Root"),
                         ]),
                 )
@@ -2837,11 +2837,11 @@ impl Render for Gallery {
                             BreadcrumbItem::new("crumb-home", "Home").href("https://example.com"),
                         )
                         .child(BreadcrumbItem::new("crumb-projects", "Projects").menu([
-                            DropdownMenuItem::new("Astryx port"),
+                            DropdownMenuItem::new("Asterism"),
                             DropdownMenuItem::new("Token exporter"),
                             DropdownMenuItem::new("Parity harness"),
                         ]))
-                        .child(BreadcrumbItem::new("crumb-project", "Astryx port")),
+                        .child(BreadcrumbItem::new("crumb-project", "Asterism")),
                 )
                 .child(
                     Breadcrumbs::new("breadcrumbs-supporting")
@@ -4265,7 +4265,7 @@ impl Render for Gallery {
                                 cx.notify();
                             }))
                             .header(
-                                SideNavHeading::new("gallery-nav-head", "Astryx")
+                                SideNavHeading::new("gallery-nav-head", "Asterism")
                                     .superheading("Workspace")
                                     .icon(
                                         div()

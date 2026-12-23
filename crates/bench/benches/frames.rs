@@ -18,7 +18,7 @@ use gpui::{
     ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, point,
     px, size,
 };
-use gpui_astryx::{
+use gpui_asterism::{
     ActiveTheme as _, Button, ButtonVariant, Checkbox, ContainScroll as _, FormLayout, List,
     ListItem, Spinner, Table, TableColumn, TableRow, TextArea, TextInput, Theme,
     tokens::{Mode, themes},
@@ -32,14 +32,14 @@ const HEIGHT: f32 = 860.0;
 /// What a touchpad swipe moves in a frame.
 const SWIPE: f32 = 40.0;
 
-/// Opens a window on `build`'s view, as [`gpui_astryx::open_window`] does, and
+/// Opens a window on `build`'s view, as [`gpui_asterism::open_window`] does, and
 /// draws it until it settles.
 fn open<'a, 'm, V: Render>(
     cx: &mut BenchAppContext<'a, 'm>,
     build: impl FnOnce(&mut Context<'_, V>) -> V,
 ) -> (BenchWindowContext<'a, 'm>, Entity<V>) {
     cx.update(|cx| {
-        gpui_astryx::init(cx);
+        gpui_asterism::init(cx);
         Theme::set_theme(&themes::DEFAULT, cx);
         Theme::set_mode(Mode::Light, cx);
     });

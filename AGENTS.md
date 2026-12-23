@@ -52,7 +52,7 @@ cargo deny check
   then `git sparse-checkout set packages/native`. Parity still compares
   against Astryx web: use the Swift port to tell a platform difference from
   a porting mistake, and to justify a comparator rule, not as the target.
-- Never edit `crates/astryx-tokens/src/generated.rs` or `data/tokens.json` by
+- Never edit `crates/asterism-tokens/src/generated.rs` or `data/tokens.json` by
   hand. Change the exporter or xtask and regenerate. The `custom_theme`
   example's `acme_theme.rs` is generated too: run `cargo xtask theme` on its
   `acmeTheme.ts` after a change to the exporter, the tokens or the ported
@@ -72,7 +72,7 @@ cargo deny check
   `map`). Interactive controls are controlled: `on_change` reports the next
   value by reference so `cx.listener` fits.
 - Add a builder test for each component, and a headless test in
-  `crates/gpui-astryx/tests/ui.rs` for behavior (clicks, keys, theme changes).
+  `crates/gpui-asterism/tests/ui.rs` for behavior (clicks, keys, theme changes).
 - For a visual change, run the gallery and look at it in light and dark and in
   more than one theme (`cargo xtask shot` renders every theme and mode to
   `target/shots` without a display).
@@ -88,7 +88,7 @@ pass. Keep one feature per commit, titled like the existing ones
 
 `cargo xtask parity <Component>` is the check that a component matches
 Astryx. It renders `parity/cases/<component>.json` with Astryx web in headless
-Chrome and with gpui-astryx headless, then compares painted boxes, shadows,
+Chrome and with gpui-asterism headless, then compares painted boxes, shadows,
 glyphs and colors across all themes and modes (details in
 `parity/README.md`). To port or fix a component:
 
@@ -108,7 +108,7 @@ glyphs and colors across all themes and modes (details in
    them; add each one to the contract test there, which fails when Astryx
    documents a value the enum lacks. `docs/coverage.md` comes from
    these structs; refresh it with
-   `UPDATE_COVERAGE=1 cargo test -p astryx-parity coverage`, and give the
+   `UPDATE_COVERAGE=1 cargo test -p asterism-parity coverage`, and give the
    component a row in `docs/components.md` and its name in the README.
    `cargo test` fails on a mapped prop no case sets
    (`crates/parity/src/coverage.rs`).

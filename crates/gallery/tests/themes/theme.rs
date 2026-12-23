@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use gpui_astryx::tokens::{
+use gpui_asterism::tokens::{
     Color, CubicBezier, ShadowLayer, Theme, Token, TokenValue,
     custom::{Contrast, MotionScale, NeutralStyle, ThemeBuilder},
     themes,

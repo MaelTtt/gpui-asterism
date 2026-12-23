@@ -4,13 +4,13 @@
 extern crate gpui_kit as gpui;
 
 use gallery::{Gallery, Page, Template};
-use gpui_astryx::{
+use gpui_asterism::{
     Entity, Modifiers, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
     point, px, size, test::TestQueryExt as _,
 };
 
 fn mount(cx: &mut TestAppContext) -> (Entity<Gallery>, &mut VisualTestContext) {
-    cx.update(gpui_astryx::init);
+    cx.update(gpui_asterism::init);
     let (gallery, cx) = cx.add_window_view(|_, _| Gallery::new());
     cx.simulate_resize(size(px(1280.0), px(860.0)));
     cx.update(|window, cx| window.draw(cx).clear(cx));

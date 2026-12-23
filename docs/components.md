@@ -105,6 +105,6 @@ Text::new("Faster lists, new themes.").selectable("notes");
 
 Drag over it, double click a word or triple click a line, then copy with
 Ctrl-C or Cmd-C. A drag runs on through every selectable text of the window.
-The window needs the root `gpui_astryx::open_window` gives it, and the
+The window needs the root `gpui_asterism::open_window` gives it, and the
 highlight is the theme's accent. A drag that selects text in a
 `ClickableCard`, a `SelectableCard` or a clickable row does not click it.

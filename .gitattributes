@@ -1,7 +1,7 @@
 # Generated from Astryx's packages; collapsed in diffs and left out of language stats.
-crates/astryx-tokens/src/generated.rs linguist-generated
-crates/astryx-tokens/data/tokens.json linguist-generated
-crates/gpui-astryx/examples/custom_theme/acme_theme.rs linguist-generated
+crates/asterism-tokens/src/generated.rs linguist-generated
+crates/asterism-tokens/data/tokens.json linguist-generated
+crates/gpui-asterism/examples/custom_theme/acme_theme.rs linguist-generated
 parity/contracts.json linguist-generated
 parity/scales.json linguist-generated
 parity/theme-reads.json linguist-generated

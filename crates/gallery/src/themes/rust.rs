@@ -2,7 +2,7 @@
 
 use std::{fmt::Write as _, time::Duration};
 
-use gpui_astryx::tokens::{
+use gpui_asterism::tokens::{
     Color, Theme, Token, TokenValue,
     custom::{CssValue, Modes, RadiusScale, ThemeFile, TypeScale},
 };
@@ -79,7 +79,7 @@ pub(super) fn source(file: &ThemeFile, theme: &Theme) -> String {
             continue;
         };
         let name = format!("Token::{token:?}");
-        let value = |tokens: &gpui_astryx::tokens::Tokens| value(tokens.get(token));
+        let value = |tokens: &gpui_asterism::tokens::Tokens| value(tokens.get(token));
         let source = match values {
             Modes::Both(CssValue::Text(text)) => followed(text),
             _ => None,
@@ -137,12 +137,12 @@ fn imports(calls: &str) -> String {
     } else {
         format!("custom::{custom}")
     };
-    let line = format!("use gpui_astryx::tokens::{{{items}, {custom}, themes}};");
+    let line = format!("use gpui_asterism::tokens::{{{items}, {custom}, themes}};");
     if line.len() <= 100 && !custom.contains('{') {
         format!("{duration}{line}")
     } else {
         format!(
-            "{duration}use gpui_astryx::tokens::{{\n    {items},\n    {custom},\n    themes,\n}};"
+            "{duration}use gpui_asterism::tokens::{{\n    {items},\n    {custom},\n    themes,\n}};"
         )
     }
 }
@@ -236,7 +236,7 @@ mod tests {
         let file = ThemeFile::new("acme", "astryx");
         assert_eq!(
             source(&file, &file.build().unwrap()),
-            "use gpui_astryx::tokens::{Theme, custom::ThemeBuilder, themes};\n\n\
+            "use gpui_asterism::tokens::{Theme, custom::ThemeBuilder, themes};\n\n\
              // Theme::set_theme(acme_theme(), cx);\n\
              pub fn acme_theme() -> Theme {\n    \
              ThemeBuilder::new(\"acme\", &themes::DEFAULT)\n        .build()\n}\n"

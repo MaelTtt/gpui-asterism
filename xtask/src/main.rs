@@ -1,7 +1,7 @@
 //! Repository automation: `cargo xtask <command>`.
 //!
-//! - `tokens [--check]`: generate `crates/astryx-tokens/src/generated.rs` from
-//!   `crates/astryx-tokens/data/tokens.json`. `--check` fails when the
+//! - `tokens [--check]`: generate `crates/asterism-tokens/src/generated.rs` from
+//!   `crates/asterism-tokens/data/tokens.json`. `--check` fails when the
 //!   committed file differs.
 //! - `export-tokens [--check]`: re-run the Node exporter against the pinned
 //!   Astryx packages in `tools/token-export`, then regenerate the Rust.

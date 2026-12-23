@@ -2,7 +2,7 @@
 //! (<https://astryx.atmeta.com>): the component library with one page per
 //! component, templates, and a page to make a theme.
 
-use gpui_astryx::{
+use gpui_asterism::{
     prelude::FluentBuilder as _,
     tokens::{Mode, Tokens, themes},
     *,
@@ -23,7 +23,7 @@ fn preview_in_view(top: Pixels, view: &Bounds<Pixels>) -> bool {
     top < view.bottom() && top + TILE_PREVIEW > view.top()
 }
 
-const REPOSITORY: &str = "https://github.com/maelttt/gpui-astryx";
+const REPOSITORY: &str = "https://github.com/maelttt/gpui-asterism";
 
 /// The top bar's value for the theme of the Themes page, whose name may be a
 /// bundled theme's too.
@@ -102,9 +102,9 @@ fn usage(title: &str) -> String {
         other => other.replace(" and ", ", "),
     };
     if names.contains(',') {
-        format!("use gpui_astryx::{{{names}}};")
+        format!("use gpui_asterism::{{{names}}};")
     } else {
-        format!("use gpui_astryx::{names};")
+        format!("use gpui_asterism::{names};")
     }
 }
 
@@ -240,7 +240,7 @@ fn wordmark(t: &Tokens) -> Div {
         .items_center()
         .gap(px(t.space.s2))
         .child(mark(t, 9.0))
-        .child(Text::new("gpui-astryx").weight(TextWeight::Semibold))
+        .child(Text::new("gpui-asterism").weight(TextWeight::Semibold))
 }
 
 /// A cover over a live preview: a press anywhere on it runs `on_click`
@@ -443,7 +443,7 @@ impl Gallery {
             .flex()
             .flex_col()
             .size_full()
-            .astryx_page(cx)
+            .asterism_page(cx)
             .bg(cx.tokens().color.background_surface.hsla())
             .child(self.top_bar(cx))
             .child(div().flex().flex_1().min_h_0().child(body))
@@ -822,7 +822,7 @@ impl Gallery {
                                     .child(Heading::new(1, demo.title))
                                     .child(
                                         Text::new(format!(
-                                            "gpui-astryx · {}",
+                                            "gpui-asterism · {}",
                                             category(demo.title)
                                         ))
                                         .role(TextRole::Supporting)

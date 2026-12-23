@@ -1,11 +1,11 @@
-//! Visual parity between gpui-astryx and Astryx web.
+//! Visual parity between gpui-asterism and Astryx web.
 //!
 //! `cargo xtask parity <Component>` drives this: the web side
 //! (`tools/parity-web`) captures first, then this binary renders the same
 //! cases with GPUI and compares.
 //!
 //! ```text
-//! astryx-parity <parity-dir> <theme:mode,...> <component,...> [--case name,...]
+//! asterism-parity <parity-dir> <theme:mode,...> <component,...> [--case name,...]
 //! ```
 //!
 //! `<parity-dir>/<component>` holds the component's `cases.json` and web
@@ -42,7 +42,7 @@ use std::{
     thread,
 };
 
-use gpui_astryx::tokens::{Mode, Theme};
+use gpui_asterism::tokens::{Mode, Theme};
 
 use crate::{
     compare::{CaseResult, WebShots},
@@ -83,7 +83,7 @@ fn run() -> Result<ExitCode, String> {
         [dir, combos, names, flag, only] if flag == "--case" => (dir, combos, names, Some(only)),
         _ => {
             return Err(
-                "usage: astryx-parity <parity-dir> <theme:mode,...> <component,...> [--case name,...]"
+                "usage: asterism-parity <parity-dir> <theme:mode,...> <component,...> [--case name,...]"
                     .into(),
             );
         }

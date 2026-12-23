@@ -1,4 +1,4 @@
-# gpui-astryx
+# gpui-asterism
 
 A Rust UI component library for native desktop apps, built on
 [GPUI](https://gpui.rs). It ports [Astryx](https://github.com/meta/astryx),
@@ -6,33 +6,33 @@ Meta's open source design system, with no webview and no HTML.
 
 > Unofficial. Not affiliated with, sponsored by or endorsed by Meta. Astryx is
 > MIT licensed by Meta Platforms, Inc.; see
-> [NOTICE](https://github.com/MaelTtt/gpui-astryx/blob/main/NOTICE).
+> [NOTICE](https://github.com/MaelTtt/gpui-asterism/blob/main/NOTICE).
 
-![Gallery previews of Badge, Banner, Token, ButtonGroup, SegmentedControl, AlertDialog, FieldStatus, Kbd and Collapsible](https://raw.githubusercontent.com/MaelTtt/gpui-astryx/main/docs/components-light.png)
+![Gallery previews of Badge, Banner, Token, ButtonGroup, SegmentedControl, AlertDialog, FieldStatus, Kbd and Collapsible](https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/components-light.png)
 
 - **134 of Astryx's 209 components**, from buttons and form fields to tables,
   calendars, dialogs, menus and a command palette.
-- **8 themes, light and dark**, and [your own](https://github.com/MaelTtt/gpui-astryx/blob/main/docs/theming.md),
+- **8 themes, light and dark**, and [your own](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/theming.md),
   made in the gallery, at runtime or from an Astryx `defineTheme`.
 - **Checked against the original**: a
-  [parity tool](https://github.com/MaelTtt/gpui-astryx/blob/main/parity/README.md)
+  [parity tool](https://github.com/MaelTtt/gpui-asterism/blob/main/parity/README.md)
   draws each component with Astryx web and with GPUI, in every theme, and
   compares what they paint.
 - **Keyboard, focus and screen reader support** in the components, and their
   built-in text in Astryx's 30 translations.
 - **Linux, macOS and Windows**, all tested in CI.
 
-![Gallery previews of Toast, Drawer, Spinner, DropdownMenu, CommentPin and Popover in dark mode](https://raw.githubusercontent.com/MaelTtt/gpui-astryx/main/docs/components-dark.png)
+![Gallery previews of Toast, Drawer, Spinner, DropdownMenu, CommentPin and Popover in dark mode](https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/components-dark.png)
 
 ## Usage
 
 ```toml
 [dependencies]
-gpui-astryx = { git = "https://github.com/MaelTtt/gpui-astryx" }
+gpui-asterism = { git = "https://github.com/MaelTtt/gpui-asterism" }
 ```
 
 ```rust,no_run
-use gpui_astryx::*;
+use gpui_asterism::*;
 
 struct Hello;
 
@@ -40,7 +40,7 @@ impl Render for Hello {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .size_full()
-            .astryx_page(cx)
+            .asterism_page(cx)
             .p_4()
             .gap_2()
             .child(Heading::new(1, "Hello"))
@@ -49,24 +49,24 @@ impl Render for Hello {
 }
 
 fn main() {
-    gpui_astryx::application().run(|cx| {
-        gpui_astryx::init(cx);
-        gpui_astryx::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
+    gpui_asterism::application().run(|cx| {
+        gpui_asterism::init(cx);
+        gpui_asterism::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| Hello))
             .detach_and_log_err(cx);
     });
 }
 ```
 
-`gpui-astryx` is the only dependency an app needs: it re-exports GPUI through
+`gpui-asterism` is the only dependency an app needs: it re-exports GPUI through
 [GPUI Kit](https://gpui-kit.com), which pins a matching GPUI release. On
 Linux, first install the build dependencies listed in the
-[CI workflow](https://github.com/MaelTtt/gpui-astryx/blob/main/.github/workflows/ci.yml).
+[CI workflow](https://github.com/MaelTtt/gpui-asterism/blob/main/.github/workflows/ci.yml).
 
 Colors, spacing and type come from the theme, which follows the system's light
 or dark mode until you set one:
 
 ```rust,ignore
-use gpui_astryx::{Theme, tokens::{Mode, themes}};
+use gpui_asterism::{Theme, tokens::{Mode, themes}};
 
 Theme::set_theme(&themes::NEUTRAL, cx);
 Theme::set_mode(Mode::Dark, cx);
@@ -79,8 +79,8 @@ The gallery shows every component live with its usage, a few full-page
 templates, and a page to make a theme:
 
 ```sh
-git clone https://github.com/MaelTtt/gpui-astryx
-cd gpui-astryx
+git clone https://github.com/MaelTtt/gpui-asterism
+cd gpui-asterism
 cargo run
 ```
 
@@ -103,33 +103,33 @@ Open it on a theme or a page with, for example,
 | Layout | `Card`, `Center`, `ClickableCard`, `Collapsible`, `Divider`, `Grid`, `Layout`, `Resizable`, `ScrollableArea`, `Section`, `SelectableCard`, `Stack` |
 
 What GPUI cannot draw yet, or a port leaves out, is written down in
-[Known gaps](https://github.com/MaelTtt/gpui-astryx/blob/main/docs/known-gaps.md).
+[Known gaps](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/known-gaps.md).
 
 ## Documentation
 
-- [Components](https://github.com/MaelTtt/gpui-astryx/blob/main/docs/components.md):
+- [Components](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/components.md):
   the options of each one
-- [Theming](https://github.com/MaelTtt/gpui-astryx/blob/main/docs/theming.md):
+- [Theming](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/theming.md):
   bundled themes, your own, component styles and fonts
-- [Localization](https://github.com/MaelTtt/gpui-astryx/blob/main/docs/localization.md):
+- [Localization](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/localization.md):
   locales, your own wording, dates and times
-- [Performance](https://github.com/MaelTtt/gpui-astryx/blob/main/docs/performance.md):
+- [Performance](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/performance.md):
   frame times, long lists and smooth debug builds
-- [Known gaps](https://github.com/MaelTtt/gpui-astryx/blob/main/docs/known-gaps.md)
-  and [coverage](https://github.com/MaelTtt/gpui-astryx/blob/main/docs/coverage.md),
+- [Known gaps](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/known-gaps.md)
+  and [coverage](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/coverage.md),
   prop by prop
-- [Contributing](https://github.com/MaelTtt/gpui-astryx/blob/main/CONTRIBUTING.md):
+- [Contributing](https://github.com/MaelTtt/gpui-asterism/blob/main/CONTRIBUTING.md):
   the repository's layout, its checks and updating Astryx
 
 The tokens are also a crate of their own,
-[`astryx-tokens`](https://github.com/MaelTtt/gpui-astryx/tree/main/crates/astryx-tokens):
+[`asterism-tokens`](https://github.com/MaelTtt/gpui-asterism/tree/main/crates/asterism-tokens):
 typed `no_std` constants without GPUI.
 
 ## License
 
 Licensed under either of
-[Apache License, Version 2.0](https://github.com/MaelTtt/gpui-astryx/blob/main/LICENSE-APACHE)
-or [MIT license](https://github.com/MaelTtt/gpui-astryx/blob/main/LICENSE-MIT)
+[Apache License, Version 2.0](https://github.com/MaelTtt/gpui-asterism/blob/main/LICENSE-APACHE)
+or [MIT license](https://github.com/MaelTtt/gpui-asterism/blob/main/LICENSE-MIT)
 at your option. Material from Astryx (MIT, © Meta Platforms, Inc.) and the
 icon and date data of other projects keep their own licenses; see
-[NOTICE](https://github.com/MaelTtt/gpui-astryx/blob/main/NOTICE).
+[NOTICE](https://github.com/MaelTtt/gpui-asterism/blob/main/NOTICE).

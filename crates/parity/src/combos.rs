@@ -1,7 +1,7 @@
 //! `theme:mode,...` lists, as `cargo xtask` passes them to the parity and
 //! gallery-shot binaries.
 
-use gpui_astryx::tokens::{Mode, Theme, themes};
+use gpui_asterism::tokens::{Mode, Theme, themes};
 
 /// Parses `neutral:light,y2k:dark` into bundled themes and modes.
 pub(crate) fn parse(list: &str) -> Result<Vec<(&'static Theme, Mode)>, String> {

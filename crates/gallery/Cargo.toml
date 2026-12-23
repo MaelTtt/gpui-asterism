@@ -1,6 +1,6 @@
 [package]
 name = "gallery"
-description = "Every gpui-astryx component in every bundled Astryx theme."
+description = "Every gpui-asterism component in every bundled Astryx theme."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,13 +8,13 @@ license.workspace = true
 publish = false
 
 [features]
-driver = ["gpui-astryx/driver"]
-gpui-fast = ["gpui-astryx/gpui-fast"]
+driver = ["gpui-asterism/driver"]
+gpui-fast = ["gpui-asterism/gpui-fast"]
 # `--smoothness`, which measures scrolling in the real window.
-profiler = ["gpui-astryx/profiler"]
+profiler = ["gpui-asterism/profiler"]
 
 [dependencies]
-gpui-astryx.workspace = true
+gpui-asterism.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

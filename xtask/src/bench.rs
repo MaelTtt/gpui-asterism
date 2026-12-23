@@ -88,7 +88,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     };
     let mut command = Command::new(env!("CARGO"));
     command
-        .args(["bench", "--package", "astryx-bench", "--bench", "frames"])
+        .args(["bench", "--package", "asterism-bench", "--bench", "frames"])
         .env("CRITERION_HOME", &results)
         .current_dir(&root);
     if args.mode == Mode::Time {

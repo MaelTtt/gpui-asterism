@@ -433,25 +433,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "astryx-bench"
+name = "asterism-bench"
 version = "0.0.0"
 dependencies = [
  "criterion",
  "gallery",
  "gpui",
- "gpui-astryx",
+ "gpui-asterism",
  "gpui-kit",
  "gpui_platform",
 ]
 
 [[package]]
-name = "astryx-parity"
+name = "asterism-parity"
 version = "0.0.0"
 dependencies = [
- "astryx-tokens",
+ "asterism-tokens",
  "gallery",
  "gpui",
- "gpui-astryx",
+ "gpui-asterism",
  "gpui-kit",
  "image",
  "jiff 1.1.1",
@@ -460,7 +460,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "astryx-tokens"
+name = "asterism-tokens"
 version = "0.1.0"
 dependencies = [
  "serde",
@@ -2155,7 +2155,7 @@ dependencies = [
 name = "gallery"
 version = "0.1.0"
 dependencies = [
- "gpui-astryx",
+ "gpui-asterism",
  "gpui-kit",
 ]
 
@@ -2374,10 +2374,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "gpui-astryx"
+name = "gpui-asterism"
 version = "0.1.0"
 dependencies = [
- "astryx-tokens",
+ "asterism-tokens",
  "fontconfig",
  "gpui",
  "gpui-kit",

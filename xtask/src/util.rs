@@ -35,7 +35,7 @@ pub(crate) fn run(command: &mut Command) -> Result<()> {
 /// Every exported theme, read from the token data so that xtask builds even
 /// when the generated Rust is stale.
 pub(crate) fn theme_names(root: &Path) -> Result<Vec<String>> {
-    let path = root.join("crates/astryx-tokens/data/tokens.json");
+    let path = root.join("crates/asterism-tokens/data/tokens.json");
     let json: Value = serde_json::from_str(
         &std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?,
     )

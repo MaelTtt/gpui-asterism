@@ -32,7 +32,7 @@ jobs:
       # The tokens job checks generated.rs against tokens.json and Astryx.
       - name: The publishable crates package their licenses and README
         run: |
-          for crate in astryx-tokens gpui-astryx; do
+          for crate in asterism-tokens gpui-asterism; do
             cargo package --list --locked --package "$crate" > files.txt
             for file in Cargo.toml LICENSE-APACHE LICENSE-MIT NOTICE README.md src/lib.rs; do
               grep -qx "$file" files.txt || { echo "$crate's package lacks $file"; cat files.txt; exit 1; }
@@ -72,7 +72,7 @@ jobs:
       - run: cargo xtask export-tokens --check
       - name: The custom theme example is up to date
         run: |
-          cd crates/gpui-astryx/examples/custom_theme
+          cd crates/gpui-asterism/examples/custom_theme
           cargo xtask theme acmeTheme.ts --out acme_theme.rs --check
 
   parity:

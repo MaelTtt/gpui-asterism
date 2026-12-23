@@ -1,4 +1,4 @@
-//! The gpui-astryx gallery: every component in every bundled theme.
+//! The gpui-asterism gallery: every component in every bundled theme.
 //!
 //! `cargo run` (the gallery is the default member), optionally with
 //! `-- --theme <name> --mode <light|dark> --locale <tag> --page <page>` (`components`,
@@ -8,7 +8,7 @@
 //! without a display.
 
 use gallery::{Gallery, Page};
-use gpui_astryx::{
+use gpui_asterism::{
     tokens::{Mode, themes},
     *,
 };
@@ -45,8 +45,8 @@ fn main() {
         return;
     }
 
-    gpui_astryx::application().run(move |cx| {
-        gpui_astryx::init(cx);
+    gpui_asterism::application().run(move |cx| {
+        gpui_asterism::init(cx);
         if let Some(name) = theme {
             match themes::by_name(&name) {
                 Some(theme) => Theme::set_theme(theme, cx),
@@ -73,13 +73,13 @@ fn main() {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
-                title: Some("gpui-astryx gallery".into()),
+                title: Some("gpui-asterism gallery".into()),
                 ..Default::default()
             }),
-            app_id: Some("gpui-astryx-gallery".into()),
+            app_id: Some("gpui-asterism-gallery".into()),
             ..Default::default()
         };
-        gpui_astryx::open_window(options, cx, move |_window, cx| {
+        gpui_asterism::open_window(options, cx, move |_window, cx| {
             let gallery = cx.new(|cx| {
                 let gallery = Gallery::new().with_page(page);
                 let Some(path) = theme_file else {

@@ -1,6 +1,6 @@
-//! Astryx web props to gpui-astryx builders. Each component's props are a
+//! Astryx web props to gpui-asterism builders. Each component's props are a
 //! struct that rejects unknown fields, so a case can never pass by silently
-//! dropping what Astryx draws, and its fields are the props gpui-astryx
+//! dropping what Astryx draws, and its fields are the props gpui-asterism
 //! supports (`supported_props`, listed in `docs/coverage.md`).
 
 use std::cell::Cell;
@@ -11,7 +11,7 @@ use serde::{
 };
 use serde_json::{Map, Value};
 
-use gpui_astryx::{
+use gpui_asterism::{
     AlertDialog, AnyElement, App, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar,
     AvatarGroup, AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot,
     AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
@@ -1610,7 +1610,7 @@ fn text(
 
 /// The time the web harness's clock reads while it draws Calendar, Timer and
 /// Timestamp cases (`PARITY_NOW` in `tools/parity-web/harness.jsx`), which
-/// the GPUI side pins with `gpui_astryx::clock::set_now`.
+/// the GPUI side pins with `gpui_asterism::clock::set_now`.
 pub(crate) const PARITY_NOW: i64 = 1_767_225_600_000;
 
 /// The instant `ms` milliseconds from the epoch.
@@ -2734,12 +2734,12 @@ fn stepper(
             used: false,
         }
         .elements(&step_id)?;
-        let mut step = gpui_astryx::Step::new(s.label)
-            .when_some(s.description, gpui_astryx::Step::description)
+        let mut step = gpui_asterism::Step::new(s.label)
+            .when_some(s.description, gpui_asterism::Step::description)
             .when_some(s.status, |this, status| this.status(status.0))
-            .when_some(s.is_disabled, gpui_astryx::Step::disabled)
-            .when_some(s.is_optional, gpui_astryx::Step::optional)
-            .when_some(end, gpui_astryx::Step::end_content)
+            .when_some(s.is_disabled, gpui_asterism::Step::disabled)
+            .when_some(s.is_optional, gpui_asterism::Step::optional)
+            .when_some(end, gpui_asterism::Step::end_content)
             .when_some(s.density, |this, density| this.density(density.0))
             .children(content);
         match s.indicator {
@@ -2819,14 +2819,14 @@ enum CssLength {
 }
 
 impl CssLength {
-    fn length(self, rem: f32) -> Result<gpui_astryx::Length, String> {
+    fn length(self, rem: f32) -> Result<gpui_asterism::Length, String> {
         let css = match self {
             Self::Pixels(pixels) => return Ok(px(pixels).into()),
             Self::Css(css) => css,
         };
         let number = |unit: &str| css.strip_suffix(unit)?.trim().parse::<f32>().ok();
         if let Some(percent) = number("%") {
-            Ok(gpui_astryx::relative(percent / 100.0).into())
+            Ok(gpui_asterism::relative(percent / 100.0).into())
         } else if let Some(pixels) = number("px") {
             Ok(px(pixels).into())
         } else if let Some(rems) = number("rem") {
@@ -4476,7 +4476,7 @@ fn command_palette(
     let p: CommandPaletteProps = parse(props)?;
     let source = if p.search_source.is_pending {
         SearchSource::search(|_, _, cx| {
-            gpui_astryx::AppContext::background_spawn(cx, std::future::pending())
+            gpui_asterism::AppContext::background_spawn(cx, std::future::pending())
         })
     } else {
         SearchSource::new(p.search_source.items.into_iter().map(|item| {
@@ -4978,8 +4978,8 @@ struct LayoutHeaderProps {
 }
 
 /// An ARIA role a Layout region takes, by its web name.
-fn aria_role(role: Option<String>) -> Result<Option<gpui_astryx::Role>, String> {
-    use gpui_astryx::Role;
+fn aria_role(role: Option<String>) -> Result<Option<gpui_asterism::Role>, String> {
+    use gpui_asterism::Role;
     let Some(role) = role else {
         return Ok(None);
     };
@@ -5420,7 +5420,7 @@ impl RenderOnce for OverlayCase {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let radius = self
             .radius
-            .map(|r| r.pixels(&gpui_astryx::ActiveTheme::tokens(cx)));
+            .map(|r| r.pixels(&gpui_asterism::ActiveTheme::tokens(cx)));
         self.overlay
             .when_some(radius.filter(|r| *r > px(0.0)), Overlay::radius)
     }
@@ -6597,7 +6597,7 @@ fn side_nav_item(
         if built.len() == 1 {
             item = item.actions(built.into_iter().next().unwrap());
         } else if !built.is_empty() {
-            item = item.actions(gpui_astryx::div().flex().items_center().children(built));
+            item = item.actions(gpui_asterism::div().flex().items_center().children(built));
         }
     }
     if let Some(collapsible) = p.collapsible {
@@ -7204,7 +7204,7 @@ fn build_table_cell(child: Child<'_>, parent: &ElementId, idx: usize) -> Result<
                     if els.len() == 1 {
                         TableCell::new(els.pop().unwrap())
                     } else {
-                        TableCell::new(gpui_astryx::div().flex().items_center().children(els))
+                        TableCell::new(gpui_asterism::div().flex().items_center().children(els))
                     }
                 }
             };
@@ -7228,7 +7228,9 @@ fn build_table_cell(child: Child<'_>, parent: &ElementId, idx: usize) -> Result<
                     if els.len() == 1 {
                         TableHeaderCell::new(els.pop().unwrap())
                     } else {
-                        TableHeaderCell::new(gpui_astryx::div().flex().items_center().children(els))
+                        TableHeaderCell::new(
+                            gpui_asterism::div().flex().items_center().children(els),
+                        )
                     }
                 }
             };
@@ -7671,7 +7673,7 @@ struct Child<'a> {
 mod tests {
     use std::collections::BTreeSet;
 
-    use gpui_astryx::{
+    use gpui_asterism::{
         AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
         AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus,
         BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, CitationVariant,
@@ -8216,7 +8218,7 @@ mod tests {
             let ours: BTreeSet<&str> = ours.into_iter().collect();
             if astryx != ours {
                 problems.push(format!(
-                    "{component} `{prop}`: Astryx has {astryx:?}, gpui-astryx {ours:?}"
+                    "{component} `{prop}`: Astryx has {astryx:?}, gpui-asterism {ours:?}"
                 ));
             }
         }

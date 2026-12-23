@@ -44,7 +44,7 @@ import {exportTypedTimes} from './typed-times.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
-const DEFAULT_OUT = path.join(REPO, 'crates', 'astryx-tokens', 'data', 'tokens.json');
+const DEFAULT_OUT = path.join(REPO, 'crates', 'asterism-tokens', 'data', 'tokens.json');
 const CONTRACTS_OUT = path.join(REPO, 'parity', 'contracts.json');
 const DATE_SAMPLES_OUT = path.join(REPO, 'parity', 'intl-dates.json');
 const SCALES_OUT = path.join(REPO, 'parity', 'scales.json');

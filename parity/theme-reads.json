@@ -1,5 +1,5 @@
 {
-  "about": "For each ported Astryx theme target: the theme rule properties gpui-astryx reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",
+  "about": "For each ported Astryx theme target: the theme rule properties gpui-asterism reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",
   "targets": {
     "alert-dialog": {
       "reads": [

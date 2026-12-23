@@ -1,6 +1,6 @@
 [package]
-name = "astryx-bench"
-description = "Measures how long gpui-astryx takes to draw a frame."
+name = "asterism-bench"
+description = "Measures how long gpui-asterism takes to draw a frame."
 version = "0.0.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -11,7 +11,7 @@ publish = false
 # which apps do not run with.
 [dev-dependencies]
 gallery = { path = "../gallery" }
-gpui-astryx.workspace = true
+gpui-asterism.workspace = true
 gpui-kit.workspace = true
 # GPUI's benchmark harness. `gpui::bench` names all three crates.
 criterion = { version = "0.8.2", default-features = false }

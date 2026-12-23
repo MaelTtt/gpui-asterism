@@ -3,7 +3,7 @@
 
 mod rust;
 
-use gpui_astryx::{
+use gpui_asterism::{
     prelude::FluentBuilder as _,
     tokens::{
         Color, Token, TokenValue, Tokens,

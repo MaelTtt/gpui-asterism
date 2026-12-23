@@ -1,7 +1,7 @@
-//! Page templates built from gpui-astryx components, like the templates on
+//! Page templates built from gpui-asterism components, like the templates on
 //! Astryx's website.
 
-use gpui_astryx::{prelude::FluentBuilder as _, tokens::Tokens, *};
+use gpui_asterism::{prelude::FluentBuilder as _, tokens::Tokens, *};
 
 use crate::Gallery;
 

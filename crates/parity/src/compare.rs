@@ -15,7 +15,7 @@ use crate::{
     },
     render::{MARGIN, SCALE, save_png},
 };
-use gpui_astryx::tokens::{Mode, themes};
+use gpui_asterism::tokens::{Mode, themes};
 
 /// How far two values may differ and still be the same paint. Layout and
 /// color are exact up to float and 8-bit rounding; glyph ink allows a pixel
@@ -1775,7 +1775,7 @@ fn match_by<T>(
 }
 
 /// GPUI's boxes less those that stand in for a web mask. GPUI has no masks:
-/// where Astryx fades an element's edge through `mask-image`, gpui-astryx
+/// where Astryx fades an element's edge through `mask-image`, gpui-asterism
 /// paints the edge over with what lies behind it, in gradients. A GPUI
 /// gradient box inside a masked element's box is that paint; it is left to
 /// the screenshots, which compare what the fade shows.

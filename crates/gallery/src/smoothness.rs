@@ -9,7 +9,7 @@
 
 use std::time::{Duration, Instant};
 
-use gpui_astryx::{
+use gpui_asterism::{
     gpui::{InputEvent as _, ScrollDelta, ScrollEvent, profiler::FrameDurationSnapshot},
     *,
 };

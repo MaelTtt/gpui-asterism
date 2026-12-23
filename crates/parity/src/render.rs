@@ -1,4 +1,4 @@
-//! Draws the cases with gpui-astryx in a headless window and reads back
+//! Draws the cases with gpui-asterism in a headless window and reads back
 //! exactly what GPUI painted: the scene's quads, shadows and sprites, plus a
 //! screenshot from GPUI's offscreen renderer.
 
@@ -17,8 +17,8 @@ use gpui::{
     AtlasKey, AtlasTextureId, AtlasTile, DevicePixels, MonochromeSprite, PlatformAtlas,
     PlatformHeadlessRenderer, Scene, Size, SpriteAnimationId,
 };
-use gpui_astryx::{
-    ActiveTheme as _, AnyWindowHandle, AppContext as _, AstryxStyled as _, Bounds, ContentMask,
+use gpui_asterism::{
+    ActiveTheme as _, AnyWindowHandle, AppContext as _, AsterismStyled as _, Bounds, ContentMask,
     Context, Corners, Edges, HeadlessAppContext, IntoElement, Keystroke, MouseButton,
     ParentElement as _, Pixels, Point, Quad, Render, Rgba, ScaledPixels, Styled as _, Theme,
     Window, WindowBounds, WindowOptions, div, point,
@@ -76,7 +76,7 @@ impl Render for Page {
         };
         div()
             .size_full()
-            .astryx_page(cx)
+            .asterism_page(cx)
             .p(px(24.0))
             .when_some(at, |page, [x, y]| page.pl(px(x)).pt(px(y)))
             .flex()
@@ -142,7 +142,7 @@ impl PlatformHeadlessRenderer for SharedRenderer {
         &mut self,
         scene: &Scene,
         mut size: Size<DevicePixels>,
-    ) -> gpui_astryx::Result<RgbaImage> {
+    ) -> gpui_asterism::Result<RgbaImage> {
         let mut offscreen = self.0.borrow_mut();
         if let Some([right, bottom]) = offscreen.reach.take() {
             size.width = DevicePixels(size.width.0.min(right.max(1)));
@@ -152,7 +152,7 @@ impl PlatformHeadlessRenderer for SharedRenderer {
     }
 
     /// Nobody sees a frame that is not read back.
-    fn render_scene(&mut self, _: &Scene, _: Size<DevicePixels>) -> gpui_astryx::Result<()> {
+    fn render_scene(&mut self, _: &Scene, _: Size<DevicePixels>) -> gpui_asterism::Result<()> {
         Ok(())
     }
 
@@ -182,8 +182,9 @@ impl PlatformAtlas for RecordingAtlas {
     fn get_or_insert_with<'a>(
         &self,
         key: AtlasKey,
-        build: &mut dyn FnMut() -> gpui_astryx::Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
-    ) -> gpui_astryx::Result<Option<AtlasTile>> {
+        build: &mut dyn FnMut()
+            -> gpui_asterism::Result<Option<(Size<DevicePixels>, Cow<'a, [u8]>)>>,
+    ) -> gpui_asterism::Result<Option<AtlasTile>> {
         let svg = matches!(key, AtlasKey::Svg(_));
         let mut ink = None;
         let tile = self.atlas.get_or_insert_with(key, &mut || {
@@ -260,12 +261,12 @@ pub(crate) struct Renderer {
 impl Renderer {
     pub(crate) fn new() -> Result<Self, String> {
         let unavailable = |e: String| format!("GPUI's offscreen renderer is unavailable: {e}");
-        let renderer = gpui_astryx::platform::current_headless_renderer()
+        let renderer = gpui_asterism::platform::current_headless_renderer()
             .map_err(|e| unavailable(e.to_string()))?
             .ok_or_else(|| unavailable("this platform has none".into()))?;
         Ok(Self {
             text_system: Arc::new(RecordingTextSystem::new(
-                gpui_astryx::platform::current_platform(true).text_system(),
+                gpui_asterism::platform::current_platform(true).text_system(),
             )),
             offscreen: SharedRenderer(Rc::new(RefCell::new(Offscreen {
                 renderer,
@@ -282,16 +283,16 @@ impl Renderer {
                 Ok(Some(Box::new(offscreen.clone())))
             });
         cx.update(|cx| {
-            gpui_astryx::init(cx);
+            gpui_asterism::init(cx);
             // The web side hides its caret (`caret-color: transparent`), and a
             // blinking one would make captures depend on timing.
-            gpui_astryx::base::Theme::global_mut(cx).cursor_blink =
-                gpui_astryx::base::input::CursorBlink::steady();
-            gpui_astryx::components::hide_carets(cx);
+            gpui_asterism::base::Theme::global_mut(cx).cursor_blink =
+                gpui_asterism::base::input::CursorBlink::steady();
+            gpui_asterism::components::hide_carets(cx);
             // Headless Chrome allows motion; the system's setting must not leak in.
             set_motion(false, cx);
             // The web harness pins the clock Timer and Timestamp cases read.
-            gpui_astryx::clock::set_now(
+            gpui_asterism::clock::set_now(
                 cx,
                 Some(crate::cases::epoch_millis(crate::cases::PARITY_NOW)),
             );
@@ -352,7 +353,7 @@ impl Win {
             show: show.clone(),
         };
         let opening = cx.update(|cx| {
-            gpui_astryx::open_window(
+            gpui_asterism::open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(Bounds {
                         origin: Point::default(),
@@ -450,7 +451,7 @@ const MAX_PAGE_HEIGHT: f32 = 8000.0;
 /// Far more frames than any component takes to settle.
 const MAX_SETTLING_FRAMES: usize = 12;
 
-/// Checks that every case names props gpui-astryx has.
+/// Checks that every case names props gpui-asterism has.
 pub(crate) fn validate(file: &CaseFile, selected: &[usize]) -> Result<(), String> {
     for &i in selected {
         let case = &file.cases[i];
@@ -476,7 +477,7 @@ pub(crate) fn render(
     file: &CaseFile,
     selected: &[usize],
     dir: &Path,
-    theme: &'static gpui_astryx::tokens::Theme,
+    theme: &'static gpui_asterism::tokens::Theme,
     mode: Mode,
     mut emit: impl FnMut(usize, &CasePaint, RgbaImage) -> Result<(), String>,
 ) -> Result<(), String> {
@@ -636,7 +637,7 @@ fn shot_end(case: Bounds<Pixels>, [x, y, w, h]: [f32; 4]) -> [f32; 2] {
 /// or a dialog's, the longer.
 fn past_entrance(cx: &mut HeadlessAppContext) {
     let entrance = cx.update(|cx| {
-        let duration = &gpui_astryx::ActiveTheme::tokens(cx).motion.duration;
+        let duration = &gpui_asterism::ActiveTheme::tokens(cx).motion.duration;
         duration.fast_max.max(duration.medium_max)
     });
     cx.advance_clock(entrance);
@@ -727,7 +728,7 @@ fn capture(
         // Chrome's spinners rest at 0°, which moving past an entrance
         // turned; and a layer placed beside one that just moved follows it
         // a frame later: a sub-menu's flyout, and the flyout beside that.
-        cx.update(gpui_astryx::Spinner::reset_clock);
+        cx.update(gpui_asterism::Spinner::reset_clock);
         for _ in 0..3 {
             page.frame(cx)?;
         }
@@ -790,10 +791,10 @@ fn apply_state(
     state: Option<State>,
     pointer: Option<[f32; 2]>,
     case: Bounds<Pixels>,
-    cx: &mut gpui_astryx::App,
+    cx: &mut gpui_asterism::App,
 ) {
     let target = match pointer {
-        Some([dx, dy]) => gpui_astryx::point(case.origin.x + px(dx), case.origin.y + px(dy)),
+        Some([dx, dy]) => gpui_asterism::point(case.origin.x + px(dx), case.origin.y + px(dy)),
         None => center(case),
     };
     match state {
@@ -833,8 +834,8 @@ fn gpui_key(web: &str) -> Result<&'static str, String> {
     }
 }
 
-fn set_motion(reduce: bool, cx: &mut gpui_astryx::App) {
-    use gpui_astryx::base::{ReduceMotionPreference, set_reduce_motion_preference};
+fn set_motion(reduce: bool, cx: &mut gpui_asterism::App) {
+    use gpui_asterism::base::{ReduceMotionPreference, set_reduce_motion_preference};
     let preference = if reduce {
         ReduceMotionPreference::Reduce
     } else {
@@ -894,7 +895,7 @@ fn tab_once(
         .map_err(|e| e.to_string())
 }
 
-fn reset_state(window: &mut Window, case: &Case, cx: &mut gpui_astryx::App) {
+fn reset_state(window: &mut Window, case: &Case, cx: &mut gpui_asterism::App) {
     let away = point(px(2.0), px(2.0));
     match case.state {
         None if case.keys.is_empty() => return,
@@ -1049,7 +1050,7 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
         };
         let owner = has_owner(n, &outer, &shown) || sibling_band(n);
         (plain(strip) && owner).then(|| Quad {
-            background: gpui_astryx::Hsla { a: 0.0, ..color }.into(),
+            background: gpui_asterism::Hsla { a: 0.0, ..color }.into(),
             border_color: color,
             border_widths: widths,
             content_mask: ContentMask { bounds: mask },
@@ -1226,7 +1227,7 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
 /// A linear gradient background in the form the web capture writes. GPUI
 /// keeps a `Background`'s fields private; its `Debug` text is the only
 /// reading of them. Anything else is that text.
-fn gradient_text(background: &gpui_astryx::Background) -> String {
+fn gradient_text(background: &gpui_asterism::Background) -> String {
     let debug = format!("{background:?}");
     let read = || -> Option<String> {
         let rest = debug.strip_prefix("LinearGradient(")?;
@@ -1240,7 +1241,7 @@ fn gradient_text(background: &gpui_astryx::Background) -> String {
         };
         let mut stop = || -> Option<(String, f32)> {
             let [h, s, l, a] = [field("h: ")?, field("s: ")?, field("l: ")?, field("a: ")?];
-            let color = Rgba::from(gpui_astryx::Hsla { h, s, l, a });
+            let color = Rgba::from(gpui_asterism::Hsla { h, s, l, a });
             let color = if color.a > 0.0 {
                 hex(color)
             } else {
@@ -1448,7 +1449,7 @@ impl<'a> Painted<'a> {
         // window, and a translucent scrim filling it (a modal's backdrop, which
         // the web capture does not report either). A fullscreen surface counts.
         let page_background = scene.quads.iter().position(|q| q.bounds == page);
-        let page_fill = |n: usize, quad: &gpui_astryx::Quad| {
+        let page_fill = |n: usize, quad: &gpui_asterism::Quad| {
             quad.bounds == page
                 && (Some(n) == page_background
                     || quad.background.as_solid().is_some_and(|c| c.a < 1.0))
@@ -1467,7 +1468,7 @@ impl<'a> Painted<'a> {
             |b: &Bounds<ScaledPixels>, mask: &ContentMask<ScaledPixels>| b.intersects(&mask.bounds);
         // A color whose alpha rounds to zero in 8 bits paints nothing (a hidden
         // caret is such a quad: the editor reads an exact zero as "unset").
-        let color = |c: gpui_astryx::Hsla| {
+        let color = |c: gpui_asterism::Hsla| {
             let rgba = Rgba::from(c);
             ((rgba.a * 255.0).round() > 0.0).then(|| hex(rgba))
         };
@@ -1526,12 +1527,12 @@ impl<'a> Painted<'a> {
 
         // A shadow painted in pieces, each clipped to its own content mask (a
         // drop shadow kept outside its box), is one shadow.
-        let mut seen: Vec<&gpui_astryx::Shadow> = Vec::new();
+        let mut seen: Vec<&gpui_asterism::Shadow> = Vec::new();
         for (n, shadow) in scene.shadows.iter().enumerate() {
             if !within(&shadow.shape_bounds) || !shown(&shadow.bounds, &shadow.content_mask) {
                 continue;
             }
-            let same = |s: &&gpui_astryx::Shadow| {
+            let same = |s: &&gpui_asterism::Shadow| {
                 s.shape_bounds == shadow.shape_bounds
                     && s.shape_corner_radii == shadow.shape_corner_radii
                     && s.blur_radius == shadow.blur_radius
@@ -1635,7 +1636,7 @@ impl<'a> Painted<'a> {
             let grip = paints
                 .first()
                 .and_then(|p| p.color.as_solid())
-                .is_some_and(gpui_astryx::components::is_grip_ink);
+                .is_some_and(gpui_asterism::components::is_grip_ink);
             if let Some(p) = paints.first().filter(|_| !grip) {
                 ink(
                     &p.bounds,
@@ -1673,7 +1674,7 @@ impl<'a> Painted<'a> {
             let shown_color = if u.wavy.as_bool() {
                 u.color
             } else {
-                gpui_astryx::Hsla {
+                gpui_asterism::Hsla {
                     a: u.color.a * u.color.a,
                     ..u.color
                 }
@@ -1692,7 +1693,7 @@ impl<'a> Painted<'a> {
 
 #[cfg(test)]
 mod tests {
-    use gpui_astryx::{Hsla, black, transparent_black, white};
+    use gpui_asterism::{Hsla, black, transparent_black, white};
 
     use super::*;
 

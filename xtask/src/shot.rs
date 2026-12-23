@@ -69,7 +69,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
                 "build",
                 "--quiet",
                 "--package",
-                "astryx-parity",
+                "asterism-parity",
                 "--bin",
                 "gallery-shot",
             ])

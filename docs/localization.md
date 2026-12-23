@@ -7,7 +7,7 @@ its 30 translations and its `pseudo` locale. Set the locale with a BCP 47
 tag; plural categories and numbers follow it:
 
 ```rust
-gpui_astryx::i18n::set_locale(cx, "fr-FR");
+gpui_asterism::i18n::set_locale(cx, "fr-FR");
 ```
 
 A tag finds its catalog as Astryx's `resolveLocaleChain` does (`fr-CA` falls
@@ -16,7 +16,7 @@ in English. An app can still answer the keys it wants worded its own way;
 its translator comes before the bundled catalogs:
 
 ```rust
-gpui_astryx::i18n::set_translator(cx, |message, _| match message.key {
+gpui_asterism::i18n::set_translator(cx, |message, _| match message.key {
     "@astryx.banner.expand" => Some(message.format("Déplier")),
     _ => None,
 });
@@ -37,8 +37,8 @@ order, exported from Astryx's own parser, and `TimeInput` typed times with its
 separators and words for morning and afternoon; `DateTimeInput` reads both.
 
 These components and `Timer` read the current time from
-`gpui_astryx::clock::now`, which an app or test can pin:
+`gpui_asterism::clock::now`, which an app or test can pin:
 
 ```rust
-gpui_astryx::clock::set_now(cx, Some(std::time::SystemTime::UNIX_EPOCH));
+gpui_asterism::clock::set_now(cx, Some(std::time::SystemTime::UNIX_EPOCH));
 ```

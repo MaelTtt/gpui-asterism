@@ -1,5 +1,5 @@
-gpui-astryx
-Copyright (c) 2026 gpui-astryx contributors
+gpui-asterism
+Copyright (c) 2026 gpui-asterism contributors
 
 This project is an unofficial port of Astryx to GPUI. It is not affiliated
 with, sponsored by or endorsed by Meta Platforms, Inc. "Astryx" is used only
@@ -7,8 +7,8 @@ to describe what the port implements.
 
 It contains material derived from Astryx (https://github.com/meta/astryx):
 
-- crates/astryx-tokens/data/tokens.json and
-  crates/astryx-tokens/src/generated.rs hold design token values, message
+- crates/asterism-tokens/data/tokens.json and
+  crates/asterism-tokens/src/generated.rs hold design token values, message
   catalogs and icons resolved from the published @astryxdesign/core and
   @astryxdesign/theme-* packages.
 - tools/token-export/vendor/css-values.mjs is copied unmodified from
@@ -29,8 +29,8 @@ Some of that material comes to Astryx from other projects:
 - Akar Icons (https://akaricons.com): the copy icon of Astryx's own theme.
 - Material Icons (https://github.com/google/material-design-icons), by
   Google, under the Apache License, Version 2.0 (see LICENSE-APACHE): the
-  person in crates/gpui-astryx/src/components/avatar.rs and the image in
-  crates/gpui-astryx/src/components/thumbnail.rs. Both paths were rewritten.
+  person in crates/gpui-asterism/src/components/avatar.rs and the image in
+  crates/gpui-asterism/src/components/thumbnail.rs. Both paths were rewritten.
 
 The token data and parity/intl-dates.json also hold date, time, time zone and
 relative time patterns and names from Unicode CLDR

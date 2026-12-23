@@ -1,5 +1,5 @@
 {
-  "name": "gpui-astryx-tools",
+  "name": "gpui-asterism-tools",
   "private": true,
   "description": "The Node tools behind `cargo xtask export-tokens` and `cargo xtask parity`, as one pnpm workspace.",
   "license": "MIT OR Apache-2.0",

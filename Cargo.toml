@@ -8,14 +8,14 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/maelttt/gpui-astryx"
-authors = ["gpui-astryx contributors"]
+repository = "https://github.com/maelttt/gpui-asterism"
+authors = ["gpui-asterism contributors"]
 categories = ["gui"]
 keywords = ["gpui", "astryx", "design-system", "ui", "desktop"]
 
 [workspace.dependencies]
-astryx-tokens = { path = "crates/astryx-tokens", version = "0.1.0", features = ["file"] }
-gpui-astryx = { path = "crates/gpui-astryx", version = "0.1.0" }
+asterism-tokens = { path = "crates/asterism-tokens", version = "0.1.0", features = ["file"] }
+gpui-asterism = { path = "crates/gpui-asterism", version = "0.1.0" }
 
 # GPUI arrives through GPUI Kit, which pins the exact GPUI release it was
 # built against and re-exports GPUI at its root. Only its foundation
@@ -77,11 +77,11 @@ split-debuginfo = "unpacked"
 # notice.
 [profile.dev.package]
 "*" = { opt-level = 3 }
-gpui-astryx = { opt-level = 1 }
+gpui-asterism = { opt-level = 1 }
 gallery = { opt-level = 1 }
 # The parity check decodes, compares and encodes thousands of screenshots;
 # unoptimized, that is most of its run time.
-astryx-parity = { opt-level = 3 }
+asterism-parity = { opt-level = 3 }
 
 [profile.release]
 lto = "thin"

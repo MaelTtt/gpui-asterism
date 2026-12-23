@@ -53,12 +53,12 @@ pub(crate) fn export(check: bool) -> util::Result<()> {
 
 pub(crate) fn run(check: bool) -> util::Result<()> {
     let root = repo_root();
-    let json = read_json(&root.join("crates/astryx-tokens/data/tokens.json"))?;
+    let json = read_json(&root.join("crates/asterism-tokens/data/tokens.json"))?;
     let components = ported_components(&root)?;
     let mut source = generate(&json, &ported_targets(&root, &components)?)?;
     render_messages(&json, &message_sources(&root, &components)?, &mut source)?;
     dates::render(&json, &mut source)?;
-    let output = root.join("crates/astryx-tokens/src/generated.rs");
+    let output = root.join("crates/asterism-tokens/src/generated.rs");
     let relative = output.strip_prefix(&root).unwrap_or(&output);
     write_source(&output, relative, &source, check, "cargo xtask tokens")
 }
@@ -86,7 +86,7 @@ fn write_source(
     Ok(())
 }
 
-/// The components gpui-astryx ports: those with parity cases, and what they
+/// The components gpui-asterism ports: those with parity cases, and what they
 /// render inside (`COMPOSED`).
 fn ported_components(root: &Path) -> util::Result<Vec<String>> {
     let mut components: Vec<String> = COMPOSED.iter().map(|c| (*c).to_owned()).collect();

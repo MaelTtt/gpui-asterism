@@ -4,8 +4,8 @@
 
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
-use gpui_astryx::{
-    ActiveTheme as _, AnyElement, AppContext as _, AstryxStyled as _, Context, IntoElement,
+use gpui_asterism::{
+    ActiveTheme as _, AnyElement, AppContext as _, AsterismStyled as _, Context, IntoElement,
     MouseButton, ParentElement as _, Render, TestAppContext, Theme, Window, div, point, px,
     test::TestEventExt as _,
     tokens::{Component, Mode, audit, themes},
@@ -54,7 +54,7 @@ struct Page {
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         div()
-            .astryx_page(cx)
+            .asterism_page(cx)
             .children(
                 self.cases
                     .iter()
@@ -98,7 +98,7 @@ fn all_cases() -> Vec<(String, crate::format::Case)> {
 
 #[gpui::test]
 fn every_theme_rule_is_read(cx: &mut TestAppContext) {
-    cx.update(gpui_astryx::init);
+    cx.update(gpui_asterism::init);
     let cases = all_cases();
     // A context menu has no open prop: each of its cases gets a window of
     // its own, at the top-left corner, to right-click.
@@ -212,7 +212,7 @@ fn every_theme_rule_is_read(cx: &mut TestAppContext) {
         report.insert(target.to_owned(), entry.into());
     }
     let json = serde_json::to_string_pretty(&serde_json::json!({
-        "about": "For each ported Astryx theme target: the theme rule properties gpui-astryx reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",
+        "about": "For each ported Astryx theme target: the theme rule properties gpui-asterism reads (`--*` is every scoped token), and exported ones it deliberately leaves unread. Written by the every_theme_rule_is_read test in crates/parity.",
         "targets": report,
     }))
     .expect("json")
@@ -225,7 +225,7 @@ fn every_theme_rule_is_read(cx: &mut TestAppContext) {
             fs::write(&path, json).expect("write parity/theme-reads.json");
         } else {
             panic!(
-                "parity/theme-reads.json is out of date; run `UPDATE_THEME_READS=1 cargo test -p astryx-parity every_theme_rule_is_read`"
+                "parity/theme-reads.json is out of date; run `UPDATE_THEME_READS=1 cargo test -p asterism-parity every_theme_rule_is_read`"
             );
         }
     }

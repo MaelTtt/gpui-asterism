@@ -1,6 +1,6 @@
 /**
  * What Astryx makes of a range of derived themes, for the test that compares
- * Rust's runtime themes (`astryx_tokens::custom`) with them.
+ * Rust's runtime themes (`asterism_tokens::custom`) with them.
  *
  * Each sample extends a published theme through core's `defineTheme` and
  * keeps the tokens and component rule values that differ from it.

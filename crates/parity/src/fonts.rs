@@ -8,7 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use gpui_astryx::{
+use gpui_asterism::{
     Bounds, DevicePixels, Font, FontId, FontMetrics, FontRun, FontWeight, GlyphId, Hsla,
     LineLayout, MissingGlyphSink, Pixels, PlatformTextSystem, RenderGlyphParams, Result, Size,
     TextRenderingMode, font,

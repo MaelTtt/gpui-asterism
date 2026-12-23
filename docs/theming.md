@@ -1,7 +1,7 @@
 # Theming
 
 ```rust
-use gpui_astryx::{Theme, tokens::{Mode, themes}};
+use gpui_asterism::{Theme, tokens::{Mode, themes}};
 
 Theme::set_theme(&themes::NEUTRAL, cx); // keeps the mode
 Theme::set_mode(Mode::Dark, cx);        // stops following the system
@@ -9,7 +9,7 @@ Theme::follow_system(cx);               // follow light/dark again
 let t = cx.tokens();                    // typed tokens: t.color.accent, t.space.s4, ...
 ```
 
-The default follows the system appearance; `gpui_astryx::open_window` keeps
+The default follows the system appearance; `gpui_asterism::open_window` keeps
 it in sync. Changes also reach GPUI Kit's base theme, so scrollbars and other
 foundation pieces match.
 
@@ -34,7 +34,7 @@ the file, and a save made elsewhere replaces what the page shows.
 install or generate:
 
 ```rust
-use gpui_astryx::{Theme, tokens::{Color, Token, TokenValue, custom::ThemeBuilder, themes}};
+use gpui_asterism::{Theme, tokens::{Color, Token, TokenValue, custom::ThemeBuilder, themes}};
 
 let theme = ThemeBuilder::new("acme", &themes::NEUTRAL)
     .accent(Color::rgba(0x7C3A_EDFF))   // and neutral colors of its hue
@@ -133,11 +133,11 @@ repository's pinned versions, while other packages a theme imports, such as
 an icon library, come from the `node_modules` beside it. Name the export when
 a file has several themes (`acmeTheme.ts#acmeTheme`), and run it with
 `--check` in CI to fail when the Rust is out of date. The file is generated
-for one version of gpui-astryx and says so at compile time if another needs it
+for one version of gpui-asterism and says so at compile time if another needs it
 generated again.
 
-`cargo run -p gpui-astryx --example custom_theme` shows
-[an example](../crates/gpui-astryx/examples/custom_theme).
+`cargo run -p gpui-asterism --example custom_theme` shows
+[an example](../crates/gpui-asterism/examples/custom_theme).
 
 A theme can hold more than GPUI components here draw. The command warns about
 each of these and leaves it out: CSS properties and selectors without a Rust
