@@ -42,6 +42,36 @@ class ParityDate extends RealDate {
 }
 const PINNED_CLOCK = new Set(['Calendar', 'DateInput', 'Timer', 'Timestamp']);
 
+// While timers are held, one started with a delay waits for the release to
+// run: GPUI's clock stands still while it draws a case, but a slow machine
+// can take longer over a hovered control than its tooltip's 200ms.
+const startTimer = window.setTimeout.bind(window);
+const stopTimer = window.clearTimeout.bind(window);
+const heldTimers = new Map();
+let hold = null;
+window.setTimeout = (run, delay = 0, ...args) => {
+  const startedIn = delay > 0 ? hold : null;
+  const id = startTimer(() => {
+    if (startedIn && startedIn === hold) heldTimers.set(id, () => run(...args));
+    else run(...args);
+  }, delay);
+  return id;
+};
+window.clearTimeout = id => {
+  heldTimers.delete(id);
+  stopTimer(id);
+};
+window.__parityHoldTimers = () => {
+  hold = {};
+};
+window.__parityReleaseTimers = () => {
+  hold = null;
+  for (const [id, run] of heldTimers) {
+    heldTimers.delete(id);
+    run();
+  }
+};
+
 // MediaTheme is exported from core's theme entry point.
 function coreComponent(component) {
   const Component = Core[component] ?? CoreTheme[component];

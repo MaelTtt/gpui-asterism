@@ -336,6 +336,9 @@ async function capture(page, url, spec, out, combos) {
         await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
       }
       if (c.clicks && !c.state) throw new Error(`case ${c.name}: \`clicks\` come before a \`state\``);
+      // An overlay may open on a timer, so only the other cases hold theirs.
+      const held = !c.overlay && !atRest(c);
+      if (held) await page.evaluate(() => window.__parityHoldTimers());
       if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys, c.pointer, c.clicks);
       // Typing can grow a case past its fixed slot (a rejection's message),
       // over the case after it; GPUI draws the case alone.
@@ -371,6 +374,8 @@ async function capture(page, url, spec, out, combos) {
       const fonts = await caseFonts(client, root, page, i);
       await alone?.evaluate(style => style.remove());
       await resetState(page, c.state);
+      // Once the pointer has left, which cancels a tooltip about to open.
+      if (held) await page.evaluate(() => window.__parityReleaseTimers());
       if (c.reducedMotion) await page.emulateMediaFeatures([]);
       cases[i] = {name: c.name, ...paint, ...fonts, shot, ...(shared && {shotRect: shared.shotRect}), ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})};
     }

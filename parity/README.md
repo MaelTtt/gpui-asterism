@@ -62,7 +62,10 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    release away from the case, so no click fires. `focus`
    draws the case alone and presses Tab once, as a user tabbing in; the case
    fails if that does not focus it. `contextmenu` right-clicks there
-   (pressed and released), as a user opening a context menu.
+   (pressed and released), as a user opening a context menu. Unless the case
+   is an overlay, what a state would bring up after a delay, such as a
+   hovered button's tooltip, is on neither side: GPUI's clock stands still,
+   and the web side holds the timers the state starts.
 2. `tools/parity-web` renders each case with the pinned `@astryxdesign/*`
    packages in headless Chrome and walks the DOM into `web.json`.
 3. `crates/parity` (`astryx-parity`) renders the same cases with gpui-astryx
