@@ -16,6 +16,21 @@
         "--*"
       ]
     },
+    "app-shell": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "app-shell-header": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "app-shell-sidenav": {
+      "reads": [
+        "--*"
+      ]
+    },
     "aspect-ratio": {
       "reads": []
     },
@@ -608,6 +623,16 @@
     },
     "metadata-list-item": {
       "reads": []
+    },
+    "mobile-nav": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "mobile-nav-drawer": {
+      "reads": [
+        "--*"
+      ]
     },
     "more-menu": {
       "reads": []

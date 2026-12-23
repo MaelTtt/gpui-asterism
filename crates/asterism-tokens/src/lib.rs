@@ -237,6 +237,8 @@ pub struct Icons {
     pub external_link: Icon,
     /// An overflow menu's three dots.
     pub more_horizontal: Icon,
+    /// A navigation drawer toggle's three lines.
+    pub menu: Icon,
     /// A reorderable list row's grip.
     pub drag: Icon,
     /// A copy-to-clipboard button's glyph.

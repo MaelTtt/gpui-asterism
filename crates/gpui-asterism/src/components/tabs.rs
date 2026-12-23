@@ -1961,7 +1961,7 @@ fn indicator(accent: Color, shown: f32, drop: f32, inset: f32, radius: f32) -> i
 
 /// `text`'s advance in the body font at `style`'s size and `weight`, before
 /// GPUI rounds a text element's width up to a whole pixel.
-fn advance(
+pub(super) fn advance(
     text: &SharedString,
     font: &FontStack,
     style: TypeStyle,

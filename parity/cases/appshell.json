@@ -1,0 +1,72 @@
+{
+  "component": "AppShell",
+  "cases": [
+    {"name": "side-nav", "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4,
+      "sideNav": {"component": "SideNav", "props": {"header": {"component": "SideNavHeading", "props": {"heading": "Workspace"}}}, "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}},
+        {"component": "SideNavItem", "props": {"label": "Projects"}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "elevated", "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4,
+      "topNav": {"component": "Text", "props": {"display": "block"}, "children": "Top"},
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "wash", "width": 800, "props": {"variant": "wash", "style": {"width": 800, "height": 320}, "contentPadding": 4,
+      "topNav": {"component": "Text", "props": {"display": "block"}, "children": "Top"},
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "surface", "width": 800, "props": {"variant": "surface", "style": {"width": 800, "height": 320}, "contentPadding": 4,
+      "topNav": {"component": "Text", "props": {"display": "block"}, "children": "Top"},
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "section", "width": 800, "props": {"variant": "section", "style": {"width": 800, "height": 320}, "contentPadding": 4,
+      "topNav": {"component": "Text", "props": {"display": "block"}, "children": "Top"},
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "banner", "width": 800, "props": {"variant": "section", "style": {"width": 800, "height": 320},
+      "banner": {"component": "Banner", "props": {"status": "warning", "title": "Maintenance tonight", "container": "section"}}},
+      "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow", "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg"},
+      "sideNav": {"component": "SideNav", "props": {
+        "header": {"component": "SideNavHeading", "props": {"heading": "Workspace"}},
+        "footerIcons": {"component": "IconButton", "props": {"label": "Help", "icon": "?", "variant": "ghost"}}
+      }, "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-section", "width": 800, "props": {"variant": "section", "style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg"},
+      "banner": {"component": "Banner", "props": {"status": "warning", "title": "Maintenance tonight", "container": "section"}},
+      "sideNav": {"component": "SideNav", "props": {"header": {"component": "SideNavHeading", "props": {"heading": "Workspace"}}}, "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-no-toggle", "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg", "hasToggle": false},
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "mobile-nav-off", "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": false,
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "skip-link", "width": 800, "state": "focus", "props": {"style": {"width": 800, "height": 320, "contain": "layout"}, "contentPadding": 4,
+      "sideNav": {"component": "SideNav", "props": {"header": {"component": "SideNavHeading", "props": {"heading": "Workspace"}}}, "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "content-focus", "width": 800, "state": "focus", "keys": ["Tab", "Tab"], "props": {"style": {"width": 800, "height": 160}, "contentPadding": 4,
+      "topNav": {"component": "Text", "props": {"display": "block"}, "children": "Top"},
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+      ]}}, "children": {"component": "Card", "props": {"height": 240}, "children": {"component": "Text", "children": "Content"}}},
+    {"name": "narrow-open", "overlay": true, "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg", "isOpen": true},
+      "sideNav": {"component": "SideNav", "props": {
+        "header": {"component": "SideNavHeading", "props": {"heading": "Workspace"}},
+        "topContent": {"component": "Button", "props": {"label": "Create new", "variant": "primary"}},
+        "footer": {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "v0.7.25"},
+        "footerIcons": {"component": "IconButton", "props": {"label": "Help", "icon": "?", "variant": "ghost"}}
+      }, "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}},
+        {"component": "SideNavItem", "props": {"label": "Projects"}}
+      ]}}, "children": {"component": "Text", "children": "Content"}}
+  ]
+}

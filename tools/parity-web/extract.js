@@ -1007,14 +1007,26 @@ export function extractCase(root) {
       }
       const seen = visibleBorder([ow, ow, ow, ow], ring, shown);
       if (seen.every(w => w === 0)) return;
-      out.boxes.push({
+      const box = {
         rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
         background: null,
         border: seen,
         borderColor: oc,
         radii: clipRadii(shown, rad.map(v => (v > 0 ? round(v + grow) : 0)), clip, false, seen),
         what: `${what} outline`,
-      });
+      };
+      // Likewise over a backdrop of the same shape (an AppShell's rounded
+      // content surface): `merge_borders` in crates/parity/src/render.rs
+      // reads the two as one box on the GPUI side.
+      const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.01);
+      const backdrop =
+        grow === 0 && out.boxes.findLast(b => b.border.every(w => w === 0) && same(b.rect, box.rect) && same(b.radii, box.radii));
+      if (backdrop) {
+        backdrop.border = seen;
+        backdrop.borderColor = oc;
+        return;
+      }
+      out.boxes.push(box);
     }
   }
   // Where an absolutely positioned pseudo-element of `el` paints, when `el`

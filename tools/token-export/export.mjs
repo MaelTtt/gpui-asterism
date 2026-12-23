@@ -421,7 +421,7 @@ function componentRules(theme, mode, tokens, warnings, unsupported, declared, ty
 // box with one paint. A theme's icon registry swaps in another icon library
 // (Lucide in every published theme), so the shapes come from rendering the
 // icon each theme resolves. An icon this cannot express fails the export.
-const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink', 'moreHorizontal', 'drag', 'copy', 'calendar', 'clock', 'checkDouble', 'wrench', 'stop'];
+const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink', 'moreHorizontal', 'menu', 'drag', 'copy', 'calendar', 'clock', 'checkDouble', 'wrench', 'stop'];
 
 function svgTags(markup) {
   return [...markup.matchAll(/<(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*\/?>/g)].map(([, tag, attrs]) => [

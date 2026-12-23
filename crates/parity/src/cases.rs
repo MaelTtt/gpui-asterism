@@ -12,25 +12,26 @@ use serde::{
 use serde_json::{Map, Value};
 
 use gpui_asterism::{
-    AlertDialog, AnyElement, App, AspectRatio, AspectRatioFit, AstryxValue, AutoCapitalize, Avatar,
-    AvatarGroup, AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot,
-    AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
-    Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
-    ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, ChatBubbleGroup,
-    ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatComposerInsert, ChatComposerStatus,
-    ChatComposerStatusPosition, ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatLayout,
-    ChatLayoutScrollButton, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
-    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSendButton,
-    ChatSystemMessage, ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall,
-    ChatToolCallStatus, ChatToolCalls, Checkbox, CheckboxList, CheckboxListItem, Citation,
-    CitationVariant, ClickableCard, Code, CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor,
-    CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
-    CollapsibleGroupType, ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter,
-    CommandPaletteGroup, CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin,
-    CommentUser, CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat,
-    DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
-    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    AlertDialog, AnyElement, App, AppShell, AppShellBreakpoint, AppShellVariant, AspectRatio,
+    AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
+    AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
+    Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem, Breadcrumbs,
+    BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Calendar, CalendarValue, Card,
+    CardVariant, Center, CenterAxis, ChatBubbleGroup, ChatComposer, ChatComposerDrawer,
+    ChatComposerInput, ChatComposerInsert, ChatComposerStatus, ChatComposerStatusPosition,
+    ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatLayout, ChatLayoutScrollButton,
+    ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata,
+    ChatMessageSender, ChatMessageStatus, ChatSendButton, ChatSystemMessage,
+    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
+    Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code,
+    CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
+    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
+    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
+    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
+    CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange,
+    DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
@@ -41,9 +42,9 @@ use gpui_asterism::{
     LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity,
     ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign, MarkdownDensity,
     MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode, MetadataLabelPosition,
-    MetadataList, MetadataListColumns, MetadataListItem, MoreMenu, MultiSelector,
-    MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem,
-    Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination,
+    MetadataList, MetadataListColumns, MetadataListItem, MobileNav, MobileNavSide, MoreMenu,
+    MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline, OutlineDensity,
+    OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination,
     PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
     PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
     RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
@@ -184,6 +185,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<AlertDialogProps>("AlertDialog", false, alert_dialog),
     mapping::<DrawerProps>("Drawer", true, drawer),
     mapping::<DialogHeaderProps>("DrawerHeader", false, drawer_header),
+    mapping::<MobileNavProps>("MobileNav", true, mobile_nav),
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
     mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
     mapping::<ContextMenuProps>("ContextMenu", true, context_menu),
@@ -208,6 +210,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<LayoutContentProps>("LayoutContent", true, layout_content),
     mapping::<LayoutFooterProps>("LayoutFooter", true, layout_footer),
     mapping::<LayoutPanelProps>("LayoutPanel", true, layout_panel),
+    mapping::<AppShellProps>("AppShell", true, app_shell),
     mapping::<SideNavProps>("SideNav", true, side_nav),
     mapping::<SideNavHeadingProps>("SideNavHeading", false, side_nav_heading),
     mapping::<SideNavSectionProps>("SideNavSection", true, side_nav_section),
@@ -5533,6 +5536,37 @@ fn drawer(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MobileNavProps {
+    is_open: bool,
+    header: Option<NodeProp>,
+    width: Option<f32>,
+    #[serde(default)]
+    side: Astryx<MobileNavSide>,
+    label: Option<String>,
+}
+
+fn mobile_nav(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: MobileNavProps = parse(props)?;
+    let nav = MobileNav::new(id.clone())
+        .open(p.is_open)
+        .side(p.side.0)
+        .when_some(p.width, |nav, width| nav.width(px(width)))
+        .when_some(p.label, MobileNav::label)
+        .children(children.elements(&id)?);
+    Ok(match p.header {
+        Some(NodeProp::Text(title)) => nav.title(title),
+        Some(header) => nav.header(header.build(&id, "header")?),
+        None => nav,
+    }
+    .into_any_element())
+}
+
 fn drawer_header(
     props: &Map<String, Value>,
     _: &mut Children<'_>,
@@ -7111,6 +7145,96 @@ enum SideNavResizableProp {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct AppShellProps {
+    #[serde(default)]
+    variant: Astryx<AppShellVariant>,
+    banner: Option<ElementProp>,
+    top_nav: Option<ElementProp>,
+    side_nav: Option<ElementProp>,
+    content_padding: Option<f32>,
+    mobile_nav: Option<ShellMobileNav>,
+    style: ShellStyle,
+}
+
+/// A shell fills the window: a case gives it a size.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ShellStyle {
+    width: Option<f32>,
+    height: Option<f32>,
+    /// Places what Astryx fixes to the window, the skip link, in the shell
+    /// instead, where GPUI draws it.
+    #[serde(rename = "contain")]
+    _contain: Option<Containment>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum Containment {
+    Layout,
+}
+
+/// Astryx's `mobileNav`: `false`, or how the shell's own behaves.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ShellMobileNav {
+    Enabled(bool),
+    Config(ShellMobileNavConfig),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ShellMobileNavConfig {
+    #[serde(default)]
+    breakpoint: Astryx<AppShellBreakpoint>,
+    is_open: Option<bool>,
+    has_toggle: Option<bool>,
+}
+
+fn app_shell(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: AppShellProps = parse(props)?;
+    let banner = p.banner.map(|b| b.build(&id, "banner")).transpose()?;
+    let top_nav = p.top_nav.map(|n| n.build(&id, "top-nav")).transpose()?;
+    // The shell builds it while it renders, past where an error can go.
+    if let Some(side_nav) = &p.side_nav {
+        side_nav.build(&id, "side-nav")?;
+    }
+    let nav_id = id.clone();
+    let shell = match p.mobile_nav {
+        None => AppShell::new(id.clone()),
+        Some(ShellMobileNav::Enabled(enabled)) => AppShell::new(id.clone()).has_mobile_nav(enabled),
+        Some(ShellMobileNav::Config(config)) => AppShell::new(id.clone())
+            .breakpoint(config.breakpoint.0)
+            .when_some(config.is_open, AppShell::mobile_nav_open)
+            .when_some(config.has_toggle, AppShell::has_mobile_nav_toggle),
+    };
+    Ok(shell
+        .variant(p.variant.0)
+        .when_some(banner, AppShell::banner)
+        .when_some(top_nav, AppShell::top_nav)
+        .when_some(p.side_nav, |shell, side_nav| {
+            shell.side_nav(move |_, _| {
+                side_nav
+                    .build(&nav_id, "side-nav")
+                    .expect("it was built once already")
+            })
+        })
+        .when_some(
+            space_step("contentPadding", p.content_padding)?,
+            AppShell::content_padding,
+        )
+        .when_some(p.style.width, |shell, width| shell.w(px(width)))
+        .when_some(p.style.height, |shell, height| shell.h(px(height)))
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SideNavProps {
     header: Option<ElementProp>,
     top_content: Option<ElementProp>,
@@ -8385,7 +8509,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use gpui_asterism::{
-        AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
+        AppShellVariant, AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
         AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus,
         BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, ChatBubbleGroup,
         ChatComposerStatusPosition, ChatDensity, ChatMessageBubbleVariant, ChatMessageSender,
@@ -8397,20 +8521,20 @@ mod tests {
         FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection, FormOptionality, GridAlign,
         HeadingType, HourFormat, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
         ListDensity, ListEdge, ListStyle, MarkdownContentAlign, MarkdownDensity, MarkdownDisplay,
-        MediaThemeMode, MetadataLabelPosition, MetadataListColumns, MultiSelectorTriggerDisplay,
-        OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
-        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
-        SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
-        StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
-        StepStatus, StepperCollapsedVariant, StepperDensity, SwitchLabelPosition,
-        SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow, TableDensity,
-        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
-        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
-        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity,
-        TreeListVariant,
+        MediaThemeMode, MetadataLabelPosition, MetadataListColumns, MobileNavSide,
+        MultiSelectorTriggerDisplay, OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim,
+        OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
+        PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant,
+        SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
+        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
+        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
+        StepIndicator, StepIndicatorPosition, StepStatus, StepperCollapsedVariant, StepperDensity,
+        SwitchLabelPosition, SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow,
+        TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
+        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
+        TextColor, TextJustify, TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat,
+        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
+        TreeListDensity, TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -8644,6 +8768,7 @@ mod tests {
                 names::<ChatComposerStatusPosition>(),
             ),
             ("ChatMessage", "density", names::<ChatDensity>()),
+            ("AppShell", "variant", names::<AppShellVariant>()),
             ("ChatLayout", "density", names::<ChatDensity>()),
             ("ChatMessageList", "density", names::<ChatDensity>()),
             (
@@ -8825,6 +8950,7 @@ mod tests {
             ("Dialog", "variant", names::<DialogVariant>()),
             ("Dialog", "purpose", names::<DialogPurpose>()),
             ("Drawer", "side", names::<DrawerSide>()),
+            ("MobileNav", "side", names::<MobileNavSide>()),
             ("Drawer", "purpose", names::<DialogPurpose>()),
             (
                 "DrawerHeader",

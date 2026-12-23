@@ -24,6 +24,12 @@ pub enum Component {
     AlertDialogDescription,
     /// `alert-dialog-title`
     AlertDialogTitle,
+    /// `app-shell`
+    AppShell,
+    /// `app-shell-header`
+    AppShellHeader,
+    /// `app-shell-sidenav`
+    AppShellSidenav,
     /// `aspect-ratio`
     AspectRatio,
     /// `avatar`
@@ -282,6 +288,10 @@ pub enum Component {
     MetadataList,
     /// `metadata-list-item`
     MetadataListItem,
+    /// `mobile-nav`
+    MobileNav,
+    /// `mobile-nav-drawer`
+    MobileNavDrawer,
     /// `more-menu`
     MoreMenu,
     /// `multi-selector`
@@ -508,13 +518,16 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 243;
+    pub const COUNT: usize = 248;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
         Self::AlertDialog,
         Self::AlertDialogDescription,
         Self::AlertDialogTitle,
+        Self::AppShell,
+        Self::AppShellHeader,
+        Self::AppShellSidenav,
         Self::AspectRatio,
         Self::Avatar,
         Self::AvatarFallback,
@@ -644,6 +657,8 @@ impl Component {
         Self::MarkdownTable,
         Self::MetadataList,
         Self::MetadataListItem,
+        Self::MobileNav,
+        Self::MobileNavDrawer,
         Self::MoreMenu,
         Self::MultiSelector,
         Self::MultiSelectorEmptyState,
@@ -764,6 +779,9 @@ impl Component {
             Self::AlertDialog => "alert-dialog",
             Self::AlertDialogDescription => "alert-dialog-description",
             Self::AlertDialogTitle => "alert-dialog-title",
+            Self::AppShell => "app-shell",
+            Self::AppShellHeader => "app-shell-header",
+            Self::AppShellSidenav => "app-shell-sidenav",
             Self::AspectRatio => "aspect-ratio",
             Self::Avatar => "avatar",
             Self::AvatarFallback => "avatar-fallback",
@@ -893,6 +911,8 @@ impl Component {
             Self::MarkdownTable => "markdown-table",
             Self::MetadataList => "metadata-list",
             Self::MetadataListItem => "metadata-list-item",
+            Self::MobileNav => "mobile-nav",
+            Self::MobileNavDrawer => "mobile-nav-drawer",
             Self::MoreMenu => "more-menu",
             Self::MultiSelector => "multi-selector",
             Self::MultiSelectorEmptyState => "multi-selector-empty-state",
@@ -4018,6 +4038,15 @@ const DEFAULT_ICONS: &Icons = &Icons {
             "M17.5 12a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0z",
         ],
     },
+    menu: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M4 6h16M4 12h16M4 18h16"],
+    },
     drag: Icon {
         view_box: 24.0,
         paint: IconPaint::Fill { even_odd: false },
@@ -4090,6 +4119,11 @@ const DEFAULT_ICONS: &Icons = &Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -5666,6 +5700,15 @@ const BUTTER_ICONS: &Icons = &Icons {
             "M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z",
         ],
     },
+    menu: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M4 5h16", "M4 12h16", "M4 19h16"],
+    },
     drag: Icon {
         view_box: 24.0,
         paint: IconPaint::Stroke {
@@ -5747,7 +5790,7 @@ const BUTTER_ICONS: &Icons = &Icons {
         paths: &["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z"],
     },
 };
-const AVATAR_0: &[Declaration] = &[
+const APP_SHELL_0: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0x1D1C11FF)),
@@ -5761,7 +5804,7 @@ const AVATAR_0: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x225BFFFF)),
     },
 ];
-const AVATAR_1: &[Declaration] = &[
+const APP_SHELL_1: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0xF3F2E2FF)),
@@ -5775,15 +5818,49 @@ const AVATAR_1: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
     },
 ];
+const BUTTER_LIGHT_APP_SHELL_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "surface")],
+        state: None,
+        declarations: APP_SHELL_0,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: APP_SHELL_0,
+    },
+];
+const BUTTER_DARK_APP_SHELL_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "surface")],
+        state: None,
+        declarations: APP_SHELL_1,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: APP_SHELL_1,
+    },
+];
+const BUTTER_LIGHT_APP_SHELL_HEADER_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "surface")],
+    state: None,
+    declarations: APP_SHELL_0,
+}];
+const BUTTER_DARK_APP_SHELL_HEADER_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "surface")],
+    state: None,
+    declarations: APP_SHELL_1,
+}];
 const BUTTER_LIGHT_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
-    declarations: AVATAR_0,
+    declarations: APP_SHELL_0,
 }];
 const BUTTER_DARK_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
-    declarations: AVATAR_1,
+    declarations: APP_SHELL_1,
 }];
 const BADGE_0: &[Declaration] = &[
     Declaration {
@@ -6194,12 +6271,12 @@ const BUTTER_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_0,
+        declarations: APP_SHELL_0,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_0,
+        declarations: APP_SHELL_0,
     },
 ];
 const BUTTER_DARK_CARD_RULES: &[ComponentRule] = &[
@@ -6281,12 +6358,12 @@ const BUTTER_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_1,
+        declarations: APP_SHELL_1,
     },
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_1,
+        declarations: APP_SHELL_1,
     },
 ];
 const CHAT_SEND_BUTTON_0: &[Declaration] = &[Declaration {
@@ -6320,24 +6397,24 @@ const BUTTER_LIGHT_CLICKABLE_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_0,
+        declarations: APP_SHELL_0,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_0,
+        declarations: APP_SHELL_0,
     },
 ];
 const BUTTER_DARK_CLICKABLE_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_1,
+        declarations: APP_SHELL_1,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_1,
+        declarations: APP_SHELL_1,
     },
 ];
 const DATE_INPUT_0: &[Declaration] = &[
@@ -6758,7 +6835,7 @@ const BUTTER_LIGHT_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: AVATAR_0,
+        declarations: APP_SHELL_0,
     },
 ];
 const BUTTER_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
@@ -6795,7 +6872,7 @@ const BUTTER_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: AVATAR_1,
+        declarations: APP_SHELL_1,
     },
 ];
 const PROGRESS_BAR_FILL_0: &[Declaration] = &[Declaration {
@@ -6932,12 +7009,12 @@ const BUTTER_LIGHT_SECTION_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "section")],
         state: None,
-        declarations: AVATAR_0,
+        declarations: APP_SHELL_0,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_0,
+        declarations: APP_SHELL_0,
     },
 ];
 const BUTTER_DARK_SECTION_RULES: &[ComponentRule] = &[
@@ -6949,33 +7026,33 @@ const BUTTER_DARK_SECTION_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "section")],
         state: None,
-        declarations: AVATAR_1,
+        declarations: APP_SHELL_1,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_1,
+        declarations: APP_SHELL_1,
     },
 ];
 const BUTTER_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: AVATAR_0,
+    declarations: APP_SHELL_0,
 }];
 const BUTTER_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: AVATAR_1,
+    declarations: APP_SHELL_1,
 }];
 const BUTTER_LIGHT_STEP_INDICATOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("progress", "not-started")],
     state: None,
-    declarations: AVATAR_0,
+    declarations: APP_SHELL_0,
 }];
 const BUTTER_DARK_STEP_INDICATOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("progress", "not-started")],
     state: None,
-    declarations: AVATAR_1,
+    declarations: APP_SHELL_1,
 }];
 const TEXT_0: &[Declaration] = &[
     Declaration {
@@ -7135,6 +7212,9 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_LIGHT_APP_SHELL_RULES,
+    BUTTER_LIGHT_APP_SHELL_HEADER_RULES,
+    BUTTER_LIGHT_APP_SHELL_HEADER_RULES,
     &[],
     BUTTER_LIGHT_AVATAR_RULES,
     &[],
@@ -7265,6 +7345,8 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     BUTTER_LIGHT_MULTI_SELECTOR_RULES,
     &[],
     &[],
@@ -7380,6 +7462,9 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_DARK_APP_SHELL_RULES,
+    BUTTER_DARK_APP_SHELL_HEADER_RULES,
+    BUTTER_DARK_APP_SHELL_HEADER_RULES,
     &[],
     BUTTER_DARK_AVATAR_RULES,
     &[],
@@ -7495,6 +7580,8 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -9203,6 +9290,9 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     CHOCOLATE_BUTTON_RULES,
     &[],
     &[],
@@ -9283,6 +9373,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -9448,6 +9540,9 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     CHOCOLATE_BUTTON_RULES,
     &[],
     &[],
@@ -9528,6 +9623,8 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -10881,7 +10978,7 @@ pub static CHOCOLATE: Theme = Theme {
     },
 };
 
-const AVATAR_2: &[Declaration] = &[
+const APP_SHELL_2: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
@@ -10895,10 +10992,27 @@ const AVATAR_2: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xE8F1F6FF)),
     },
 ];
+const GOTHIC_APP_SHELL_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "surface")],
+        state: None,
+        declarations: APP_SHELL_2,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: APP_SHELL_2,
+    },
+];
+const GOTHIC_APP_SHELL_HEADER_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "surface")],
+    state: None,
+    declarations: APP_SHELL_2,
+}];
 const GOTHIC_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
-    declarations: AVATAR_2,
+    declarations: APP_SHELL_2,
 }];
 const BADGE_6: &[Declaration] = &[
     Declaration {
@@ -11347,12 +11461,12 @@ const GOTHIC_CLICKABLE_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_2,
+        declarations: APP_SHELL_2,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_2,
+        declarations: APP_SHELL_2,
     },
 ];
 const GOTHIC_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
@@ -11369,7 +11483,7 @@ const GOTHIC_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: AVATAR_2,
+        declarations: APP_SHELL_2,
     },
 ];
 const GOTHIC_SECTION_RULES: &[ComponentRule] = &[
@@ -11381,23 +11495,23 @@ const GOTHIC_SECTION_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "section")],
         state: None,
-        declarations: AVATAR_2,
+        declarations: APP_SHELL_2,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_2,
+        declarations: APP_SHELL_2,
     },
 ];
 const GOTHIC_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: AVATAR_2,
+    declarations: APP_SHELL_2,
 }];
 const GOTHIC_STEP_INDICATOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("progress", "not-started")],
     state: None,
-    declarations: AVATAR_2,
+    declarations: APP_SHELL_2,
 }];
 const TEXT_8: &[Declaration] = &[
     Declaration {
@@ -11502,6 +11616,9 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    GOTHIC_APP_SHELL_RULES,
+    GOTHIC_APP_SHELL_HEADER_RULES,
+    GOTHIC_APP_SHELL_HEADER_RULES,
     &[],
     GOTHIC_AVATAR_RULES,
     &[],
@@ -11617,6 +11734,8 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     GOTHIC_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -13079,6 +13198,9 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     MATCHA_BUTTON_RULES,
     &[],
     &[],
@@ -13159,6 +13281,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -13324,6 +13448,9 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     MATCHA_BUTTON_RULES,
     &[],
     &[],
@@ -13404,6 +13531,8 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -15004,6 +15133,9 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_BADGE_RULES,
     &[],
     &[],
@@ -15150,6 +15282,8 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     NEUTRAL_PROGRESS_BAR_RULES,
     NEUTRAL_LIGHT_PROGRESS_BAR_FILL_RULES,
     &[],
@@ -15239,6 +15373,9 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -15350,6 +15487,8 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_ITEM_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -17329,6 +17468,9 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     STONE_BADGE_RULES,
     STONE_BANNER_RULES,
     &[],
@@ -17423,6 +17565,8 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -17574,6 +17718,9 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     STONE_BADGE_RULES,
     STONE_BANNER_RULES,
     &[],
@@ -17668,6 +17815,8 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_HEADING_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -18744,7 +18893,7 @@ pub static STONE: Theme = Theme {
     },
 };
 
-const AVATAR_3: &[Declaration] = &[
+const APP_SHELL_3: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0x2D241BFF)),
@@ -18758,7 +18907,7 @@ const AVATAR_3: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x2D241BFF)),
     },
 ];
-const AVATAR_4: &[Declaration] = &[
+const APP_SHELL_4: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
         value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
@@ -18772,15 +18921,49 @@ const AVATAR_4: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0xEDEFFCFF)),
     },
 ];
+const Y2K_LIGHT_APP_SHELL_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "surface")],
+        state: None,
+        declarations: APP_SHELL_3,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: APP_SHELL_3,
+    },
+];
+const Y2K_DARK_APP_SHELL_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "surface")],
+        state: None,
+        declarations: APP_SHELL_4,
+    },
+    ComponentRule {
+        when: &[("variant", "section")],
+        state: None,
+        declarations: APP_SHELL_4,
+    },
+];
+const Y2K_LIGHT_APP_SHELL_HEADER_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "surface")],
+    state: None,
+    declarations: APP_SHELL_3,
+}];
+const Y2K_DARK_APP_SHELL_HEADER_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "surface")],
+    state: None,
+    declarations: APP_SHELL_4,
+}];
 const Y2K_LIGHT_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
-    declarations: AVATAR_3,
+    declarations: APP_SHELL_3,
 }];
 const Y2K_DARK_AVATAR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
-    declarations: AVATAR_4,
+    declarations: APP_SHELL_4,
 }];
 const BADGE_17: &[Declaration] = &[
     Declaration {
@@ -19076,12 +19259,12 @@ const Y2K_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_3,
+        declarations: APP_SHELL_3,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_3,
+        declarations: APP_SHELL_3,
     },
 ];
 const Y2K_DARK_CARD_RULES: &[ComponentRule] = &[
@@ -19143,12 +19326,12 @@ const Y2K_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_4,
+        declarations: APP_SHELL_4,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_4,
+        declarations: APP_SHELL_4,
     },
 ];
 const CITATION_3: &[Declaration] = &[Declaration {
@@ -19173,24 +19356,24 @@ const Y2K_LIGHT_CLICKABLE_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_3,
+        declarations: APP_SHELL_3,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_3,
+        declarations: APP_SHELL_3,
     },
 ];
 const Y2K_DARK_CLICKABLE_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "default")],
         state: None,
-        declarations: AVATAR_4,
+        declarations: APP_SHELL_4,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_4,
+        declarations: APP_SHELL_4,
     },
 ];
 const Y2K_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
@@ -19222,7 +19405,7 @@ const Y2K_LIGHT_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: AVATAR_3,
+        declarations: APP_SHELL_3,
     },
 ];
 const Y2K_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
@@ -19239,7 +19422,7 @@ const Y2K_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "input")],
         state: None,
-        declarations: AVATAR_4,
+        declarations: APP_SHELL_4,
     },
 ];
 const Y2K_LIGHT_SECTION_RULES: &[ComponentRule] = &[
@@ -19251,12 +19434,12 @@ const Y2K_LIGHT_SECTION_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "section")],
         state: None,
-        declarations: AVATAR_3,
+        declarations: APP_SHELL_3,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_3,
+        declarations: APP_SHELL_3,
     },
 ];
 const Y2K_DARK_SECTION_RULES: &[ComponentRule] = &[
@@ -19268,33 +19451,33 @@ const Y2K_DARK_SECTION_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "section")],
         state: None,
-        declarations: AVATAR_4,
+        declarations: APP_SHELL_4,
     },
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: AVATAR_4,
+        declarations: APP_SHELL_4,
     },
 ];
 const Y2K_LIGHT_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: AVATAR_3,
+    declarations: APP_SHELL_3,
 }];
 const Y2K_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
-    declarations: AVATAR_4,
+    declarations: APP_SHELL_4,
 }];
 const Y2K_LIGHT_STEP_INDICATOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("progress", "not-started")],
     state: None,
-    declarations: AVATAR_3,
+    declarations: APP_SHELL_3,
 }];
 const Y2K_DARK_STEP_INDICATOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("progress", "not-started")],
     state: None,
-    declarations: AVATAR_4,
+    declarations: APP_SHELL_4,
 }];
 const TEXT_11: &[Declaration] = &[
     Declaration {
@@ -19402,6 +19585,9 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_LIGHT_APP_SHELL_RULES,
+    Y2K_LIGHT_APP_SHELL_HEADER_RULES,
+    Y2K_LIGHT_APP_SHELL_HEADER_RULES,
     &[],
     Y2K_LIGHT_AVATAR_RULES,
     &[],
@@ -19532,6 +19718,8 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     Y2K_LIGHT_MULTI_SELECTOR_RULES,
     &[],
     &[],
@@ -19647,6 +19835,9 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_DARK_APP_SHELL_RULES,
+    Y2K_DARK_APP_SHELL_HEADER_RULES,
+    Y2K_DARK_APP_SHELL_HEADER_RULES,
     &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
@@ -19762,6 +19953,8 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -20999,6 +21192,8 @@ pub(crate) mod bundled {
 /// Astryx's English (`locales/en.json`, ICU MessageFormat) for the message keys the ported components name, sorted by key.
 pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.alertDialog.cancel", "Cancel"),
+    ("@astryx.appShell.mobileNavigation", "Mobile navigation"),
+    ("@astryx.appShell.skipToContent", "Skip to content"),
     ("@astryx.avatar.nameWithStatus", "{name}, {status}"),
     (
         "@astryx.avatarGroup.keyboardHint",
@@ -21250,6 +21445,9 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ),
     ("@astryx.metadataList.showLess", "Show less"),
     ("@astryx.metadataList.showMore", "Show more"),
+    ("@astryx.mobileNav.closeNavigation", "Close navigation"),
+    ("@astryx.mobileNav.navigation", "Navigation"),
+    ("@astryx.mobileNav.toggle.open", "Open navigation"),
     ("@astryx.moreMenu.label", "More options"),
     ("@astryx.multiSelector.allSelected", "All selected"),
     ("@astryx.multiSelector.clearAll", "Clear all {label}"),
@@ -21469,6 +21667,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "af-ZA",
         &[
             ("@astryx.alertDialog.cancel", "Kanselleer"),
+            ("@astryx.appShell.mobileNavigation", "Mobiele navigasie"),
+            ("@astryx.appShell.skipToContent", "Spring na inhoud"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Gebruik die pyltjiesleutels om tussen avatars te beweeg",
@@ -21706,6 +21906,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Wys minder"),
             ("@astryx.metadataList.showMore", "Wys meer"),
+            ("@astryx.mobileNav.closeNavigation", "Maak navigasie toe"),
+            ("@astryx.mobileNav.navigation", "Navigasie"),
+            ("@astryx.mobileNav.toggle.open", "Maak navigasie oop"),
             ("@astryx.moreMenu.label", "Meer opsies"),
             ("@astryx.multiSelector.allSelected", "Alles gekies"),
             ("@astryx.multiSelector.clearAll", "Vee alle {label} uit"),
@@ -21929,6 +22132,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "ar-SA",
         &[
             ("@astryx.alertDialog.cancel", "إلغاء"),
+            (
+                "@astryx.appShell.mobileNavigation",
+                "التنقل عبر الجو\u{651}ال",
+            ),
+            ("@astryx.appShell.skipToContent", "الانتقال إلى المحتوى"),
             ("@astryx.avatar.nameWithStatus", "{name}، {status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -22165,6 +22373,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "عرض أقل"),
             ("@astryx.metadataList.showMore", "عرض المزيد"),
+            ("@astryx.mobileNav.closeNavigation", "إغلاق التنقل"),
+            ("@astryx.mobileNav.navigation", "التنقل"),
+            ("@astryx.mobileNav.toggle.open", "فتح التنقل"),
             ("@astryx.moreMenu.label", "المزيد من الخيارات"),
             ("@astryx.multiSelector.allSelected", "تم تحديد الكل"),
             ("@astryx.multiSelector.clearAll", "مسح كل {label}"),
@@ -22380,6 +22591,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "ca-ES",
         &[
             ("@astryx.alertDialog.cancel", "Cancel·la"),
+            ("@astryx.appShell.mobileNavigation", "Navegació mòbil"),
+            ("@astryx.appShell.skipToContent", "Ves al contingut"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Utilitza les tecles de fletxa per moure’t entre els avatars",
@@ -22642,6 +22855,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Mostra’n menys"),
             ("@astryx.metadataList.showMore", "Mostra’n més"),
+            ("@astryx.mobileNav.closeNavigation", "Tanca la navegació"),
+            ("@astryx.mobileNav.navigation", "Navegació"),
+            ("@astryx.mobileNav.toggle.open", "Obre la navegació"),
             ("@astryx.moreMenu.label", "Més opcions"),
             ("@astryx.multiSelector.allSelected", "Tot seleccionat"),
             ("@astryx.multiSelector.clearAll", "Esborra-ho tot {label}"),
@@ -22894,6 +23110,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "cs-CZ",
         &[
             ("@astryx.alertDialog.cancel", "Zrušit"),
+            ("@astryx.appShell.mobileNavigation", "Mobilní navigace"),
+            ("@astryx.appShell.skipToContent", "Přejít na obsah"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Pomocí šipek se pohybujte mezi avatary",
@@ -23135,6 +23353,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Zobrazit méně"),
             ("@astryx.metadataList.showMore", "Zobrazit více"),
+            ("@astryx.mobileNav.closeNavigation", "Zavřít navigaci"),
+            ("@astryx.mobileNav.navigation", "Navigace"),
+            ("@astryx.mobileNav.toggle.open", "Otevřít navigaci"),
             ("@astryx.moreMenu.label", "Další možnosti"),
             ("@astryx.multiSelector.allSelected", "Vše vybráno"),
             ("@astryx.multiSelector.clearAll", "Vymazat vše: {label}"),
@@ -23373,6 +23594,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "da-DK",
         &[
             ("@astryx.alertDialog.cancel", "Annuller"),
+            ("@astryx.appShell.mobileNavigation", "Mobilnavigation"),
+            ("@astryx.appShell.skipToContent", "Spring til indhold"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Brug piletasterne til at skifte mellem avatarer",
@@ -23615,6 +23838,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Vis mindre"),
             ("@astryx.metadataList.showMore", "Vis mere"),
+            ("@astryx.mobileNav.closeNavigation", "Luk navigation"),
+            ("@astryx.mobileNav.toggle.open", "Åbn navigation"),
             ("@astryx.moreMenu.label", "Flere muligheder"),
             ("@astryx.multiSelector.allSelected", "Alle valgt"),
             ("@astryx.multiSelector.clearAll", "Ryd alle {label}"),
@@ -23825,6 +24050,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "de-DE",
         &[
             ("@astryx.alertDialog.cancel", "Abbrechen"),
+            ("@astryx.appShell.mobileNavigation", "Mobile Navigation"),
+            ("@astryx.appShell.skipToContent", "Zum Inhalt springen"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Mit den Pfeiltasten zwischen Avataren wechseln",
@@ -24081,6 +24308,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Weniger anzeigen"),
             ("@astryx.metadataList.showMore", "Mehr anzeigen"),
+            ("@astryx.mobileNav.closeNavigation", "Navigation schließen"),
+            ("@astryx.mobileNav.toggle.open", "Navigation öffnen"),
             ("@astryx.moreMenu.label", "Weitere Optionen"),
             ("@astryx.multiSelector.allSelected", "Alle ausgewählt"),
             ("@astryx.multiSelector.clearAll", "Alle {label} löschen"),
@@ -24315,6 +24544,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "el-GR",
         &[
             ("@astryx.alertDialog.cancel", "Άκυρο"),
+            ("@astryx.appShell.mobileNavigation", "Πλοήγηση για κινητά"),
+            ("@astryx.appShell.skipToContent", "Μετάβαση στο περιεχόμενο"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Χρησιμοποιήστε τα βέλη για να μετακινηθείτε ανάμεσα στα άβαταρ",
@@ -24593,6 +24824,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Εμφάνιση λιγότερων"),
             ("@astryx.metadataList.showMore", "Εμφάνιση περισσότερων"),
+            ("@astryx.mobileNav.closeNavigation", "Κλείσιμο πλοήγησης"),
+            ("@astryx.mobileNav.navigation", "Πλοήγηση"),
+            ("@astryx.mobileNav.toggle.open", "Άνοιγμα πλοήγησης"),
             ("@astryx.moreMenu.label", "Περισσότερες επιλογές"),
             ("@astryx.multiSelector.allSelected", "Επιλέχθηκαν όλα"),
             ("@astryx.multiSelector.clearAll", "Απαλοιφή όλων {label}"),
@@ -24843,6 +25077,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "es-ES",
         &[
             ("@astryx.alertDialog.cancel", "Cancelar"),
+            ("@astryx.appShell.mobileNavigation", "Navegación móvil"),
+            ("@astryx.appShell.skipToContent", "Saltar al contenido"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Usa las flechas para desplazarte entre los avatares",
@@ -25114,6 +25350,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Mostrar menos"),
             ("@astryx.metadataList.showMore", "Mostrar más"),
+            ("@astryx.mobileNav.closeNavigation", "Cerrar la navegación"),
+            ("@astryx.mobileNav.navigation", "Navegación"),
+            ("@astryx.mobileNav.toggle.open", "Abrir la navegación"),
             ("@astryx.moreMenu.label", "Más opciones"),
             ("@astryx.multiSelector.allSelected", "Todo seleccionado"),
             ("@astryx.multiSelector.clearAll", "Borrar todo {label}"),
@@ -25366,6 +25605,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "fa-IR",
         &[
             ("@astryx.alertDialog.cancel", "لغو"),
+            ("@astryx.appShell.mobileNavigation", "ناوبری موبایل"),
+            ("@astryx.appShell.skipToContent", "به محتوا بروید"),
             ("@astryx.avatar.nameWithStatus", "{name}، {status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -25612,6 +25853,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "نمایش کمتر"),
             ("@astryx.metadataList.showMore", "نمایش بیشتر"),
+            ("@astryx.mobileNav.closeNavigation", "بستن ناوبری"),
+            ("@astryx.mobileNav.navigation", "ناوبری"),
+            ("@astryx.mobileNav.toggle.open", "باز کردن ناوبری"),
             ("@astryx.moreMenu.label", "گزینه\u{200c}های بیشتر"),
             ("@astryx.multiSelector.allSelected", "همه انتخاب شدند"),
             ("@astryx.multiSelector.clearAll", "پاک کردن همه {label}"),
@@ -25842,6 +26086,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "fi-FI",
         &[
             ("@astryx.alertDialog.cancel", "Peruuta"),
+            ("@astryx.appShell.mobileNavigation", "Mobiilinavigointi"),
+            ("@astryx.appShell.skipToContent", "Siirry sisältöön"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Siirry avatarien välillä nuolinäppäimillä",
@@ -26099,6 +26345,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Näytä vähemmän"),
             ("@astryx.metadataList.showMore", "Näytä enemmän"),
+            ("@astryx.mobileNav.closeNavigation", "Sulje navigointi"),
+            ("@astryx.mobileNav.navigation", "Navigointi"),
+            ("@astryx.mobileNav.toggle.open", "Avaa navigointi"),
             ("@astryx.moreMenu.label", "Lisää vaihtoehtoja"),
             ("@astryx.multiSelector.allSelected", "Kaikki valittu"),
             ("@astryx.multiSelector.clearAll", "Tyhjennä kaikki {label}"),
@@ -26340,6 +26589,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "fr-FR",
         &[
             ("@astryx.alertDialog.cancel", "Annuler"),
+            ("@astryx.appShell.mobileNavigation", "Navigation mobile"),
+            ("@astryx.appShell.skipToContent", "Aller au contenu"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Utilisez les flèches pour naviguer entre les avatars",
@@ -26612,6 +26863,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Afficher moins"),
             ("@astryx.metadataList.showMore", "Afficher plus"),
+            ("@astryx.mobileNav.closeNavigation", "Fermer la navigation"),
+            ("@astryx.mobileNav.toggle.open", "Ouvrir la navigation"),
             ("@astryx.moreMenu.label", "Plus d’options"),
             ("@astryx.multiSelector.allSelected", "Tout est sélectionné"),
             ("@astryx.multiSelector.clearAll", "Tout effacer {label}"),
@@ -26861,6 +27114,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "he-IL",
         &[
             ("@astryx.alertDialog.cancel", "ביטול"),
+            ("@astryx.appShell.mobileNavigation", "ניווט לנייד"),
+            ("@astryx.appShell.skipToContent", "דילוג לתוכן"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "השתמשו במקשי החיצים למעבר בין האווטרים",
@@ -27087,6 +27342,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "הצג פחות"),
             ("@astryx.metadataList.showMore", "הצג עוד"),
+            ("@astryx.mobileNav.closeNavigation", "סגור את הניווט"),
+            ("@astryx.mobileNav.navigation", "ניווט"),
+            ("@astryx.mobileNav.toggle.open", "פתח את הניווט"),
             ("@astryx.moreMenu.label", "אפשרויות נוספות"),
             ("@astryx.multiSelector.allSelected", "כל האפשרויות נבחרו"),
             ("@astryx.multiSelector.clearAll", "ניקוי כל {label}"),
@@ -27299,6 +27557,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "hu-HU",
         &[
             ("@astryx.alertDialog.cancel", "Mégse"),
+            ("@astryx.appShell.mobileNavigation", "Mobilnavigáció"),
+            ("@astryx.appShell.skipToContent", "Ugrás a tartalomra"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "A profilképek közötti mozgáshoz használja a nyílbillentyűket",
@@ -27565,6 +27825,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Kevesebb megjelenítése"),
             ("@astryx.metadataList.showMore", "Több megjelenítése"),
+            ("@astryx.mobileNav.closeNavigation", "Navigáció bezárása"),
+            ("@astryx.mobileNav.navigation", "Navigáció"),
+            ("@astryx.mobileNav.toggle.open", "Navigáció megnyitása"),
             ("@astryx.moreMenu.label", "További beállítások"),
             ("@astryx.multiSelector.allSelected", "Összes kijelölve"),
             ("@astryx.multiSelector.clearAll", "Összes törlése: {label}"),
@@ -27806,6 +28069,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "it-IT",
         &[
             ("@astryx.alertDialog.cancel", "Annulla"),
+            ("@astryx.appShell.mobileNavigation", "Navigazione mobile"),
+            ("@astryx.appShell.skipToContent", "Vai al contenuto"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Usa i tasti freccia per spostarti tra gli avatar",
@@ -28067,6 +28332,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Mostra di meno"),
             ("@astryx.metadataList.showMore", "Mostra di più"),
+            ("@astryx.mobileNav.closeNavigation", "Chiudi la navigazione"),
+            ("@astryx.mobileNav.navigation", "Navigazione"),
+            ("@astryx.mobileNav.toggle.open", "Apri la navigazione"),
             ("@astryx.moreMenu.label", "Altre opzioni"),
             (
                 "@astryx.multiSelector.allSelected",
@@ -28323,6 +28591,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "ja-JP",
         &[
             ("@astryx.alertDialog.cancel", "キャンセル"),
+            (
+                "@astryx.appShell.mobileNavigation",
+                "モバイルナビゲーション",
+            ),
+            ("@astryx.appShell.skipToContent", "コンテンツへスキップ"),
             ("@astryx.avatar.nameWithStatus", "{name}、{status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -28577,6 +28850,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "一部を表示"),
             ("@astryx.metadataList.showMore", "もっと見る"),
+            (
+                "@astryx.mobileNav.closeNavigation",
+                "ナビゲーションを閉じる",
+            ),
+            ("@astryx.mobileNav.navigation", "ナビゲーション"),
+            ("@astryx.mobileNav.toggle.open", "ナビゲーションを開く"),
             ("@astryx.moreMenu.label", "その他のオプション"),
             ("@astryx.multiSelector.allSelected", "すべて選択しました"),
             ("@astryx.multiSelector.clearAll", "{label} をすべてクリア"),
@@ -28810,6 +29089,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "ko-KR",
         &[
             ("@astryx.alertDialog.cancel", "취소"),
+            ("@astryx.appShell.mobileNavigation", "모바일 탐색"),
+            ("@astryx.appShell.skipToContent", "본문으로 건너뛰기"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "화살표 키로 아바타 간 이동",
@@ -29046,6 +29327,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "간략히 보기"),
             ("@astryx.metadataList.showMore", "더 보기"),
+            ("@astryx.mobileNav.closeNavigation", "탐색 닫기"),
+            ("@astryx.mobileNav.navigation", "탐색"),
+            ("@astryx.mobileNav.toggle.open", "탐색 열기"),
             ("@astryx.moreMenu.label", "추가 옵션"),
             ("@astryx.multiSelector.allSelected", "모두 선택됨"),
             ("@astryx.multiSelector.clearAll", "{label} 모두 지우기"),
@@ -29254,6 +29538,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "nl-NL",
         &[
             ("@astryx.alertDialog.cancel", "Annuleren"),
+            ("@astryx.appShell.mobileNavigation", "Mobiele navigatie"),
+            ("@astryx.appShell.skipToContent", "Naar inhoud gaan"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Gebruik de pijltjestoetsen om tussen avatars te navigeren",
@@ -29491,6 +29777,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Minder weergeven"),
             ("@astryx.metadataList.showMore", "Meer weergeven"),
+            ("@astryx.mobileNav.closeNavigation", "Navigatie sluiten"),
+            ("@astryx.mobileNav.navigation", "Navigatie"),
+            ("@astryx.mobileNav.toggle.open", "Navigatie openen"),
             ("@astryx.moreMenu.label", "Meer opties"),
             ("@astryx.multiSelector.allSelected", "Alles geselecteerd"),
             ("@astryx.multiSelector.clearAll", "Alle {label} wissen"),
@@ -29713,6 +30002,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "no-NO",
         &[
             ("@astryx.alertDialog.cancel", "Avbryt"),
+            ("@astryx.appShell.mobileNavigation", "Mobilnavigasjon"),
+            ("@astryx.appShell.skipToContent", "Hopp til innhold"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Bruk piltastene for å bytte mellom avatarer",
@@ -29955,6 +30246,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Vis mindre"),
             ("@astryx.metadataList.showMore", "Vis mer"),
+            ("@astryx.mobileNav.closeNavigation", "Lukk navigasjon"),
+            ("@astryx.mobileNav.navigation", "Navigasjon"),
+            ("@astryx.mobileNav.toggle.open", "Åpne navigasjon"),
             ("@astryx.moreMenu.label", "Flere alternativer"),
             ("@astryx.multiSelector.allSelected", "Alle valgt"),
             ("@astryx.multiSelector.clearAll", "Fjern alle {label}"),
@@ -30175,6 +30469,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "pl-PL",
         &[
             ("@astryx.alertDialog.cancel", "Anuluj"),
+            ("@astryx.appShell.mobileNavigation", "Nawigacja mobilna"),
+            ("@astryx.appShell.skipToContent", "Przejdź do treści"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Użyj strzałek, aby poruszać się między awatarami",
@@ -30418,6 +30714,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Pokaż mniej"),
             ("@astryx.metadataList.showMore", "Pokaż więcej"),
+            ("@astryx.mobileNav.closeNavigation", "Zamknij nawigację"),
+            ("@astryx.mobileNav.navigation", "Nawigacja"),
+            ("@astryx.mobileNav.toggle.open", "Otwórz nawigację"),
             ("@astryx.moreMenu.label", "Więcej opcji"),
             ("@astryx.multiSelector.allSelected", "Zaznaczono wszystko"),
             (
@@ -30662,6 +30961,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "pseudo",
         &[
             ("@astryx.alertDialog.cancel", "⟦Çàñçéł⟧"),
+            ("@astryx.appShell.mobileNavigation", "⟦Ṁóƀíłé ñàṽíĝàţíóñ⟧"),
+            ("@astryx.appShell.skipToContent", "⟦Šķíþ ţó çóñţéñţ⟧"),
             ("@astryx.avatar.nameWithStatus", "⟦{name}, {status}⟧"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -30919,6 +31220,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "⟦Šĥóŵ łéšš⟧"),
             ("@astryx.metadataList.showMore", "⟦Šĥóŵ ɱóřé⟧"),
+            ("@astryx.mobileNav.closeNavigation", "⟦Çłóšé ñàṽíĝàţíóñ⟧"),
+            ("@astryx.mobileNav.navigation", "⟦Ñàṽíĝàţíóñ⟧"),
+            ("@astryx.mobileNav.toggle.open", "⟦Óþéñ ñàṽíĝàţíóñ⟧"),
             ("@astryx.moreMenu.label", "⟦Ṁóřé óþţíóñš⟧"),
             ("@astryx.multiSelector.allSelected", "⟦Àłł šéłéçţéð⟧"),
             ("@astryx.multiSelector.clearAll", "⟦Çłéàř àłł {label}⟧"),
@@ -31142,6 +31446,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "pt-BR",
         &[
             ("@astryx.alertDialog.cancel", "Cancelar"),
+            ("@astryx.appShell.mobileNavigation", "Navegação mobile"),
+            ("@astryx.appShell.skipToContent", "Pular para o conteúdo"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Use as teclas de seta para navegar entre os avatares",
@@ -31394,6 +31700,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Mostrar menos"),
             ("@astryx.metadataList.showMore", "Mostrar mais"),
+            ("@astryx.mobileNav.closeNavigation", "Fechar navegação"),
+            ("@astryx.mobileNav.navigation", "Navegação"),
+            ("@astryx.mobileNav.toggle.open", "Abrir navegação"),
             ("@astryx.moreMenu.label", "Mais opções"),
             (
                 "@astryx.multiSelector.allSelected",
@@ -31644,6 +31953,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "pt-PT",
         &[
             ("@astryx.alertDialog.cancel", "Cancelar"),
+            ("@astryx.appShell.mobileNavigation", "Navegação móvel"),
+            ("@astryx.appShell.skipToContent", "Saltar para o conteúdo"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Utilize as teclas de seta para navegar entre os avatares",
@@ -31896,6 +32207,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Mostrar menos"),
             ("@astryx.metadataList.showMore", "Mostrar mais"),
+            ("@astryx.mobileNav.closeNavigation", "Fechar navegação"),
+            ("@astryx.mobileNav.navigation", "Navegação"),
+            ("@astryx.mobileNav.toggle.open", "Abrir navegação"),
             ("@astryx.moreMenu.label", "Mais opções"),
             (
                 "@astryx.multiSelector.allSelected",
@@ -32143,6 +32457,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "ro-RO",
         &[
             ("@astryx.alertDialog.cancel", "Anulează"),
+            ("@astryx.appShell.mobileNavigation", "Navigare mobilă"),
+            ("@astryx.appShell.skipToContent", "Salt la conținut"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Folosește tastele săgeți pentru a naviga între avataruri",
@@ -32399,6 +32715,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Afișează mai puțin"),
             ("@astryx.metadataList.showMore", "Afișează mai mult"),
+            ("@astryx.mobileNav.closeNavigation", "Închide navigarea"),
+            ("@astryx.mobileNav.navigation", "Navigare"),
+            ("@astryx.mobileNav.toggle.open", "Deschide navigarea"),
             ("@astryx.moreMenu.label", "Mai multe opțiuni"),
             (
                 "@astryx.multiSelector.allSelected",
@@ -32649,6 +32968,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "ru-RU",
         &[
             ("@astryx.alertDialog.cancel", "Отмена"),
+            ("@astryx.appShell.mobileNavigation", "Мобильная навигация"),
+            ("@astryx.appShell.skipToContent", "Перейти к содержимому"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Используйте стрелки для перемещения между аватарами",
@@ -32899,6 +33220,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Показать меньше"),
             ("@astryx.metadataList.showMore", "Показать больше"),
+            ("@astryx.mobileNav.closeNavigation", "Закрыть навигацию"),
+            ("@astryx.mobileNav.navigation", "Навигация"),
+            ("@astryx.mobileNav.toggle.open", "Открыть навигацию"),
             ("@astryx.moreMenu.label", "Дополнительные параметры"),
             ("@astryx.multiSelector.allSelected", "Выбрано всё"),
             ("@astryx.multiSelector.clearAll", "Очистить все {label}"),
@@ -33146,6 +33470,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "sr-SP",
         &[
             ("@astryx.alertDialog.cancel", "Откажи"),
+            ("@astryx.appShell.mobileNavigation", "Мобилна навигација"),
+            ("@astryx.appShell.skipToContent", "Пређи на садржај"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Користите стрелице за кретање између аватара",
@@ -33396,6 +33722,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Прикажи мање"),
             ("@astryx.metadataList.showMore", "Прикажи више"),
+            ("@astryx.mobileNav.closeNavigation", "Затвори навигацију"),
+            ("@astryx.mobileNav.navigation", "Навигација"),
+            ("@astryx.mobileNav.toggle.open", "Отвори навигацију"),
             ("@astryx.moreMenu.label", "Више опција"),
             ("@astryx.multiSelector.allSelected", "Све је изабрано"),
             ("@astryx.multiSelector.clearAll", "Обриши све: {label}"),
@@ -33628,6 +33957,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "sv-SE",
         &[
             ("@astryx.alertDialog.cancel", "Avbryt"),
+            ("@astryx.appShell.mobileNavigation", "Mobilnavigering"),
+            ("@astryx.appShell.skipToContent", "Hoppa till innehåll"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Använd piltangenterna för att växla mellan avatarer",
@@ -33882,6 +34213,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Visa mindre"),
             ("@astryx.metadataList.showMore", "Visa mer"),
+            ("@astryx.mobileNav.closeNavigation", "Stäng navigering"),
+            ("@astryx.mobileNav.navigation", "Navigering"),
+            ("@astryx.mobileNav.toggle.open", "Öppna navigering"),
             ("@astryx.moreMenu.label", "Fler alternativ"),
             ("@astryx.multiSelector.allSelected", "Alla markerade"),
             ("@astryx.multiSelector.clearAll", "Rensa alla {label}"),
@@ -34105,6 +34439,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "tr-TR",
         &[
             ("@astryx.alertDialog.cancel", "İptal"),
+            ("@astryx.appShell.mobileNavigation", "Mobil gezinme"),
+            ("@astryx.appShell.skipToContent", "İçeriğe geç"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Avatarlar arasında gezinmek için ok tuşlarını kullanın",
@@ -34354,6 +34690,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Daha az göster"),
             ("@astryx.metadataList.showMore", "Daha fazla göster"),
+            ("@astryx.mobileNav.closeNavigation", "Gezinmeyi kapat"),
+            ("@astryx.mobileNav.navigation", "Gezinme"),
+            ("@astryx.mobileNav.toggle.open", "Gezinmeyi aç"),
             ("@astryx.moreMenu.label", "Diğer seçenekler"),
             ("@astryx.multiSelector.allSelected", "Tümü seçildi"),
             ("@astryx.multiSelector.clearAll", "Tümünü temizle: {label}"),
@@ -34583,6 +34922,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "uk-UA",
         &[
             ("@astryx.alertDialog.cancel", "Скасувати"),
+            ("@astryx.appShell.mobileNavigation", "Мобільна навігація"),
+            ("@astryx.appShell.skipToContent", "Перейти до вмісту"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Використовуйте стрілки для переходу між аватарами",
@@ -34842,6 +35183,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Показати менше"),
             ("@astryx.metadataList.showMore", "Показати більше"),
+            ("@astryx.mobileNav.closeNavigation", "Закрити навігацію"),
+            ("@astryx.mobileNav.navigation", "Навігація"),
+            ("@astryx.mobileNav.toggle.open", "Відкрити навігацію"),
             ("@astryx.moreMenu.label", "Більше параметрів"),
             ("@astryx.multiSelector.allSelected", "Вибрано все"),
             ("@astryx.multiSelector.clearAll", "Очистити все: {label}"),
@@ -35083,6 +35427,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "vi-VN",
         &[
             ("@astryx.alertDialog.cancel", "Hủy"),
+            ("@astryx.appShell.mobileNavigation", "Điều hướng di động"),
+            ("@astryx.appShell.skipToContent", "Bỏ qua đến nội dung"),
             (
                 "@astryx.avatarGroup.keyboardHint",
                 "Dùng phím mũi tên để di chuyển giữa các ảnh đại diện",
@@ -35323,6 +35669,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "Thu gọn"),
             ("@astryx.metadataList.showMore", "Hiển thị thêm"),
+            ("@astryx.mobileNav.closeNavigation", "Đóng điều hướng"),
+            ("@astryx.mobileNav.navigation", "Điều hướng"),
+            ("@astryx.mobileNav.toggle.open", "Mở điều hướng"),
             ("@astryx.moreMenu.label", "Thêm tùy chọn"),
             ("@astryx.multiSelector.allSelected", "Đã chọn tất cả"),
             ("@astryx.multiSelector.clearAll", "Xóa tất cả {label}"),
@@ -35537,6 +35886,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "zh-CN",
         &[
             ("@astryx.alertDialog.cancel", "取消"),
+            ("@astryx.appShell.mobileNavigation", "移动导航"),
+            ("@astryx.appShell.skipToContent", "跳至内容"),
             ("@astryx.avatar.nameWithStatus", "{name}，{status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -35760,6 +36111,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "收起"),
             ("@astryx.metadataList.showMore", "显示更多"),
+            ("@astryx.mobileNav.closeNavigation", "关闭导航"),
+            ("@astryx.mobileNav.navigation", "导航"),
+            ("@astryx.mobileNav.toggle.open", "打开导航"),
             ("@astryx.moreMenu.label", "更多选项"),
             ("@astryx.multiSelector.allSelected", "已全选"),
             ("@astryx.multiSelector.clearAll", "清除全部 {label}"),
@@ -35954,6 +36308,8 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
         "zh-TW",
         &[
             ("@astryx.alertDialog.cancel", "取消"),
+            ("@astryx.appShell.mobileNavigation", "行動裝置導覽"),
+            ("@astryx.appShell.skipToContent", "跳至內容"),
             ("@astryx.avatar.nameWithStatus", "{name}，{status}"),
             (
                 "@astryx.avatarGroup.keyboardHint",
@@ -36181,6 +36537,9 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.metadataList.showLess", "收合"),
             ("@astryx.metadataList.showMore", "顯示更多"),
+            ("@astryx.mobileNav.closeNavigation", "關閉導覽"),
+            ("@astryx.mobileNav.navigation", "導覽"),
+            ("@astryx.mobileNav.toggle.open", "開啟導覽"),
             ("@astryx.moreMenu.label", "更多選項"),
             ("@astryx.multiSelector.allSelected", "已全選"),
             ("@astryx.multiSelector.clearAll", "清除全部 {label}"),

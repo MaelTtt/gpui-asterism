@@ -31,6 +31,11 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case widens the banner as a page would; Astryx passes it to the frame",
     ),
     (
+        "AppShell",
+        "style",
+        "a case sets the shell's size, which is otherwise the window's; Astryx passes it to the root",
+    ),
+    (
         "ChatLayout",
         "style",
         "a case sets the height the layout scrolls in, as a page would; Astryx passes it to the root",

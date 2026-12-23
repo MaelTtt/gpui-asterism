@@ -2,7 +2,7 @@
 
 # Coverage
 
-148 of 209 Astryx components are ported. For each, the Astryx props its
+150 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -100,6 +100,7 @@ yet:
 | `AlertDialog` | `isOpen`, `onOpenChange`, `title`, `description`, `actionLabel`, `onAction`, `cancelLabel`, `actionVariant`, `isActionLoading`, `width`, `isInline` | none |
 | `Drawer` | `isOpen`, `onOpenChange`, `label`, `children`, `side`, `width`, `experimental`, `hasScrim`, `purpose`, `padding` | none |
 | `DrawerHeader` | `title`, `subtitle`, `onOpenChange`, `startContent`, `endContent`, `endContentEdgeCompensation`, `hasDivider` | none |
+| `MobileNav` | `isOpen`, `children`, `header`, `width`, `side`, `label` | `onOpenChange`, `xstyle`, `className`, `style`, `ref`, `data-testid` |
 | `DropdownMenu` | `button`, `isMenuOpen`, `menuWidth`, `menuMaxHeight`, `header`, `footer`, `placement`, `alignment`, `onClick`, `hasChevron`, `children` | `renderTrigger`, `items`, `presentation`, `onOpenChange` |
 | `MoreMenu` | `items`, `label`, `variant`, `size`, `icon`, `isDisabled`, `placement`, `alignment`, `isMenuOpen`, `onOpenChange` | `presentation`, `xstyle` |
 | `ContextMenu` | `children`, `items`, `menuContent`, `menuWidth`, `size`, `label`, `onOpenChange`, `isDisabled` | `presentation`, `triggerXstyle`, `triggerAs` |
@@ -124,6 +125,7 @@ yet:
 | `LayoutContent` | `children`, `padding`, `isScrollable`, `label`, `role` | `ref` |
 | `LayoutFooter` | `children`, `hasDivider`, `height`, `label`, `padding`, `role` | `ref` |
 | `LayoutPanel` | `children`, `hasDivider`, `padding`, `isScrollable`, `label`, `role`, `width` | `resizable`, `ref` |
+| `AppShell` | `children`, `contentPadding`, `topNav`, `sideNav`, `mobileNav`, `banner`, `variant` | `height`, `xstyle` |
 | `SideNav` | `header`, `topContent`, `children`, `footer`, `footerIcons`, `collapsible`, `resizable` | `handleRef`, `xstyle` |
 | `SideNavHeading` | `heading`, `icon`, `headingHref`, `superheading`, `superheadingHref`, `subheading`, `subheadingHref`, `menu`, `headerEndContent` | `as` |
 | `SideNavSection` | `title`, `subtitle`, `children`, `endContent`, `isHeaderHidden` | `xstyle` |

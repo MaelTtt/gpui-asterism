@@ -101,6 +101,9 @@ fn usage(title: &str) -> String {
         "ChatLayout" => "ChatComposer, ChatLayout, ChatMessage, ChatMessageBubble, \
              ChatMessageList, ChatMessageSender"
             .to_owned(),
+        "AppShell" => {
+            "AppShell, AppShellBreakpoint, SideNav, SideNavHeading, SideNavItem".to_owned()
+        }
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),

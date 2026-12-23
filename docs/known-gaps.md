@@ -45,8 +45,9 @@
   `ScrollGlide::scroll`).
 - Built-in text follows the locale's language but not its direction: an
   Arabic or Hebrew locale does not turn the layout right to left. Only
-  Dialog, Popover, Tooltip and Slider follow gpui-base's
-  `LayoutDirection`; the rest lay out left to right. Ordinal
+  Dialog, Popover, Tooltip, Slider, `MobileNav` and `AppShell`'s skip link
+  follow gpui-base's `LayoutDirection`; the rest lay out left to right.
+  Ordinal
   plural categories are English's in every locale (no ported message uses
   them), and plural and number rules cover Astryx's locales only; any other
   language counts as English does.
@@ -58,6 +59,15 @@
   a press sliding across the actions), as GPUI reports no pointer type.
   Its `width` is in pixels, where Astryx also takes a CSS length, and its
   inline preview is not announced as a group.
+- `AppShell` always fills its parent and scrolls its content: `height="auto"`,
+  which lets the page grow and scroll, has no counterpart, as a GPUI window
+  does not scroll. Its breakpoints are Astryx's default widths, not a
+  theme's own (`widthBreakpoints`, which no bundled theme sets). Tab stops
+  on overflowing content before the controls in it, where Astryx moves on
+  to the first one when it is a link or button. A narrow window's top
+  navigation stays as it is and has no button of its own for the drawer:
+  add a `MobileNavToggle` to it. The first frame already knows the window's
+  width, so there is no `defaultIsMobile`.
 - `AspectRatio`'s `ellipse` shape is not ported: GPUI clips to rectangles
   only, so it cannot clip content to an ellipse. Its `cover` and `contain`
   stretch children that have no size of their own, where Astryx sets every
@@ -405,6 +415,10 @@
   label and its value are lined up from the font's metrics, as Chrome's
   grid places them. The Show more toggle draws Astryx's focus ring where
   Chrome draws its default focus outline with the same values.
+- `MobileNav` keeps no room for a device's safe area. With the `Auto` side it
+  opens from the half of the window its opener was pressed in, which only an
+  `AppShell`'s `MobileNavToggle` records; another opener counts as the
+  pointer's position, and one used from the keyboard as the end edge.
 - `MoreMenu` takes `DropdownMenu` rows rather than Astryx's `items` data
   array, and has no `presentation` (see `DropdownMenu`). Its focus
   parity case presses Escape to close the tooltip, as `IconButton`'s does:

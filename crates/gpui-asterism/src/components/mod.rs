@@ -2,6 +2,7 @@
 //! sizes and token usage; behavior comes from GPUI Kit's `gpui-base`.
 
 mod alert_dialog;
+mod app_shell;
 mod aspect_ratio;
 mod avatar;
 mod avatar_group;
@@ -59,6 +60,7 @@ mod list_reorder;
 mod markdown;
 mod media_theme;
 mod metadata_list;
+mod mobile_nav;
 mod more_menu;
 mod multi_selector;
 mod nav_icon;
@@ -116,6 +118,7 @@ mod typeahead;
 mod virtual_rows;
 
 pub use alert_dialog::AlertDialog;
+pub use app_shell::{AppShell, AppShellBreakpoint, AppShellVariant};
 pub use aspect_ratio::{AspectRatio, AspectRatioFit};
 pub use avatar::{Avatar, AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant};
 pub use avatar_group::{AvatarGroup, AvatarGroupOverflow};
@@ -191,6 +194,7 @@ pub use media_theme::{MediaTheme, MediaThemeMode};
 pub use metadata_list::{
     MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
 };
+pub use mobile_nav::{MobileNav, MobileNavSide, MobileNavToggle};
 pub use more_menu::MoreMenu;
 pub use multi_selector::{MultiSelector, MultiSelectorItem, MultiSelectorTriggerDisplay};
 pub use nav_icon::NavIcon;

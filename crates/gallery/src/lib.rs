@@ -183,6 +183,8 @@ pub struct Gallery {
     team_options: Vec<SharedString>,
     sort_by: SharedString,
     nav_selected: SharedString,
+    /// The AppShell examples' page.
+    shell_page: SharedString,
     nav_collapsed: bool,
     slider_volume: f32,
     slider_range: (f32, f32),
@@ -338,6 +340,7 @@ impl Gallery {
                 .into(),
             sort_by: "Newest".into(),
             nav_selected: "dashboard".into(),
+            shell_page: SHELL_PAGES[0].into(),
             nav_collapsed: false,
             slider_volume: 60.0,
             slider_range: (25.0, 75.0),
@@ -4616,6 +4619,55 @@ impl Render for Gallery {
             )
         });
 
+        let app_shells = shown.has("AppShell").then(|| {
+            let shell = |id: &'static str, breakpoint: AppShellBreakpoint| {
+                let (gallery, page) = (cx.entity(), self.shell_page.clone());
+                let shell = AppShell::new(id)
+                    .breakpoint(breakpoint)
+                    .content_padding(t.space.s4)
+                    .side_nav(move |_, _| {
+                        let items = SHELL_PAGES.map(|name| {
+                            let gallery = gallery.clone();
+                            SideNavItem::new(SharedString::from(format!("{id}-{name}")), name)
+                                .selected(page == name)
+                                .on_click(move |_, _, cx| {
+                                    gallery.update(cx, |this, cx| {
+                                        this.shell_page = name.into();
+                                        cx.notify();
+                                    });
+                                })
+                        });
+                        SideNav::new(SharedString::from(format!("{id}-nav")))
+                            .header(SideNavHeading::new(
+                                SharedString::from(format!("{id}-heading")),
+                                "Harbor",
+                            ))
+                            .children(items)
+                    })
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(t.space.s3))
+                            .child(Heading::new(3, self.shell_page.clone()))
+                            .children((1..=8).map(|berth| {
+                                Card::new().child(Text::new(format!("Berth {berth}")))
+                            })),
+                    );
+                div()
+                    .w(px(560.0))
+                    .max_w_full()
+                    .h(px(320.0))
+                    .border(px(t.size.border_width))
+                    .border_color(t.color.border.hsla())
+                    .overflow_hidden()
+                    .child(shell)
+            };
+            row()
+                .child(shell("shell-wide", AppShellBreakpoint::None))
+                .child(shell("shell-narrow", AppShellBreakpoint::Xl2))
+        });
+
         let tables = shown.has("Table").then(|| {
             let table_density = self.table_density;
             let table_sort = self.table_sort.clone();
@@ -5431,6 +5483,11 @@ impl Render for Gallery {
                 drawers,
             ),
             Demo::new(
+                "AppShell",
+                "Navigation beside content that scrolls. In a window under 1536 pixels wide, the second one's navigation is a bar whose button opens a drawer.",
+                app_shells,
+            ),
+            Demo::new(
                 "SideNav",
                 "Collapsible navigation sidebar with sections, nesting and icon rail.",
                 side_navs,
@@ -5629,6 +5686,9 @@ impl Render for Gallery {
 
 /// The files the ChatComposer example attaches.
 const COMPOSER_FILES: [&str; 2] = ["nightly.log", "retry.rs"];
+
+/// The AppShell examples' pages.
+const SHELL_PAGES: [&str; 3] = ["Arrivals", "Departures", "Crew"];
 
 /// The ChatLayout example's first messages, and what answers the next ones.
 const CONVERSATION: [(ChatMessageSender, &str); 6] = [

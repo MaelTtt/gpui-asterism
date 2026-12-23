@@ -1,0 +1,21 @@
+{
+  "component": "MobileNav",
+  "cases": [
+    {"name": "title", "overlay": true, "props": {"isOpen": true, "side": "start", "header": "Workspace"}, "children": [
+      {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}},
+      {"component": "SideNavItem", "props": {"label": "Projects"}}
+    ]},
+    {"name": "end", "overlay": true, "props": {"isOpen": true, "side": "end", "width": 260, "label": "Main"}, "children": [
+      {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}}
+    ]},
+    {"name": "heading", "overlay": true, "props": {"isOpen": true, "side": "start",
+      "header": {"component": "SideNavHeading", "props": {"heading": "Astryx", "subheading": "Design System"}}}, "children": [
+      {"component": "SideNavSection", "props": {"title": "Main"}, "children": [
+        {"component": "SideNavItem", "props": {"label": "Dashboard"}}
+      ]}
+    ]},
+    {"name": "widest", "overlay": true, "props": {"isOpen": true, "side": "start", "header": "Workspace", "width": 2000}, "children": [
+      {"component": "SideNavItem", "props": {"label": "Home"}}
+    ]}
+  ]
+}

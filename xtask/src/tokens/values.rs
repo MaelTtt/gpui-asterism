@@ -126,6 +126,7 @@ pub(super) fn render_icons(name: &str, icons: &Value) -> Result<String> {
         ("funnel", "funnel"),
         ("externalLink", "external_link"),
         ("moreHorizontal", "more_horizontal"),
+        ("menu", "menu"),
         ("drag", "drag"),
         ("copy", "copy"),
         ("calendar", "calendar"),

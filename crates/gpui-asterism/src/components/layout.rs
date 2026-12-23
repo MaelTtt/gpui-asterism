@@ -7,9 +7,10 @@ use std::{any::Any, sync::Arc};
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement, Pixels,
-    Refineable as _, RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Div, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
+    ParentElement, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{DialogHeader, DrawerHeader, Resizable, resizable, scroll_chain::ContainScroll as _};
@@ -755,6 +756,7 @@ pub struct LayoutContent {
     padding: Option<f32>,
     scrollable: bool,
     scroll: Option<ScrollHandle>,
+    focus: Option<FocusHandle>,
     children: Vec<AnyElement>,
 }
 
@@ -769,6 +771,7 @@ impl LayoutContent {
             padding: None,
             scrollable: true,
             scroll: None,
+            focus: None,
             children: Vec::new(),
         }
     }
@@ -792,6 +795,14 @@ impl LayoutContent {
     #[must_use]
     pub(crate) fn track_scroll(mut self, handle: &ScrollHandle) -> Self {
         self.scroll = Some(handle.clone());
+        self
+    }
+
+    /// Takes focus through `handle`, for an owner that moves focus to it. It
+    /// is a tab stop only while its content overflows.
+    #[must_use]
+    pub(crate) fn focus_handle(mut self, handle: FocusHandle) -> Self {
+        self.focus = Some(handle);
         self
     }
 
@@ -873,6 +884,10 @@ impl RenderOnce for LayoutContent {
                 ),
                 None => this.children(children),
             });
+        let tab_stop = self.scrollable && scroll.overflows;
+        let content = content.when_some(self.focus, |this, focus| {
+            this.track_focus(&focus.tab_stop(tab_stop))
+        });
         let content = scroll.apply(self.id, content, self.scrollable);
         themed(Component::LayoutContent, &vars, content, cx)
     }

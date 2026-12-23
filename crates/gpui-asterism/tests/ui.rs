@@ -11,9 +11,9 @@ use std::{
 };
 
 use gpui_asterism::{
-    ActiveTheme as _, AlertDialog, AnyElement, AppContext as _, AsterismStyled as _, Avatar,
-    AvatarGroup, AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Badge,
-    BadgeVariant, Banner, BannerStatus, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup,
+    ActiveTheme as _, AlertDialog, AnyElement, AppContext as _, AppShell, AsterismStyled as _,
+    Avatar, AvatarGroup, AvatarGroupOverflow, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant,
+    Badge, BadgeVariant, Banner, BannerStatus, BreadcrumbItem, Breadcrumbs, Button, ButtonGroup,
     ButtonVariant, Card, CardVariant, Checkbox, CheckboxList, CheckboxListItem, Citation,
     CitationVariant, ClickableCard, ClipboardItem, CodeBlock, Collapsible, CollapsibleGroup,
     CollapsibleGroupType, ColorExt as _, ColumnWidth, CommandPalette, CommandPaletteEmpty,
@@ -26,25 +26,25 @@ use gpui_asterism::{
     HoverCard, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
     InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
     Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListDensity,
-    ListItem, ListStyle, Markdown, MarkdownSource, MetadataList, MetadataListItem, Modifiers,
-    MoreMenu, MouseButton, MultiSelector, NavIcon, NumberInput, Outline, OutlineItem, Overlay,
-    OverlayShowOn, Pagination, PaginationVariant, ParentElement as _, Popover, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable, ResizableState,
-    ResizeHandle, Role, ScrollDelta, ScrollEvent, ScrollHandle, ScrollableArea, SearchSource,
-    SearchableItem, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
-    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry, SelectorOption,
-    SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner,
-    SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
-    StatusDotVariant, Step, Stepper, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing,
-    Tab, TabList, TabListEdge, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell,
-    TableColumn, TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant,
-    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
-    TableSortEntry, TableTextOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
-    Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
-    TimestampTooltipEntry, TimestampTooltipFormat, ToggleButton, ToggleButtonGroup,
-    ToggleButtonGroupType, Token, Toolbar, Tooltip, TreeList, TreeListItem, VStack,
-    VisualTestContext, Window,
+    ListItem, ListStyle, Markdown, MarkdownSource, MetadataList, MetadataListItem, MobileNav,
+    MobileNavToggle, Modifiers, MoreMenu, MouseButton, MultiSelector, NavIcon, NumberInput,
+    Outline, OutlineItem, Overlay, OverlayShowOn, Pagination, PaginationVariant,
+    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
+    Reorderable, Resizable, ResizableState, ResizeHandle, Role, ScrollDelta, ScrollEvent,
+    ScrollHandle, ScrollableArea, SearchSource, SearchableItem, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
+    SelectableCardGroupType, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
+    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
+    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
+    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Step, Stepper,
+    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
+    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TablePagination,
+    TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Thumbnail,
+    ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry,
+    TimestampTooltipFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar,
+    Tooltip, TreeList, TreeListItem, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -6306,6 +6306,204 @@ fn a_start_drawer_rests_on_the_start_edge(cx: &mut TestAppContext) {
     let panel = drawer_panel(cx).expect("the panel");
     assert_eq!((panel.origin.x, panel.size.width), (0.0, 400.0));
 }
+
+/// A shell, 300 pixels square, whose side navigation holds a "Home" item,
+/// counted in `presses`, over a "More" group. Each change of its drawer goes
+/// into `changes`.
+fn shell(
+    changes: &Rc<RefCell<Vec<bool>>>,
+    presses: &Rc<Cell<usize>>,
+    configure: impl Fn(AppShell) -> AppShell + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    let (changes, presses) = (changes.clone(), presses.clone());
+    move || {
+        let (changes, presses) = (changes.clone(), presses.clone());
+        let shell = AppShell::new("shell")
+            .side_nav(move |_, _| {
+                let presses = presses.clone();
+                SideNav::new("nav")
+                    .child(
+                        SideNavItem::new("home", "Home")
+                            .on_click(move |_, _, _| presses.set(presses.get() + 1)),
+                    )
+                    .child(
+                        SideNavItem::new("more", "More")
+                            .collapsible(true)
+                            .child(SideNavItem::new("archive", "Archive")),
+                    )
+            })
+            .on_mobile_nav_open_change(move |open, _, _| changes.borrow_mut().push(*open));
+        configure(shell).into_any_element()
+    }
+}
+
+/// The middle of the shell's own toggle, at the end of its 48 pixel bar.
+const SHELL_TOGGLE: (f32, f32) = (276.0, 24.0);
+
+#[gpui::test]
+fn a_narrow_shell_opens_its_navigation_in_a_drawer(cx: &mut TestAppContext) {
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let presses = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, shell(&changes, &presses, |shell| shell));
+    cx.simulate_resize(gpui_asterism::size(px(768.0), px(600.0)));
+    activate(cx);
+    click(cx, SHELL_TOGGLE.0, SHELL_TOGGLE.1);
+    assert!(changes.borrow().is_empty(), "no toggle at the breakpoint");
+
+    cx.simulate_resize(gpui_asterism::size(px(500.0), px(600.0)));
+    assert_eq!(drawer_panel(cx), None);
+    click(cx, SHELL_TOGGLE.0, SHELL_TOGGLE.1);
+    wait(cx, 1000);
+    let panel = drawer_panel(cx).expect("the toggle opens the drawer");
+    assert_eq!(
+        (panel.origin.x, panel.size.width),
+        (180.0, 320.0),
+        "at the end edge, where the toggle is"
+    );
+    // Under the drawer's 49 pixel header: Home, then the group.
+    click(cx, 300.0, 105.0);
+    assert_eq!(*changes.borrow(), [true], "folding a group keeps it open");
+    click(cx, 300.0, 72.0);
+    assert_eq!(presses.get(), 1);
+    assert_eq!(*changes.borrow(), [true, false], "an item closes it");
+    wait(cx, 1000);
+    assert_eq!(drawer_panel(cx), None);
+
+    press(cx, "enter");
+    wait(cx, 1000);
+    assert!(drawer_panel(cx).is_some(), "focus went back to the toggle");
+    press(cx, "escape");
+    wait(cx, 1000);
+    assert_eq!(drawer_panel(cx), None, "Escape closes it");
+    assert_eq!(*changes.borrow(), [true, false, true, false]);
+}
+
+#[gpui::test]
+fn a_controlled_shell_waits_for_its_owner(cx: &mut TestAppContext) {
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let presses = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        shell(&changes, &presses, |shell| shell.mobile_nav_open(false)),
+    );
+    cx.simulate_resize(gpui_asterism::size(px(500.0), px(600.0)));
+    activate(cx);
+    click(cx, SHELL_TOGGLE.0, SHELL_TOGGLE.1);
+    wait(cx, 1000);
+    assert_eq!(*changes.borrow(), [true]);
+    assert_eq!(drawer_panel(cx), None);
+}
+
+#[gpui::test]
+fn a_shell_drawer_opens_from_the_side_of_its_toggle(cx: &mut TestAppContext) {
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let presses = Rc::new(Cell::new(0));
+    let cx = mount_in_root(
+        cx,
+        shell(&changes, &presses, |shell| {
+            shell
+                .has_mobile_nav_toggle(false)
+                .mobile_nav(MobileNav::new("own").title("Menu").width(px(200.0)))
+                .child(MobileNavToggle::new("toggle"))
+        }),
+    );
+    cx.simulate_resize(gpui_asterism::size(px(500.0), px(600.0)));
+    activate(cx);
+    click(cx, 16.0, 16.0);
+    wait(cx, 1000);
+    let panel = drawer_panel(cx).expect("the shell opens the app's own drawer");
+    assert_eq!((panel.origin.x, panel.size.width), (0.0, 200.0));
+}
+
+/// Whether a transparent box is outlined in the focus color from the left
+/// edge of the window's content area, as the shell's content is.
+fn content_ringed(cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let outline = cx.tokens().focus.outline_color.hsla();
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .any(|q| q.border_color == outline && q.bounds.size.width.0 / scale >= 300.0)
+    })
+}
+
+#[gpui::test]
+fn a_shell_skips_to_its_content_and_scrolls_it_by_keyboard(cx: &mut TestAppContext) {
+    let marker = gpui_asterism::red();
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let presses = Rc::new(Cell::new(0));
+    let height = Rc::new(Cell::new(2000.0));
+    let cx = mount_in_root(cx, {
+        let shell = {
+            let height = height.clone();
+            shell(&changes, &presses, move |shell| {
+                shell.child(
+                    div()
+                        .h(px(height.get()))
+                        .child(div().size(px(90.0)).bg(marker)),
+                )
+            })
+        };
+        move || {
+            div()
+                .w(px(1000.0))
+                .h(px(300.0))
+                .child(shell())
+                .into_any_element()
+        }
+    });
+    cx.simulate_resize(gpui_asterism::size(px(1000.0), px(600.0)));
+    activate(cx);
+    let skip = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.find_by_label("Skip to content").bounds())
+    };
+    assert_eq!(f32::from(skip(cx).size.width), 1.0, "hidden until focused");
+    let navigation = cx.update(|window, _| window.find_all_by_role(Role::Navigation).remove(0));
+    assert_eq!(navigation.label(), Some("Side navigation"));
+
+    press(cx, "tab");
+    let shown = skip(cx);
+    assert_eq!(
+        (f32::from(shown.left()), f32::from(shown.top())),
+        (8.0, 8.0),
+        "the first tab stop is the skip link"
+    );
+    assert!(f32::from(shown.size.width) > 60.0);
+    press(cx, "enter");
+    assert_eq!(f32::from(skip(cx).size.width), 1.0);
+    assert!(!content_ringed(cx), "skipping draws no outline");
+    press(cx, "down");
+    assert_eq!(quad_top(cx, marker), Some(-40.0));
+    press(cx, "home");
+    assert_eq!(quad_top(cx, marker), Some(0.0));
+
+    // Skip link, Home, More, Archive, then the content.
+    press(cx, "tab");
+    for _ in 0..4 {
+        assert!(!content_ringed(cx));
+        press(cx, "tab");
+    }
+    assert!(content_ringed(cx), "Tab outlines the content");
+    press(cx, "end");
+    assert_eq!(quad_top(cx, marker), None, "scrolled to the end");
+    press(cx, "home");
+
+    // Content that fits is no tab stop.
+    height.set(100.0);
+    cx.update(|window, _| window.refresh());
+    click(cx, 20.0, 590.0);
+    for _ in 0..2 {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    for _ in 0..5 {
+        press(cx, "tab");
+        assert!(!content_ringed(cx));
+    }
+}
+
 /// The top edge of the quad painted in exactly `color`.
 fn quad_top(cx: &mut VisualTestContext, color: gpui_asterism::Hsla) -> Option<f32> {
     cx.update(|window, cx| {

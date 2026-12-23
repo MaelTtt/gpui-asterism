@@ -6,11 +6,11 @@ use std::{cell::RefCell, rc::Rc};
 use asterism_tokens::{Component, TypeStyle};
 use gpui::{
     Anchor, AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Empty,
-    GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
+    GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Refineable as _, RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled, Window,
-    base::{self, Popover},
+    Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window,
+    base::{self, Popover, TestSupportExt as _},
     div,
     prelude::FluentBuilder as _,
     px,
@@ -20,11 +20,12 @@ use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, PopoverPlacement, Tooltip,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, icon as painted_icon},
+    mobile_nav::{MobileNav, ShellNav},
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
     AsterismStyled as _,
-    container::{current_size, publish_size},
+    container::{current_scoped, current_size, publish_scoped, publish_size},
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
@@ -32,6 +33,8 @@ use crate::{
 
 /// Default expanded sidebar width (`SideNav.tsx`).
 const DEFAULT_WIDTH: f32 = 260.0;
+/// Height of the bar on a narrow window (`styles.topbar` in `SideNav.tsx`).
+const TOP_BAR_HEIGHT: f32 = 48.0;
 /// Default minimum resize width (`SideNav.tsx`).
 const DEFAULT_MIN_WIDTH: f32 = 180.0;
 /// Default maximum resize width (`SideNav.tsx`).
@@ -48,6 +51,22 @@ const FLYOUT_MIN_WIDTH: f32 = 180.0;
 // =============================================================================
 
 type ToggleFn = Rc<dyn Fn(&mut Window, &mut App)>;
+
+/// The background an [`AppShell`](super::AppShell) gives its navigation,
+/// which a [`SideNav`] in it paints: Astryx's `background-color: inherit`.
+#[derive(Clone, Copy)]
+pub(super) struct NavBackground(pub Hsla);
+
+/// Which part of itself a [`SideNav`] draws in an
+/// [`AppShell`](super::AppShell) on a narrow window, as Astryx's
+/// `SideNavRenderContext`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum SideNavMode {
+    /// Its header and footer icons, in a row.
+    TopBar,
+    /// The rest, in a [`MobileNav`] under its header.
+    Drawer,
+}
 
 #[derive(Clone, Default)]
 struct SideNavContext {
@@ -439,8 +458,78 @@ impl Styled for SideNav {
     }
 }
 
+impl SideNav {
+    /// Its header and footer icons, for a shell's bar on a narrow window.
+    fn top_bar(self, cx: &App) -> AnyElement {
+        let props = [("mode", "topbar")];
+        let base = cx.tokens();
+        let scoped = scoped_tokens(&base, Component::SideNav, &props, cx);
+        let t = scoped.clone().unwrap_or(base);
+        let icons = div()
+            .flex()
+            .items_center()
+            .gap(px(t.space.s1))
+            .ml_auto()
+            .children(self.footer_icons);
+        let mut bar = div()
+            .id(self.id)
+            .flex()
+            .items_center()
+            .justify_between()
+            .h(px(TOP_BAR_HEIGHT))
+            .w_full()
+            .overflow_hidden()
+            .children(self.header)
+            .child(publish_size(ElementSize::Sm, icons));
+        bar.style().refine(&self.style);
+        scope(scoped, bar)
+    }
+
+    /// What its bar leaves out, in the shell's drawer.
+    fn drawer(self, cx: &App) -> AnyElement {
+        let t = cx.tokens();
+        let has_icons = !self.footer_icons.is_empty();
+        let footer = (self.footer.is_some() || has_icons).then(|| {
+            let icons = has_icons.then(|| {
+                let icons = div()
+                    .flex()
+                    .items_center()
+                    .gap(px(t.space.s1))
+                    .children(self.footer_icons);
+                publish_size(ElementSize::Sm, icons)
+            });
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(t.space.s2))
+                .pt(px(t.space.s2))
+                .children(self.footer)
+                .children(icons)
+                .into_any_element()
+        });
+        // Its items read that they are in the drawer, to close it.
+        let top_content = self
+            .top_content
+            .map(|content| div().flex().items_start().child(content).into_any_element());
+        let children = top_content
+            .into_iter()
+            .chain(self.children)
+            .chain(footer)
+            .map(|child| publish_scoped(SideNavMode::Drawer, child));
+        MobileNav::new(self.id)
+            .when_some(self.header, MobileNav::header)
+            .children(children)
+            .into_any_element()
+    }
+}
+
 impl RenderOnce for SideNav {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        match current_scoped::<SideNavMode>(cx) {
+            Some(SideNavMode::TopBar) => return self.top_bar(cx),
+            Some(SideNavMode::Drawer) => return self.drawer(cx),
+            None => {}
+        }
         let base = cx.tokens();
         let scoped = scoped_tokens(&base, Component::SideNav, &[], cx);
         let t = scoped.clone().unwrap_or_else(|| base.clone());
@@ -508,11 +597,13 @@ impl RenderOnce for SideNav {
             toggle: is_collapsible.then(|| toggle.clone()),
         };
 
+        let background = current_scoped::<NavBackground>(cx).map(|background| background.0);
         let sticky_top = has_sticky_top.then(|| {
             div()
                 .flex()
                 .flex_col()
                 .flex_none()
+                .when_some(background, Styled::bg)
                 .pt(px(t.space.s2))
                 .pb(px(t.space.s2))
                 .px(px(t.space.s2))
@@ -563,6 +654,7 @@ impl RenderOnce for SideNav {
                 .flex()
                 .flex_col()
                 .flex_none()
+                .when_some(background, Styled::bg)
                 .mt_auto()
                 .gap(px(t.space.s2))
                 .px(px(t.space.s2))
@@ -584,12 +676,16 @@ impl RenderOnce for SideNav {
 
         let mut nav = div()
             .id(id.clone())
+            .test_support()
+            .role(Role::Navigation)
+            .aria_label(translate(cx, "@astryx.sideNav.label", &[]))
             .flex()
             .flex_col()
             .h_full()
             .w(px(resolved_width))
             .overflow_hidden()
             .relative()
+            .when_some(background, Styled::bg)
             .when_some(sticky_top, |d, el| d.child(el))
             .child(scrollable)
             .when_some(sticky_bottom, |d, el| d.child(el));
@@ -655,7 +751,6 @@ impl RenderOnce for SideNav {
         }
 
         nav.style().refine(&self.style);
-        let _aria_label = translate(cx, "@astryx.sideNav.label", &[]);
         scope(scoped, publish_side_nav(ctx, nav))
     }
 }
@@ -1674,6 +1769,28 @@ impl Styled for SideNavItem {
     }
 }
 
+/// `on_click`, which in a shell's drawer then closes it, as Astryx's
+/// `useCloseMobileDrawerOnActivate`. A press on a link with the platform's
+/// modifier leaves it open for the next one.
+fn close_drawer_after(
+    on_click: Option<ClickHandler>,
+    is_link: bool,
+    cx: &App,
+) -> Option<ClickHandler> {
+    let in_drawer = current_scoped::<SideNavMode>(cx) == Some(SideNavMode::Drawer);
+    let Some(shell) = current_scoped::<ShellNav>(cx).filter(|_| in_drawer) else {
+        return on_click;
+    };
+    Some(Rc::new(move |event, window, cx| {
+        if let Some(on_click) = &on_click {
+            on_click(event, window, cx);
+        }
+        if !(is_link && event.modifiers().secondary(cx)) {
+            (shell.set_open)(false, window, cx);
+        }
+    }))
+}
+
 impl RenderOnce for SideNavItem {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
@@ -1964,7 +2081,7 @@ impl RenderOnce for SideNavItem {
             cx,
         );
         let href = self.href;
-        let on_click = self.on_click;
+        let on_click = close_drawer_after(self.on_click, href.is_some(), cx);
         let toggle_for_primary = toggle_item.clone();
 
         let row_element: AnyElement = if has_row_wrapper {
