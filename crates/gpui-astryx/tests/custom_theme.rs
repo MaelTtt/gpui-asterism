@@ -4,7 +4,7 @@
 use gpui_astryx::{
     ActiveTheme as _, AstryxStyled as _, Button, ButtonVariant, Calendar, ColorExt as _, Context,
     Date, DateInput, DateRange, DateRangeInput, DateRangePreset, IntoElement, Modifiers,
-    ParentElement as _, Render, Styled as _, TestAppContext, Theme, Window, div, px,
+    ParentElement as _, Render, Styled as _, TestAppContext, Theme, TimeInput, Window, div, px,
     test::TestQueryExt as _,
     tokens::{Color, Component, Mode, Property, themes},
 };
@@ -243,6 +243,32 @@ fn a_date_range_input_draws_every_part_a_custom_theme_restyles(cx: &mut TestAppC
             }),
             "the calendar icon while the calendar is open"
         );
+    });
+}
+
+struct Opening;
+
+impl Render for Opening {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .size(px(300.0))
+            .astryx_page(cx)
+            // Away from the pointer, which starts in the corner.
+            .p(px(50.0))
+            .child(TimeInput::new("opening", "Opening time"))
+    }
+}
+
+#[gpui_kit::test]
+fn a_time_input_draws_the_border_a_custom_theme_gives_it(cx: &mut TestAppContext) {
+    cx.update(gpui_astryx::init);
+    cx.update(|cx| Theme::set_theme(&ACME, cx));
+    let (_, cx) = cx.add_window_view(|_, _| Opening);
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let border = Color::rgba(0x2829_2AFF).hsla();
+        let quads = &window.rendered_scene().quads;
+        assert!(quads.iter().any(|quad| quad.border_color == border));
     });
 }
 

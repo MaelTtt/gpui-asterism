@@ -15,7 +15,7 @@ use gpui_astryx::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-astryx; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 222, "{}", OUTDATED);
+    assert!(Component::COUNT == 223, "{}", OUTDATED);
     assert!(Component::Badge as usize == 10, "{}", OUTDATED);
     assert!(Component::Button as usize == 24, "{}", OUTDATED);
     assert!(Component::Calendar as usize == 26, "{}", OUTDATED);
@@ -64,7 +64,8 @@ const _: () = {
     );
     assert!(Component::Switch as usize == 181, "{}", OUTDATED);
     assert!(Component::Text as usize == 201, "{}", OUTDATED);
-    assert!(Component::TreeListItem as usize == 220, "{}", OUTDATED);
+    assert!(Component::TimeInput as usize == 207, "{}", OUTDATED);
+    assert!(Component::TreeListItem as usize == 221, "{}", OUTDATED);
 };
 
 const ACME_ICONS: &Icons = &Icons {
@@ -302,6 +303,15 @@ const ACME_ICONS: &Icons = &Icons {
             "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z",
             "M3 9h18",
         ],
+    },
+    clock: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0z", "M12 6v6l4 2"],
     },
 };
 const BADGE_0: &[Declaration] = &[
@@ -1223,6 +1233,15 @@ const ACME_TEXT_RULES: &[ComponentRule] = &[
         declarations: HEADING_8,
     },
 ];
+const TIME_INPUT_0: &[Declaration] = &[Declaration {
+    property: Property::BorderColor,
+    value: StyleValue::Color(Color::rgba(0x28292AFF)),
+}];
+const ACME_TIME_INPUT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: TIME_INPUT_0,
+}];
 const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
@@ -1431,6 +1450,7 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    ACME_TIME_INPUT_RULES,
     &[],
     &[],
     &[],
@@ -1655,6 +1675,7 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    ACME_TIME_INPUT_RULES,
     &[],
     &[],
     &[],

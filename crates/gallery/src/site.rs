@@ -68,6 +68,7 @@ fn category(title: &str) -> &'static str {
         | "Slider"
         | "TextArea"
         | "TextInput"
+        | "TimeInput"
         | "InputGroup" => "Form Controls",
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
         | "Stepper" => "Navigation",
@@ -92,6 +93,7 @@ fn usage(title: &str) -> String {
         "Calendar" => "Calendar, Date, DateRange".to_owned(),
         "DateInput" => "Date, DateInput, DateInputFormat".to_owned(),
         "DateRangeInput" => "Date, DateRange, DateRangeInput, DateRangePreset".to_owned(),
+        "TimeInput" => "HourFormat, Time, TimeInput".to_owned(),
         "TreeList" => "TreeList, TreeListItem".to_owned(),
         "CommandPalette" => "CommandPalette, SearchableItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),

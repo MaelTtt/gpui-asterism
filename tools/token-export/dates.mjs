@@ -44,6 +44,11 @@ function extract(locales) {
     date_time_zone: {year: 'numeric', month: 'short', day: 'numeric', ...TIME, timeZoneName: 'short'},
     time: TIME,
     time_zone: {...TIME, timeZoneName: 'short'},
+    // `timeFormatter` in utils/timeFormat.ts, for a time field.
+    clock_12: {hour: 'numeric', minute: '2-digit', hourCycle: 'h12'},
+    clock_12_seconds: {hour: 'numeric', minute: '2-digit', second: '2-digit', hourCycle: 'h12'},
+    clock_24: {hour: '2-digit', minute: '2-digit', hourCycle: 'h23'},
+    clock_24_seconds: {hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'},
     full: {year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short'},
     full_long: {year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'long'},
   };

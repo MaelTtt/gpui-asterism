@@ -1,13 +1,16 @@
 //! The current time as [`Calendar`](crate::Calendar),
-//! [`DateInput`](crate::DateInput), [`Timer`](crate::Timer) and
-//! [`Timestamp`](crate::Timestamp) read it: the system's, or a time pinned
-//! with [`set_now`] for screenshots and tests that must show the same text
-//! on every run.
+//! [`DateInput`](crate::DateInput), [`TimeInput`](crate::TimeInput),
+//! [`Timer`](crate::Timer) and [`Timestamp`](crate::Timestamp) read it: the
+//! system's, or a time pinned with [`set_now`] for screenshots and tests
+//! that must show the same text on every run.
 
 use std::time::SystemTime;
 
 use gpui::{App, Global};
-use jiff::{civil::Date, tz::TimeZone};
+use jiff::{
+    civil::{Date, DateTime},
+    tz::TimeZone,
+};
 
 struct PinnedNow(SystemTime);
 
@@ -25,12 +28,17 @@ pub fn set_now(cx: &mut App, now: Option<SystemTime>) {
     cx.refresh_windows();
 }
 
-/// The date of [`now`] in the system's time zone.
-pub(crate) fn today(cx: &App) -> Date {
+/// [`now`] in the system's time zone.
+pub(crate) fn wall(cx: &App) -> DateTime {
     jiff::Timestamp::try_from(now(cx))
         .unwrap_or_default()
         .to_zoned_datetime(TimeZone::system())
-        .date()
+        .datetime()
+}
+
+/// The date of [`now`] in the system's time zone.
+pub(crate) fn today(cx: &App) -> Date {
+    wall(cx).date()
 }
 
 /// The time pinned with [`set_now`], else the system's.

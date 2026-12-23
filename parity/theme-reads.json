@@ -930,6 +930,18 @@
         "--*"
       ]
     },
+    "time-input": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-inline"
+      ],
+      "unread": {
+        "padding-block": "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing"
+      }
+    },
     "timer": {
       "reads": []
     },

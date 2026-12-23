@@ -30,37 +30,37 @@ use gpui_astryx::{
     DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
     Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
     FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
-    GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
-    IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
-    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
-    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, MediaTheme,
-    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
-    MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline,
-    OutlineDensity, OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim,
-    OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
-    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ResizeHandlePosition, ScrollAxis, ScrollableArea, ScrollableAreaRole, SearchSource,
-    SearchableItem, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
-    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
-    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
-    StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
-    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
-    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
-    TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastType, ToggleButton,
-    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
-    TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack,
-    ViewElement, Weekday, Window, div,
+    GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HourFormat,
+    HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
+    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
+    ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
+    MetadataListColumns, MetadataListItem, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay,
+    NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
+    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
+    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
+    ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider, SectionVariant,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus, Stepper,
+    StepperCollapsedVariant, StepperDensity, Styled as _, Switch, SwitchLabelPosition,
+    SwitchLabelSpacing, Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu,
+    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
+    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Time, TimeInput,
+    Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat,
+    Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
+    Toolbar, Tooltip, TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem,
+    TreeListVariant, VStack, ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -108,6 +108,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ToolbarProps>("Toolbar", false, toolbar),
     mapping::<TableSelectionToolbarProps>("TableSelectionToolbar", false, table_selection_toolbar),
     mapping::<TextProps>("Text", true, text),
+    mapping::<TimeInputProps>("TimeInput", false, time_input),
     mapping::<TimerProps>("Timer", false, timer),
     mapping::<TimestampProps>("Timestamp", false, timestamp),
     mapping::<CalendarProps>("Calendar", false, calendar),
@@ -2046,6 +2047,85 @@ fn date_range_input(
         .when_some(p.status, |input, status| input.status(status.status()))
         .when_some(p.status_variant, |input, v| input.status_variant(v.0))
         .when_some(p.disabled_message, DateRangeInput::disabled_message)
+        .into_any_element())
+}
+
+/// An Astryx `ISOTimeString` ("14:30", "14:30:15").
+#[derive(Clone, Copy)]
+struct IsoTime(Time);
+
+impl<'de> Deserialize<'de> for IsoTime {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map(Self).map_err(D::Error::custom)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TimeInputProps {
+    label: String,
+    value: Option<IsoTime>,
+    min: Option<IsoTime>,
+    max: Option<IsoTime>,
+    hour_format: Option<Astryx<HourFormat>>,
+    #[serde(default)]
+    has_seconds: bool,
+    increment: Option<u32>,
+    placeholder: Option<String>,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    entry_error_behavior: Option<Astryx<EntryErrorBehavior>>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    has_clear: bool,
+}
+
+fn time_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TimeInputProps = parse(props)?;
+    Ok(TimeInput::new(id, p.label)
+        .value(p.value.map(|time| time.0))
+        .min(p.min.map(|time| time.0))
+        .max(p.max.map(|time| time.0))
+        .has_seconds(p.has_seconds)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .loading(p.is_loading)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .has_clear(p.has_clear)
+        .when_some(p.hour_format, |input, format| input.hour_format(format.0))
+        .when_some(p.increment, TimeInput::increment)
+        .when_some(p.placeholder, TimeInput::placeholder)
+        .when_some(p.description, TimeInput::description)
+        .when_some(p.label_tooltip, TimeInput::label_tooltip)
+        .when_some(p.width, |input, width| input.width(px(width)))
+        .when_some(p.status, |input, status| input.status(status.status()))
+        .when_some(p.status_variant, |input, v| input.status_variant(v.0))
+        .when_some(p.entry_error_behavior, |input, b| {
+            input.entry_error_behavior(b.0)
+        })
+        .when_some(p.disabled_message, TimeInput::disabled_message)
         .into_any_element())
 }
 
@@ -7504,21 +7584,22 @@ mod tests {
         DialogVariant, DividerVariant, DrawerSide, DropdownMenuItemVariant,
         DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
         EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
-        FormOptionality, GridAlign, HeadingType, InfoTipSize, InputStatusType, ItemAlign,
-        LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode, MetadataLabelPosition,
-        MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity, OverlayAlign,
-        OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant,
-        PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant, ScrollAxis,
-        ScrollableAreaRole, SectionVariant, SegmentedControlLayout, SelectableCardGroupType,
-        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
-        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
-        StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus,
-        StepperCollapsedVariant, StepperDensity, SwitchLabelPosition, SwitchLabelSpacing,
-        TabListEdge, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
-        TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat, ToastType,
-        ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity, TreeListVariant,
+        FormOptionality, GridAlign, HeadingType, HourFormat, InfoTipSize, InputStatusType,
+        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode,
+        MetadataLabelPosition, MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity,
+        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
+        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
+        SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
+        StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
+        StepStatus, StepperCollapsedVariant, StepperDensity, SwitchLabelPosition,
+        SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow, TableDensity,
+        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
+        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
+        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
+        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity,
+        TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -7868,6 +7949,14 @@ mod tests {
             ("DateInput", "statusVariant", names::<FieldStatusVariant>()),
             (
                 "DateInput",
+                "entryErrorBehavior",
+                names::<EntryErrorBehavior>(),
+            ),
+            ("TimeInput", "size", names::<ElementSize>()),
+            ("TimeInput", "hourFormat", names::<HourFormat>()),
+            ("TimeInput", "statusVariant", names::<FieldStatusVariant>()),
+            (
+                "TimeInput",
                 "entryErrorBehavior",
                 names::<EntryErrorBehavior>(),
             ),

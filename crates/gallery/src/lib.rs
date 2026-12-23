@@ -87,6 +87,9 @@ pub struct Gallery {
     launch: Option<Date>,
     stay: Option<DateRange>,
     report: Option<DateRange>,
+    /// The TimeInput examples' times.
+    start: Option<Time>,
+    lap: Option<Time>,
     /// The file open in the TreeList example.
     open_file: SharedString,
     /// The gallery's selected selectable cards, by id.
@@ -231,6 +234,8 @@ impl Gallery {
             checkout_step: 1,
             due: None,
             launch: Some(Date::constant(2026, 6, 24)),
+            start: Some(Time::constant(14, 30, 0, 0)),
+            lap: None,
             stay: Some(DateRange::new(
                 Date::constant(2026, 6, 24),
                 Date::constant(2026, 7, 7),
@@ -2993,6 +2998,49 @@ impl Render for Gallery {
                         .disabled_message("Set by the auditor"),
                 )
         });
+        let time_inputs = shown.has("TimeInput").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    TimeInput::new("time-start", "Start time")
+                        .description("From 9 AM to 5 PM; Up and Down step 15 minutes.")
+                        .has_clear(true)
+                        .min(Time::constant(9, 0, 0, 0))
+                        .max(Time::constant(17, 0, 0, 0))
+                        .increment(15)
+                        .value(self.start)
+                        .on_change(cx.listener(|this, value: &Option<Time>, _, cx| {
+                            this.start = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    TimeInput::new("time-lap", "Lap (24 hours, seconds)")
+                        .optional(true)
+                        .hour_format(HourFormat::TwentyFourHour)
+                        .has_seconds(true)
+                        .value(self.lap)
+                        .on_change(cx.listener(|this, value: &Option<Time>, _, cx| {
+                            this.lap = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    TimeInput::new("time-review", "Review (small, warning)")
+                        .size(ElementSize::Sm)
+                        .value(Time::constant(12, 15, 0, 0))
+                        .status(InputStatus::warning("Close to lunch")),
+                )
+                .child(
+                    TimeInput::new("time-closing", "Closing time")
+                        .value(Time::constant(18, 0, 0, 0))
+                        .disabled(true)
+                        .disabled_message("Set by the building"),
+                )
+        });
         let steppers = shown.has("Stepper").then(|| {
             div()
                 .w_full()
@@ -5101,6 +5149,11 @@ impl Render for Gallery {
                 "DateRangeInput",
                 "Controlled; a range picked from a calendar in a popover, with presets, shortest and longest ranges, and statuses.",
                 date_range_inputs,
+            ),
+            Demo::new(
+                "TimeInput",
+                "Controlled; reads typed times the locale's way, with arrow-key steps, bounds, 12 or 24 hours, seconds and statuses.",
+                time_inputs,
             ),
             Demo::new(
                 "Pagination",

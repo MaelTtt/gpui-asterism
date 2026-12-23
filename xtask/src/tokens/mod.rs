@@ -376,7 +376,7 @@ fn generate(json: &Value, ported: &[String]) -> Result<String> {
          use alloc::borrow::Cow;\nuse core::time::Duration;\n\n\
          use crate::{{Color, ComponentRule, CubicBezier, DateField, DateLexicon, DateLocale, \
          DatePatterns, DateWord, DateWordMeaning, Declaration, Icon, IconPaint, Icons, Link, Links, RelativePatterns, RelativeUnits, ShadowLayer, \
-         StrokeCap, StrokeJoin, StyleValue, Theme, TokenValue, TypeStyle, ZoneOffsets}};\n\n\
+         StrokeCap, StrokeJoin, StyleValue, Theme, TimeLexicon, TokenValue, TypeStyle, ZoneOffsets}};\n\n\
          /// The `@astryxdesign/core` version these tokens were resolved from.\n\
          pub const ASTRYX_VERSION: &str = {version:?};\n\n"
     );

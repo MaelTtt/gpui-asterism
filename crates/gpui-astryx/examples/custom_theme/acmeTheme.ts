@@ -63,5 +63,8 @@ export const acmeTheme = defineTheme({
       selected: {backgroundColor: '#222324'},
       disabled: {backgroundColor: '#252627'},
     },
+    'time-input': {
+      base: {borderColor: '#28292A'},
+    },
   },
 });

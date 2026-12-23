@@ -243,6 +243,8 @@ pub struct Icons {
     pub copy: Icon,
     /// A date field's calendar toggle.
     pub calendar: Icon,
+    /// A time field's clock.
+    pub clock: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current
@@ -776,6 +778,22 @@ pub struct DateLocale {
     pub yesterday: &'static str,
     /// How a date typed in the locale reads.
     pub typed: DateLexicon,
+    /// How a time typed in the locale reads.
+    pub time: TimeLexicon,
+}
+
+/// What a typed time is made of in a locale besides its digits, English
+/// aside: the symbols Astryx learns from the pinned Chrome's `Intl`
+/// (`tools/token-export/typed-times.mjs`), in lower case.
+#[derive(Debug, PartialEq)]
+pub struct TimeLexicon {
+    /// Whether the locale counts twelve hours, twice a day.
+    pub twelve_hour: bool,
+    /// What stands between two numbers of a time, besides ":".
+    pub separators: &'static [&'static str],
+    /// The words for a half of the day, longest first, and whether each is
+    /// the afternoon.
+    pub day_periods: &'static [(&'static str, bool)],
 }
 
 /// What a typed Gregorian date is made of in a locale, English included: the
@@ -861,6 +879,14 @@ pub struct DatePatterns {
     pub time: &'static str,
     /// `time` with the zone's short name.
     pub time_zone: &'static str,
+    /// "2:51 PM", on twelve hours in every locale.
+    pub clock_12: &'static str,
+    /// "2:51:53 PM".
+    pub clock_12_seconds: &'static str,
+    /// "14:51", on twenty-four hours in every locale.
+    pub clock_24: &'static str,
+    /// "14:51:53".
+    pub clock_24_seconds: &'static str,
     /// "March 21, 2025 at 2:51:53 PM UTC".
     pub full: &'static str,
     /// `full` with the zone's long name.

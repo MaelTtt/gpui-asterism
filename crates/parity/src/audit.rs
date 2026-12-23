@@ -39,6 +39,11 @@ const IGNORED: &[(&str, &str, &str)] = &[
         "padding-block",
         "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing",
     ),
+    (
+        "time-input",
+        "padding-block",
+        "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing",
+    ),
 ];
 
 /// Every parity case, side by side.

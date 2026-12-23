@@ -9,7 +9,7 @@
 
 use std::{cell::RefCell, collections::HashMap};
 
-use astryx_tokens::{DATE_LOCALES, DateLexicon, DateLocale, RelativeUnits};
+use astryx_tokens::{DATE_LOCALES, DateLexicon, DateLocale, RelativeUnits, TimeLexicon};
 use icu_calendar::{Date, Gregorian};
 use icu_datetime::{
     fieldsets::enums::CompositeFieldSet,
@@ -138,6 +138,52 @@ pub(crate) fn shared_date(date: civil::Date, format: InstantFormat, locale: &str
 /// How a date typed in `locale` reads.
 pub(crate) fn typed_lexicon(locale: &str) -> &'static DateLexicon {
     &date_locale(locale).typed
+}
+
+/// How a time typed in `locale` reads.
+pub(crate) fn time_lexicon(locale: &str) -> &'static TimeLexicon {
+    &date_locale(locale).time
+}
+
+/// Whether `locale` counts twelve hours, twice a day. A `-u-hc-` extension
+/// on the tag says so itself ("en-US-u-hc-h23").
+pub(crate) fn counts_twelve_hours(locale: &str) -> bool {
+    let mut subtags = locale.split(['-', '_']);
+    let cycle = subtags
+        .by_ref()
+        .find(|tag| tag.eq_ignore_ascii_case("u"))
+        .and_then(|_| subtags.by_ref().find(|tag| tag.eq_ignore_ascii_case("hc")))
+        .and_then(|_| subtags.next())
+        .map(str::to_ascii_lowercase);
+    match cycle.as_deref() {
+        Some("h11" | "h12") => true,
+        Some("h23" | "h24") => false,
+        _ => time_lexicon(locale).twelve_hour,
+    }
+}
+
+/// `time` as a time field in `locale` shows it (Astryx's
+/// `formatLocaleTime`): "2:30 PM", or "14:30" without `twelve_hours`.
+pub(crate) fn clock_time(
+    time: civil::Time,
+    locale: &str,
+    twelve_hours: bool,
+    seconds: bool,
+) -> String {
+    let patterns = &date_locale(locale).patterns;
+    let pattern = match (twelve_hours, seconds) {
+        (true, false) => patterns.clock_12,
+        (true, true) => patterns.clock_12_seconds,
+        (false, false) => patterns.clock_24,
+        (false, true) => patterns.clock_24_seconds,
+    };
+    civil::Date::constant(2000, 1, 1)
+        .to_datetime(time)
+        .to_zoned_datetime(TimeZone::UTC)
+        .map(|instant| format_pattern(instant.timestamp(), pattern, locale, &TimeZone::UTC))
+        .unwrap_or_default()
+        // A person can edit a plain space.
+        .replace(['\u{a0}', '\u{2007}'], " ")
 }
 
 /// The names over a calendar's columns, Sunday first.
@@ -471,14 +517,19 @@ mod tests {
             let instant = at(seconds.as_i64().unwrap());
             let tz = TimeZone::get(zone).unwrap();
             let (format, shown, long) = match name {
-                // Written from a date, not an instant;
+                // Written from a date or a time, not an instant;
                 // `calendar_labels_follow_astryx` covers two by month.
-                "date_full" | "month_year" | "date_short" => {
+                "date_full" | "month_year" | "date_short" | "clock_12" | "clock_12_seconds"
+                | "clock_24" | "clock_24_seconds" => {
                     let patterns = &date_locale(locale).patterns;
                     let pattern = match name {
                         "date_full" => patterns.date_full,
                         "month_year" => patterns.month_year,
-                        _ => patterns.date_short,
+                        "date_short" => patterns.date_short,
+                        "clock_12" => patterns.clock_12,
+                        "clock_12_seconds" => patterns.clock_12_seconds,
+                        "clock_24" => patterns.clock_24,
+                        _ => patterns.clock_24_seconds,
                     };
                     let got = format_pattern(instant, pattern, locale, &tz);
                     miss(locale, name, zone, got, expected);
@@ -557,6 +608,26 @@ mod tests {
         );
         assert_eq!(weekday_names("de")[1], "Mo");
         assert_eq!(week_name("de"), "Woche");
+    }
+
+    #[test]
+    fn clock_times_follow_the_locale_and_its_hour_cycle() {
+        let time = civil::Time::constant(14, 5, 9, 0);
+        for (locale, twelve, text) in [
+            ("en", true, "2:05 PM"),
+            ("de-DE", false, "14:05"),
+            ("fi-FI", false, "14.05"),
+            ("ko-KR", true, "오후 2:05"),
+            ("en-US-u-hc-h23", false, "14:05"),
+            ("de-DE-u-ca-gregory-hc-h12", true, "2:05 PM"),
+        ] {
+            assert_eq!(counts_twelve_hours(locale), twelve, "{locale}");
+            assert_eq!(clock_time(time, locale, twelve, false), text, "{locale}");
+        }
+        assert_eq!(clock_time(time, "en", true, true), "2:05:09 PM");
+        let midnight = civil::Time::midnight();
+        assert_eq!(clock_time(midnight, "en", true, false), "12:00 AM");
+        assert_eq!(clock_time(midnight, "en", false, true), "00:00:00");
     }
 
     #[test]

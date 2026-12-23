@@ -238,6 +238,7 @@ timed run shows.
 | `Calendar` | controlled; picks a date or a range, in either order, with the range under way previewed under the pointer; one month or two; first and last date, your own date constraints, shortest and longest range; the month shown reported and optionally controlled, or set from outside through a `CalendarHandle`; days of the months around it, ISO week numbers, six rows or only those needed, any first day of the week; month, weekday and day names in the locale; each month is one tab stop, with arrow keys, Home, End, Page Up and Page Down (Shift for a year) passing over disabled days, and Escape letting go of a range's first day; picks and month changes are announced |
 | `DateRangeInput`, `DateRangePreset` | controlled; a button that shows the range the way the locale writes dates, without the years while both are this one, and opens a calendar in a popover; the second day picked reports the range and closes it; presets beside the calendar, or above it in a narrow window; first and last date, shortest and longest range and your own date constraints; one month or two, any first day of the week; clear button; loading spinner; sm, md, lg; disabled, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip |
 | `DateInput` | controlled; typed text is read the way the locale writes dates (field order, month names, other digit scripts, two-digit years) and reported once it says a whole date, or on Enter or blur; a calendar in a popover, opened from the text, its button, Down or Alt+Down, which follows a typed date; long, short, weekday and ISO formats, or your own; first and last date and your own date constraints; text it rejects stays, with a message saying why, shown at once or on Enter or blur, and an entry error callback; one month or two, any first day of the week; clear button; loading spinner; sm, md, lg; disabled, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; focus and blur callbacks |
+| `TimeInput` | controlled; typed text is read the way the locale writes times or as English does ("2:30 pm", "1430", "2pm") and reported as it is typed; Up and Down step it by your own number of minutes, around midnight, and the time stepped to is announced; 12 or 24 hours, by default the locale's; seconds; first and last time; text it rejects stays, with a message, shown at once or on Enter or blur, and an entry error callback; clear button; loading spinner; sm, md, lg; disabled, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; focus and blur callbacks |
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put; long lists that build only the rows in view (`virtual_items`) |
 | `TreeList`, `TreeListItem` | nested rows that expand and collapse, by their data at first and then by the user; compact, balanced, spacious density; guide lines from parents to children, or none; text or element header; rows with descriptions, start and end content; links, clickable, selected and disabled rows, whose chevron alone expands them when a click does something else; one tab stop, starting on the selected row, with arrow keys, Home, End and typed letters between rows, Right and Left to expand and collapse, Enter and Space to run a row's action; focus moves to a row whose collapse hides it |
@@ -467,12 +468,13 @@ locale, `message.pattern()` Astryx's ICU MessageFormat pattern for it, and
 `cargo run -- --locale ja-JP` and `cargo xtask shot --locale ja-JP` show the
 gallery in a locale.
 
-Dates and times (`Calendar`, `DateInput`, `DateRangeInput`, `Timestamp`) are written with the date, time and zone
+Dates and times (`Calendar`, `DateInput`, `DateRangeInput`, `TimeInput`, `Timestamp`) are written with the date, time and zone
 patterns Chrome's `Intl` uses for each of Astryx's locales, exported with
 the tokens and formatted with ICU4X; relative phrases ("2 hours ago") come
 from the same export. `DateInput` reads typed dates with each locale's words and field order,
-exported from Astryx's own parser. Components that read the current time (`Calendar`,
-`DateInput`, `DateRangeInput`, `Timer`, `Timestamp`) read `gpui_astryx::clock::now`, which an app or test can pin:
+exported from Astryx's own parser, and `TimeInput` typed times with its separators and words for
+morning and afternoon. Components that read the current time (`Calendar`,
+`DateInput`, `DateRangeInput`, `TimeInput`, `Timer`, `Timestamp`) read `gpui_astryx::clock::now`, which an app or test can pin:
 
 ```rust
 gpui_astryx::clock::set_now(cx, Some(std::time::SystemTime::UNIX_EPOCH));
@@ -559,6 +561,16 @@ the pinned packages.
   button says so only of one that takes no focus, nor which is applied, or
   that the field is busy, invalid or opens a dialog: GPUI has no
   `aria-current`, `aria-busy`, `aria-invalid` or `aria-haspopup`.
+
+- `TimeInput` is Astryx's typed field only: the bottom sheet with time
+  wheels and the browser's own time field, which Astryx shows on touch
+  screens or for some `presentation`s, are not ported. Its rules for typed
+  times are tested against Astryx's parser in all of its locales. It takes
+  no `changeAction` and whole minutes for `increment`. As with `DateInput`,
+  its description, status message, disabled message and busy state are not
+  handed to screen readers, Tab into the text does not select it, and
+  without a width the field is as wide as its container gives it, at least
+  120px, where Chrome makes room for 20 characters.
 
 - An element in a `Blockquote`'s cite whose line is taller than the cite's
   supporting text, such as a `Link` (which draws body text), can make the
@@ -700,12 +712,12 @@ the pinned packages.
   label column is as wide as the widest label measured on the frame
   before: the first frame lays each label out at its own width. Labels
   in it do not wrap. Its `defaultEntryErrorBehavior` is read
-  by `DateInput`; a `NumberInput` shows its entry error at Enter or blur
+  by `DateInput` and `TimeInput`; a `NumberInput` shows its entry error at Enter or blur
   under both values. A form's default optionality sets only which marker a label
   shows: GPUI has no `aria-required`.
-- `InputGroup` takes `TextInput`, `NumberInput`, `DateInput`, `Button` and
+- `InputGroup` takes `TextInput`, `NumberInput`, `DateInput`, `TimeInput`, `Button` and
   `InputGroupText` members; `Selector`, `MultiSelector` and the inputs not ported yet
-  (time, typeahead, tokenizer) do not join it, nor does `DateRangeInput`, as
+  (typeahead, tokenizer) do not join it, nor does `DateRangeInput`, as
   on Astryx web. A focused member is
   not raised over the member after it, which draws its start border over
   the focused input's end border, or over the end of a focused button's
@@ -859,7 +871,7 @@ the pinned packages.
   index rather than anchored to the link (CSS anchor positioning).
 - `InfoTip`'s tooltip has the gaps given under `Tooltip`. A field's
   `label_tooltip` puts one after the label of `TextInput`, `TextArea`,
-  `NumberInput`, `DateInput`, `Selector`, `MultiSelector`, `Slider`, `RadioList` and
+  `NumberInput`, `DateInput`, `TimeInput`, `Selector`, `MultiSelector`, `Slider`, `RadioList` and
   `Switch`; beside a hidden label it sits before the control and shows only while it has keyboard
   focus, as Astryx's does. Parity
   shows a label tooltip open beside a hidden label only: beside a visible
@@ -1159,7 +1171,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-132 of 209 Astryx components are ported. For each, the Astryx props its
+133 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -1190,6 +1202,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Toolbar` | `label`, `startContent`, `centerContent`, `endContent`, `size`, `gap`, `orientation`, `variant`, `dividers` | `xstyle` |
 | `TableSelectionToolbar` | `selection`, `startContent`, `centerContent`, `label`, `renderSelectionLabel`, `clearLabel`, `size`, `variant`, `dividers` | `gap`, `orientation`, `xstyle` |
 | `Text` | `type`, `children`, `size`, `color`, `weight`, `display`, `maxLines`, `justify`, `hasStrikethrough`, `hasTabularNumbers` | `as`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle` |
+| `TimeInput` | `label`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `disabledMessage`, `value`, `isLoading`, `min`, `max`, `hasSeconds`, `hasClear`, `hourFormat`, `increment`, `placeholder`, `size`, `status`, `entryErrorBehavior`, `statusVariant`, `labelTooltip`, `width` | `onChange`, `changeAction`, `presentation`, `nativePicker`, `hasAutoFocus`, `onEntryErrorChange`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Timer` | `startTime`, `format`, `type`, `size`, `color`, `weight` | `xstyle`, `className`, `style` |
 | `Timestamp` | `value`, `format`, `timezoneID`, `autoThreshold`, `hasTooltip`, `tooltipEntries`, `isTimezoneShown`, `isLive`, `type`, `size`, `color`, `weight`, `href` | `as`, `target`, `rel` |
 | `Calendar` | `mode`, `value`, `numberOfMonths`, `min`, `max`, `dateConstraints`, `maxRangeSpan`, `minRangeSpan`, `focusDate`, `hasOutsideDays`, `hasWeekNumbers`, `hasVariableRowCount`, `weekStartsOn` | `defaultValue`, `onChange`, `onFocusDateChange`, `handleRef`, `calendar` |

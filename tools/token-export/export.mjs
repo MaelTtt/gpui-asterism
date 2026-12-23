@@ -7,8 +7,9 @@
  * through `vendor/css-values.mjs`, the converter Astryx's native Swift
  * generator uses. Status icons come from rendering each theme's icon
  * registry. Date formats come from the pinned Chrome's `Intl`
- * (`dates.mjs`), and what its date fields read from Astryx's own parser
- * there (`typed-dates.mjs`), samples going to `parity/intl-dates.json`. The Rust
+ * (`dates.mjs`), and what its date and time fields read from Astryx's own
+ * parsers there (`typed-dates.mjs`, `typed-times.mjs`), samples going to
+ * `parity/intl-dates.json`. The Rust
  * side (`cargo xtask tokens`) turns the JSON into typed, `const`-built
  * Rust. Component contracts (`contracts.mjs`) go to `parity/contracts.json`.
  *
@@ -39,6 +40,7 @@ import {loadTheme} from './custom.mjs';
 import {exportDates} from './dates.mjs';
 import {scaleSamples} from './scales.mjs';
 import {exportTypedDates} from './typed-dates.mjs';
+import {exportTypedTimes} from './typed-times.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -407,7 +409,7 @@ function componentRules(theme, mode, tokens, warnings, unsupported, declared, ty
 // box with one paint. A theme's icon registry swaps in another icon library
 // (Lucide in every published theme), so the shapes come from rendering the
 // icon each theme resolves. An icon this cannot express fails the export.
-const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink', 'moreHorizontal', 'drag', 'copy', 'calendar'];
+const ICONS = ['success', 'error', 'warning', 'info', 'close', 'chevronDown', 'chevronLeft', 'chevronRight', 'chevronsLeft', 'chevronsRight', 'numberInput:stepperDown', 'check', 'search', 'arrowUp', 'arrowDown', 'arrowsUpDown', 'funnel', 'externalLink', 'moreHorizontal', 'drag', 'copy', 'calendar', 'clock'];
 
 function svgTags(markup) {
   return [...markup.matchAll(/<(\w+)((?:\s+[\w:-]+="[^"]*")*)\s*\/?>/g)].map(([, tag, attrs]) => [
@@ -688,8 +690,13 @@ async function main(argv) {
   const dateLocales = ['en', ...Object.keys(messages.locales).filter(tag => tag !== 'pseudo')];
   const {dates, samples} = await exportDates(dateLocales);
   const typed = await exportTypedDates(dateLocales);
-  for (const locale of dateLocales) dates[locale].typed = typed.lexicons[locale];
+  const times = await exportTypedTimes(dateLocales);
+  for (const locale of dateLocales) {
+    dates[locale].typed = typed.lexicons[locale];
+    dates[locale].time = times.lexicons[locale];
+  }
   samples.typed = typed.samples;
+  samples.times = times.samples;
   const json = `${JSON.stringify({astryx: coreVersion, properties, themes, messages, dates, warnings}, null, 2)}\n`;
   // One sample per line, so a Chrome update's changes read in a diff.
   const sampleLines = rows => rows.map(row => `  ${JSON.stringify(row)}`).join(',\n');

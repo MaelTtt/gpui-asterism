@@ -95,6 +95,9 @@ mod text_area;
 mod text_field;
 mod text_input;
 mod thumbnail;
+mod time_entry;
+mod time_input;
+mod time_parse;
 mod timer;
 mod timestamp;
 mod toast;
@@ -226,6 +229,8 @@ pub use text_area::{TextArea, is_grip_ink};
 pub use text_field::{AutoCapitalize, EnterKeyHint, hide_carets};
 pub use text_input::{InputStatus, InputStatusType, TextInput};
 pub use thumbnail::{Thumbnail, ThumbnailShowRemoveOn};
+pub use time_input::TimeInput;
+pub use time_parse::{HourFormat, TimeInputEntryError};
 pub use timer::{Timer, TimerFormat};
 pub use timestamp::{Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat};
 pub use toast::{

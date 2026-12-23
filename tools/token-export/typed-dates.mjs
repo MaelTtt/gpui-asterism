@@ -26,26 +26,23 @@ import {evaluateInChrome} from '../parity-web/chrome.mjs';
 
 const UTILS = fileURLToPath(new URL('node_modules/@astryxdesign/core/dist/utils/', import.meta.url));
 
-// Astryx's `exports` map hides these modules, so they are bundled by file.
-async function parserScript() {
+/**
+ * A script that defines `globalName` as what `contents` exports from
+ * Astryx's `utils`, whose modules its `exports` map hides.
+ */
+export async function utilsScript(globalName, contents) {
   const {outputFiles} = await build({
-    stdin: {
-      contents: `
-        export {getCalendarDateLexicon, normalizeDateText, parseCalendarDate} from './calendarDateParser.js';
-        export {parseDateInput} from './dateParser.js';
-      `,
-      resolveDir: UTILS,
-    },
+    stdin: {contents, resolveDir: UTILS},
     bundle: true,
     write: false,
     format: 'iife',
-    globalName: 'astryxDates',
+    globalName,
     logLevel: 'error',
   });
   return outputFiles[0].text;
 }
 
-// Evaluated in Chrome after `parserScript`, which defines `astryxDates`.
+// Evaluated in Chrome after the script that defines `astryxDates`.
 function extract(locales) {
   const {getCalendarDateLexicon, normalizeDateText, parseCalendarDate, parseDateInput} = globalThis.astryxDates;
   const RealDate = Date;
@@ -149,5 +146,12 @@ function extract(locales) {
 
 /** Each locale's lexicon and parser samples (see the file comment). */
 export async function exportTypedDates(locales) {
-  return evaluateInChrome(extract, locales, await parserScript());
+  const script = await utilsScript(
+    'astryxDates',
+    `
+      export {getCalendarDateLexicon, normalizeDateText, parseCalendarDate} from './calendarDateParser.js';
+      export {parseDateInput} from './dateParser.js';
+    `,
+  );
+  return evaluateInChrome(extract, locales, script);
 }

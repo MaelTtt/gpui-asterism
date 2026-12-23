@@ -19,6 +19,10 @@ const PATTERNS: &[&str] = &[
     "date_time_zone",
     "time",
     "time_zone",
+    "clock_12",
+    "clock_12_seconds",
+    "clock_24",
+    "clock_24_seconds",
     "full",
     "full_long",
 ];
@@ -110,13 +114,14 @@ pub(super) fn render(json: &Value, out: &mut String) -> Result<()> {
             .as_bool()
             .ok_or_else(|| format!("dates.{tag}: no monthCapitalized"))?;
         let typed = lexicon(&data["typed"]).map_err(|e| format!("dates.{tag}.typed: {e}"))?;
+        let time = time_lexicon(&data["time"]).map_err(|e| format!("dates.{tag}.time: {e}"))?;
         writeln!(
             out,
             "    DateLocale {{ locale: {tag:?}, patterns: DatePatterns {{ {patterns} }}, \
              month_capitalized: {month_capitalized}, weekdays: [{}], week: {}, \
              zone_offsets: ZoneOffsets {{ {offsets} }}, zone_names: &[{}], \
              {relative}now_long: {}, now_narrow: {}, yesterday: {}, \
-             typed: DateLexicon {{ {typed} }} }},",
+             typed: DateLexicon {{ {typed} }}, time: TimeLexicon {{ {time} }} }},",
             weekdays.join(", "),
             text(&data["week"], "week name")?,
             zones.join(", "),
@@ -130,19 +135,40 @@ pub(super) fn render(json: &Value, out: &mut String) -> Result<()> {
     Ok(())
 }
 
+fn texts(value: &Value, what: &str) -> Result<Vec<String>> {
+    value
+        .as_array()
+        .and_then(|texts| {
+            texts
+                .iter()
+                .map(|text| text.as_str().map(str::to_owned))
+                .collect()
+        })
+        .ok_or_else(|| format!("no {what}"))
+}
+
+/// The fields of a `TimeLexicon` (`tools/token-export/typed-times.mjs`).
+fn time_lexicon(json: &Value) -> Result<String> {
+    let day_periods = json["dayPeriods"]
+        .as_array()
+        .ok_or("no dayPeriods")?
+        .iter()
+        .map(|period| {
+            let (word, afternoon) = (period[0].as_str()?, period[1].as_bool()?);
+            Some(format!("({word:?}, {afternoon})"))
+        })
+        .collect::<Option<Vec<_>>>()
+        .ok_or("a day period is not [word, is afternoon]")?;
+    Ok(format!(
+        "twelve_hour: {}, separators: &{:?}, day_periods: &[{}]",
+        json["twelveHour"].as_bool().ok_or("no twelveHour")?,
+        texts(&json["separators"], "separators")?,
+        day_periods.join(", "),
+    ))
+}
+
 /// The fields of a `DateLexicon` (`tools/token-export/typed-dates.mjs`).
 fn lexicon(json: &Value) -> Result<String> {
-    let texts = |value: &Value, what: &str| -> Result<Vec<String>> {
-        value
-            .as_array()
-            .and_then(|texts| {
-                texts
-                    .iter()
-                    .map(|text| text.as_str().map(str::to_owned))
-                    .collect()
-            })
-            .ok_or_else(|| format!("no {what}"))
-    };
     let order = |key: &str| -> Result<String> {
         let fields = texts(&json[key], key)?
             .iter()

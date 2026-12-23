@@ -37,6 +37,7 @@ pub(crate) enum Glyph {
     Drag,
     Copy,
     Calendar,
+    Clock,
 }
 
 impl Glyph {
@@ -65,6 +66,7 @@ impl Glyph {
             "drag" => Self::Drag,
             "copy" => Self::Copy,
             "calendar" => Self::Calendar,
+            "clock" => Self::Clock,
             _ => return None,
         })
     }
@@ -94,6 +96,7 @@ impl Glyph {
             Self::Drag => &icons.drag,
             Self::Copy => &icons.copy,
             Self::Calendar => &icons.calendar,
+            Self::Clock => &icons.clock,
         }
     }
 }
@@ -587,6 +590,7 @@ mod tests {
                 Glyph::Drag,
                 Glyph::Copy,
                 Glyph::Calendar,
+                Glyph::Clock,
             ] {
                 for data in glyph.of(theme.icons).paths {
                     let commands = parse(data);
