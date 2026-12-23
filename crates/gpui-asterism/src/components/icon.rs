@@ -38,6 +38,8 @@ pub(crate) enum Glyph {
     Copy,
     Calendar,
     Clock,
+    CheckDouble,
+    Wrench,
 }
 
 impl Glyph {
@@ -67,6 +69,8 @@ impl Glyph {
             "copy" => Self::Copy,
             "calendar" => Self::Calendar,
             "clock" => Self::Clock,
+            "checkDouble" => Self::CheckDouble,
+            "wrench" => Self::Wrench,
             _ => return None,
         })
     }
@@ -97,6 +101,8 @@ impl Glyph {
             Self::Copy => &icons.copy,
             Self::Calendar => &icons.calendar,
             Self::Clock => &icons.clock,
+            Self::CheckDouble => &icons.check_double,
+            Self::Wrench => &icons.wrench,
         }
     }
 }
@@ -591,6 +597,8 @@ mod tests {
                 Glyph::Copy,
                 Glyph::Calendar,
                 Glyph::Clock,
+                Glyph::CheckDouble,
+                Glyph::Wrench,
             ] {
                 for data in glyph.of(theme.icons).paths {
                     let commands = parse(data);

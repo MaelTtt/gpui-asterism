@@ -53,7 +53,7 @@ fn category(title: &str) -> &'static str {
     match title {
         "Button" | "ButtonGroup" | "ToggleButton" | "DropdownMenu" | "ContextMenu" | "Link"
         | "SegmentedControl" => "Action",
-        "CommentPin" => "Chat",
+        "ChatMessageList" | "CommentPin" => "Chat",
         "Card" | "ClickableCard" | "SelectableCard" | "SelectableCardGroup" | "Collapsible" => {
             "Container"
         }
@@ -91,6 +91,9 @@ fn usage(title: &str) -> String {
         "Typography" => "Heading, Text".to_owned(),
         "Resizable" => "Resizable, ResizableState".to_owned(),
         "Toast" => "Toast, ToastOptions, ToastViewport, show_toast".to_owned(),
+        "ChatMessageList" => "ChatMessage, ChatMessageBubble, ChatMessageList, \
+             ChatMessageMetadata, ChatMessageSender, ChatSystemMessage, ChatToolCall, ChatToolCalls"
+            .to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),

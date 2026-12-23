@@ -465,6 +465,14 @@ function caseProps(component, raw) {
   return props(raw);
 }
 
+const CHAT_BLOCKS = new Set([
+  'ChatMessage',
+  'ChatMessageBubble',
+  'ChatMessageMetadata',
+  'ChatSystemMessage',
+  'ChatToolCalls',
+]);
+
 function caseElement(component, c, i) {
   const Component = coreComponent(component);
   const el =
@@ -477,9 +485,12 @@ function caseElement(component, c, i) {
   // case starts on whole pixels: Chrome snaps paint to the device pixel grid
   // by page position, and GPUI's capture does the same.
   // A CollapsibleGroup without dividers renders its items as siblings in a
-  // fragment; a page puts them in a block, not the case frame's row.
+  // fragment, as a ChatMessageBubble does its name and metadata; a page puts
+  // them in a block, not the case frame's row. The parts of a conversation
+  // span the column they are in.
   const placed =
-    component === 'CollapsibleGroup' && !c.props?.hasDividers
+    (component === 'CollapsibleGroup' && !c.props?.hasDividers) ||
+    CHAT_BLOCKS.has(component)
       ? h('div', {style: {width: '100%'}}, el)
       : el;
   return h(

@@ -1,0 +1,33 @@
+{
+  "component": "ChatMessageList",
+  "cases": [
+    {"name": "conversation", "width": 480, "props": {}, "children": [
+      {"component": "ChatSystemMessage", "props": {"variant": "divider"}, "children": "Today"},
+      {"component": "ChatMessage", "props": {"sender": "user"}, "children": [
+        {"component": "ChatMessageBubble", "props": {"metadata": {"component": "ChatMessageMetadata", "props": {"timestamp": "2:30 PM", "status": "read"}}}, "children": "Why did the build fail last night?"}
+      ]},
+      {"component": "ChatMessage", "props": {"sender": "assistant", "avatar": {"component": "Avatar", "props": {"name": "Navi"}}}, "children": [
+        {"component": "ChatMessageBubble", "props": {"name": "Navi", "metadata": {"component": "ChatMessageMetadata", "props": {"timestamp": "2:31 PM"}}}, "children": "One test timed out waiting on the network. It passed when I ran it again."}
+      ]}
+    ]},
+    {"name": "compact", "width": 480, "props": {"density": "compact"}, "children": [
+      {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "children": "One"}]},
+      {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "Two"}]}
+    ]},
+    {"name": "spacious", "width": 480, "props": {"density": "spacious"}, "children": [
+      {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "children": "One"}]},
+      {"component": "ChatMessage", "props": {"sender": "assistant", "density": "compact"}, "children": [{"component": "ChatMessageBubble", "children": "Its own density"}]}
+    ]},
+    {"name": "gap", "width": 480, "props": {"gap": 10}, "children": [
+      {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "children": "One"}]},
+      {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "Two"}]}
+    ]},
+    {"name": "align-top", "width": 480, "props": {"align": "top"}, "children": [
+      {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "At the top"}]}
+    ]},
+    {"name": "empty", "width": 480, "props": {"emptyState": {"component": "EmptyState", "props": {"title": "No messages yet", "description": "Say hello."}}}},
+    {"name": "focus", "width": 480, "state": "focus", "props": {}, "children": [
+      {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "Focused"}]}
+    ]}
+  ]
+}

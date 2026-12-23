@@ -1387,7 +1387,19 @@ fn joins([top, bottom]: [f32; 2], [line_top, line_bottom]: [f32; 2], share: f32)
 fn adjacent(a: &Ink, b: &Ink) -> bool {
     let gap = a.rect[0].max(b.rect[0]) - (a.rect[0] + a.rect[2]).min(b.rect[0] + b.rect[2]);
     let span = |i: &Ink| [i.rect[1], i.rect[1] + i.rect[3]];
-    gap <= a.rect[3].max(b.rect[3]) && joins(span(a), span(b), 0.5)
+    gap <= a.rect[3].max(b.rect[3])
+        && (joins(span(a), span(b), 0.5) || underscores(a, b) || underscores(b, a))
+}
+
+/// Whether `mark` is an underscore on `letter`'s line: a flat stroke just
+/// below it. By its font and how the line falls on the device pixels, it
+/// overlaps the letter, touches it or clears it by up to a quarter of the
+/// letter's height. The next line's letters can come as close below a large
+/// glyph, but are not flat.
+fn underscores(mark: &Ink, letter: &Ink) -> bool {
+    let [_, top, width, height] = mark.rect;
+    let below = top - (letter.rect[1] + letter.rect[3]);
+    width >= 3.0 * height && (0.0..=0.25 * letter.rect[3]).contains(&below)
 }
 
 /// The connected sets of glyphs side by side, top to bottom, each with its
@@ -3430,6 +3442,42 @@ mod tests {
         // A run with no partner leaves GPUI to its own order.
         let (_, g) = reading_orders(&web, &gpui[..3]);
         assert_eq!(names(g), ["S", "p", "E"]);
+    }
+
+    #[test]
+    fn an_underscore_just_below_the_letters_beside_it_is_on_their_line() {
+        // By its font and where the line falls, it overlaps, touches or
+        // clears them.
+        for top in [23.5, 24.0, 24.5, 25.0, 25.5] {
+            let mut ink = vec![
+                gpui_glyph([44.0, 15.0, 6.0, 9.0]),
+                gpui_glyph([51.0, top, 6.0, 1.5]),
+                gpui_glyph([58.5, 15.0, 6.0, 9.0]),
+            ];
+            for (i, name) in ink.iter_mut().zip(["d", "_", "f"]) {
+                i.what = name.into();
+            }
+            let order: Vec<&str> = reading_order(&ink)
+                .iter()
+                .map(|i| i.what.as_str())
+                .collect();
+            assert_eq!(order, ["d", "_", "f"], "{top}");
+        }
+    }
+
+    #[test]
+    fn small_letters_just_below_a_large_glyph_are_on_the_next_line() {
+        // A price's "$" above the end of a description.
+        let ink = [
+            gpui_glyph([64.0, 146.0, 9.0, 13.5]),
+            gpui_glyph([45.8, 162.5, 6.0, 6.5]),
+            gpui_glyph([54.0, 162.5, 6.0, 6.5]),
+        ];
+        let sizes: Vec<usize> = runs(ink.iter().collect())
+            .iter()
+            .map(|(_, glyphs)| glyphs.len())
+            .collect();
+        assert_eq!(sizes, [1, 2]);
     }
 
     #[test]

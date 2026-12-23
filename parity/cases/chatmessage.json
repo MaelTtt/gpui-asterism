@@ -1,0 +1,41 @@
+{
+  "component": "ChatMessage",
+  "cases": [
+    {"name": "assistant", "width": 480, "props": {"sender": "assistant", "avatar": {"component": "Avatar", "props": {"name": "Navi"}}}, "children": [
+      {"component": "ChatMessageBubble", "children": "Hello! How can I help?"}
+    ]},
+    {"name": "user", "width": 480, "props": {"sender": "user", "avatar": {"component": "Avatar", "props": {"name": "Ada Lovelace"}}}, "children": [
+      {"component": "ChatMessageBubble", "children": "Can you look at the build?"}
+    ]},
+    {"name": "wraps", "width": 360, "props": {"sender": "user", "avatar": {"component": "Avatar", "props": {"name": "Ada Lovelace"}}}, "children": [
+      {"component": "ChatMessageBubble", "children": "Why did the build fail? It passed when I ran it here."}
+    ]},
+    {"name": "system", "width": 480, "props": {"sender": "system", "name": "Hidden", "avatar": {"component": "Avatar", "props": {"name": "Hidden"}}, "metadata": {"component": "ChatMessageMetadata", "props": {"timestamp": "Hidden"}}}, "children": [
+      {"component": "ChatMessageBubble", "children": "Grace joined"}
+    ]},
+    {"name": "bubble-name", "width": 480, "props": {"sender": "assistant", "avatar": {"component": "Avatar", "props": {"name": "Navi"}}}, "children": [
+      {"component": "ChatMessageBubble", "props": {"name": "Navi", "group": "first"}, "children": "The avatar lines up with this bubble."},
+      {"component": "ChatMessageBubble", "props": {"group": "last", "metadata": {"component": "ChatMessageMetadata", "props": {"timestamp": "2:30 PM"}}}, "children": "And the metadata sits below this one."}
+    ]},
+    {"name": "own-name", "width": 480, "props": {"sender": "assistant", "name": "Navi", "metadata": {"component": "ChatMessageMetadata", "props": {"timestamp": "2:30 PM"}}, "avatar": {"component": "Avatar", "props": {"name": "Navi"}}}, "children": [
+      {"component": "Card", "children": [{"component": "Text", "children": "This card sits flush"}]}
+    ]},
+    {"name": "own-name-user", "width": 480, "props": {"sender": "user", "name": "Ada", "metadata": {"component": "ChatMessageMetadata", "props": {"timestamp": "2:30 PM", "status": "sent"}}}, "children": [
+      {"component": "Card", "children": [{"component": "Text", "children": "This card sits flush"}]}
+    ]},
+    {"name": "tool-calls", "width": 480, "props": {"sender": "assistant", "avatar": {"component": "Avatar", "props": {"name": "Navi"}}}, "children": [
+      {"component": "ChatToolCalls", "props": {"isExpanded": true, "calls": [{"name": "read_file", "target": "Button.tsx", "duration": "120ms"}, {"name": "run_tests", "status": "running", "target": "cargo test"}]}},
+      {"component": "ChatMessageBubble", "children": "Running the tests now."}
+    ]},
+    {"name": "compact", "width": 480, "props": {"sender": "assistant", "density": "compact", "avatar": {"component": "Avatar", "props": {"name": "Navi"}}}, "children": [
+      {"component": "ChatMessageBubble", "props": {"name": "Navi", "group": "first"}, "children": "One"},
+      {"component": "ChatMessageBubble", "props": {"group": "middle"}, "children": "Two"},
+      {"component": "ChatMessageBubble", "props": {"group": "last"}, "children": "Three"}
+    ]},
+    {"name": "spacious", "width": 480, "props": {"sender": "user", "density": "spacious", "avatar": {"component": "Avatar", "props": {"name": "Ada Lovelace"}}}, "children": [
+      {"component": "ChatMessageBubble", "props": {"name": "Ada", "group": "first"}, "children": "One"},
+      {"component": "ChatMessageBubble", "props": {"group": "middle"}, "children": "Two"},
+      {"component": "ChatMessageBubble", "props": {"group": "last", "metadata": {"component": "ChatMessageMetadata", "props": {"timestamp": "2:30 PM", "status": "read"}}}, "children": "Three"}
+    ]}
+  ]
+}

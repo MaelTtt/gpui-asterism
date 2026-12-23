@@ -15,6 +15,7 @@ mod calendar;
 mod calendar_popup;
 mod card;
 mod center;
+mod chat;
 mod checkbox;
 mod checkbox_list;
 mod citation;
@@ -127,6 +128,11 @@ pub use button_group::ButtonGroup;
 pub use calendar::{Calendar, CalendarHandle, CalendarValue};
 pub use card::{Card, CardVariant};
 pub use center::{Center, CenterAxis};
+pub use chat::{
+    ChatBubbleGroup, ChatDensity, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
+    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSystemMessage,
+    ChatSystemMessageVariant, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
+};
 pub use checkbox::Checkbox;
 pub use checkbox_list::{CheckboxList, CheckboxListItem};
 pub use citation::{Citation, CitationVariant};

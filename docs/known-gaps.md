@@ -127,6 +127,20 @@
   with GPUI's rectangular clip, so content reaching into a rounded corner
   is not cut along the curve. A card with a fixed height clips its
   content where Astryx's scrolls (`overflow: auto`).
+- `ChatMessageList` has no `isStreaming`: GPUI has neither a busy state nor
+  a live region, so new messages are not announced. `on_scroll_to_top` is
+  Astryx's `scrollToTopAction`, without a parity case. The list does not
+  follow new messages by itself, as Astryx's leaves that to `ChatLayout`,
+  which is not ported yet.
+- `ChatSystemMessage` takes plain text, and one that wraps draws its
+  centered lines about 2px left of Chrome's, for the reason given for
+  `EmptyState`.
+- `ChatToolCalls` shows an error's message in a `Tooltip`, where Astryx has
+  the browser's own `title`. A call's place in the list tells it from the
+  others unless it has a `key`; Astryx derives one from what the call says,
+  so there a detail closes when the status changes. Parity does not cover
+  an open detail, which takes a press. A change of status is not announced
+  (GPUI has no live region).
 - A disabled `Checkbox` leaves the tab order, as a disabled `Switch` does
   (GPUI Kit's checkbox takes it out), so its disabled message shows on hover
   only and centers on the box and label, where Astryx anchors it on the box.

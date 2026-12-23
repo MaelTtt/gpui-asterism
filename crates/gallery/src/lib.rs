@@ -1925,6 +1925,88 @@ impl Render for Gallery {
                 )
         });
 
+        let chat = shown.has("ChatMessageList").then(|| {
+            let navi = |id: &'static str| Avatar::new(id).name("Navi");
+            Card::new().w(px(560.0)).max_w_full().padding(0.0).child(
+                ChatMessageList::new("chat")
+                    .child(
+                        ChatSystemMessage::new("Today").variant(ChatSystemMessageVariant::Divider),
+                    )
+                    .child(
+                        ChatMessage::new("chat-question", ChatMessageSender::User)
+                            .child(
+                                ChatMessageBubble::new()
+                                    .group(ChatBubbleGroup::First)
+                                    .child("The nightly build failed again."),
+                            )
+                            .child(
+                                ChatMessageBubble::new()
+                                    .group(ChatBubbleGroup::Last)
+                                    .metadata(
+                                        ChatMessageMetadata::new("chat-question-meta")
+                                            .timestamp("2:30 PM")
+                                            .status(ChatMessageStatus::Read),
+                                    )
+                                    .child("Can you find out why?"),
+                            ),
+                    )
+                    .child(
+                        ChatMessage::new("chat-answer", ChatMessageSender::Assistant)
+                            .avatar(navi("chat-navi"))
+                            .name("Navi")
+                            .child(ChatToolCalls::new(
+                                "chat-calls",
+                                [
+                                    ChatToolCall::new("read_log")
+                                        .target("nightly.log")
+                                        .duration("120ms")
+                                        .result_detail(CodeBlock::new(
+                                            "chat-log",
+                                            "sync::retries_after_a_drop\n  timed out after 30s",
+                                        )),
+                                    ChatToolCall::new("run_tests")
+                                        .target("cargo test sync")
+                                        .node("navi")
+                                        .status(ChatToolCallStatus::Error)
+                                        .error_message("Exit code 101"),
+                                    ChatToolCall::new("edit")
+                                        .target("retry.rs")
+                                        .additions(12)
+                                        .deletions(3)
+                                        .duration("1.2s"),
+                                ],
+                            ))
+                            .child(
+                                ChatMessageBubble::new()
+                                    .metadata(
+                                        ChatMessageMetadata::new("chat-answer-meta")
+                                            .timestamp("2:31 PM")
+                                            .footer("12 sources"),
+                                    )
+                                    .child(Markdown::new(
+                                        "chat-answer-text",
+                                        "One test timed out: `sync::retries_after_a_drop`. \
+                                         It waits on **the real network**, so it fails when \
+                                         the runner is slow.\n\n\
+                                         1. Give it a fake clock\n\
+                                         2. Raise the limit until then",
+                                    )),
+                            ),
+                    )
+                    .child(ChatSystemMessage::new("Grace joined the conversation"))
+                    .child(
+                        ChatMessage::new("chat-reply", ChatMessageSender::User).child(
+                            ChatMessageBubble::new()
+                                .metadata(
+                                    ChatMessageMetadata::new("chat-reply-meta")
+                                        .status(ChatMessageStatus::Sending),
+                                )
+                                .child("Let us do both."),
+                        ),
+                    ),
+            )
+        });
+
         let comment_pins = shown.has("CommentPin").then(|| {
             let ada = CommentUser::new("ada", "Ada Lovelace");
             let grace = CommentUser::new("grace", "Grace Hopper");
@@ -5090,6 +5172,11 @@ impl Render for Gallery {
                 "Avatar",
                 "Initials, icon, sizes, shapes, status and groups; hover for the name.",
                 avatars,
+            ),
+            Demo::new(
+                "ChatMessageList",
+                "A conversation: bubbles by sender, in groups, with names, times, delivery status and the tools called; press the calls to list them.",
+                chat,
             ),
             Demo::new(
                 "CommentPin",

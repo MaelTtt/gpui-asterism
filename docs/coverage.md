@@ -2,7 +2,7 @@
 
 # Coverage
 
-135 of 209 Astryx components are ported. For each, the Astryx props its
+141 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -27,6 +27,12 @@ yet:
 | `AvatarGroup` | `children`, `size`, `shape` | `ref`, `xstyle`, `data-testid` |
 | `AvatarGroupOverflow` | `count`, `children`, `onClick` | `ref`, `xstyle` |
 | `CommentPin` | `label`, `participants`, `size`, `threadCount`, `unreadCount`, `isHighlighted`, `isDisabled`, `onClick` | `xstyle` |
+| `ChatMessage` | `sender`, `children`, `avatar`, `name`, `metadata`, `density` | none |
+| `ChatMessageBubble` | `children`, `variant`, `name`, `metadata`, `group`, `width` | none |
+| `ChatMessageList` | `children`, `emptyState`, `density`, `gap`, `align` | `scrollToTopAction`, `isStreaming` |
+| `ChatMessageMetadata` | `timestamp`, `footer`, `status` | none |
+| `ChatSystemMessage` | `children`, `variant`, `icon` | `xstyle` |
+| `ChatToolCalls` | `calls`, `label`, `isExpanded`, `defaultIsExpanded` | `onExpandedChange`, `xstyle` |
 | `Banner` | `status`, `title`, `description`, `icon`, `isDismissable`, `dismissLabel`, `endContent`, `container`, `elevation`, `children`, `collapsible` | `onDismiss`, `xstyle` |
 | `Toast` | `body`, `type`, `isAutoHide`, `autoHideDuration`, `endContent`, `onDismiss` | `isExiting`, `renderContent` |
 | `Card` | `width`, `height`, `maxWidth`, `minHeight`, `children`, `padding`, `variant`, `elevation` | none |

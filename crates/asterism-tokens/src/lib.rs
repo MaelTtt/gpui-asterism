@@ -245,6 +245,10 @@ pub struct Icons {
     pub calendar: Icon,
     /// A time field's clock.
     pub clock: Icon,
+    /// A delivered or read chat message's two checks.
+    pub check_double: Icon,
+    /// A chat message's tool calls.
+    pub wrench: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

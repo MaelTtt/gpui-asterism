@@ -1,0 +1,13 @@
+{
+  "component": "ChatMessageMetadata",
+  "cases": [
+    {"name": "timestamp", "width": 320, "props": {"timestamp": "2:30 PM"}},
+    {"name": "footer", "width": 320, "props": {"footer": {"component": "Badge", "props": {"label": "Opus"}}}},
+    {"name": "sending", "width": 320, "reducedMotion": true, "props": {"timestamp": "2:30 PM", "status": "sending"}},
+    {"name": "sent", "width": 320, "props": {"timestamp": "2:30 PM", "status": "sent"}},
+    {"name": "delivered", "width": 320, "props": {"status": "delivered"}},
+    {"name": "read", "width": 320, "props": {"timestamp": "2:30 PM", "status": "read"}},
+    {"name": "error", "width": 320, "props": {"timestamp": "2:30 PM", "status": "error"}},
+    {"name": "all", "width": 320, "props": {"timestamp": "2:30 PM", "footer": {"component": "Badge", "props": {"label": "Edited"}}, "status": "read"}}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "component": "ChatMessageBubble",
+  "cases": [
+    {"name": "filled", "width": 480, "props": {}, "children": "On its own it is as wide as its cap."},
+    {"name": "ghost", "width": 480, "props": {"variant": "ghost"}, "children": "No background, but the text lines up."},
+    {"name": "wraps", "width": 480, "props": {}, "children": "Longer messages wrap once they reach the widest that bubbles may be, which is most of the width of the message they are in."},
+    {"name": "narrow", "width": 320, "props": {}, "children": "In narrow columns it may take more than its share, up to its fixed width, and then it wraps."},
+    {"name": "narrower-than-the-floor", "width": 220, "props": {}, "children": "Narrower than that, it takes the whole column and no more."},
+    {"name": "name-and-metadata", "width": 480, "props": {"name": "Navi", "metadata": {"component": "ChatMessageMetadata", "props": {"timestamp": "2:30 PM"}}}, "children": "Both line up with the text."},
+    {"name": "first", "width": 480, "props": {"group": "first"}, "children": "First"},
+    {"name": "middle", "width": 480, "props": {"group": "middle"}, "children": "Middle"},
+    {"name": "last", "width": 480, "props": {"group": "last"}, "children": "Last"},
+    {"name": "width", "width": 480, "props": {"width": 200}, "children": "Two hundred pixels wide, whatever it holds."},
+    {"name": "full-width", "width": 480, "props": {"variant": "ghost", "width": "100%"}, "children": [
+      {"component": "Card", "children": [{"component": "Text", "children": "This card spans the message"}]}
+    ]},
+    {"name": "markdown", "width": 480, "props": {}, "children": [
+      {"component": "Markdown", "children": "Some **bold** text and `code`.\n\n- One\n- Two"}
+    ]}
+  ]
+}

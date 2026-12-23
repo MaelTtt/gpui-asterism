@@ -130,6 +130,8 @@ pub(super) fn render_icons(name: &str, icons: &Value) -> Result<String> {
         ("copy", "copy"),
         ("calendar", "calendar"),
         ("clock", "clock"),
+        ("checkDouble", "check_double"),
+        ("wrench", "wrench"),
     ] {
         let icon = &icons[which];
         let missing = || format!("{name} has no {which} icon");

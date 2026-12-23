@@ -2123,6 +2123,258 @@ fn toasts_with_one_id_share_a_place_and_f6_reaches_the_newest(cx: &mut TestAppCo
 }
 
 #[gpui::test]
+fn chat_messages_say_who_sent_them_and_how_far_they_got(cx: &mut TestAppContext) {
+    use gpui_asterism::{
+        ChatMessage, ChatMessageBubble, ChatMessageList, ChatMessageMetadata, ChatMessageSender,
+        ChatMessageStatus,
+    };
+    let cx = mount(cx, || {
+        ChatMessageList::new("log")
+            .child(
+                ChatMessage::new("question", ChatMessageSender::User).child(
+                    ChatMessageBubble::new()
+                        .metadata(
+                            ChatMessageMetadata::new("question-meta")
+                                .status(ChatMessageStatus::Delivered),
+                        )
+                        .child("Hello?"),
+                ),
+            )
+            .child(
+                ChatMessage::new("answer", ChatMessageSender::Assistant)
+                    .name("Navi")
+                    .child("Hello!"),
+            )
+            .child(
+                ChatMessage::new("notice", ChatMessageSender::System)
+                    .name("Not shown")
+                    .child("Navi left"),
+            )
+            .into_any_element()
+    });
+    let tree = accessibility_tree(cx).to_string();
+    assert!(tree.contains("Log"), "{tree}");
+    let names: BTreeSet<String> = accessibility_nodes(cx)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    for expected in [
+        "Message from user",
+        "Message delivered",
+        "Navi",
+        "Message from system",
+    ] {
+        assert!(names.contains(expected), "{expected}: {names:?}");
+    }
+    assert!(!names.contains("Not shown"), "{names:?}");
+}
+
+#[gpui::test]
+fn a_message_list_loads_older_messages_each_time_its_top_comes_into_view(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatMessage, ChatMessageBubble, ChatMessageList, ChatMessageSender};
+    let loads = Rc::new(Cell::new(0));
+    let scroll = ScrollHandle::new();
+    let cx = mount(cx, {
+        let (loads, scroll) = (loads.clone(), scroll.clone());
+        move || {
+            let loads = loads.clone();
+            div()
+                .id("view")
+                .h(px(100.0))
+                .overflow_y_scroll()
+                .track_scroll(&scroll)
+                .child(
+                    ChatMessageList::new("log")
+                        .on_scroll_to_top(move |_, cx| {
+                            loads.set(loads.get() + 1);
+                            cx.background_executor().timer(Duration::from_millis(100))
+                        })
+                        .children((0..8usize).map(|i| {
+                            ChatMessage::new(i, ChatMessageSender::Assistant)
+                                .child(ChatMessageBubble::new().child("Hello"))
+                        })),
+                )
+                .into_any_element()
+        }
+    });
+    let draw = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    };
+    draw(cx);
+    assert_eq!(loads.get(), 1, "the top is in view to begin with");
+    assert!(
+        cx.update(|window, _| turning_arcs(window)) > 0,
+        "a spinner shows meanwhile"
+    );
+    wait(cx, 150);
+    draw(cx);
+    assert_eq!(cx.update(|window, _| turning_arcs(window)), 0);
+    assert_eq!(loads.get(), 1, "it does not load again while it stays");
+
+    scroll.set_offset(point(px(0.0), px(-200.0)));
+    cx.update(|window, _| window.refresh());
+    draw(cx);
+    assert_eq!(loads.get(), 1);
+    scroll.set_offset(point(px(0.0), px(0.0)));
+    cx.update(|window, _| window.refresh());
+    draw(cx);
+    draw(cx);
+    assert_eq!(loads.get(), 2, "coming back loads again");
+}
+
+#[gpui::test]
+fn tool_calls_open_from_the_keyboard_and_keep_closed_rows_out_of_reach(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatToolCall, ChatToolCallStatus, ChatToolCalls};
+    const READ: &str = "Complete read_file Button.tsx 120ms";
+    const LATEST: &str = "Error: Exit code 1 run_tests cargo test 2";
+    let after = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let after = after.clone();
+        move || {
+            let after = after.clone();
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .child(ChatToolCalls::new(
+                    "calls",
+                    [
+                        ChatToolCall::new("read_file")
+                            .target("Button.tsx")
+                            .duration("120ms")
+                            .result_detail(Button::new("copy", "Copy output")),
+                        ChatToolCall::new("run_tests")
+                            .target("cargo test")
+                            .status(ChatToolCallStatus::Error)
+                            .duration("9s")
+                            .error_message("Exit code 1"),
+                    ],
+                ))
+                .child(
+                    Button::new("after", "After")
+                        .on_click(move |_, _, _| after.set(after.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+    let settle = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            wait(cx, 1_000);
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    };
+    let names = |cx: &mut VisualTestContext| -> BTreeSet<String> {
+        accessibility_nodes(cx)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    };
+    let closed = names(cx);
+    assert!(closed.contains(LATEST), "{closed:?}");
+    assert!(!closed.contains(READ), "{closed:?}");
+    let closed_at = center_of_label(cx, "After").1;
+
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(after.get(), 1, "Tab passes over the closed rows");
+
+    press(cx, "shift-tab");
+    press(cx, "enter");
+    wait(cx, 60);
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let opening_at = center_of_label(cx, "After").1;
+    settle(cx);
+    let open_at = center_of_label(cx, "After").1;
+    assert!(
+        closed_at < opening_at && opening_at < open_at,
+        "the list unfolds: {closed_at}, {opening_at}, {open_at}"
+    );
+    let open = names(cx);
+    for expected in ["2 tool calls", READ, "Error: Exit code 1"] {
+        assert!(open.contains(expected), "{expected}: {open:?}");
+    }
+    assert!(!open.contains("Copy output"), "{open:?}");
+
+    press(cx, "tab");
+    press(cx, "space");
+    settle(cx);
+    assert!(
+        names(cx).contains("Copy output"),
+        "Space shows a row's detail"
+    );
+    press(cx, "enter");
+    settle(cx);
+    assert!(!names(cx).contains("Copy output"), "Enter hides it again");
+
+    press(cx, "shift-tab");
+    press(cx, "space");
+    settle(cx);
+    assert!(!names(cx).contains(READ), "the list closes again");
+    let closed_again = center_of_label(cx, "After").1;
+    assert!((closed_again - closed_at).abs() < 0.01);
+}
+
+#[gpui::test]
+fn controlled_tool_calls_report_and_a_failed_one_explains_itself(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatToolCall, ChatToolCallStatus, ChatToolCalls};
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let asked = asked.clone();
+        move || {
+            let asked = asked.clone();
+            div()
+                .pt(px(100.0))
+                .pl(px(100.0))
+                .child(
+                    ChatToolCalls::new(
+                        "group",
+                        [ChatToolCall::new("read"), ChatToolCall::new("edit")],
+                    )
+                    .open(true)
+                    .label("Two steps")
+                    .on_open_change(move |open, _, _| asked.borrow_mut().push(*open)),
+                )
+                .child(ChatToolCalls::new(
+                    "single",
+                    [ChatToolCall::new("run")
+                        .status(ChatToolCallStatus::Error)
+                        .error_message("Exit code 1")],
+                ))
+                .child(ChatToolCalls::new("none", []))
+                .into_any_element()
+        }
+    });
+    let heading = center_of_label(cx, "Two steps");
+    click(cx, heading.0, heading.1);
+    wait(cx, 1_000);
+    assert_eq!(*asked.borrow(), [false]);
+    assert!(
+        accessibility_nodes(cx)
+            .iter()
+            .any(|(n, _)| n == "Two steps"),
+        "it stays open until told otherwise"
+    );
+
+    assert!(
+        accessibility_nodes(cx)
+            .iter()
+            .any(|(n, _)| n == "Error: Exit code 1")
+    );
+    // The 16px icon starts the failed call's 24px row, spacing-2 under the
+    // heading's and two others.
+    let icon = (108.0, heading.1 + 3.0 * 24.0 + 8.0);
+    assert!(tooltip_surface(cx).is_none());
+    hover(cx, icon.0, icon.1);
+    wait(cx, 250);
+    assert!(
+        tooltip_surface(cx).is_some(),
+        "its message shows in a tooltip"
+    );
+}
+
+#[gpui::test]
 fn a_comment_pin_opens_on_press_and_a_disabled_one_keeps_its_tab_stop(cx: &mut TestAppContext) {
     let opened = Rc::new(Cell::new(0));
     let resolved = Rc::new(Cell::new(0));

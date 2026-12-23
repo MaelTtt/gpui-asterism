@@ -21,7 +21,7 @@
     {"name": "list-blocks", "width": 360, "props": {"density": "compact"}, "children": "- One paragraph\n\n  and another one\n\n- Quoting\n\n  > Quoted text\n\n1. Number\n2. Other number"},
     {"name": "tasks", "width": 360, "children": "- [x] Write the **parser**\n- [ ] Draw the blocks, with text long enough to wrap onto another line"},
     {"name": "mixed-tasks", "width": 360, "children": "- [x] Done with\n  - a nested item\n- [ ] Not done\n- Not a task"},
-    {"name": "code-block", "width": 480, "children": "Before it.\n\n```rust\nfn main() {\n    println!(\"a line of code long enough that it has to wrap\");\n}\n```\n\nAfter it."},
+    {"name": "code-block", "width": 480, "children": "Before it.\n\n```rust\nfn main() {\n    println!(\"a line of code long enough that it should wrap\");\n}\n```\n\nAfter it."},
     {"name": "code-plain", "width": 480, "children": "```\nplain text\n```"},
     {"name": "code-collapsible", "width": 480, "children": "```json\n{\n  \"a\": 1,\n  \"b\": 2,\n  \"c\": 3,\n  \"d\": 4,\n  \"e\": 5,\n  \"f\": 6,\n  \"g\": 7,\n  \"h\": 8\n}\n```"},
     {"name": "table", "width": 480, "children": "| Name | Role | Count |\n| :--- | :---: | ---: |\n| Alice | Reads `code` and **writes** it | 12 |\n| Bob | Tests | 7 |"},

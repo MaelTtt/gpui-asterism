@@ -1,0 +1,8 @@
+{
+  "component": "ChatSystemMessage",
+  "cases": [
+    {"name": "default", "width": 400, "props": {}, "children": "Conversation started"},
+    {"name": "icon", "width": 400, "props": {"icon": {"component": "StatusDot", "props": {"variant": "success", "label": "Online"}}}, "children": "Grace joined"},
+    {"name": "divider", "width": 400, "props": {"variant": "divider"}, "children": "Today"}
+  ]
+}

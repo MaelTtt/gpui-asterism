@@ -187,6 +187,11 @@
     "center": {
       "reads": []
     },
+    "chat-system-message": {
+      "reads": [
+        "--*"
+      ]
+    },
     "checkbox-indicator": {
       "reads": []
     },

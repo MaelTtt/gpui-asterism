@@ -16,7 +16,10 @@ use gpui_asterism::{
     AvatarGroup, AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot,
     AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
-    ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, Checkbox,
+    ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, ChatBubbleGroup,
+    ChatDensity, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList,
+    ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSystemMessage,
+    ChatSystemMessageVariant, ChatToolCall, ChatToolCallStatus, ChatToolCalls, Checkbox,
     CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code, CodeBlock,
     CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
@@ -102,6 +105,12 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
     mapping::<CommentPinProps>("CommentPin", false, comment_pin),
+    mapping::<ChatMessageProps>("ChatMessage", true, chat_message),
+    mapping::<ChatMessageBubbleProps>("ChatMessageBubble", true, chat_message_bubble),
+    mapping::<ChatMessageListProps>("ChatMessageList", true, chat_message_list),
+    mapping::<ChatMessageMetadataProps>("ChatMessageMetadata", false, chat_message_metadata),
+    mapping::<ChatSystemMessageProps>("ChatSystemMessage", true, chat_system_message),
+    mapping::<ChatToolCallsProps>("ChatToolCalls", false, chat_tool_calls),
     mapping::<BannerProps>("Banner", true, banner),
     mapping::<ToastProps>("Toast", false, toast),
     mapping::<CardProps>("Card", true, card),
@@ -308,7 +317,14 @@ pub(crate) fn build(
     tokens: Option<&Tokens>,
 ) -> Result<AnyElement, String> {
     SPACING.with(|spacing| spacing.set(tokens.map(|t| t.space)));
-    node(component, &case.props, case.children.as_ref(), id)
+    let element = node(component, &case.props, case.children.as_ref(), id)?;
+    Ok(if component == "ChatToolCalls" {
+        // The block the harness gives the parts of a conversation; the others
+        // fill the case's row by themselves.
+        div().w_full().child(element).into_any_element()
+    } else {
+        element
+    })
 }
 
 /// One component and its children, as in `React.createElement`.
@@ -892,6 +908,217 @@ fn comment_pin(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatMessageProps {
+    sender: Astryx<ChatMessageSender>,
+    avatar: Option<ElementProp>,
+    name: Option<String>,
+    metadata: Option<ElementProp>,
+    density: Option<Astryx<ChatDensity>>,
+}
+
+fn chat_message(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatMessageProps = parse(props)?;
+    let avatar = p.avatar.map(|e| e.build(&id, "avatar")).transpose()?;
+    let metadata = p.metadata.map(|e| e.build(&id, "metadata")).transpose()?;
+    let content = children.text_or_elements(&id)?;
+    Ok(ChatMessage::new(id, p.sender.0)
+        .when_some(avatar, ChatMessage::avatar)
+        .when_some(p.name, ChatMessage::name)
+        .when_some(metadata, ChatMessage::metadata)
+        .when_some(p.density, |message, density| message.density(density.0))
+        .children(content)
+        .into_any_element())
+}
+
+/// A bubble's `width`: pixels, or a percentage.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum BubbleWidthProp {
+    Pixels(f32),
+    Percent(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatMessageBubbleProps {
+    #[serde(default)]
+    variant: Astryx<ChatMessageBubbleVariant>,
+    name: Option<NodeProp>,
+    metadata: Option<NodeProp>,
+    group: Option<Astryx<ChatBubbleGroup>>,
+    width: Option<BubbleWidthProp>,
+}
+
+fn chat_message_bubble(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatMessageBubbleProps = parse(props)?;
+    let name = p.name.map(|n| n.build(&id, "name")).transpose()?;
+    let metadata = p.metadata.map(|n| n.build(&id, "metadata")).transpose()?;
+    let bubble = ChatMessageBubble::new()
+        .variant(p.variant.0)
+        .when_some(name, ChatMessageBubble::name)
+        .when_some(metadata, ChatMessageBubble::metadata)
+        .when_some(p.group, |bubble, group| bubble.group(group.0));
+    let bubble = match p.width {
+        None => bubble,
+        Some(BubbleWidthProp::Pixels(width)) => bubble.width(px(width)),
+        Some(BubbleWidthProp::Percent(width)) => {
+            let percent = width
+                .strip_suffix('%')
+                .and_then(|n| n.parse::<f32>().ok())
+                .ok_or_else(|| format!("width must be pixels or a percentage, got {width}"))?;
+            bubble.width(gpui_asterism::relative(percent / 100.0))
+        }
+    };
+    Ok(bubble
+        .children(children.text_or_elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum ChatAlignProp {
+    Top,
+    #[default]
+    Bottom,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatMessageListProps {
+    #[serde(default)]
+    density: Astryx<ChatDensity>,
+    gap: Option<Step>,
+    #[serde(default)]
+    align: ChatAlignProp,
+    empty_state: Option<ElementProp>,
+}
+
+fn chat_message_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatMessageListProps = parse(props)?;
+    let empty = p.empty_state.map(|e| e.build(&id, "empty")).transpose()?;
+    let messages = children.elements(&id)?;
+    Ok(ChatMessageList::new(id)
+        .density(p.density.0)
+        .when_some(p.gap, |list, gap| list.gap(gap.0))
+        .align_top(matches!(p.align, ChatAlignProp::Top))
+        .when_some(empty, ChatMessageList::empty_state)
+        .children(messages)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatMessageMetadataProps {
+    timestamp: Option<NodeProp>,
+    footer: Option<NodeProp>,
+    status: Option<Astryx<ChatMessageStatus>>,
+}
+
+fn chat_message_metadata(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatMessageMetadataProps = parse(props)?;
+    let timestamp = p.timestamp.map(|n| n.build(&id, "timestamp")).transpose()?;
+    let footer = p.footer.map(|n| n.build(&id, "footer")).transpose()?;
+    Ok(ChatMessageMetadata::new(id)
+        .when_some(timestamp, ChatMessageMetadata::timestamp)
+        .when_some(footer, ChatMessageMetadata::footer)
+        .when_some(p.status, |metadata, status| metadata.status(status.0))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatSystemMessageProps {
+    #[serde(default)]
+    variant: Astryx<ChatSystemMessageVariant>,
+    icon: Option<ElementProp>,
+}
+
+fn chat_system_message(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatSystemMessageProps = parse(props)?;
+    let icon = p.icon.map(|e| e.build(&id, "icon")).transpose()?;
+    Ok(ChatSystemMessage::new(children.text()?)
+        .variant(p.variant.0)
+        .when_some(icon, ChatSystemMessage::icon)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatToolCallProp {
+    name: String,
+    #[serde(default)]
+    status: Astryx<ChatToolCallStatus>,
+    target: Option<String>,
+    duration: Option<String>,
+    node: Option<String>,
+    additions: Option<usize>,
+    deletions: Option<usize>,
+    stats: Option<String>,
+    error_message: Option<String>,
+    result_detail: Option<String>,
+}
+
+impl ChatToolCallProp {
+    fn build(self) -> ChatToolCall {
+        ChatToolCall::new(self.name)
+            .status(self.status.0)
+            .when_some(self.target, ChatToolCall::target)
+            .when_some(self.duration, ChatToolCall::duration)
+            .when_some(self.node, ChatToolCall::node)
+            .when_some(self.additions, ChatToolCall::additions)
+            .when_some(self.deletions, ChatToolCall::deletions)
+            .when_some(self.stats, ChatToolCall::stats)
+            .when_some(self.error_message, ChatToolCall::error_message)
+            .when_some(self.result_detail, ChatToolCall::result_detail)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatToolCallsProps {
+    calls: Vec<ChatToolCallProp>,
+    label: Option<String>,
+    is_expanded: Option<bool>,
+    #[serde(default)]
+    default_is_expanded: bool,
+}
+
+fn chat_tool_calls(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatToolCallsProps = parse(props)?;
+    let calls = p.calls.into_iter().map(ChatToolCallProp::build);
+    Ok(ChatToolCalls::new(id, calls)
+        .default_open(p.default_is_expanded)
+        .when_some(p.label, ChatToolCalls::label)
+        .when_some(p.is_expanded, ChatToolCalls::open)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct OutlineProps {
     items: Vec<OutlineItemProp>,
     active_id: Option<String>,
@@ -1120,6 +1347,15 @@ enum NodeProp {
     Element(ElementProp),
 }
 
+impl NodeProp {
+    fn build(self, parent: &ElementId, name: &str) -> Result<AnyElement, String> {
+        match self {
+            Self::Text(text) => Ok(text.into_any_element()),
+            Self::Element(element) => element.build(parent, name),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct BlockquoteProps {
@@ -1133,11 +1369,7 @@ fn blockquote(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: BlockquoteProps = parse(props)?;
-    let cite = match p.cite {
-        Some(NodeProp::Text(text)) => Some(text.into_any_element()),
-        Some(NodeProp::Element(el)) => Some(el.build(&id, "cite")?),
-        None => None,
-    };
+    let cite = p.cite.map(|cite| cite.build(&id, "cite")).transpose()?;
     let quote = match children.value {
         Some(Value::String(_)) => Blockquote::new().child(children.text()?),
         _ => Blockquote::new().children(children.elements(&id)?),
@@ -7740,28 +7972,30 @@ mod tests {
     use gpui_asterism::{
         AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
         AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus,
-        BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, CitationVariant,
-        CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, CollapsibleChevronPosition,
-        CollapsibleDensity, CollapsibleGroupType, ControlSize, DateInputFormat, DialogPurpose,
-        DialogVariant, DividerVariant, DrawerSide, DropdownMenuItemVariant,
-        DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
-        EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
-        FormOptionality, GridAlign, HeadingType, HourFormat, InfoTipSize, InputStatusType,
-        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MarkdownContentAlign,
-        MarkdownDensity, MarkdownDisplay, MediaThemeMode, MetadataLabelPosition,
-        MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity, OverlayAlign,
-        OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant,
-        PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant, ScrollAxis,
-        ScrollableAreaRole, SectionVariant, SegmentedControlLayout, SelectableCardGroupType,
-        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
-        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
-        StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus,
-        StepperCollapsedVariant, StepperDensity, SwitchLabelPosition, SwitchLabelSpacing,
-        TabListEdge, TabListLayout, TabListOverflow, TableDensity, TableDividers,
-        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
-        TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat, ToastType,
-        ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity, TreeListVariant,
+        BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, ChatBubbleGroup, ChatDensity,
+        ChatMessageBubbleVariant, ChatMessageSender, ChatMessageStatus, ChatSystemMessageVariant,
+        CitationVariant, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize,
+        CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType, ControlSize,
+        DateInputFormat, DialogPurpose, DialogVariant, DividerVariant, DrawerSide,
+        DropdownMenuItemVariant, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize,
+        Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant,
+        FormLayoutDirection, FormOptionality, GridAlign, HeadingType, HourFormat, InfoTipSize,
+        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
+        MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MediaThemeMode,
+        MetadataLabelPosition, MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity,
+        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
+        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
+        SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
+        StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
+        StepStatus, StepperCollapsedVariant, StepperDensity, SwitchLabelPosition,
+        SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow, TableDensity,
+        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
+        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
+        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
+        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity,
+        TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -7987,6 +8221,25 @@ mod tests {
             ("Avatar", "shape", names::<AvatarShape>()),
             ("AvatarGroup", "size", names::<AvatarSize>()),
             ("AvatarGroup", "shape", names::<AvatarShape>()),
+            ("ChatMessage", "sender", names::<ChatMessageSender>()),
+            ("ChatMessage", "density", names::<ChatDensity>()),
+            ("ChatMessageList", "density", names::<ChatDensity>()),
+            (
+                "ChatMessageBubble",
+                "variant",
+                names::<ChatMessageBubbleVariant>(),
+            ),
+            ("ChatMessageBubble", "group", names::<ChatBubbleGroup>()),
+            (
+                "ChatMessageMetadata",
+                "status",
+                names::<ChatMessageStatus>(),
+            ),
+            (
+                "ChatSystemMessage",
+                "variant",
+                names::<ChatSystemMessageVariant>(),
+            ),
             (
                 "AvatarStatusDot",
                 "variant",
