@@ -2,19 +2,14 @@
 //! (`PointerDateField`): a text field that reads typed dates, with a
 //! calendar in a popover under it.
 
-use std::{cell::Cell, rc::Rc, sync::Arc};
+use std::{rc::Rc, sync::Arc};
 
 use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    Action, AnyElement, App, Context, ElementId, Entity, FocusHandle, Focusable as _,
-    InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription,
-    Window,
-    base::{
-        DeferredPopover, FocusTrapElement as _, GlobalState, Popup,
-        actions::Cancel,
-        input::{Escape, Input, InputState, MoveDown},
-    },
+    Action, App, Context, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
+    IntoElement, KeyBinding, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window,
+    base::input::{Escape, Input, InputState, MoveDown},
     div,
     prelude::FluentBuilder as _,
     px,
@@ -23,36 +18,26 @@ use jiff::civil::{Date, Weekday};
 
 use super::{
     Calendar, CalendarHandle, CalendarValue, ElementSize, EntryErrorBehavior, InputStatus,
-    InputStatusType, PopoverAlignment, PopoverPlacement, Spinner, SpinnerSize, Tooltip,
-    astryx_values,
+    InputStatusType, Spinner, SpinnerSize, Tooltip, astryx_values,
+    calendar_popup::CalendarPopup,
     copied::announcement,
     date_entry::{Commit, DateEntry, EntryRules},
     date_grid::DateConstraints,
     date_parse::DateInputEntryError,
-    drop_shadows,
     field::{FieldStatusVariant, clear_button},
-    focus::{ControlFocus, hover_group},
+    focus::hover_group,
     form_layout::current_form,
-    icon::Glyph,
-    padding_box,
-    popover::{
-        FOCUS_IN_FRAMES, Placed, anchor, focus_first_tab_stop, focused_close_button, place, toward,
-    },
-    selector_field::open_state_icon,
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
         editor_style, status_icon,
     },
-    tooltip::entrance,
 };
 use crate::{
     AstryxStyled as _, clock,
-    container::{AlignsEdges, publish_scoped},
     datetime::{InstantFormat, shared_date},
-    fade,
     i18n::{self, translate},
     scope::{scope, scoped_tokens},
-    theme::{ActiveTheme as _, ColorExt as _, shadows},
+    theme::{ActiveTheme as _, ColorExt as _},
 };
 
 const CONTEXT: &str = "DateInput";
@@ -65,17 +50,8 @@ const MIN_WIDTH: f32 = 180.0;
 #[action(namespace = astryx_date_input, no_json)]
 struct OpenCalendar;
 
-/// Moves focus from the field's last control into its open calendar.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Action)]
-#[action(namespace = astryx_date_input, no_json)]
-struct EnterCalendar;
-
 pub(crate) fn init(cx: &mut App) {
-    cx.bind_keys([
-        KeyBinding::new("escape", Cancel, Some(CONTEXT)),
-        KeyBinding::new("alt-down", OpenCalendar, Some(CONTEXT)),
-        KeyBinding::new("tab", EnterCalendar, Some(CONTEXT)),
-    ]);
+    cx.bind_keys([KeyBinding::new("alt-down", OpenCalendar, Some(CONTEXT))]);
 }
 
 /// How a [`DateInput`] writes its date, as [`Timestamp`](crate::Timestamp)
@@ -404,32 +380,12 @@ struct FieldState {
     /// The last rejection reported to `on_entry_error_change`.
     reported: Option<DateInputEntryError>,
     on_error: Option<EntryErrorHandler>,
-    /// While the calendar is open, what tells the layers around it so.
-    open: Option<DeferredPopover>,
-    /// Holds the field's controls and its calendar.
-    root: FocusHandle,
-    toggle: FocusHandle,
-    surface: FocusHandle,
-    close: FocusHandle,
-    /// How many frames tried to move focus from the surface into it.
-    focus_tries: Rc<Cell<u8>>,
     calendar: CalendarHandle,
-    _subscriptions: [Subscription; 2],
+    _release: Subscription,
 }
 
 impl FieldState {
     fn new(window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
-        let root = cx.focus_handle();
-        let focus_out = cx.on_focus_out(&root, window, |this, _, window, cx| {
-            // A window that loses focus keeps its focused control, and an
-            // open calendar.
-            let moved_on = window
-                .focused(cx)
-                .is_some_and(|focused| !this.root.contains(&focused, window));
-            if moved_on && this.open.take().is_some() {
-                cx.notify();
-            }
-        });
         // The rejection ends with the field.
         let release = cx.on_release_in(window, |this, window, cx| {
             if this.reported.take().is_some()
@@ -442,14 +398,8 @@ impl FieldState {
             entry: DateEntry::default(),
             reported: None,
             on_error: None,
-            open: None,
-            root,
-            toggle: cx.focus_handle(),
-            surface: cx.focus_handle(),
-            close: cx.focus_handle(),
-            focus_tries: Rc::default(),
             calendar: CalendarHandle::new(),
-            _subscriptions: [focus_out, release],
+            _release: release,
         }
     }
 }
@@ -457,6 +407,7 @@ impl FieldState {
 /// One render's props, which the field's event handlers act on.
 struct Control {
     state: Entity<FieldState>,
+    popup: CalendarPopup,
     input: FocusHandle,
     value: Option<Date>,
     rules: EntryRules,
@@ -497,9 +448,8 @@ impl Control {
         self.report(window, cx);
         if let Some(date) = date {
             self.change(Some(date), window, cx);
-            let state = self.state.read(cx);
-            if state.open.is_some() {
-                let calendar = state.calendar.clone();
+            if self.popup.is_open(cx) {
+                let calendar = self.state.read(cx).calendar.clone();
                 calendar.navigate_to(date, window, cx);
             }
         }
@@ -518,61 +468,6 @@ impl Control {
         self.report(window, cx);
     }
 
-    fn is_open(&self, cx: &App) -> bool {
-        self.state.read(cx).open.is_some()
-    }
-
-    fn open(&self, cx: &mut App) {
-        if self.rules.locked || self.is_open(cx) {
-            return;
-        }
-        let layer = GlobalState::register_deferred_popover(cx);
-        self.state.update(cx, |state, cx| {
-            state.open = Some(layer);
-            cx.notify();
-        });
-    }
-
-    /// Puts focus on the open calendar's first control.
-    fn enter(&self, window: &mut Window, cx: &mut App) {
-        let state = self.state.read(cx);
-        state.focus_tries.set(0);
-        let surface = state.surface.clone();
-        window.focus(&surface, cx);
-        window.refresh();
-    }
-
-    /// Closes the calendar. Focus that would be left on it, or on nothing,
-    /// goes to the text.
-    fn close(&self, window: &mut Window, cx: &mut App) {
-        let (closed, root, surface) = self.state.update(cx, |state, cx| {
-            cx.notify();
-            (
-                state.open.take().is_some(),
-                state.root.clone(),
-                state.surface.clone(),
-            )
-        });
-        let detached = surface.contains_focused(window, cx)
-            || root.is_focused(window)
-            || window.focused(cx).is_none();
-        if closed && detached {
-            window.focus(&self.input, cx);
-        }
-    }
-
-    fn toggle(&self, window: &mut Window, cx: &mut App) {
-        if self.rules.locked {
-            return;
-        }
-        if self.is_open(cx) {
-            self.close(window, cx);
-        } else {
-            self.open(cx);
-            self.enter(window, cx);
-        }
-    }
-
     fn pick(&self, date: Date, window: &mut Window, cx: &mut App) {
         // A calendar left open can outlive an enabled field.
         if self.disabled {
@@ -581,7 +476,7 @@ impl Control {
         self.change(Some(date), window, cx);
         self.state.update(cx, |state, _| state.entry.reset());
         self.report(window, cx);
-        self.close(window, cx);
+        self.popup.close(window, cx);
     }
 
     fn clear(&self, window: &mut Window, cx: &mut App) {
@@ -631,91 +526,6 @@ impl Control {
     }
 }
 
-/// The calendar's surface under the field.
-fn layer(
-    id: &ElementId,
-    control: &Rc<Control>,
-    calendar: Calendar,
-    placed: &Placed,
-    step: f32,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyElement {
-    let named = |name: &'static str| ElementId::NamedChild(Arc::new(id.clone()), name.into());
-    let state = control.state.read(cx);
-    let (surface, close, tries) = (
-        state.surface.clone(),
-        state.close.clone(),
-        state.focus_tries.clone(),
-    );
-    if surface.is_focused(window) && tries.get() < FOCUS_IN_FRAMES {
-        tries.set(tries.get() + 1);
-        focus_first_tab_stop(surface.clone(), Some(close.clone()), tries, window, cx);
-    }
-    let entering = entrance(id.clone(), true, step, window, cx);
-    let toward = toward(placed.side, cx);
-    let t = cx.tokens();
-    let radius = t.radius.container;
-    let focus = ControlFocus::with_handle(surface.clone(), false, window);
-    let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
-        .into_iter()
-        .partition(|shadow| shadow.inset);
-    let close_button = {
-        let control = control.clone();
-        focused_close_button(
-            named("close"),
-            translate(cx, "@astryx.dateInput.closeCalendar", &[]),
-            &close,
-            move |window, cx| control.close(window, cx),
-            window,
-            cx,
-        )
-    };
-    let outside = control.clone();
-    let geometry = placed.geometry.clone();
-    let panel = div()
-        .id(named("calendar-layer"))
-        .role(Role::Dialog)
-        .aria_label(translate(cx, "@astryx.dateInput.dialogLabel", &[]))
-        .relative()
-        .left(px(toward.0 * entering.step))
-        .top(px(toward.1 * entering.step))
-        .when(entering.opacity < 1.0, |this| {
-            this.opacity(entering.opacity)
-        })
-        .flex()
-        .flex_col()
-        .rounded(px(radius))
-        .bg(t.color.background_popover.hsla())
-        .max_w(window.viewport_size().width - px(2.0 * t.space.s4))
-        // The field is not outside its calendar.
-        .on_mouse_down_out(move |event, window, cx| {
-            let on_field = geometry
-                .read(cx)
-                .trigger
-                .is_some_and(|field| field.contains(&event.position));
-            if !on_field {
-                outside.close(window, cx);
-            }
-        })
-        .when(!outset.is_empty(), |this| {
-            this.child(drop_shadows(outset, [radius; 4], 0.0))
-        })
-        .when(!inset.is_empty(), |this| {
-            this.child(padding_box(0.0, [radius; 4]).shadow(inset))
-        })
-        .child(publish_scoped(
-            AlignsEdges(false),
-            fade::publish_backdrop(t.color.background_popover, calendar, cx),
-        ))
-        .child(placed.measure_layer())
-        .children(focus.ring(&t, t.focus.outline_color, radius, 0.0))
-        .child(close_button)
-        .focus_trap(named("trap"), &surface);
-    // Themes recolor text inside the surface (`astryx-popover`).
-    scope(scoped_tokens(&t, Component::Popover, &[], cx), panel).into_any_element()
-}
-
 impl RenderOnce for DateInput {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let member = self.field.join(cx);
@@ -753,8 +563,10 @@ impl RenderOnce for DateInput {
             let reported = state.reported == error;
             (error, reported)
         });
+        let popup = CalendarPopup::new(&id, input.clone(), locked, window, cx);
         let control = Rc::new(Control {
             state: state.clone(),
+            popup: popup.clone(),
             input: input.clone(),
             value: self.value,
             rules,
@@ -845,24 +657,13 @@ impl RenderOnce for DateInput {
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
         let editor = slot.read(cx).editor.clone();
 
-        let (root, toggle, surface) = {
-            let state = state.read(cx);
-            (
-                state.root.clone(),
-                state.toggle.clone(),
-                state.surface.clone(),
-            )
-        };
-        let open = control.is_open(cx);
-        // Focus on any of the field's controls shows the ring, but not focus
-        // in its calendar; in a disabled or busy field only the text's does
-        // (`inputFocusRing`).
+        let open = popup.is_open(cx);
+        // Focus on any of the field's controls shows the ring; in a disabled
+        // or busy field only the text's does (`inputFocusRing`).
         let focused = if locked {
             input.is_focused(window)
         } else {
-            root.contains_focused(window, cx)
-                && !root.is_focused(window)
-                && !surface.contains_focused(window, cx)
+            popup.field_focused(window, cx)
         };
         let status = f.status_type();
         let mut frame = FieldFrame::new(t, &themed, status, focused, disabled);
@@ -882,51 +683,16 @@ impl RenderOnce for DateInput {
             .max(t.text.body.line_height() + 2.0 * border_width);
         let group = hover_group("date-input", &id);
 
-        // The calendar opens flush against the field, sliding in by a step.
-        let step = cx.tokens().space.s1;
-        let layer_id = named("popover");
-        let placed = place(
-            &layer_id,
-            PopoverPlacement::Below,
-            PopoverAlignment::Start,
-            0.0,
+        let place = popup.place(&id, window, cx);
+        let toggle_button = popup.toggle_button(
+            &id,
+            Component::DateInputToggleIcon,
+            true,
+            disabled,
+            t,
             window,
             cx,
         );
-
-        let toggle_button = {
-            let (icon, color) = open_state_icon(
-                Component::DateInputToggleIcon,
-                Glyph::Calendar,
-                open,
-                0.0,
-                t,
-                window,
-                cx,
-            );
-            let focus = ControlFocus::with_handle(toggle.clone(), false, window);
-            let ring = focus.ring(t, t.focus.outline_color, t.radius.element, 0.0);
-            let label = if open {
-                "@astryx.dateInput.toggleCalendarClose"
-            } else {
-                "@astryx.dateInput.openCalendar"
-            };
-            let control = control.clone();
-            gpui::base::Button::new(named("toggle"))
-                .track_focus(&toggle)
-                .accessibility_label(translate(cx, label, &[]))
-                .relative()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .text_color(color.hsla())
-                .when(disabled, |this| this.opacity(0.5))
-                .when(!locked, |this| this.cursor_pointer())
-                .on_click(move |_, window, cx| control.toggle(window, cx))
-                .child(icon)
-                .children(ring)
-        };
         let clear = (self.has_clear && self.value.is_some() && !locked).then(|| {
             let label = translate(
                 cx,
@@ -983,8 +749,8 @@ impl RenderOnce for DateInput {
                     .min_w_0()
                     .text_color(text_color.hsla())
                     .when(!locked, |this| {
-                        let control = control.clone();
-                        this.on_click(move |_, _, cx| control.open(cx))
+                        let popup = popup.clone();
+                        this.on_click(move |_, _, cx| popup.open(cx))
                     })
                     .child(Input::new(&editor)),
             )
@@ -1002,15 +768,15 @@ impl RenderOnce for DateInput {
                 )
             })
             .children(trailing_status)
-            .child(placed.measure_trigger(open))
+            .child(place.placed.measure_trigger(open))
             // In a group no field shows the message.
             .children(
                 message
                     .filter(|_| member.is_some())
                     .map(|message| announcement(named("rejection"), message)),
             );
-        let content = if open {
-            let calendar = Calendar::new(named("calendar"))
+        let calendar = open.then(|| {
+            Calendar::new(named("calendar"))
                 .value(self.value)
                 .constraints(self.constraints)
                 .months(self.months)
@@ -1023,65 +789,48 @@ impl RenderOnce for DateInput {
                             control.pick(date, window, cx);
                         }
                     }
-                });
-            Some(layer(
-                &layer_id, &control, calendar, &placed, step, window, cx,
-            ))
-        } else {
-            entrance(layer_id.clone(), false, step, window, cx);
-            None
-        };
-        let popup = Popup::new(layer_id, scope(scoped, frame))
-            .anchor(anchor(PopoverPlacement::Below, PopoverAlignment::Start))
-            .offset(px(0.0))
-            .w_full()
-            .when(member.is_some(), |this| this.h_full())
-            .when_some(placed.boundary, Popup::boundary)
-            .when_some(content, Popup::content);
+                })
+                .into_any_element()
+        });
+        let anchored = popup
+            .anchored(
+                place,
+                scope(scoped, frame),
+                translate(cx, "@astryx.dateInput.dialogLabel", &[]),
+                calendar,
+                window,
+                cx,
+            )
+            .when(member.is_some(), |this| this.h_full());
 
-        let element = div()
-            .id(id.clone())
-            .key_context(CONTEXT)
-            .track_focus(&root)
+        let last = {
+            let input = input.clone();
+            move |window: &Window| !(has_clear && input.is_focused(window))
+        };
+        let element = popup
+            .field(&id, CONTEXT, last, cx)
             .when(member.is_some(), |this| this.flex_1().min_w_0().h_full())
             .when(open, |this| {
-                let (typing, elsewhere, entering) =
-                    (control.clone(), control.clone(), control.clone());
+                let popup = popup.clone();
                 // Ahead of the engine, which would clear the text.
                 this.capture_action(move |_: &Escape, window, cx| {
                     cx.stop_propagation();
-                    typing.close(window, cx);
-                })
-                .on_action(move |_: &Cancel, window, cx| elsewhere.close(window, cx))
-                // The calendar follows the field's last control in the Tab
-                // order, though it paints after the page.
-                .on_action({
-                    let input = input.clone();
-                    move |_: &EnterCalendar, window, cx| {
-                        let last = !toggle.is_focused(window)
-                            && !surface.contains_focused(window, cx)
-                            && !(has_clear && input.is_focused(window));
-                        if last {
-                            entering.enter(window, cx);
-                        } else {
-                            cx.propagate();
-                        }
-                    }
+                    popup.close(window, cx);
                 })
             })
             .when(!open, |this| {
-                let (down, alt_down) = (control.clone(), control.clone());
+                let (down, alt_down) = (popup.clone(), popup.clone());
                 this.capture_action(move |_: &MoveDown, _, cx| {
                     cx.stop_propagation();
                     down.open(cx);
                 })
                 .on_action(move |_: &OpenCalendar, window, cx| {
-                    if alt_down.input.is_focused(window) {
+                    if input.is_focused(window) {
                         alt_down.open(cx);
                     }
                 })
             })
-            .child(popup);
+            .child(anchored);
         let element = match self.disabled_message.clone().filter(|_| disabled) {
             Some(message) => Tooltip::new(named("disabled-message"), element)
                 .content(message)

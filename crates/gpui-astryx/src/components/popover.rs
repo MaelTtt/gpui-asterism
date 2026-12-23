@@ -4,13 +4,13 @@ use astryx_tokens::Component;
 use gpui::{
     Anchor, AnyElement, App, Bounds, Div, ElementId, Entity, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
-    Size, StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, div,
-    point, prelude::FluentBuilder as _, px, relative,
+    Size, Stateful, StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection,
+    canvas, div, point, prelude::FluentBuilder as _, px, relative,
 };
 
 use super::{
     Button, ButtonVariant, drop_shadows,
-    focus::{ControlFocus, is_focus_visible},
+    focus::{ControlFocus, is_focus_visible, on_inert},
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
     tooltip::entrance,
@@ -411,10 +411,11 @@ pub(super) fn focused_close_button(
         )
 }
 
-/// Moves focus from the popover's surface to the content's first tab stop,
-/// as Astryx's popover does when it opens: never to the close button that
-/// shows only while focused, and with no tab stop in the content the
-/// surface keeps focus. A control that took focus itself keeps it.
+/// Moves focus from the popover's surface to the content's first tab stop
+/// that is not disabled, as Astryx's popover does when it opens: never to
+/// the close button that shows only while focused, and with no such stop in
+/// the content the surface keeps focus. A control that took focus itself
+/// keeps it.
 pub(super) fn focus_first_tab_stop(
     surface: FocusHandle,
     close_wrapper: Option<FocusHandle>,
@@ -426,18 +427,80 @@ pub(super) fn focus_first_tab_stop(
         if !surface.is_focused(window) {
             return;
         }
-        window.focus_next(cx);
-        let entered = !surface.is_focused(window)
-            && surface.contains_focused(window, cx)
-            && !close_wrapper
-                .as_ref()
-                .is_some_and(|wrapper| wrapper.contains_focused(window, cx));
-        if entered {
-            tries.set(FOCUS_IN_FRAMES);
-        } else {
-            window.focus(&surface, cx);
+        let mut first = None;
+        loop {
+            window.focus_next(cx);
+            let stop = window.focused(cx);
+            let entered = !surface.is_focused(window)
+                && surface.contains_focused(window, cx)
+                && !close_wrapper
+                    .as_ref()
+                    .is_some_and(|wrapper| wrapper.contains_focused(window, cx));
+            // The Tab order wraps around to the first stop.
+            if !entered || stop == first {
+                window.focus(&surface, cx);
+                return;
+            }
+            if !on_inert(window) {
+                tries.set(FOCUS_IN_FRAMES);
+                return;
+            }
+            first = first.or(stop);
         }
     });
+}
+
+/// A layer's `content` with `padding` around it, which scrolls once the two
+/// are taller than `cap`. Only then is it clipped, which would cut the focus
+/// rings of its controls.
+pub(super) fn capped(
+    id: ElementId,
+    content: Option<AnyElement>,
+    cap: Pixels,
+    padding: Pixels,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
+    // The content's own height from the last frame.
+    let content_height = window
+        .use_keyed_state(id.clone(), cx, |_, _| Rc::new(Cell::new(px(0.0))))
+        .read(cx)
+        .clone();
+    let scrolls = content_height.get() > cap - padding * 2.0;
+    let scroll = scroll_handle(&id, window, cx);
+    div()
+        .id("scroll")
+        .flex()
+        .flex_col()
+        .min_h_0()
+        .max_h(cap)
+        .p(padding)
+        .when(scrolls, |this| {
+            this.overflow_y_scroll()
+                .track_scroll(&scroll)
+                .contain_scroll(&scroll)
+        })
+        .child(
+            div()
+                .relative()
+                .flex()
+                .flex_none()
+                .flex_col()
+                .children(content)
+                .child(
+                    canvas(
+                        move |bounds, window, _| {
+                            let height = bounds.size.height;
+                            if content_height.replace(height) != height {
+                                window.request_animation_frame();
+                            }
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_full(),
+                ),
+        )
 }
 
 /// Content that opens over the page next to its trigger, as Astryx's
@@ -681,53 +744,14 @@ impl RenderOnce for Popover {
                 let room = viewport.width - px(2.0 * t.space.s4);
                 let padding = px(padding.unwrap_or(t.space.s3));
                 let cap = viewport.height - px(2.0 * t.space.s4);
-                // The content's own height from the last frame: content
-                // taller than the capped surface scrolls. Only then is it
-                // clipped, which would cut the focus rings of its controls.
-                let content_height = window
-                    .use_keyed_state(content_height_id, cx, |_, _| Rc::new(Cell::new(px(0.0))))
-                    .read(cx)
-                    .clone();
-                let scrolls = content_height.get() > cap - padding * 2.0;
-                let scroll = scroll_handle(&"popover".into(), window, cx);
+                let content = content.map(|content| {
+                    publish_scoped(
+                        AlignsEdges(false),
+                        fade::publish_backdrop(t.color.background_popover, content, cx),
+                    )
+                });
                 // Astryx's surface scrolls with its padding, inside the shadow.
-                let content = div()
-                    .id("scroll")
-                    .flex()
-                    .flex_col()
-                    .min_h_0()
-                    .p(padding)
-                    .when(scrolls, |this| {
-                        this.overflow_y_scroll()
-                            .track_scroll(&scroll)
-                            .contain_scroll(&scroll)
-                    })
-                    .child(
-                        div()
-                            .relative()
-                            .flex()
-                            .flex_none()
-                            .flex_col()
-                            .children(content.map(|content| {
-                                publish_scoped(
-                                    AlignsEdges(false),
-                                    fade::publish_backdrop(t.color.background_popover, content, cx),
-                                )
-                            }))
-                            .child(
-                                canvas(
-                                    move |bounds, window, _| {
-                                        let height = bounds.size.height;
-                                        if content_height.replace(height) != height {
-                                            window.request_animation_frame();
-                                        }
-                                    },
-                                    |_, _, _, _| {},
-                                )
-                                .absolute()
-                                .size_full(),
-                            ),
-                    );
+                let content = capped(content_height_id, content, cap, padding, window, cx);
                 let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
                     .into_iter()
                     .partition(|shadow| shadow.inset);

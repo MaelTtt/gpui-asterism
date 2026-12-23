@@ -186,13 +186,18 @@ impl FieldProps {
     /// `useSize`), which a group sets.
     pub(super) fn join(&mut self, cx: &App) -> Option<GroupMember> {
         let member = GroupMember::take(cx);
+        self.inherit_size(cx);
+        self.disabled |= member.is_some_and(|m| m.disabled);
+        member
+    }
+
+    /// Takes the size around the field, if it sets none.
+    pub(super) fn inherit_size(&mut self, cx: &App) {
         if !self.size_set
             && let Some(size) = current_size(cx)
         {
             self.size = size;
         }
-        self.disabled |= member.is_some_and(|m| m.disabled);
-        member
     }
 
     /// The props the field's theme rules match on.

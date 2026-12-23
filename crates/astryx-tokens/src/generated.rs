@@ -136,6 +136,14 @@ pub enum Component {
     DateInput,
     /// `date-input-toggle-icon`
     DateInputToggleIcon,
+    /// `date-range-input`
+    DateRangeInput,
+    /// `date-range-input-preset`
+    DateRangeInputPreset,
+    /// `date-range-input-presets`
+    DateRangeInputPresets,
+    /// `date-range-input-toggle-icon`
+    DateRangeInputToggleIcon,
     /// `dialog`
     Dialog,
     /// `dialog-header`
@@ -458,7 +466,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 218;
+    pub const COUNT: usize = 222;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -521,6 +529,10 @@ impl Component {
         Self::ContextMenu,
         Self::DateInput,
         Self::DateInputToggleIcon,
+        Self::DateRangeInput,
+        Self::DateRangeInputPreset,
+        Self::DateRangeInputPresets,
+        Self::DateRangeInputToggleIcon,
         Self::Dialog,
         Self::DialogHeader,
         Self::DialogHeaderCloseIcon,
@@ -745,6 +757,10 @@ impl Component {
             Self::ContextMenu => "context-menu",
             Self::DateInput => "date-input",
             Self::DateInputToggleIcon => "date-input-toggle-icon",
+            Self::DateRangeInput => "date-range-input",
+            Self::DateRangeInputPreset => "date-range-input-preset",
+            Self::DateRangeInputPresets => "date-range-input-presets",
+            Self::DateRangeInputToggleIcon => "date-range-input-toggle-icon",
             Self::Dialog => "dialog",
             Self::DialogHeader => "dialog-header",
             Self::DialogHeaderCloseIcon => "dialog-header-close-icon",
@@ -4174,6 +4190,10 @@ const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const DEFAULT_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x0064E0FF),
@@ -6989,6 +7009,10 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_LIGHT_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -7204,6 +7228,10 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     BUTTER_DARK_AVATAR_RULES,
     BUTTER_DARK_DATE_INPUT_RULES,
+    &[],
+    BUTTER_DARK_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     BUTTER_DARK_AVATAR_RULES,
     &[],
@@ -9011,6 +9039,10 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -9175,6 +9207,10 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_DARK_CARD_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -11256,6 +11292,10 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    GOTHIC_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12812,6 +12852,10 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -12976,6 +13020,10 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_DARK_CARD_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -14701,6 +14749,10 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -14871,6 +14923,10 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_CITATION_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -16971,6 +17027,10 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
     STONE_FIELD_STATUS_RULES,
     &[],
     &[],
@@ -17166,6 +17226,10 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_DATE_INPUT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -18981,6 +19045,10 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_LIGHT_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -19196,6 +19264,10 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     Y2K_DARK_AVATAR_RULES,
     Y2K_DARK_AVATAR_RULES,
+    &[],
+    Y2K_DARK_AVATAR_RULES,
+    &[],
+    &[],
     &[],
     Y2K_DARK_AVATAR_RULES,
     &[],
@@ -20557,6 +20629,15 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.dateInput.savePicking", "Save"),
     ("@astryx.dateInput.toggleCalendarClose", "Close calendar"),
     ("@astryx.dateInput.yearWheel", "Year"),
+    ("@astryx.dateRangeInput.apply", "Apply"),
+    ("@astryx.dateRangeInput.dialogLabel", "Choose date range"),
+    ("@astryx.dateRangeInput.placeholder", "Select date range"),
+    (
+        "@astryx.dateRangeInput.presetDateRanges",
+        "Preset date ranges",
+    ),
+    ("@astryx.dateRangeInput.rangeValue", "{start} – {end}"),
+    ("@astryx.dateRangeInput.triggerLabel", "{label}: {value}"),
     ("@astryx.dialog.close", "Close"),
     ("@astryx.dropdownMenu.back", "Back"),
     ("@astryx.dropdownMenu.backTo", "Back to {parent}"),
@@ -20938,6 +21019,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Stoor"),
             ("@astryx.dateInput.toggleCalendarClose", "Maak kalender toe"),
             ("@astryx.dateInput.yearWheel", "Jaar"),
+            ("@astryx.dateRangeInput.apply", "Pas toe"),
+            ("@astryx.dateRangeInput.dialogLabel", "Kies datumreeks"),
+            ("@astryx.dateRangeInput.placeholder", "Kies datumreeks"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Voorafgestelde datumreekse",
+            ),
             ("@astryx.dialog.close", "Maak toe"),
             ("@astryx.dropdownMenu.back", "Terug"),
             ("@astryx.dropdownMenu.backTo", "Terug na {parent}"),
@@ -21314,6 +21402,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "حفظ"),
             ("@astryx.dateInput.toggleCalendarClose", "إغلاق التقويم"),
             ("@astryx.dateInput.yearWheel", "السنة"),
+            ("@astryx.dateRangeInput.apply", "تطبيق"),
+            ("@astryx.dateRangeInput.dialogLabel", "اختر نطاق التاريخ"),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "حد\u{651}د نطاق التاريخ",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "نطاقات تاريخ محد\u{64e}\u{651}دة مسبق\u{64b}ا",
+            ),
             ("@astryx.dialog.close", "إغلاق"),
             ("@astryx.dropdownMenu.back", "رجوع"),
             ("@astryx.dropdownMenu.backTo", "الرجوع إلى {parent}"),
@@ -21683,6 +21781,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Tanca el calendari",
             ),
             ("@astryx.dateInput.yearWheel", "Any"),
+            ("@astryx.dateRangeInput.apply", "Aplica"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Tria un interval de dates",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Selecciona un interval de dates",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Intervals de dates predefinits",
+            ),
             ("@astryx.dialog.close", "Tanca"),
             ("@astryx.dropdownMenu.back", "Enrere"),
             ("@astryx.dropdownMenu.backTo", "Torna a {parent}"),
@@ -22097,6 +22208,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Uložit"),
             ("@astryx.dateInput.toggleCalendarClose", "Zavřít kalendář"),
             ("@astryx.dateInput.yearWheel", "Rok"),
+            ("@astryx.dateRangeInput.apply", "Použít"),
+            ("@astryx.dateRangeInput.dialogLabel", "Zvolit rozsah dat"),
+            ("@astryx.dateRangeInput.placeholder", "Vyberte rozsah dat"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Přednastavené rozsahy dat",
+            ),
             ("@astryx.dialog.close", "Zavřít"),
             ("@astryx.dropdownMenu.back", "Zpět"),
             ("@astryx.dropdownMenu.backTo", "Zpět na {parent}"),
@@ -22484,6 +22602,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Gem"),
             ("@astryx.dateInput.toggleCalendarClose", "Luk kalender"),
             ("@astryx.dateInput.yearWheel", "År"),
+            ("@astryx.dateRangeInput.apply", "Anvend"),
+            ("@astryx.dateRangeInput.dialogLabel", "Vælg datointerval"),
+            ("@astryx.dateRangeInput.placeholder", "Vælg datointerval"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Forudindstillede datointervaller",
+            ),
             ("@astryx.dialog.close", "Luk"),
             ("@astryx.dropdownMenu.back", "Tilbage"),
             ("@astryx.dropdownMenu.backTo", "Tilbage til {parent}"),
@@ -22850,6 +22975,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Kalender schließen",
             ),
             ("@astryx.dateInput.yearWheel", "Jahr"),
+            ("@astryx.dateRangeInput.apply", "Übernehmen"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Datumsbereich auswählen",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Datumsbereich auswählen",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Voreingestellte Datumsbereiche",
+            ),
             ("@astryx.dialog.close", "Schließen"),
             ("@astryx.dropdownMenu.back", "Zurück"),
             ("@astryx.dropdownMenu.backTo", "Zurück zu {parent}"),
@@ -23248,6 +23386,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Κλείσιμο ημερολογίου",
             ),
             ("@astryx.dateInput.yearWheel", "Έτος"),
+            ("@astryx.dateRangeInput.apply", "Εφαρμογή"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Επιλογή εύρους ημερομηνιών",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Επιλέξτε εύρος ημερομηνιών",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Προκαθορισμένα εύρη ημερομηνιών",
+            ),
             ("@astryx.dialog.close", "Κλείσιμο"),
             ("@astryx.dropdownMenu.back", "Πίσω"),
             ("@astryx.dropdownMenu.backTo", "Επιστροφή στο {parent}"),
@@ -23668,6 +23819,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Cerrar el calendario",
             ),
             ("@astryx.dateInput.yearWheel", "Año"),
+            ("@astryx.dateRangeInput.apply", "Aplicar"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Elige un intervalo de fechas",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Selecciona un intervalo de fechas",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Intervalos de fechas predefinidos",
+            ),
             ("@astryx.dialog.close", "Cerrar"),
             ("@astryx.dropdownMenu.back", "Atrás"),
             ("@astryx.dropdownMenu.backTo", "Volver a {parent}"),
@@ -24088,6 +24252,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "ذخیره"),
             ("@astryx.dateInput.toggleCalendarClose", "بستن تقویم"),
             ("@astryx.dateInput.yearWheel", "سال"),
+            ("@astryx.dateRangeInput.apply", "اعمال"),
+            ("@astryx.dateRangeInput.dialogLabel", "انتخاب بازه تاریخ"),
+            ("@astryx.dateRangeInput.placeholder", "انتخاب بازه تاریخ"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "بازه\u{200c}های تاریخ از پیش تعیین\u{200c}شده",
+            ),
             ("@astryx.dialog.close", "بستن"),
             ("@astryx.dropdownMenu.back", "بازگشت"),
             ("@astryx.dropdownMenu.backTo", "بازگشت به {parent}"),
@@ -24473,6 +24644,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Tallenna"),
             ("@astryx.dateInput.toggleCalendarClose", "Sulje kalenteri"),
             ("@astryx.dateInput.yearWheel", "Vuosi"),
+            ("@astryx.dateRangeInput.apply", "Käytä"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Valitse päivämääräväli",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Valitse päivämääräväli",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Valmiit päivämäärävälit",
+            ),
             ("@astryx.dialog.close", "Sulje"),
             ("@astryx.dropdownMenu.back", "Takaisin"),
             ("@astryx.dropdownMenu.backTo", "Takaisin valikkoon {parent}"),
@@ -24879,6 +25063,20 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Fermer le calendrier",
             ),
             ("@astryx.dateInput.yearWheel", "Année"),
+            ("@astryx.dateRangeInput.apply", "Appliquer"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Choisir une plage de dates",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Sélectionner une plage de dates",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Plages de dates prédéfinies",
+            ),
+            ("@astryx.dateRangeInput.triggerLabel", "{label} : {value}"),
             ("@astryx.dialog.close", "Fermer"),
             ("@astryx.dropdownMenu.back", "Retour"),
             ("@astryx.dropdownMenu.backTo", "Retour à {parent}"),
@@ -25289,6 +25487,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "שמירה"),
             ("@astryx.dateInput.toggleCalendarClose", "סגור את לוח השנה"),
             ("@astryx.dateInput.yearWheel", "שנה"),
+            ("@astryx.dateRangeInput.apply", "החל"),
+            ("@astryx.dateRangeInput.dialogLabel", "בחירת טווח תאריכים"),
+            ("@astryx.dateRangeInput.placeholder", "בחירת טווח תאריכים"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "טווחי תאריכים מוגדרים מראש",
+            ),
             ("@astryx.dialog.close", "סגור"),
             ("@astryx.dropdownMenu.back", "חזרה"),
             ("@astryx.dropdownMenu.backTo", "חזרה אל {parent}"),
@@ -25659,6 +25864,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Mentés"),
             ("@astryx.dateInput.toggleCalendarClose", "Naptár bezárása"),
             ("@astryx.dateInput.yearWheel", "Év"),
+            ("@astryx.dateRangeInput.apply", "Alkalmaz"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Dátumtartomány kiválasztása",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Válasszon dátumtartományt",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Előre beállított dátumtartományok",
+            ),
             ("@astryx.dialog.close", "Bezárás"),
             ("@astryx.dropdownMenu.back", "Vissza"),
             ("@astryx.dropdownMenu.backTo", "Vissza ide: {parent}"),
@@ -26067,6 +26285,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Chiudi il calendario",
             ),
             ("@astryx.dateInput.yearWheel", "Anno"),
+            ("@astryx.dateRangeInput.apply", "Applica"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Scegli un intervallo di date",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Seleziona un intervallo di date",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Intervalli di date predefiniti",
+            ),
             ("@astryx.dialog.close", "Chiudi"),
             ("@astryx.dropdownMenu.back", "Indietro"),
             ("@astryx.dropdownMenu.backTo", "Torna a {parent}"),
@@ -26487,6 +26718,10 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "カレンダーを閉じる",
             ),
             ("@astryx.dateInput.yearWheel", "年"),
+            ("@astryx.dateRangeInput.apply", "適用"),
+            ("@astryx.dateRangeInput.dialogLabel", "期間を選択"),
+            ("@astryx.dateRangeInput.placeholder", "期間を選択"),
+            ("@astryx.dateRangeInput.presetDateRanges", "定義済みの期間"),
             ("@astryx.dialog.close", "閉じる"),
             ("@astryx.dropdownMenu.back", "戻る"),
             ("@astryx.dropdownMenu.backTo", "{parent} に戻る"),
@@ -26873,6 +27108,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "저장"),
             ("@astryx.dateInput.toggleCalendarClose", "달력 닫기"),
             ("@astryx.dateInput.yearWheel", "연도"),
+            ("@astryx.dateRangeInput.apply", "적용"),
+            ("@astryx.dateRangeInput.dialogLabel", "기간 선택"),
+            ("@astryx.dateRangeInput.placeholder", "기간 선택"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "미리 설정된 기간",
+            ),
             ("@astryx.dialog.close", "닫기"),
             ("@astryx.dropdownMenu.back", "뒤로"),
             ("@astryx.dropdownMenu.backTo", "{parent} 메뉴로 돌아가기"),
@@ -27232,6 +27474,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Opslaan"),
             ("@astryx.dateInput.toggleCalendarClose", "Kalender sluiten"),
             ("@astryx.dateInput.yearWheel", "Jaar"),
+            ("@astryx.dateRangeInput.apply", "Toepassen"),
+            ("@astryx.dateRangeInput.dialogLabel", "Datumbereik kiezen"),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Datumbereik selecteren",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Vooraf ingestelde datumbereiken",
+            ),
             ("@astryx.dialog.close", "Sluiten"),
             ("@astryx.dropdownMenu.back", "Terug"),
             ("@astryx.dropdownMenu.backTo", "Terug naar {parent}"),
@@ -27603,6 +27855,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Lagre"),
             ("@astryx.dateInput.toggleCalendarClose", "Lukk kalender"),
             ("@astryx.dateInput.yearWheel", "År"),
+            ("@astryx.dateRangeInput.apply", "Bruk"),
+            ("@astryx.dateRangeInput.dialogLabel", "Velg datointervall"),
+            ("@astryx.dateRangeInput.placeholder", "Velg datointervall"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Forhåndsdefinerte datointervaller",
+            ),
             ("@astryx.dialog.close", "Lukk"),
             ("@astryx.dropdownMenu.back", "Tilbake"),
             ("@astryx.dropdownMenu.backTo", "Tilbake til {parent}"),
@@ -27979,6 +28238,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Zapisz"),
             ("@astryx.dateInput.toggleCalendarClose", "Zamknij kalendarz"),
             ("@astryx.dateInput.yearWheel", "Rok"),
+            ("@astryx.dateRangeInput.apply", "Zastosuj"),
+            ("@astryx.dateRangeInput.dialogLabel", "Wybierz zakres dat"),
+            ("@astryx.dateRangeInput.placeholder", "Wybierz zakres dat"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Predefiniowane zakresy dat",
+            ),
             ("@astryx.dialog.close", "Zamknij"),
             ("@astryx.dropdownMenu.back", "Wstecz"),
             ("@astryx.dropdownMenu.backTo", "Wróć do: {parent}"),
@@ -28378,6 +28644,15 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "⟦Šàṽé⟧"),
             ("@astryx.dateInput.toggleCalendarClose", "⟦Çłóšé çàłéñðàř⟧"),
             ("@astryx.dateInput.yearWheel", "⟦Ýéàř⟧"),
+            ("@astryx.dateRangeInput.apply", "⟦Àþþłý⟧"),
+            ("@astryx.dateRangeInput.dialogLabel", "⟦Çĥóóšé ðàţé řàñĝé⟧"),
+            ("@astryx.dateRangeInput.placeholder", "⟦Šéłéçţ ðàţé řàñĝé⟧"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "⟦Þřéšéţ ðàţé řàñĝéš⟧",
+            ),
+            ("@astryx.dateRangeInput.rangeValue", "⟦{start} – {end}⟧"),
+            ("@astryx.dateRangeInput.triggerLabel", "⟦{label}: {value}⟧"),
             ("@astryx.dialog.close", "⟦Çłóšé⟧"),
             ("@astryx.dropdownMenu.back", "⟦Ɓàçķ⟧"),
             ("@astryx.dropdownMenu.backTo", "⟦Ɓàçķ ţó {parent}⟧"),
@@ -28770,6 +29045,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Salvar"),
             ("@astryx.dateInput.toggleCalendarClose", "Fechar calendário"),
             ("@astryx.dateInput.yearWheel", "Ano"),
+            ("@astryx.dateRangeInput.apply", "Aplicar"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Escolha um intervalo de datas",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Selecione um intervalo de datas",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Intervalos de datas predefinidos",
+            ),
             ("@astryx.dialog.close", "Fechar"),
             ("@astryx.dropdownMenu.back", "Voltar"),
             ("@astryx.dropdownMenu.backTo", "Voltar para {parent}"),
@@ -29176,6 +29464,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Guardar"),
             ("@astryx.dateInput.toggleCalendarClose", "Fechar calendário"),
             ("@astryx.dateInput.yearWheel", "Ano"),
+            ("@astryx.dateRangeInput.apply", "Aplicar"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Escolha um intervalo de datas",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Selecione um intervalo de datas",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Intervalos de datas predefinidos",
+            ),
             ("@astryx.dialog.close", "Fechar"),
             ("@astryx.dropdownMenu.back", "Voltar"),
             ("@astryx.dropdownMenu.backTo", "Voltar a {parent}"),
@@ -29585,6 +29886,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "Închide calendarul",
             ),
             ("@astryx.dateInput.yearWheel", "An"),
+            ("@astryx.dateRangeInput.apply", "Aplică"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Alege intervalul de date",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Selectează un interval de date",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Intervale de date predefinite",
+            ),
             ("@astryx.dialog.close", "Închide"),
             ("@astryx.dropdownMenu.back", "Înapoi"),
             ("@astryx.dropdownMenu.backTo", "Înapoi la {parent}"),
@@ -29985,6 +30299,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Сохранить"),
             ("@astryx.dateInput.toggleCalendarClose", "Закрыть календарь"),
             ("@astryx.dateInput.yearWheel", "Год"),
+            ("@astryx.dateRangeInput.apply", "Применить"),
+            ("@astryx.dateRangeInput.dialogLabel", "Выбор диапазона дат"),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Выберите диапазон дат",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Предустановленные диапазоны дат",
+            ),
             ("@astryx.dialog.close", "Закрыть"),
             ("@astryx.dropdownMenu.back", "Назад"),
             ("@astryx.dropdownMenu.backTo", "Назад к «{parent}»"),
@@ -30392,6 +30716,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Сачувај"),
             ("@astryx.dateInput.toggleCalendarClose", "Затвори календар"),
             ("@astryx.dateInput.yearWheel", "Година"),
+            ("@astryx.dateRangeInput.apply", "Примени"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Изаберите опсег датума",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Изаберите опсег датума",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Унапред задати опсези датума",
+            ),
             ("@astryx.dialog.close", "Затвори"),
             ("@astryx.dropdownMenu.back", "Назад"),
             ("@astryx.dropdownMenu.backTo", "Назад на „{parent}“"),
@@ -30779,6 +31116,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Spara"),
             ("@astryx.dateInput.toggleCalendarClose", "Stäng kalender"),
             ("@astryx.dateInput.yearWheel", "År"),
+            ("@astryx.dateRangeInput.apply", "Tillämpa"),
+            ("@astryx.dateRangeInput.dialogLabel", "Välj datumintervall"),
+            ("@astryx.dateRangeInput.placeholder", "Välj datumintervall"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Fördefinierade datumintervall",
+            ),
             ("@astryx.dialog.close", "Stäng"),
             ("@astryx.dropdownMenu.back", "Tillbaka"),
             ("@astryx.dropdownMenu.backTo", "Tillbaka till {parent}"),
@@ -31164,6 +31508,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Kaydet"),
             ("@astryx.dateInput.toggleCalendarClose", "Takvimi kapat"),
             ("@astryx.dateInput.yearWheel", "Yıl"),
+            ("@astryx.dateRangeInput.apply", "Uygula"),
+            ("@astryx.dateRangeInput.dialogLabel", "Tarih aralığı seçin"),
+            ("@astryx.dateRangeInput.placeholder", "Tarih aralığı seçin"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Hazır tarih aralıkları",
+            ),
             ("@astryx.dialog.close", "Kapat"),
             ("@astryx.dropdownMenu.back", "Geri"),
             ("@astryx.dropdownMenu.backTo", "{parent} menüsüne dön"),
@@ -31553,6 +31904,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Зберегти"),
             ("@astryx.dateInput.toggleCalendarClose", "Закрити календар"),
             ("@astryx.dateInput.yearWheel", "Рік"),
+            ("@astryx.dateRangeInput.apply", "Застосувати"),
+            (
+                "@astryx.dateRangeInput.dialogLabel",
+                "Виберіть діапазон дат",
+            ),
+            (
+                "@astryx.dateRangeInput.placeholder",
+                "Виберіть діапазон дат",
+            ),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Попередньо задані діапазони дат",
+            ),
             ("@astryx.dialog.close", "Закрити"),
             ("@astryx.dropdownMenu.back", "Назад"),
             ("@astryx.dropdownMenu.backTo", "Назад до «{parent}»"),
@@ -31945,6 +32309,13 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "Lưu"),
             ("@astryx.dateInput.toggleCalendarClose", "Đóng lịch"),
             ("@astryx.dateInput.yearWheel", "Năm"),
+            ("@astryx.dateRangeInput.apply", "Áp dụng"),
+            ("@astryx.dateRangeInput.dialogLabel", "Chọn khoảng ngày"),
+            ("@astryx.dateRangeInput.placeholder", "Chọn khoảng ngày"),
+            (
+                "@astryx.dateRangeInput.presetDateRanges",
+                "Khoảng ngày định sẵn",
+            ),
             ("@astryx.dialog.close", "Đóng"),
             ("@astryx.dropdownMenu.back", "Quay lại"),
             ("@astryx.dropdownMenu.backTo", "Quay lại {parent}"),
@@ -32307,6 +32678,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "保存"),
             ("@astryx.dateInput.toggleCalendarClose", "关闭日历"),
             ("@astryx.dateInput.yearWheel", "年份"),
+            ("@astryx.dateRangeInput.apply", "应用"),
+            ("@astryx.dateRangeInput.dialogLabel", "选择日期范围"),
+            ("@astryx.dateRangeInput.placeholder", "选择日期范围"),
+            ("@astryx.dateRangeInput.presetDateRanges", "预设日期范围"),
+            ("@astryx.dateRangeInput.triggerLabel", "{label}：{value}"),
             ("@astryx.dialog.close", "关闭"),
             ("@astryx.dropdownMenu.back", "返回"),
             ("@astryx.dropdownMenu.backTo", "返回到 {parent}"),
@@ -32649,6 +33025,11 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.dateInput.savePicking", "儲存"),
             ("@astryx.dateInput.toggleCalendarClose", "關閉行事曆"),
             ("@astryx.dateInput.yearWheel", "年份"),
+            ("@astryx.dateRangeInput.apply", "套用"),
+            ("@astryx.dateRangeInput.dialogLabel", "選擇日期範圍"),
+            ("@astryx.dateRangeInput.placeholder", "選擇日期範圍"),
+            ("@astryx.dateRangeInput.presetDateRanges", "預設日期範圍"),
+            ("@astryx.dateRangeInput.triggerLabel", "{label}：{value}"),
             ("@astryx.dialog.close", "關閉"),
             ("@astryx.dropdownMenu.back", "返回"),
             ("@astryx.dropdownMenu.backTo", "返回 {parent}"),
@@ -32912,6 +33293,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "af-ZA",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE' 'd' 'MMM' 'y",
@@ -33122,6 +33504,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "ar-SA",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE'، 'd' 'MMM' 'y",
@@ -33445,6 +33828,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "ca-ES",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' del 'y",
             date_long: "d' 'MMMM' del 'y",
             date_weekday: "EEE', 'd' 'MMM' 'y",
@@ -33759,6 +34143,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "cs-CZ",
         patterns: DatePatterns {
+            date_short: "d'. 'M'.'",
             date: "d'. 'M'. 'y",
             date_long: "d'. 'MMMM' 'y",
             date_weekday: "EEE' 'd'. 'M'. 'y",
@@ -34255,6 +34640,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "da-DK",
         patterns: DatePatterns {
+            date_short: "d'. 'MMM",
             date: "d'. 'MMM' 'y",
             date_long: "d'. 'MMMM' 'y",
             date_weekday: "EEE' 'd'. 'MMM' 'y",
@@ -34551,6 +34937,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "de-DE",
         patterns: DatePatterns {
+            date_short: "d'. 'MMM",
             date: "d'. 'MMM' 'y",
             date_long: "d'. 'MMMM' 'y",
             date_weekday: "EEE', 'd'. 'MMM' 'y",
@@ -34829,6 +35216,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "el-GR",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE' 'd' 'MMM' 'y",
@@ -35130,6 +35518,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "en",
         patterns: DatePatterns {
+            date_short: "MMM' 'd",
             date: "MMM' 'd', 'y",
             date_long: "MMMM' 'd', 'y",
             date_weekday: "EEE', 'MMM' 'd', 'y",
@@ -35413,6 +35802,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "es-ES",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' de 'MMMM' de 'y",
             date_weekday: "EEE', 'd' 'MMM' 'y",
@@ -35711,6 +36101,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "fa-IR",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE' 'd' 'MMM' 'y",
@@ -35870,6 +36261,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "fi-FI",
         patterns: DatePatterns {
+            date_short: "d'.'M'.'",
             date: "d'.'M'.'y",
             date_long: "d'. 'MMMM' 'y",
             date_weekday: "EEE' 'd'.'M'.'y",
@@ -36089,6 +36481,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "fr-FR",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE' 'd' 'MMM' 'y",
@@ -36268,6 +36661,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "he-IL",
         patterns: DatePatterns {
+            date_short: "d' ב'MMM",
             date: "d' ב'MMM' 'y",
             date_long: "d' ב'MMMM' 'y",
             date_weekday: "EEE', 'd' ב'MMM' 'y",
@@ -36533,6 +36927,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "hu-HU",
         patterns: DatePatterns {
+            date_short: "MMM' 'd'.'",
             date: "y'. 'MMM' 'd'.'",
             date_long: "y'. 'MMMM' 'd'.'",
             date_weekday: "y'. 'MMM' 'd'., 'EEE",
@@ -36839,6 +37234,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "it-IT",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE' 'd' 'MMM' 'y",
@@ -37120,6 +37516,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "ja-JP",
         patterns: DatePatterns {
+            date_short: "M'月'd'日'",
             date: "y'年'M'月'd'日'",
             date_long: "y'年'M'月'd'日'",
             date_weekday: "y'年'M'月'd'日('EEE')'",
@@ -37269,6 +37666,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "ko-KR",
         patterns: DatePatterns {
+            date_short: "MMM' 'd'일'",
             date: "y'년 'MMM' 'd'일'",
             date_long: "y'년 'MMMM' 'd'일'",
             date_weekday: "y'년 'MMM' 'd'일 ('EEE')'",
@@ -37418,6 +37816,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "nl-NL",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE' 'd' 'MMM' 'y",
@@ -37847,6 +38246,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "no-NO",
         patterns: DatePatterns {
+            date_short: "d'. 'MMM",
             date: "d'. 'MMM' 'y",
             date_long: "d'. 'MMMM' 'y",
             date_weekday: "EEE' 'd'. 'MMM' 'y",
@@ -38287,6 +38687,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "pl-PL",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE', 'd' 'MMM' 'y",
@@ -38679,6 +39080,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "pt-BR",
         patterns: DatePatterns {
+            date_short: "d' de 'MMM",
             date: "d' de 'MMM' de 'y",
             date_long: "d' de 'MMMM' de 'y",
             date_weekday: "EEE', 'd' de 'MMM' de 'y",
@@ -38872,6 +39274,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "pt-PT",
         patterns: DatePatterns {
+            date_short: "d'/'MM",
             date: "d'/'MM'/'y",
             date_long: "d' de 'MMMM' de 'y",
             date_weekday: "EEE', 'd'/'MM'/'y",
@@ -39173,6 +39576,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "ro-RO",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE', 'd' 'MMM' 'y",
@@ -39532,6 +39936,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "ru-RU",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y' г.'",
             date_long: "d' 'MMMM' 'y' г.'",
             date_weekday: "EEE', 'd' 'MMM' 'y' г.'",
@@ -39794,6 +40199,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "sr-SP",
         patterns: DatePatterns {
+            date_short: "d'. 'MMM",
             date: "d'. 'MMM' 'y'.'",
             date_long: "d'. 'MMMM' 'y'.'",
             date_weekday: "EEE', 'd'. 'MMM' 'y'.'",
@@ -40174,6 +40580,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "sv-SE",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "EEE' 'd' 'MMM' 'y",
@@ -40468,6 +40875,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "tr-TR",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y",
             date_long: "d' 'MMMM' 'y",
             date_weekday: "d' 'MMM' 'y' 'EEE",
@@ -40640,6 +41048,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "uk-UA",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM' 'y' р.'",
             date_long: "d' 'MMMM' 'y' р.'",
             date_weekday: "EEE', 'd' 'MMM' 'y' р.'",
@@ -40924,6 +41333,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "vi-VN",
         patterns: DatePatterns {
+            date_short: "d' 'MMM",
             date: "d' 'MMM', 'y",
             date_long: "d' 'MMMM', 'y",
             date_weekday: "EEE', 'd' 'MMM', 'y",
@@ -41225,6 +41635,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "zh-CN",
         patterns: DatePatterns {
+            date_short: "M'月'd'日'",
             date: "y'年'M'月'd'日'",
             date_long: "y'年'M'月'd'日'",
             date_weekday: "y'年'M'月'd'日'EEE",
@@ -41388,6 +41799,7 @@ pub static DATE_LOCALES: &[DateLocale] = &[
     DateLocale {
         locale: "zh-TW",
         patterns: DatePatterns {
+            date_short: "M'月'd'日'",
             date: "y'年'M'月'd'日'",
             date_long: "y'年'M'月'd'日'",
             date_weekday: "y'年'M'月'd'日'EEE",

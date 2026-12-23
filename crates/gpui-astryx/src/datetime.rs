@@ -99,6 +99,11 @@ pub(crate) fn full_date(date: civil::Date, locale: &str) -> String {
     format_date(date, date_locale(locale).patterns.date_full, locale)
 }
 
+/// `date` without its year ("Mar 21").
+pub(crate) fn short_date(date: civil::Date, locale: &str) -> String {
+    format_date(date, date_locale(locale).patterns.date_short, locale)
+}
+
 /// The month of `date` as a label that stands alone ("March 2025"), which
 /// some languages start with a capital they do not write in a sentence.
 pub(crate) fn month_label(date: civil::Date, locale: &str) -> String {
@@ -466,13 +471,14 @@ mod tests {
             let instant = at(seconds.as_i64().unwrap());
             let tz = TimeZone::get(zone).unwrap();
             let (format, shown, long) = match name {
-                // `calendar_labels_follow_astryx` covers these by month.
-                "date_full" | "month_year" => {
+                // Written from a date, not an instant;
+                // `calendar_labels_follow_astryx` covers two by month.
+                "date_full" | "month_year" | "date_short" => {
                     let patterns = &date_locale(locale).patterns;
-                    let pattern = if name == "date_full" {
-                        patterns.date_full
-                    } else {
-                        patterns.month_year
+                    let pattern = match name {
+                        "date_full" => patterns.date_full,
+                        "month_year" => patterns.month_year,
+                        _ => patterns.date_short,
                     };
                     let got = format_pattern(instant, pattern, locale, &tz);
                     miss(locale, name, zone, got, expected);

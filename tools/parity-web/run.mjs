@@ -186,7 +186,11 @@ async function applyState(page, i, state, keys = [], pointer = null, clicks = []
     await page.evaluate(sel => {
       const el = document.querySelector(sel);
       const selector = 'button,input,textarea,a,[tabindex]';
-      const focusable = el.matches(selector) ? el : el.querySelector(selector);
+      // Tab's first stop, as GPUI focuses, before what only a press focuses.
+      const stop = `:is(${selector}):not([tabindex="-1"])`;
+      const focusable = el.matches(selector)
+        ? el
+        : (el.querySelector(stop) ?? el.querySelector(selector));
       (focusable ?? el).focus();
     }, target);
   } else if (state) {

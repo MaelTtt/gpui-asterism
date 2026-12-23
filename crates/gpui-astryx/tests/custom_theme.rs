@@ -3,8 +3,8 @@
 
 use gpui_astryx::{
     ActiveTheme as _, AstryxStyled as _, Button, ButtonVariant, Calendar, ColorExt as _, Context,
-    DateInput, DateRange, IntoElement, Modifiers, ParentElement as _, Render, Styled as _,
-    TestAppContext, Theme, Window, div, px,
+    Date, DateInput, DateRange, DateRangeInput, DateRangePreset, IntoElement, Modifiers,
+    ParentElement as _, Render, Styled as _, TestAppContext, Theme, Window, div, px,
     test::TestQueryExt as _,
     tokens::{Color, Component, Mode, Property, themes},
 };
@@ -170,6 +170,78 @@ fn a_date_input_draws_every_part_a_custom_theme_restyles(cx: &mut TestAppContext
                 paints.iter().any(|paint| paint.color == icon)
             }),
             "the calendar icon"
+        );
+    });
+}
+
+/// The first preset is the range in the field, and the second is too long.
+struct Trip;
+
+impl Render for Trip {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let june = |start, end| {
+            let day = |day| Date::constant(2026, 6, day);
+            DateRange::new(day(start), day(end))
+        };
+        div()
+            .size_full()
+            .astryx_page(cx)
+            // Away from the pointer, which starts in the corner.
+            .p(px(50.0))
+            .child(
+                DateRangeInput::new("trip", "Trip")
+                    .value(june(8, 12))
+                    .max_range_span(14)
+                    .presets([
+                        DateRangePreset::new("Second week", june(8, 12)),
+                        DateRangePreset::new("All of June", june(1, 30)),
+                    ]),
+            )
+    }
+}
+
+#[gpui_kit::test]
+fn a_date_range_input_draws_every_part_a_custom_theme_restyles(cx: &mut TestAppContext) {
+    cx.update(gpui_astryx::init);
+    cx.update(|cx| {
+        cx.set_reduce_motion(true);
+        Theme::set_theme(&ACME, cx);
+    });
+    let (_, cx) = cx.add_window_view(|_, _| Trip);
+    let toggle = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        window.find_by_label("Open calendar").bounds().center()
+    });
+    cx.simulate_click(toggle, Modifiers::default());
+    cx.run_until_parked();
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scene = window.rendered_scene();
+        let border = Color::rgba(0x191A_1BFF).hsla();
+        assert!(
+            scene.quads.iter().any(|quad| quad.border_color == border),
+            "the field's border"
+        );
+        let fill = |color: u32| gpui_astryx::Background::from(Color::rgba(color).hsla());
+        for (part, color) in [
+            ("the presets", 0x1F20_21FF),
+            ("the preset in the field", 0x2223_24FF),
+            ("the preset that is too long", 0x2526_27FF),
+        ] {
+            let color = fill(color);
+            assert!(
+                scene.quads.iter().any(|quad| quad.background == color),
+                "{part}"
+            );
+        }
+        let icon = fill(0x1C1D_1EFF);
+        assert!(
+            scene.paths.iter().any(|path| {
+                let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+                path.append_to(&mut paints, &mut curves, &mut tiles);
+                paints.iter().any(|paint| paint.color == icon)
+            }),
+            "the calendar icon while the calendar is open"
         );
     });
 }

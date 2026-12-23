@@ -190,6 +190,19 @@ pub(crate) fn watch_focus(
     });
 }
 
+/// The key context of a control that looks disabled and takes no press but
+/// keeps its tab stop, as Astryx's `aria-disabled` ones do. GPUI has no way
+/// to ask a focused element whether it is disabled.
+pub(crate) const INERT: &str = "Inert";
+
+/// Whether the focused control is [`INERT`].
+pub(crate) fn on_inert(window: &Window) -> bool {
+    window
+        .context_stack()
+        .iter()
+        .any(|context| context.contains(INERT))
+}
+
 /// Whether GPUI would apply `focus_visible` styles to the control.
 pub(crate) fn is_focus_visible(handle: &FocusHandle, window: &Window) -> bool {
     handle.is_focused(window) && window.last_input_was_keyboard()

@@ -1955,7 +1955,7 @@ fn next_sort_state(
 
 /// Shapes one line of text in the given type style to estimate its natural CSS
 /// max-content width (for children-mode `table-layout: auto`).
-fn measure_text_width(
+pub(super) fn measure_text_width(
     text: &SharedString,
     style: &TypeStyle,
     window: &mut Window,

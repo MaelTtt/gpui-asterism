@@ -291,6 +291,27 @@
         "font-size"
       ]
     },
+    "date-range-input": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-inline"
+      ]
+    },
+    "date-range-input-preset": {
+      "reads": []
+    },
+    "date-range-input-presets": {
+      "reads": []
+    },
+    "date-range-input-toggle-icon": {
+      "reads": [
+        "color",
+        "font-size"
+      ]
+    },
     "dialog": {
       "reads": [
         "--*"

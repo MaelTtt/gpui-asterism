@@ -261,6 +261,10 @@ pub(crate) struct PaintShadow {
     pub color: String,
     pub inset: bool,
     pub what: String,
+    /// The opacity folded into an inset shadow's color when below 1 (web
+    /// only), as a box's: it paints over the box's fill in the faded group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f32>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

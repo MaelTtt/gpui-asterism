@@ -62,6 +62,7 @@ export async function contracts(coreDir) {
         themeTargets: (theming?.targets ?? []).map(t => ({
           name: t.className.replace(/^astryx-/, ''),
           ...(t.visualProps?.length ? {props: t.visualProps} : {}),
+          ...(t.states?.length ? {states: t.states} : {}),
         })),
       };
     }

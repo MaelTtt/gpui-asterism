@@ -15,7 +15,7 @@ use gpui_astryx::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-astryx; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 218, "{}", OUTDATED);
+    assert!(Component::COUNT == 222, "{}", OUTDATED);
     assert!(Component::Badge as usize == 10, "{}", OUTDATED);
     assert!(Component::Button as usize == 24, "{}", OUTDATED);
     assert!(Component::Calendar as usize == 26, "{}", OUTDATED);
@@ -35,20 +35,36 @@ const _: () = {
         "{}",
         OUTDATED
     );
-    assert!(Component::Heading as usize == 88, "{}", OUTDATED);
-    assert!(Component::Item as usize == 95, "{}", OUTDATED);
-    assert!(Component::ProgressBar as usize == 132, "{}", OUTDATED);
-    assert!(Component::ProgressBarFill as usize == 133, "{}", OUTDATED);
-    assert!(Component::Section as usize == 141, "{}", OUTDATED);
-    assert!(Component::SegmentedControl as usize == 142, "{}", OUTDATED);
+    assert!(Component::DateRangeInput as usize == 59, "{}", OUTDATED);
     assert!(
-        Component::SegmentedControlItem as usize == 143,
+        Component::DateRangeInputPreset as usize == 60,
         "{}",
         OUTDATED
     );
-    assert!(Component::Switch as usize == 177, "{}", OUTDATED);
-    assert!(Component::Text as usize == 197, "{}", OUTDATED);
-    assert!(Component::TreeListItem as usize == 216, "{}", OUTDATED);
+    assert!(
+        Component::DateRangeInputPresets as usize == 61,
+        "{}",
+        OUTDATED
+    );
+    assert!(
+        Component::DateRangeInputToggleIcon as usize == 62,
+        "{}",
+        OUTDATED
+    );
+    assert!(Component::Heading as usize == 92, "{}", OUTDATED);
+    assert!(Component::Item as usize == 99, "{}", OUTDATED);
+    assert!(Component::ProgressBar as usize == 136, "{}", OUTDATED);
+    assert!(Component::ProgressBarFill as usize == 137, "{}", OUTDATED);
+    assert!(Component::Section as usize == 145, "{}", OUTDATED);
+    assert!(Component::SegmentedControl as usize == 146, "{}", OUTDATED);
+    assert!(
+        Component::SegmentedControlItem as usize == 147,
+        "{}",
+        OUTDATED
+    );
+    assert!(Component::Switch as usize == 181, "{}", OUTDATED);
+    assert!(Component::Text as usize == 201, "{}", OUTDATED);
+    assert!(Component::TreeListItem as usize == 220, "{}", OUTDATED);
 };
 
 const ACME_ICONS: &Icons = &Icons {
@@ -707,6 +723,53 @@ const ACME_DATE_INPUT_TOGGLE_ICON_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: DATE_INPUT_TOGGLE_ICON_0,
 }];
+const DATE_RANGE_INPUT_0: &[Declaration] = &[Declaration {
+    property: Property::BorderColor,
+    value: StyleValue::Color(Color::rgba(0x191A1BFF)),
+}];
+const ACME_DATE_RANGE_INPUT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: DATE_RANGE_INPUT_0,
+}];
+const DATE_RANGE_INPUT_PRESET_0: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x222324FF)),
+}];
+const DATE_RANGE_INPUT_PRESET_1: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x252627FF)),
+}];
+const ACME_DATE_RANGE_INPUT_PRESET_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: None,
+        declarations: DATE_RANGE_INPUT_PRESET_0,
+    },
+    ComponentRule {
+        when: &[("disabled", "disabled")],
+        state: None,
+        declarations: DATE_RANGE_INPUT_PRESET_1,
+    },
+];
+const DATE_RANGE_INPUT_PRESETS_0: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x1F2021FF)),
+}];
+const ACME_DATE_RANGE_INPUT_PRESETS_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: DATE_RANGE_INPUT_PRESETS_0,
+}];
+const DATE_RANGE_INPUT_TOGGLE_ICON_0: &[Declaration] = &[Declaration {
+    property: Property::Color,
+    value: StyleValue::Color(Color::rgba(0x1C1D1EFF)),
+}];
+const ACME_DATE_RANGE_INPUT_TOGGLE_ICON_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("state", "expanded")],
+    state: None,
+    declarations: DATE_RANGE_INPUT_TOGGLE_ICON_0,
+}];
 const HEADING_0: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -1220,6 +1283,10 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     ACME_DATE_INPUT_RULES,
     ACME_DATE_INPUT_TOGGLE_ICON_RULES,
+    ACME_DATE_RANGE_INPUT_RULES,
+    ACME_DATE_RANGE_INPUT_PRESET_RULES,
+    ACME_DATE_RANGE_INPUT_PRESETS_RULES,
+    ACME_DATE_RANGE_INPUT_TOGGLE_ICON_RULES,
     &[],
     &[],
     &[],
@@ -1440,6 +1507,10 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     ACME_DATE_INPUT_RULES,
     ACME_DATE_INPUT_TOGGLE_ICON_RULES,
+    ACME_DATE_RANGE_INPUT_RULES,
+    ACME_DATE_RANGE_INPUT_PRESET_RULES,
+    ACME_DATE_RANGE_INPUT_PRESETS_RULES,
+    ACME_DATE_RANGE_INPUT_TOGGLE_ICON_RULES,
     &[],
     &[],
     &[],

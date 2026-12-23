@@ -60,6 +60,7 @@ fn category(title: &str) -> &'static str {
         | "Calendar"
         | "CheckboxList"
         | "DateInput"
+        | "DateRangeInput"
         | "RadioList"
         | "Selector"
         | "MultiSelector"
@@ -90,6 +91,7 @@ fn usage(title: &str) -> String {
         "Stepper" => "Step, Stepper".to_owned(),
         "Calendar" => "Calendar, Date, DateRange".to_owned(),
         "DateInput" => "Date, DateInput, DateInputFormat".to_owned(),
+        "DateRangeInput" => "Date, DateRange, DateRangeInput, DateRangePreset".to_owned(),
         "TreeList" => "TreeList, TreeListItem".to_owned(),
         "CommandPalette" => "CommandPalette, SearchableItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),

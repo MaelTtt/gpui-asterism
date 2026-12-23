@@ -841,6 +841,8 @@ pub enum DateWordMeaning {
 /// Astryx formats a Gregorian instant with.
 #[derive(Debug, PartialEq)]
 pub struct DatePatterns {
+    /// "Mar 21".
+    pub date_short: &'static str,
     /// "Mar 21, 2025".
     pub date: &'static str,
     /// "March 21, 2025".

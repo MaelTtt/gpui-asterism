@@ -10,8 +10,10 @@ use gpui::{
 
 use super::{
     ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, Spinner, SpinnerShade,
-    SpinnerSize, ThemedBox, Tooltip, drop_shadows, focus::ControlFocus, padding_box,
-    themed_padding_inline, truncate::truncated_line,
+    SpinnerSize, ThemedBox, Tooltip, drop_shadows,
+    focus::{ControlFocus, INERT},
+    padding_box, themed_padding_inline,
+    truncate::truncated_line,
 };
 use crate::{
     AstryxStyled as _,
@@ -567,6 +569,7 @@ impl RenderOnce for Button {
                     .active(move |s| s.bg(pressed))
             })
             .track_focus(&focus.handle)
+            .when(self.inert, |this| this.key_context(INERT))
             .disabled(disabled)
             .selected(self.selected)
             .styles(move |s| s.selected(move |s| s.bg(selected)))

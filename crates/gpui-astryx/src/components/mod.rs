@@ -12,6 +12,7 @@ mod breadcrumbs;
 mod button;
 mod button_group;
 mod calendar;
+mod calendar_popup;
 mod card;
 mod center;
 mod checkbox;
@@ -30,6 +31,7 @@ mod date_entry;
 mod date_grid;
 mod date_input;
 mod date_parse;
+mod date_range_input;
 mod dialog;
 mod divider;
 mod drawer;
@@ -140,6 +142,7 @@ pub use context_menu::{
 pub use date_grid::DateRange;
 pub use date_input::{DateInput, DateInputFormat};
 pub use date_parse::DateInputEntryError;
+pub use date_range_input::{DateRangeInput, DateRangePreset};
 pub use dialog::{
     Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, EdgeCompensation,
 };
@@ -238,6 +241,7 @@ pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {
     calendar::init(cx);
+    calendar_popup::init(cx);
     command_palette::init(cx);
     context_menu::init(cx);
     date_input::init(cx);

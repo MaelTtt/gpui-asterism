@@ -9,6 +9,7 @@ use super::Result;
 /// The option bags `tools/token-export/dates.mjs` derives a pattern for, in
 /// `DatePatterns` field order.
 const PATTERNS: &[&str] = &[
+    "date_short",
     "date",
     "date_long",
     "date_weekday",

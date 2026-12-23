@@ -924,6 +924,7 @@ export function extractCase(root) {
         color: c,
         inset: layer.inset,
         what: `${what} ${layer.x}px ${layer.y}px ${layer.blur}px ${layer.spread}px`,
+        ...(layer.inset && opacity < 1 ? {opacity} : {}),
       });
     }
     paintOutline(cs, r, opacity, clip, what, own);

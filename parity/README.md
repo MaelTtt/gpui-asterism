@@ -189,10 +189,10 @@ accepted because no port could remove them:
 - GPUI fades each primitive on its own where CSS `opacity` fades a group,
   so gpui-astryx paints what the faded group shows: a layer over another
   in the group is painted opaque, mixed with the backdrop. The web side
-  records the `opacity` of each box, glyph and icon; a color that differs
-  matches when the web color, faded over what lies behind it (the last
-  unfaded opaque box under it, else the page), does. A faded box with a
-  border paints the border already blended over its fill.
+  records the `opacity` of each box, inset shadow, glyph and icon; a color
+  that differs matches when the web color, faded over what lies behind it
+  (the last unfaded opaque box under it, else the page), does. A faded box
+  with a border paints the border already blended over its fill.
 
 ## Screenshots
 

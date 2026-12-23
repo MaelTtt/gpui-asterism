@@ -50,5 +50,18 @@ export const acmeTheme = defineTheme({
     'date-input-toggle-icon': {
       base: {color: '#161718'},
     },
+    'date-range-input': {
+      base: {borderColor: '#191A1B'},
+    },
+    'date-range-input-toggle-icon': {
+      'state:expanded': {color: '#1C1D1E'},
+    },
+    'date-range-input-presets': {
+      base: {backgroundColor: '#1F2021'},
+    },
+    'date-range-input-preset': {
+      selected: {backgroundColor: '#222324'},
+      disabled: {backgroundColor: '#252627'},
+    },
   },
 });

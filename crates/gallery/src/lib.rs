@@ -82,10 +82,11 @@ pub struct Gallery {
     card_opens: usize,
     /// The Stepper examples' active step.
     checkout_step: usize,
-    /// The Calendar and DateInput examples' dates.
+    /// The Calendar, DateInput and DateRangeInput examples' dates.
     due: Option<Date>,
     launch: Option<Date>,
     stay: Option<DateRange>,
+    report: Option<DateRange>,
     /// The file open in the TreeList example.
     open_file: SharedString,
     /// The gallery's selected selectable cards, by id.
@@ -233,6 +234,10 @@ impl Gallery {
             stay: Some(DateRange::new(
                 Date::constant(2026, 6, 24),
                 Date::constant(2026, 7, 7),
+            )),
+            report: Some(DateRange::new(
+                Date::constant(2026, 6, 1),
+                Date::constant(2026, 6, 19),
             )),
             open_file: "button.rs".into(),
             selected_cards: ["selectable-pro"].into_iter().collect(),
@@ -2944,6 +2949,50 @@ impl Render for Gallery {
                         .disabled_message("Set when both sides sign"),
                 )
         });
+        let date_range_inputs = shown.has("DateRangeInput").then(|| {
+            let june = |start, end| {
+                DateRange::new(Date::constant(2026, 6, start), Date::constant(2026, 6, end))
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    DateRangeInput::new("range-stay", "Stay")
+                        .description("2 to 21 nights.")
+                        .min_range_span(3)
+                        .max_range_span(22)
+                        .presets([
+                            DateRangePreset::new("First week of June", june(1, 7)),
+                            DateRangePreset::new("Mid June", june(8, 21)),
+                            DateRangePreset::new("All of June", june(1, 30)),
+                        ])
+                        .value(self.stay)
+                        .on_change(cx.listener(|this, value: &Option<DateRange>, _, cx| {
+                            this.stay = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    DateRangeInput::new("range-report", "Report (small, one month)")
+                        .size(ElementSize::Sm)
+                        .months(1)
+                        .has_clear(false)
+                        .value(self.report)
+                        .on_change(cx.listener(|this, value: &Option<DateRange>, _, cx| {
+                            this.report = *value;
+                            cx.notify();
+                        }))
+                        .status(InputStatus::warning("Figures after June 15 are estimates")),
+                )
+                .child(
+                    DateRangeInput::new("range-audit", "Audit")
+                        .value(june(8, 12))
+                        .disabled(true)
+                        .disabled_message("Set by the auditor"),
+                )
+        });
         let steppers = shown.has("Stepper").then(|| {
             div()
                 .w_full()
@@ -5047,6 +5096,11 @@ impl Render for Gallery {
                 "DateInput",
                 "Controlled; reads typed dates the locale's way, with a calendar in a popover, bounds, constraints, formats and statuses.",
                 date_inputs,
+            ),
+            Demo::new(
+                "DateRangeInput",
+                "Controlled; a range picked from a calendar in a popover, with presets, shortest and longest ranges, and statuses.",
+                date_range_inputs,
             ),
             Demo::new(
                 "Pagination",

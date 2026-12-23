@@ -1271,16 +1271,34 @@
      "name": "calendar-nav",
      "props": [
       "nav"
+     ],
+     "states": [
+      "disabled"
      ]
     },
     {
-     "name": "calendar-day"
+     "name": "calendar-day",
+     "states": [
+      "selected",
+      "today",
+      "disabled",
+      "in-range",
+      "marker"
+     ]
     },
     {
-     "name": "calendar-range"
+     "name": "calendar-range",
+     "states": [
+      "start",
+      "end"
+     ]
     },
     {
-     "name": "calendar-range-preview"
+     "name": "calendar-range-preview",
+     "states": [
+      "start",
+      "end"
+     ]
     }
    ]
   },
@@ -2329,6 +2347,10 @@
      "name": "checkbox-indicator",
      "props": [
       "size"
+     ],
+     "states": [
+      "checked",
+      "disabled"
      ]
     },
     {
@@ -2990,6 +3012,9 @@
      "name": "collapsible",
      "props": [
       "density"
+     ],
+     "states": [
+      "divided"
      ]
     },
     {
@@ -2997,12 +3022,19 @@
      "props": [
       "density",
       "chevronPosition"
+     ],
+     "states": [
+      "open",
+      "disabled"
      ]
     },
     {
      "name": "collapsible-content",
      "props": [
       "density"
+     ],
+     "states": [
+      "open"
      ]
     },
     {
@@ -3190,7 +3222,12 @@
      "name": "command-palette-input"
     },
     {
-     "name": "command-palette-item"
+     "name": "command-palette-item",
+     "states": [
+      "highlighted",
+      "selected",
+      "disabled"
+     ]
     },
     {
      "name": "command-palette-list"
@@ -3350,7 +3387,12 @@
    ],
    "themeTargets": [
     {
-     "name": "command-palette-item"
+     "name": "command-palette-item",
+     "states": [
+      "highlighted",
+      "selected",
+      "disabled"
+     ]
     }
    ]
   },
@@ -3438,6 +3480,12 @@
      "name": "comment-pin",
      "props": [
       "size"
+     ],
+     "states": [
+      "grouped",
+      "unread",
+      "highlighted",
+      "disabled"
      ]
     }
    ]
@@ -3643,7 +3691,10 @@
      ]
     },
     {
-     "name": "complex-selector-indicator-icon"
+     "name": "complex-selector-indicator-icon",
+     "states": [
+      "state"
+     ]
     },
     {
      "name": "complex-selector-popup"
@@ -3999,10 +4050,16 @@
      "props": [
       "size",
       "status"
+     ],
+     "states": [
+      "disabled"
      ]
     },
     {
-     "name": "date-input-toggle-icon"
+     "name": "date-input-toggle-icon",
+     "states": [
+      "state"
+     ]
     }
    ]
   },
@@ -4202,16 +4259,26 @@
      "props": [
       "size",
       "status"
+     ],
+     "states": [
+      "disabled"
      ]
     },
     {
-     "name": "date-range-input-toggle-icon"
+     "name": "date-range-input-toggle-icon",
+     "states": [
+      "state"
+     ]
     },
     {
      "name": "date-range-input-presets"
     },
     {
-     "name": "date-range-input-preset"
+     "name": "date-range-input-preset",
+     "states": [
+      "selected",
+      "disabled"
+     ]
     }
    ]
   },
@@ -4440,6 +4507,9 @@
      "props": [
       "size",
       "status"
+     ],
+     "states": [
+      "disabled"
      ]
     },
     {
@@ -4457,7 +4527,10 @@
      ]
     },
     {
-     "name": "date-time-input-toggle-icon"
+     "name": "date-time-input-toggle-icon",
+     "states": [
+      "state"
+     ]
     },
     {
      "name": "date-time-input-clock-icon"
@@ -4902,6 +4975,10 @@
      "name": "dropdown-menu-radio",
      "props": [
       "size"
+     ],
+     "states": [
+      "checked",
+      "disabled"
      ]
     },
     {
@@ -6838,6 +6915,11 @@
      "props": [
       "density",
       "align"
+     ],
+     "states": [
+      "highlighted",
+      "selected",
+      "disabled"
      ]
     },
     {
@@ -8486,6 +8568,10 @@
       "variant",
       "size",
       "status"
+     ],
+     "states": [
+      "disabled",
+      "readonly"
      ]
     },
     {
@@ -8498,12 +8584,21 @@
      "name": "multi-selector-section-heading"
     },
     {
-     "name": "multi-selector-indicator-icon"
+     "name": "multi-selector-indicator-icon",
+     "states": [
+      "state"
+     ]
     },
     {
      "name": "multi-selector-option",
      "props": [
       "size"
+     ],
+     "states": [
+      "select-all",
+      "highlighted",
+      "selected",
+      "disabled"
      ]
     },
     {
@@ -8804,10 +8899,17 @@
      "props": [
       "size",
       "status"
+     ],
+     "states": [
+      "disabled",
+      "readonly"
      ]
     },
     {
-     "name": "number-input-stepper"
+     "name": "number-input-stepper",
+     "states": [
+      "direction"
+     ]
     }
    ]
   },
@@ -8889,6 +8991,9 @@
      "name": "outline-item",
      "props": [
       "level"
+     ],
+     "states": [
+      "active"
      ]
     }
    ]
@@ -9166,7 +9271,12 @@
      ]
     },
     {
-     "name": "pagination-item"
+     "name": "pagination-item",
+     "states": [
+      "selected",
+      "first",
+      "last"
+     ]
     },
     {
      "name": "pagination-ellipsis"
@@ -9175,6 +9285,9 @@
      "name": "pagination-dot",
      "props": [
       "size"
+     ],
+     "states": [
+      "active"
      ]
     },
     {
@@ -9755,12 +9868,20 @@
      "name": "radio-list-item",
      "props": [
       "size"
+     ],
+     "states": [
+      "selected",
+      "disabled"
      ]
     },
     {
      "name": "radio-indicator",
      "props": [
       "size"
+     ],
+     "states": [
+      "checked",
+      "disabled"
      ]
     },
     {
@@ -10167,6 +10288,10 @@
      "name": "segmented-control-item",
      "props": [
       "size"
+     ],
+     "states": [
+      "selected",
+      "disabled"
      ]
     }
    ]
@@ -10286,6 +10411,9 @@
      "props": [
       "selected",
       "variant"
+     ],
+     "states": [
+      "disabled"
      ]
     }
    ]
@@ -10638,6 +10766,10 @@
       "variant",
       "size",
       "status"
+     ],
+     "states": [
+      "disabled",
+      "readonly"
      ]
     },
     {
@@ -10647,6 +10779,11 @@
      "name": "selector-option-row",
      "props": [
       "size"
+     ],
+     "states": [
+      "highlighted",
+      "selected",
+      "disabled"
      ]
     },
     {
@@ -10659,7 +10796,10 @@
      "name": "selector-empty-state"
     },
     {
-     "name": "selector-indicator-icon"
+     "name": "selector-indicator-icon",
+     "states": [
+      "state"
+     ]
     },
     {
      "name": "selector-check"
@@ -10773,6 +10913,10 @@
      "name": "side-nav-item",
      "props": [
       "size"
+     ],
+     "states": [
+      "selected",
+      "disabled"
      ]
     },
     {
@@ -11178,12 +11322,18 @@
      "name": "slider",
      "props": [
       "orientation"
+     ],
+     "states": [
+      "disabled"
      ]
     },
     {
      "name": "slider-control",
      "props": [
       "orientation"
+     ],
+     "states": [
+      "disabled"
      ]
     },
     {
@@ -11196,6 +11346,9 @@
      "name": "slider-thumb",
      "props": [
       "orientation"
+     ],
+     "states": [
+      "disabled"
      ]
     }
    ]
@@ -11628,6 +11781,9 @@
      "props": [
       "progress",
       "status"
+     ],
+     "states": [
+      "selected"
      ]
     },
     {
@@ -11636,6 +11792,9 @@
       "progress",
       "status",
       "disabled"
+     ],
+     "states": [
+      "selected"
      ]
     },
     {
@@ -11644,6 +11803,9 @@
       "progress",
       "status",
       "disabled"
+     ],
+     "states": [
+      "selected"
      ]
     },
     {
@@ -11790,12 +11952,19 @@
      "name": "switch",
      "props": [
       "size"
+     ],
+     "states": [
+      "checked",
+      "disabled"
      ]
     },
     {
      "name": "switch-thumb",
      "props": [
       "size"
+     ],
+     "states": [
+      "checked"
      ]
     },
     {
@@ -12004,6 +12173,10 @@
      "name": "table-row",
      "props": [
       "parity"
+     ],
+     "states": [
+      "selected",
+      "striped"
      ]
     },
     {
@@ -12313,10 +12486,16 @@
      "name": "tab-scroll-button"
     },
     {
-     "name": "tab"
+     "name": "tab",
+     "states": [
+      "selected"
+     ]
     },
     {
-     "name": "tab-indicator"
+     "name": "tab-indicator",
+     "states": [
+      "selected"
+     ]
     },
     {
      "name": "tab-menu"
@@ -12689,6 +12868,10 @@
      "props": [
       "size",
       "status"
+     ],
+     "states": [
+      "disabled",
+      "readonly"
      ]
     },
     {
@@ -12907,6 +13090,10 @@
      "props": [
       "size",
       "status"
+     ],
+     "states": [
+      "disabled",
+      "readonly"
      ]
     }
    ]
@@ -13205,6 +13392,9 @@
      "props": [
       "size",
       "status"
+     ],
+     "states": [
+      "disabled"
      ]
     }
    ]
@@ -13528,6 +13718,10 @@
      "name": "toggle-button",
      "props": [
       "elevation"
+     ],
+     "states": [
+      "isPressed",
+      "grouped"
      ]
     }
    ]
@@ -13671,6 +13865,9 @@
      "props": [
       "color",
       "size"
+     ],
+     "states": [
+      "disabled"
      ]
     }
    ]
@@ -13935,6 +14132,9 @@
      "props": [
       "size",
       "status"
+     ],
+     "states": [
+      "disabled"
      ]
     }
    ]
@@ -14000,7 +14200,10 @@
    ],
    "themeTargets": [
     {
-     "name": "toolbar"
+     "name": "toolbar",
+     "states": [
+      "size"
+     ]
     }
    ]
   },
@@ -14135,19 +14338,35 @@
    ],
    "themeTargets": [
     {
-     "name": "top-nav"
+     "name": "top-nav",
+     "states": [
+      "mode"
+     ]
     },
     {
-     "name": "top-nav-item"
+     "name": "top-nav-item",
+     "states": [
+      "mode",
+      "selected"
+     ]
     },
     {
-     "name": "top-nav-heading"
+     "name": "top-nav-heading",
+     "states": [
+      "mode"
+     ]
     },
     {
-     "name": "top-nav-mega-menu"
+     "name": "top-nav-mega-menu",
+     "states": [
+      "mode"
+     ]
     },
     {
-     "name": "top-nav-mega-menu-item"
+     "name": "top-nav-mega-menu-item",
+     "states": [
+      "mode"
+     ]
     },
     {
      "name": "top-nav-mega-menu-featured-card"
@@ -14875,13 +15094,23 @@
      "name": "tree-list-item",
      "props": [
       "density"
+     ],
+     "states": [
+      "selected",
+      "disabled"
      ]
     },
     {
-     "name": "tree-list-chevron"
+     "name": "tree-list-chevron",
+     "states": [
+      "state"
+     ]
     },
     {
-     "name": "tree-list-item-label"
+     "name": "tree-list-item-label",
+     "states": [
+      "selected"
+     ]
     },
     {
      "name": "tree-list-guide"
@@ -15111,6 +15340,10 @@
      "name": "typeahead-option",
      "props": [
       "size"
+     ],
+     "states": [
+      "highlighted",
+      "selected"
      ]
     },
     {

@@ -22,13 +22,13 @@ use gpui_astryx::{
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
     CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
-    CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange, Dialog,
-    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
-    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
-    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange,
+    DateRangeInput, DateRangePreset, Dialog, DialogHeader, DialogPosition, DialogPurpose,
+    DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide, DropdownMenu,
+    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
+    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
+    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
     FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
     GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
     IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
@@ -112,6 +112,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TimestampProps>("Timestamp", false, timestamp),
     mapping::<CalendarProps>("Calendar", false, calendar),
     mapping::<DateInputProps>("DateInput", false, date_input),
+    mapping::<DateRangeInputProps>("DateRangeInput", false, date_range_input),
     mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
     mapping::<SelectableCardProps>("SelectableCard", true, selectable_card),
     mapping::<SelectableCardGroupProps>("SelectableCardGroup", true, selectable_card_group),
@@ -1769,6 +1770,12 @@ struct DateRangeProps {
     end: IsoDate,
 }
 
+impl DateRangeProps {
+    fn range(&self) -> DateRange {
+        DateRange::new(self.start.0, self.end.0)
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum CalendarSelection {
@@ -1852,9 +1859,7 @@ fn calendar(
         (None | Some(CalendarMode::Single), None) => CalendarValue::Single(None),
         (None | Some(CalendarMode::Single), Some(CalendarSelection::Date(date))) => date.0.into(),
         (Some(CalendarMode::Range), None) => CalendarValue::Range(None),
-        (Some(CalendarMode::Range), Some(CalendarSelection::Range(range))) => {
-            DateRange::new(range.start.0, range.end.0).into()
-        }
+        (Some(CalendarMode::Range), Some(CalendarSelection::Range(range))) => range.range().into(),
         _ => return Err("value: a date in single mode, a range in range mode".into()),
     };
     let week_start = p.week_starts_on.map(|start| start.weekday()).transpose()?;
@@ -1953,6 +1958,94 @@ fn date_input(
             input.entry_error_behavior(b.0)
         })
         .when_some(p.disabled_message, DateInput::disabled_message)
+        .into_any_element())
+}
+
+/// A preset, whose `range` the web side's `getRange` returns.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PresetProps {
+    label: String,
+    range: DateRangeProps,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DateRangeInputProps {
+    label: String,
+    value: Option<DateRangeProps>,
+    min: Option<IsoDate>,
+    max: Option<IsoDate>,
+    #[serde(default)]
+    date_constraints: Vec<DateConstraint>,
+    max_range_span: Option<u32>,
+    min_range_span: Option<u32>,
+    #[serde(default)]
+    presets: Vec<PresetProps>,
+    number_of_months: Option<u8>,
+    week_starts_on: Option<WeekStart>,
+    placeholder: Option<String>,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    has_clear: Option<bool>,
+}
+
+fn date_range_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DateRangeInputProps = parse(props)?;
+    let week_start = p.week_starts_on.map(|start| start.weekday()).transpose()?;
+    let input = p
+        .date_constraints
+        .into_iter()
+        .fold(DateRangeInput::new(id, p.label), |input, constraint| {
+            input.date_constraint(move |date| constraint.accepts(*date))
+        });
+    Ok(input
+        .value(p.value.map(|range| range.range()))
+        .min(p.min.map(|date| date.0))
+        .max(p.max.map(|date| date.0))
+        .presets(
+            p.presets
+                .into_iter()
+                .map(|preset| DateRangePreset::new(preset.label, preset.range.range())),
+        )
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .loading(p.is_loading)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.has_clear, DateRangeInput::has_clear)
+        .when_some(p.max_range_span, DateRangeInput::max_range_span)
+        .when_some(p.min_range_span, DateRangeInput::min_range_span)
+        .when_some(p.number_of_months, DateRangeInput::months)
+        .when_some(week_start, DateRangeInput::week_starts_on)
+        .when_some(p.placeholder, DateRangeInput::placeholder)
+        .when_some(p.description, DateRangeInput::description)
+        .when_some(p.label_tooltip, DateRangeInput::label_tooltip)
+        .when_some(p.width, |input, width| input.width(px(width)))
+        .when_some(p.status, |input, status| input.status(status.status()))
+        .when_some(p.status_variant, |input, v| input.status_variant(v.0))
+        .when_some(p.disabled_message, DateRangeInput::disabled_message)
         .into_any_element())
 }
 
@@ -7777,6 +7870,12 @@ mod tests {
                 "DateInput",
                 "entryErrorBehavior",
                 names::<EntryErrorBehavior>(),
+            ),
+            ("DateRangeInput", "size", names::<ElementSize>()),
+            (
+                "DateRangeInput",
+                "statusVariant",
+                names::<FieldStatusVariant>(),
             ),
             ("Pagination", "variant", names::<PaginationVariant>()),
             ("Pagination", "size", names::<PaginationSize>()),

@@ -34,6 +34,7 @@ function extract(locales) {
   const TIME = {hour: 'numeric', minute: '2-digit'};
   // Astryx's option bags (Timestamp/formatInstant.ts, utils/plainDate.ts).
   const BAGS = {
+    date_short: {month: 'short', day: 'numeric'},
     date: {month: 'short', day: 'numeric', year: 'numeric'},
     date_long: {year: 'numeric', month: 'long', day: 'numeric'},
     date_weekday: {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'},

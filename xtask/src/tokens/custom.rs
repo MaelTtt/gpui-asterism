@@ -268,10 +268,13 @@ fn unmatched_rules(
         }
         for (prop, value) in conditions(rule) {
             let documented = owners.iter().any(|(component, target)| {
-                target["props"]
-                    .as_array()
-                    .is_some_and(|props| props.iter().any(|p| p.as_str() == Some(prop)))
-                    && takes(component, prop, value)
+                let lists = |key: &str| {
+                    target[key]
+                        .as_array()
+                        .is_some_and(|names| names.iter().any(|n| n.as_str() == Some(prop)))
+                };
+                // Astryx documents a state's name, not its values.
+                lists("states") || (lists("props") && takes(component, prop, value))
             });
             if !documented && !known.contains(&(Some(name), prop, value)) {
                 warnings.insert(format!(

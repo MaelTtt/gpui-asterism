@@ -26,10 +26,10 @@ const root = createRoot(document.getElementById('root'));
 // span in the same color.
 delete CSS.highlights;
 
-// Calendar, DateInput, Timer and Timestamp cases read the time from Date.now() and new
-// Date(), pinned for them to this instant so each shows the same on every run
-// (`PARITY_NOW` in crates/parity/src/cases.rs places their times on the GPUI
-// side).
+// The cases of the components in PINNED_CLOCK read the time from Date.now()
+// and new Date(), pinned for them to this instant so each shows the same on
+// every run (`PARITY_NOW` in crates/parity/src/cases.rs places their times on
+// the GPUI side).
 const PARITY_NOW = Date.UTC(2026, 0, 1);
 const RealDate = Date;
 class ParityDate extends RealDate {
@@ -40,7 +40,7 @@ class ParityDate extends RealDate {
     return PARITY_NOW;
   }
 }
-const PINNED_CLOCK = new Set(['Calendar', 'DateInput', 'Timer', 'Timestamp']);
+const PINNED_CLOCK = new Set(['Calendar', 'DateInput', 'DateRangeInput', 'Timer', 'Timestamp']);
 
 // While timers are held, one started with a delay waits for the release to
 // run: GPUI's clock stands still while it draws a case, but a slow machine
@@ -429,17 +429,23 @@ function commandPaletteProps({searchSource, renderItem, ...rest}) {
 // A date component's `dateConstraints` are written by the names of the rules
 // here.
 const DATE_CONSTRAINTS = {weekdays: date => date.getDay() % 6 !== 0};
-function dateProps({dateConstraints, ...rest}) {
+// A DateRangeInput's `presets` hold the `range` their `getRange` returns.
+function dateProps({dateConstraints, presets, ...rest}) {
   return {
     ...props(rest),
     ...(dateConstraints == null
       ? {}
       : {dateConstraints: dateConstraints.map(name => DATE_CONSTRAINTS[name])}),
+    ...(presets == null
+      ? {}
+      : {presets: presets.map(({label, range}) => ({label, getRange: () => range}))}),
   };
 }
 
+const DATE_COMPONENTS = new Set(['Calendar', 'DateInput', 'DateRangeInput']);
+
 function caseProps(component, raw) {
-  if (component === 'Calendar' || component === 'DateInput') return dateProps(raw);
+  if (DATE_COMPONENTS.has(component)) return dateProps(raw);
   if (component === 'CommandPalette') return commandPaletteProps(raw);
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);

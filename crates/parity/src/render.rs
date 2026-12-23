@@ -1556,6 +1556,7 @@ impl<'a> Painted<'a> {
                 color: c,
                 inset: shadow.inset.as_bool(),
                 what: format!("shadow #{n}"),
+                opacity: None,
             });
         }
 

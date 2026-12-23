@@ -128,6 +128,16 @@ impl DateConstraints {
         self.in_bounds(date) && in_span && self.tests.iter().all(|test| test(&date))
     }
 
+    /// Whether `range` can be picked whole, as a preset is: both its ends
+    /// can, and it is neither too short nor too long.
+    pub(super) fn allows_range(&self, range: DateRange) -> bool {
+        let days = days_between(range.start, range.end).abs() + 1;
+        self.max_span.is_none_or(|max| days <= i64::from(max))
+            && self.min_span.is_none_or(|min| days >= i64::from(min))
+            && self.allows(range.start, None)
+            && self.allows(range.end, None)
+    }
+
     /// Whether a day before the month `first` can be reached.
     pub(super) fn has_before(&self, first: Date) -> bool {
         self.min.is_none_or(|min| min < first)

@@ -7,14 +7,14 @@
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
-use astryx_tokens::{Color, Component, Property, Tokens};
+use astryx_tokens::{Color, Component, Property, ShadowLayer, Tokens};
 use gpui::{
-    Action, AnyElement, App, BoxShadow, Div, ElementId, Entity, FocusHandle, FontWeight,
+    Action, AnyElement, App, Div, ElementId, Entity, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Refineable as _,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
     Window,
     base::{LayoutDirection, TestSupportExt as _, actions::Cancel},
-    div, point,
+    div,
     prelude::FluentBuilder as _,
     px,
 };
@@ -291,6 +291,14 @@ impl Calendar {
         self
     }
 
+    /// The least width that shows a month whole.
+    pub(super) fn month_width(&self, t: &Tokens) -> f32 {
+        let [_, right, _, left] = padding(t, matches!(self.value, CalendarValue::Range(_)));
+        let columns = 7 + u8::from(self.week_numbers);
+        let day = t.size.element_md.max(t.size.element_sm + 2.0 * INSET);
+        (f32::from(columns) * day + left + right).max(MIN_WIDTH)
+    }
+
     /// The most days a range spans, counting both its ends. Once a first
     /// day is picked, the days too far from it are disabled.
     #[must_use]
@@ -370,6 +378,18 @@ impl Styled for Calendar {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
     }
+}
+
+/// The prop a calendar's theme rules match on.
+fn mode(ranges: bool) -> (&'static str, &'static str) {
+    ("mode", if ranges { "range" } else { "single" })
+}
+
+/// The calendar's padding: top, right, bottom, left.
+fn padding(t: &Tokens, ranges: bool) -> [f32; 4] {
+    t.component(Component::Calendar, &[mode(ranges)])
+        .edges(Property::Padding)
+        .unwrap_or([t.space.s3; 4])
 }
 
 /// A day's focus and texts, kept while it shows: formatting a date costs
@@ -745,14 +765,15 @@ impl Paint {
             .number(Property::FontWeight)
             .unwrap_or(t.font.weight.normal);
         let day_shadows = match themed.shadow(Property::BoxShadow) {
-            Some(layers) => shadows(layers),
+            Some(layers) => layers.to_vec(),
             None => marker
-                .map(|(_, color)| BoxShadow {
-                    color: color.hsla(),
-                    offset: point(px(0.0), px(0.0)),
-                    blur_radius: px(0.0),
-                    spread_radius: px(1.0),
+                .map(|(_, color)| ShadowLayer {
+                    x: 0.0,
+                    y: 0.0,
+                    blur: 0.0,
+                    spread: 1.0,
                     inset: true,
+                    color,
                 })
                 .into_iter()
                 .collect(),
@@ -784,13 +805,17 @@ impl Paint {
             Some(fade) => color.with_alpha_factor(fade.opacity),
             None => color,
         };
-        let day_shadows: Vec<BoxShadow> = day_shadows
+        let day_shadows: Vec<ShadowLayer> = day_shadows
             .into_iter()
-            .map(|mut shadow| {
-                shadow.color.a *= fade.map_or(1.0, |fade| fade.opacity);
-                shadow
+            .map(|layer| ShadowLayer {
+                color: match fade {
+                    Some(fade) if !layer.inset => layer.color.with_alpha_factor(fade.opacity),
+                    _ => on_day(layer.color),
+                },
+                ..layer
             })
             .collect();
+        let day_shadows = shadows(&day_shadows);
         let hover = c.overlay_hover.over(hover).hsla();
         let pressed = c.overlay_pressed.over(pressed).hsla();
         let focus = ControlFocus::with_handle(parts.focus.clone(), disabled, window);
@@ -1219,11 +1244,11 @@ impl RenderOnce for Calendar {
         );
 
         let refinement = self.style;
-        let props = [("mode", if ranges { "range" } else { "single" })];
+        let props = [mode(ranges)];
         let themed = t.component(Component::Calendar, &props);
         let fill = themed.color(Property::BackgroundColor, t.color.text_primary);
         let shadow = themed.shadow(Property::BoxShadow);
-        let [top, right, bottom, left] = themed.edges(Property::Padding).unwrap_or([t.space.s3; 4]);
+        let [top, right, bottom, left] = padding(&t, ranges);
         ThemedBox::new(&themed, 0.0, t.color.text_primary)
             .apply(div())
             .id(self.id.clone())

@@ -316,7 +316,16 @@ fn compare_case(
         |a, b| (a.blur - b.blur).abs(),
     );
     for (wi, gi) in &pairs.matched {
-        compare_shadow(findings, notes, runs, &w.shadows[*wi], &g.shadows[*gi]);
+        let shadow = &w.shadows[*wi];
+        compare_shadow(
+            findings,
+            notes,
+            runs,
+            shadow,
+            &g.shadows[*gi],
+            backdrop.faded_under(shadow.cast, w.boxes.len()),
+            backdrop.behind(shadow.cast, w.boxes.len()),
+        );
     }
     for wi in &pairs.web_only {
         findings.push(format!(
@@ -1192,6 +1201,8 @@ fn compare_shadow(
     runs: &TextRuns,
     w: &PaintShadow,
     g: &PaintShadow,
+    under: Option<&str>,
+    behind: [u8; 4],
 ) {
     let what = format!("shadow {}", w.what);
     // A shadow is cast from its box, so text rounding moves and widens it as
@@ -1245,11 +1256,15 @@ fn compare_shadow(
         g.blur,
         TOLERANCE.blur,
     );
-    color(
+    faded_color(
         findings,
+        notes,
         &format!("{what} color"),
         Some(&w.color),
         Some(&g.color),
+        w.opacity,
+        under,
+        behind,
     );
     if w.inset != g.inset {
         findings.push(format!("{what} inset: web {}, gpui {}", w.inset, g.inset));
@@ -3710,20 +3725,56 @@ mod tests {
             color: "#00000040".into(),
             inset: false,
             what: "<div>".into(),
+            opacity: None,
         }
+    }
+
+    /// The findings and notes on two shadows, over `#D4D4D4` and, in a faded
+    /// group, a `#1B1B1B` box.
+    fn shadow_findings(web: &PaintShadow, gpui: &PaintShadow) -> (Vec<String>, Vec<String>) {
+        let (mut findings, mut notes) = (Vec::new(), Vec::new());
+        let under = web.opacity.map(|_| "#1B1B1B4D");
+        let behind = [0xD4, 0xD4, 0xD4, 255];
+        compare_shadow(
+            &mut findings,
+            &mut notes,
+            &no_runs(),
+            web,
+            gpui,
+            under,
+            behind,
+        );
+        (findings, notes)
+    }
+
+    #[test]
+    fn a_faded_inset_shadow_shows_over_its_boxs_fill() {
+        let web = PaintShadow {
+            color: "#0000004D".into(),
+            inset: true,
+            opacity: Some(0.3),
+            ..shadow()
+        };
+        let gpui = |color: &str| PaintShadow {
+            color: color.into(),
+            opacity: None,
+            ..web.clone()
+        };
+        let (findings, notes) = shadow_findings(&web, &gpui("#949494FF"));
+        assert!(findings.is_empty() && notes.len() == 1, "{findings:?}");
+        // The shadow faded once more over the fill, which already is.
+        assert_eq!(shadow_findings(&web, &gpui("#6E6E6EFF")).0.len(), 1);
+        let unfaded = PaintShadow {
+            opacity: None,
+            ..web.clone()
+        };
+        assert_eq!(shadow_findings(&unfaded, &gpui("#949494FF")).0.len(), 1);
     }
 
     #[test]
     fn compare_shadow_finds_each_difference() {
         let same = shadow();
-        let mut findings = Vec::new();
-        compare_shadow(
-            &mut findings,
-            &mut Vec::new(),
-            &no_runs(),
-            &same,
-            &same.clone(),
-        );
+        let (findings, _) = shadow_findings(&same, &same.clone());
         assert!(findings.is_empty(), "{findings:?}");
         let changes: [Change<PaintShadow>; 8] = [
             ("shadow <div> cast shape x", |s| s.cast[0] += 1.0),
@@ -3738,8 +3789,7 @@ mod tests {
         for (what, change) in changes {
             let mut gpui = same.clone();
             change(&mut gpui);
-            let mut findings = Vec::new();
-            compare_shadow(&mut findings, &mut Vec::new(), &no_runs(), &same, &gpui);
+            let (findings, _) = shadow_findings(&same, &gpui);
             assert_eq!(findings.len(), 1, "{what}: {findings:?}");
             assert!(findings[0].starts_with(what), "{what}: {findings:?}");
         }
@@ -3749,8 +3799,7 @@ mod tests {
             element_radii: Some([4.0; 4]),
             ..shadow()
         };
-        let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        compare_shadow(&mut findings, &mut notes, &no_runs(), &web, &shadow());
+        let (findings, notes) = shadow_findings(&web, &shadow());
         assert!(findings.is_empty() && notes.len() == 1, "{findings:?}");
     }
 
