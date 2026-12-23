@@ -1985,6 +1985,20 @@ impl Render for Gallery {
                                 .map(|&key| ListItem::new(key, key).item_key(key)),
                         ),
                 )
+                .child(
+                    ScrollableArea::new("list-orders-scroll", "Orders")
+                        .height(px(240.0))
+                        .child(
+                            List::new("list-orders")
+                                .header("Ten thousand orders, only those in view built")
+                                .dividers(true)
+                                .virtual_items(10_000, |index, _, _| {
+                                    ListItem::new(index, format!("Order {}", index + 1))
+                                        .description("Ready to ship")
+                                        .on_click(|_, _, _| {})
+                                }),
+                        ),
+                )
         });
 
         let file = |name: &'static str| {

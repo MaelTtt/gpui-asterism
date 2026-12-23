@@ -107,11 +107,11 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     println!();
     match args.mode {
         Mode::Time => {
-            println!("{:<20}{:>12}{:>16}", "frame", "median", "keeps up with");
+            println!("{:<26}{:>12}{:>16}", "frame", "median", "keeps up with");
             for (name, nanos) in &measured {
                 let millis = format!("{:.2} ms", nanos / 1e6);
                 let rate = format!("{:.0} Hz", (1e9 / nanos).floor());
-                println!("{name:<20}{millis:>12}{rate:>16}");
+                println!("{name:<26}{millis:>12}{rate:>16}");
             }
             Ok(())
         }
@@ -165,7 +165,7 @@ fn check(
     measured: &BTreeMap<String, f64>,
 ) -> Result<()> {
     println!(
-        "{:<20}{:>10}{:>10}{:>9}",
+        "{:<26}{:>10}{:>10}{:>9}",
         "allocations a frame", "recorded", "now", "change"
     );
     let mut failures = Vec::new();
@@ -176,7 +176,7 @@ fn check(
         };
         let change = now / before - 1.0;
         println!(
-            "{name:<20}{before:>10.0}{now:>10.0}{:>+8.1}%",
+            "{name:<26}{before:>10.0}{now:>10.0}{:>+8.1}%",
             change * 100.0
         );
         if change > TOLERANCE {

@@ -187,6 +187,12 @@ const PEOPLE: [&str; 4] = [
 ];
 const TEAMS: [&str; 3] = ["Design", "Engineering", "Research"];
 
+fn person(row: usize) -> ListItem {
+    ListItem::new(("row", row), PEOPLE[row % PEOPLE.len()])
+        .description(format!("{}, #{row}", TEAMS[row % TEAMS.len()]))
+        .on_click(|_, _, _| {})
+}
+
 /// A long list or table that fills the window.
 struct Rows {
     count: usize,
@@ -223,11 +229,7 @@ impl Render for Rows {
             } else {
                 List::new("people")
                     .dividers(true)
-                    .items(rows.map(|row| {
-                        ListItem::new(("row", row), PEOPLE[row % PEOPLE.len()])
-                            .description(format!("{}, #{row}", TEAMS[row % TEAMS.len()]))
-                            .on_click(|_, _, _| {})
-                    }))
+                    .items(rows.map(person))
                     .into_any_element()
             })
     }
@@ -247,6 +249,36 @@ fn rows_swipe(count: usize, table: bool, cx: &mut BenchAppContext<'_, '_>) {
 #[gpui::bench]
 fn list_500_swipe(cx: &mut BenchAppContext<'_, '_>) {
     rows_swipe(500, false, cx);
+}
+
+/// The same list twenty times as long, which builds only the rows in view.
+struct VirtualRows {
+    scroll: ScrollHandle,
+}
+
+impl Render for VirtualRows {
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .id("rows")
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .contain_scroll(&self.scroll)
+            .child(
+                List::new("people")
+                    .dividers(true)
+                    .virtual_items(10_000, |row, _, _| person(row)),
+            )
+    }
+}
+
+#[gpui::bench]
+fn list_10000_virtual_swipe(cx: &mut BenchAppContext<'_, '_>) {
+    let scroll = ScrollHandle::new();
+    let (mut window, _) = open(cx, |_| VirtualRows {
+        scroll: scroll.clone(),
+    });
+    swipe(&mut window, &scroll);
 }
 
 /// A table of 500 rows of four cells.
@@ -354,6 +386,7 @@ gpui::bench_group!(
     overview_theme,
     table_page_swipe,
     list_500_swipe,
+    list_10000_virtual_swipe,
     table_500_swipe,
     spinner_idle,
     form_typing,

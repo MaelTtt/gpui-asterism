@@ -94,6 +94,7 @@ mod tooltip;
 mod tree_list;
 mod truncate;
 mod typeahead;
+mod virtual_rows;
 
 pub use alert_dialog::AlertDialog;
 pub use aspect_ratio::{AspectRatio, AspectRatioFit};

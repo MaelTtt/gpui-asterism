@@ -5,6 +5,7 @@ extern crate gpui_kit as gpui;
 
 use std::{
     cell::{Cell, RefCell},
+    collections::BTreeSet,
     rc::Rc,
     time::Duration,
 };
@@ -16,20 +17,20 @@ use gpui_astryx::{
     ButtonVariant, Card, CardVariant, Checkbox, CheckboxList, CheckboxListItem, Citation,
     CitationVariant, ClickableCard, ClipboardItem, Collapsible, CollapsibleGroup,
     CollapsibleGroupType, ColorExt as _, ColumnWidth, CommandPalette, CommandPaletteEmpty,
-    CommentPin, CommentUser, Context, ContextMenu, ContextMenuItem, ControlSize, Dialog,
-    DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant, Drawer, DrawerHeader,
-    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuItem,
-    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint, FieldStatus,
-    FieldStatusPlacement, FormLayout, FormLayoutDirection, Grid, GridColumns, Heading, HoverCard,
-    IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
+    CommentPin, CommentUser, ContainScroll as _, Context, ContextMenu, ContextMenuItem,
+    ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant,
+    Drawer, DrawerHeader, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
+    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint,
+    FieldStatus, FieldStatusPlacement, FormLayout, FormLayoutDirection, Grid, GridColumns, Heading,
+    HoverCard, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
     InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
-    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListItem,
-    ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton, MultiSelector,
-    NavIcon, NumberInput, Outline, OutlineItem, Overlay, OverlayShowOn, Pagination,
+    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListDensity,
+    ListItem, ListStyle, MetadataList, MetadataListItem, Modifiers, MoreMenu, MouseButton,
+    MultiSelector, NavIcon, NumberInput, Outline, OutlineItem, Overlay, OverlayShowOn, Pagination,
     PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
     RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, Role, ScrollDelta,
-    ScrollEvent, ScrollableArea, SearchSource, SearchableItem, SegmentedControl,
+    ScrollEvent, ScrollHandle, ScrollableArea, SearchSource, SearchableItem, SegmentedControl,
     SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
     SelectableCardGroupType, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
     SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
@@ -6930,6 +6931,182 @@ fn list_rows_click_by_pointer_and_keyboard(cx: &mut TestAppContext) {
     press(cx, "enter");
     press(cx, "space");
     assert_eq!(*picks.borrow(), ["a", "a", "a"]);
+}
+
+/// What the window shows: the bounds and colors of the boxes and glyphs
+/// inside its clip.
+fn shown(cx: &mut VisualTestContext) -> Vec<String> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scene = window.rendered_scene();
+        let boxes = scene.quads.iter().map(|quad| {
+            let paint = format!("{:?} {:?}", quad.background, quad.border_color);
+            (quad.bounds, quad.content_mask.bounds, paint)
+        });
+        let glyphs = scene.monochrome_sprites.iter().map(|glyph| {
+            let paint = format!("{:?}", glyph.color);
+            (glyph.bounds, glyph.content_mask.bounds, paint)
+        });
+        let subpixel = scene.subpixel_sprites.iter().map(|glyph| {
+            let paint = format!("{:?}", glyph.color);
+            (glyph.bounds, glyph.content_mask.bounds, paint)
+        });
+        let mut shown: Vec<_> = boxes
+            .chain(glyphs)
+            .chain(subpixel)
+            .filter(|(bounds, mask, _)| bounds.intersects(mask))
+            .map(|(bounds, _, paint)| format!("{bounds:?} {paint}"))
+            .collect();
+        shown.sort_unstable();
+        shown
+    })
+}
+
+/// A list in a view 300 wide and 200 tall that `handle` scrolls.
+fn scrolled(handle: &ScrollHandle, list: List) -> AnyElement {
+    div()
+        .id("view")
+        .w(px(300.0))
+        .h(px(200.0))
+        .overflow_y_scroll()
+        .track_scroll(handle)
+        .contain_scroll(handle)
+        .child(list)
+        .into_any_element()
+}
+
+#[gpui::test]
+fn virtual_list_rows_look_like_the_others(cx: &mut TestAppContext) {
+    let build: [fn(List) -> List; 4] = [
+        |list| list,
+        |list| list.dividers(true).density(ListDensity::Compact),
+        |list| list.list_style(ListStyle::Decimal).start(-3),
+        |list| list.header("Rows").list_style(ListStyle::Disc).gap(px(3.0)),
+    ];
+    let row = |i: usize| {
+        ListItem::new(i, format!("Row {i}"))
+            .description("Described")
+            // Tests paint no text: a box of its own width tells a row.
+            .start_content(div().w(px(i as f32)).h(px(8.0)).bg(gpui::red()))
+            .selected(i % 5 == 3)
+            .on_click(|_, _, _| {})
+    };
+    let (handle, which) = (ScrollHandle::new(), Rc::new(Cell::new((0, false))));
+    let cx = mount(cx, {
+        let (handle, which) = (handle.clone(), which.clone());
+        move || {
+            let (style, is_virtual) = which.get();
+            let list = List::new("rows");
+            let list = if is_virtual {
+                list.virtual_items(120, move |i, _, _| row(i))
+            } else {
+                list.items((0..120).map(row))
+            };
+            scrolled(&handle, build[style](list))
+        }
+    });
+    for style in 0..build.len() {
+        let mut looks = [false, true].map(|is_virtual| {
+            which.set((style, is_virtual));
+            handle.set_offset(point(px(0.0), px(0.0)));
+            // A frame to measure the list, and one that knows its height.
+            shown(cx);
+            let end = handle.max_offset().y;
+            let looks = [px(0.0), px(37.0), px(1234.5), end]
+                .map(|y| {
+                    handle.set_offset(point(px(0.0), -y));
+                    shown(cx)
+                })
+                .to_vec();
+            (end, looks)
+        });
+        let (end, looks_virtual) = std::mem::take(&mut looks[1]);
+        assert_eq!(end, looks[0].0, "style {style} is as tall");
+        for (at, (eager, seen)) in looks[0].1.iter().zip(&looks_virtual).enumerate() {
+            assert!(eager.len() >= 5, "it shows rows: {eager:#?}");
+            assert_eq!(eager, seen, "style {style}, scroll {at}");
+        }
+    }
+}
+
+#[gpui::test]
+fn a_virtual_list_builds_the_rows_in_view_and_the_focused_one(cx: &mut TestAppContext) {
+    let (handle, built) = (ScrollHandle::new(), Rc::new(RefCell::new(BTreeSet::new())));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (handle, built, picks) = (handle.clone(), built.clone(), picks.clone());
+        move || {
+            let (built, picks) = (built.clone(), picks.clone());
+            let list = List::new("rows").virtual_items(10_000, move |i, _, _| {
+                built.borrow_mut().insert(i);
+                let picks = picks.clone();
+                ListItem::new(i, format!("Row {i}"))
+                    .on_click(move |_, _, _| picks.borrow_mut().push(i))
+            });
+            scrolled(&handle, list)
+        }
+    });
+    let frame = |cx: &mut VisualTestContext| {
+        built.borrow_mut().clear();
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        built.borrow().iter().copied().collect::<Vec<_>>()
+    };
+    let rows = frame(cx);
+    assert_eq!(rows[0], 0);
+    assert!(rows.len() < 12, "{rows:?}");
+
+    // Tab goes through rows past the view, which follows.
+    for _ in 0..30 {
+        press(cx, "tab");
+    }
+    press(cx, "enter");
+    assert_eq!(*picks.borrow(), [29]);
+    assert!(handle.offset().y < px(0.0), "the view followed the focus");
+
+    // The focused row stays, and works, however far it is scrolled.
+    handle.set_offset(point(px(0.0), px(-100_000.0)));
+    let rows = frame(cx);
+    // The first row is built to measure the others by.
+    assert_eq!(rows[..2], [0, 29]);
+    assert!(rows[2] > 1000 && rows.len() < 20, "{rows:?}");
+    press(cx, "enter");
+    assert_eq!(*picks.borrow(), [29, 29]);
+
+    // A click reaches the row under the pointer, and takes the focus.
+    handle.set_offset(point(px(0.0), px(-100_000.0)));
+    frame(cx);
+    click(cx, 50.0, 100.0);
+    let clicked = *picks.borrow().last().unwrap();
+    assert!(clicked > 1000);
+    let rows = frame(cx);
+    assert!(!rows.contains(&29), "{rows:?}");
+}
+
+#[gpui::test]
+fn a_reorderable_list_builds_all_its_virtual_rows(cx: &mut TestAppContext) {
+    let moves = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let moves = moves.clone();
+        move || {
+            let moves = moves.clone();
+            List::new("rows")
+                .reorderable(Reorderable::new(move |step, _, _| {
+                    moves.borrow_mut().push((step.key.clone(), step.to));
+                }))
+                .virtual_items(3, |i, _, _| {
+                    ListItem::new(i, format!("Row {i}")).item_key(format!("key-{i}"))
+                })
+                .into_any_element()
+        }
+    });
+    // The first row's handle, in reorder mode, moves it down.
+    press(cx, "tab");
+    press(cx, "enter");
+    press(cx, "down");
+    assert_eq!(*moves.borrow(), [("key-0".into(), 1)]);
 }
 
 /// A reorderable list of `order`'s rows, 240 wide, which applies each move

@@ -9,7 +9,7 @@ use gpui::{
     Font, FontFeatures, FontStyle, FontWeight, GlobalElementId, HitboxBehavior, InspectorElementId,
     InteractiveElement as _, IntoElement, LayoutId, LineLayout, MouseDownEvent, MouseUpEvent,
     ParentElement as _, Pixels, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun, Window, canvas, div, point,
+    StatefulInteractiveElement, StyleRefinement, Styled, TextRun, Window, canvas, div, point,
     prelude::FluentBuilder as _, px,
 };
 
@@ -21,6 +21,7 @@ use super::{
     text::plain_text,
     themed_padding_inline,
     truncate::truncated_line,
+    virtual_rows::VirtualRows,
 };
 use crate::{
     AstryxStyled as _, container,
@@ -92,6 +93,7 @@ pub enum ItemAlign {
 astryx_values!(ItemAlign { Center => "center", Start => "start", FirstLine => "first-line" });
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type BuildItem = Box<dyn Fn(usize, &mut Window, &mut App) -> ListItem>;
 
 /// An Astryx list: a column of [`ListItem`] rows, with optional dividers,
 /// markers and a header.
@@ -107,6 +109,7 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 pub struct List {
     id: ElementId,
     items: Vec<ListItem>,
+    virtual_items: Option<(usize, BuildItem)>,
     density: ListDensity,
     dividers: bool,
     edge: ListEdge,
@@ -124,6 +127,7 @@ impl List {
         Self {
             id: id.into(),
             items: Vec::new(),
+            virtual_items: None,
             density: ListDensity::default(),
             dividers: false,
             edge: ListEdge::default(),
@@ -145,6 +149,39 @@ impl List {
     #[must_use]
     pub fn items(mut self, items: impl IntoIterator<Item = ListItem>) -> Self {
         self.items.extend(items);
+        self
+    }
+
+    /// `count` rows for a long list, in place of [`item`](Self::item) and
+    /// [`items`](Self::items): `item` builds the row at an index, and is
+    /// asked only for the rows in view, a few past them and the one holding
+    /// focus. The list is as tall as all its rows, so place it in a
+    /// container that scrolls.
+    ///
+    /// Every row takes the height of the first, so either all have a
+    /// description or none does. A [`reorderable`](Self::reorderable) list
+    /// still builds every row.
+    ///
+    /// ```no_run
+    /// # use gpui_astryx::*;
+    /// # let handle = ScrollHandle::new();
+    /// div()
+    ///     .id("people")
+    ///     .size_full()
+    ///     .overflow_y_scroll()
+    ///     .track_scroll(&handle)
+    ///     .contain_scroll(&handle)
+    ///     .child(List::new("list").virtual_items(10_000, |index, _, _| {
+    ///         ListItem::new(index, format!("Person {index}"))
+    ///     }));
+    /// ```
+    #[must_use]
+    pub fn virtual_items(
+        mut self,
+        count: usize,
+        item: impl Fn(usize, &mut Window, &mut App) -> ListItem + 'static,
+    ) -> Self {
+        self.virtual_items = Some((count, Box::new(item)));
         self
     }
 
@@ -241,75 +278,87 @@ impl RenderOnce for List {
             [0.0; 4]
         };
 
-        let count = self.items.len();
+        let mut items = self.items;
+        // A reorder measures and moves every row, so it needs them all.
+        let virtual_items = match self.virtual_items {
+            Some((count, item)) if self.reorderable.is_some() => {
+                items = (0..count).map(|i| item(i, window, cx)).collect();
+                None
+            }
+            virtual_items => virtual_items,
+        };
+        let count = virtual_items
+            .as_ref()
+            .map_or(items.len(), |(count, _)| *count);
         let session = self.reorderable.map(|reorderable| {
-            let keys = self.items.iter().map(|item| item.item_key.clone());
+            let keys = items.iter().map(|item| item.item_key.clone());
             Session::new(&self.id, reorderable, keys, window, cx)
         });
-        let numbers: Vec<Option<Number>> = self
-            .items
-            .iter()
-            .enumerate()
-            .map(|(i, item)| {
-                (self.list_style == ListStyle::Decimal).then(|| {
-                    let text: SharedString = format!("{}.", self.start + i as i64).into();
-                    let props = item.theme_props(self.density);
-                    let themed = t.component(Component::Item, &props);
-                    let [inset, _] = insets(t, &themed, self.density, edge);
-                    let advance =
-                        number_advance(&text, cx.theme().body_font(), &t.text.body, t, window);
-                    Number {
-                        text,
-                        advance,
-                        column: 0.0,
-                        inset,
-                    }
-                })
-            })
-            .collect();
+        let mut rows = Rows {
+            count,
+            density: self.density,
+            dividers: self.dividers,
+            edge,
+            list_style: self.list_style,
+            start: self.start,
+            column: t.space.s4,
+            corners,
+            reach: [reach_start, reach_end],
+        };
         // Numbered rows share one marker column, as wide as the widest
         // number less the row inset it hangs into, and at least spacing-4.
-        let column = numbers
-            .iter()
-            .flatten()
-            .map(|n| n.advance - n.inset)
-            .fold(t.space.s4, f32::max);
+        if self.list_style == ListStyle::Decimal && count > 0 {
+            let mut widen = |i: usize, item: &ListItem| {
+                let props = item.theme_props(self.density);
+                let themed = t.component(Component::Item, &props);
+                let [inset, _] = insets(t, &themed, self.density, edge);
+                let (_, advance) = rows.number(i, t, window, cx);
+                rows.column = rows.column.max(advance - inset);
+            };
+            if virtual_items.is_some() {
+                // Digits are all as wide, so the first or the last is widest.
+                let item = ListItem::new("", "");
+                widen(0, &item);
+                widen(count - 1, &item);
+            } else {
+                for (i, item) in items.iter().enumerate() {
+                    widen(i, item);
+                }
+            }
+        }
 
-        let rows =
-            self.items
+        let gap = if self.dividers { 0.0 } else { t.space.s0_5 };
+        let children = if let Some((_, item)) = virtual_items {
+            let build = move |i, window: &mut Window, cx: &mut App| {
+                let mut item = item(i, window, cx);
+                item.row = rows.context(i, window, cx);
+                item.row.place = Some([i + 1, count]);
+                item.into_any_element()
+            };
+            // The last row draws no divider.
+            let trim = if self.dividers {
+                t.size.border_width
+            } else {
+                0.0
+            };
+            let rows = VirtualRows::new("rows", count, build, cx)
+                .gap(gap)
+                .last_trim(trim);
+            vec![rows.into_any_element()]
+        } else {
+            let children = items
                 .into_iter()
-                .zip(numbers)
                 .enumerate()
-                .map(|(i, (mut item, number))| {
-                    let marker = match self.list_style {
-                        ListStyle::None => None,
-                        ListStyle::Disc => Some(Marker::Disc),
-                        ListStyle::Circle => Some(Marker::Circle),
-                        ListStyle::Decimal => {
-                            number.map(|n| Marker::Number(Number { column, ..n }))
-                        }
-                    };
-                    item.row = RowContext {
-                        density: self.density,
-                        dividers: self.dividers,
-                        edge,
-                        marker,
-                        first: i == 0,
-                        last: i + 1 == count,
-                        corners: [
-                            if i == 0 { corners[0] } else { 0.0 },
-                            if i == 0 { corners[1] } else { 0.0 },
-                            if i + 1 == count { corners[2] } else { 0.0 },
-                            if i + 1 == count { corners[3] } else { 0.0 },
-                        ],
-                        reach: [reach_start, reach_end],
-                        reorder: session.as_ref().and_then(|s| s.row(i)),
-                    };
+                .map(|(i, mut item)| {
+                    item.row = rows.context(i, window, cx);
+                    item.row.reorder = session.as_ref().and_then(|s| s.row(i));
                     item.into_any_element()
-                });
-        let rows: Vec<AnyElement> = match &session {
-            Some(session) => session.arrange(rows.collect(), window, cx),
-            None => rows.collect(),
+                })
+                .collect();
+            match &session {
+                Some(session) => session.arrange(children, window, cx),
+                None => children,
+            }
         };
 
         let list = div()
@@ -327,7 +376,7 @@ impl RenderOnce for List {
             .when(!self.dividers, |this| this.gap(px(t.space.s0_5)))
             .ml(px(-reach_start))
             .mr(px(-reach_end))
-            .children(rows);
+            .children(children);
         let style = self.style;
         div()
             .flex()
@@ -344,6 +393,66 @@ impl RenderOnce for List {
                 this.style().refine(&style);
                 this
             })
+    }
+}
+
+/// What a [`List`]'s rows share.
+#[derive(Clone, Copy)]
+struct Rows {
+    count: usize,
+    density: ListDensity,
+    dividers: bool,
+    edge: ListEdge,
+    list_style: ListStyle,
+    start: i64,
+    /// The width of the numbers' column.
+    column: f32,
+    /// The container corners a bleeding list takes.
+    corners: [f32; 4],
+    reach: [f32; 2],
+}
+
+impl Rows {
+    /// Row `index`'s number and its width in tabular figures.
+    fn number(&self, index: usize, t: &Tokens, window: &Window, cx: &App) -> (SharedString, f32) {
+        let text: SharedString = format!("{}.", self.start + index as i64).into();
+        let advance = number_advance(&text, cx.theme().body_font(), &t.text.body, t, window);
+        (text, advance)
+    }
+
+    fn context(&self, index: usize, window: &Window, cx: &App) -> RowContext {
+        let (first, last) = (index == 0, index + 1 == self.count);
+        let [tl, tr, br, bl] = self.corners;
+        let corner = |at_end: bool, corner: f32| if at_end { corner } else { 0.0 };
+        RowContext {
+            density: self.density,
+            dividers: self.dividers,
+            edge: self.edge,
+            marker: match self.list_style {
+                ListStyle::None => None,
+                ListStyle::Disc => Some(Marker::Disc),
+                ListStyle::Circle => Some(Marker::Circle),
+                ListStyle::Decimal => {
+                    let (text, advance) = self.number(index, cx.tokens(), window, cx);
+                    Some(Marker::Number(Number {
+                        text,
+                        advance,
+                        column: self.column,
+                    }))
+                }
+            },
+            first,
+            last,
+            corners: [
+                corner(first, tl),
+                corner(first, tr),
+                corner(last, br),
+                corner(last, bl),
+            ],
+            reach: self.reach,
+            reorder: None,
+            place: None,
+        }
     }
 }
 
@@ -504,24 +613,23 @@ struct RowContext {
     reach: [f32; 2],
     /// The row's part in a reorderable list's reorder, when it has a handle.
     reorder: Option<RowReorder>,
+    /// The row's number and how many there are, for assistive technology
+    /// where not all of them are in the tree.
+    place: Option<[usize; 2]>,
 }
 
-#[derive(Clone)]
 enum Marker {
     Disc,
     Circle,
     Number(Number),
 }
 
-#[derive(Clone)]
 struct Number {
     text: SharedString,
     /// The number's width in tabular figures.
     advance: f32,
     /// The width of the list's shared marker column.
     column: f32,
-    /// The row's inline start inset, which a wide number hangs into.
-    inset: f32,
 }
 
 impl RenderOnce for ListItem {
@@ -648,6 +756,7 @@ impl RenderOnce for ListItem {
                 .selected
                 .then_some(c.accent_muted)
                 .or(dragged.then_some(behind)),
+            place: row.place,
         };
 
         if let Some(control) = self.control {
@@ -795,11 +904,16 @@ struct RowLayout {
     corners: [f32; 4],
     divider: Option<(f32, Color)>,
     fill: Option<Color>,
+    place: Option<[usize; 2]>,
 }
 
 impl RowLayout {
-    fn apply<E: Styled>(&self, row: E, t: &Tokens, cx: &App) -> E {
+    fn apply<E: Styled + StatefulInteractiveElement>(&self, row: E, t: &Tokens, cx: &App) -> E {
         let [tl, tr, br, bl] = self.corners;
+        let row = match self.place {
+            Some([number, count]) => row.aria_position_in_set(number).aria_size_of_set(count),
+            None => row,
+        };
         let row = row
             .relative()
             .flex()

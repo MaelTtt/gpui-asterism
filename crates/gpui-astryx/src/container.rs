@@ -200,6 +200,43 @@ impl Element for PublishedSize {
     }
 }
 
+/// What the component rendering now inherits, for one that builds its
+/// children only once GPUI has placed it, when nothing is published anymore.
+#[derive(Clone, Copy)]
+pub(crate) struct Inherited {
+    container: Option<Container>,
+    size: Option<ElementSize>,
+}
+
+impl Inherited {
+    pub(crate) fn current(cx: &App) -> Self {
+        Self {
+            container: current(cx),
+            size: current_size(cx),
+        }
+    }
+
+    /// Runs `f`, which lays children out, with these published again.
+    pub(crate) fn within<R>(self, cx: &mut App, f: impl FnOnce(&mut App) -> R) -> R {
+        if let Some(container) = self.container {
+            let scope = cx.default_global::<ContainerScope>();
+            scope.stack.borrow_mut().push(container);
+        }
+        if let Some(size) = self.size {
+            let scope = cx.default_global::<SizeScope>();
+            scope.stack.borrow_mut().push(size);
+        }
+        let out = f(cx);
+        if self.size.is_some() {
+            cx.global::<SizeScope>().stack.borrow_mut().pop();
+        }
+        if self.container.is_some() {
+            cx.global::<ContainerScope>().stack.borrow_mut().pop();
+        }
+        out
+    }
+}
+
 /// The innermost container around the component rendering now.
 pub(crate) fn current(cx: &App) -> Option<Container> {
     cx.try_global::<ContainerScope>()
