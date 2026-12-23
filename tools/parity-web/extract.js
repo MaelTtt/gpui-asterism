@@ -419,6 +419,8 @@ const inTopLayer = el => el.matches(':popover-open, dialog:modal');
 // pseudo-element is switched off, so the layout does not change.
 const MATERIALIZED = 'data-parity-pseudo';
 let materializedStyle = null;
+// The element each stand-in span draws a pseudo-element of.
+const standInFor = new WeakMap();
 
 // The text a computed `content` value draws, or null when it uses what the
 // walk cannot resolve (an image, `attr()`, `counters()`, a counter style
@@ -561,6 +563,7 @@ function materializePseudo(el, pseudo) {
     if (prop !== 'content') span.style.setProperty(prop, ps.getPropertyValue(prop));
   }
   span.textContent = text;
+  standInFor.set(span, el);
   const key = pseudo === '::before' ? 'before' : 'after';
   const marks = (el.getAttribute(MATERIALIZED) ?? '').split(' ').filter(Boolean);
   el.setAttribute(MATERIALIZED, [...marks, key].join(' '));
@@ -672,8 +675,10 @@ export function extractCase(root) {
       return;
     }
     if (width > 0) out.runs.push({run, width: Math.round(width * 10000) / 10000});
-    // run.mjs asks Chrome which font drew each run's element.
-    const owner = node.parentElement;
+    // run.mjs asks Chrome which font drew each run's element. A stand-in span
+    // is gone by then, and Chrome reports a pseudo-element's font for the
+    // element it belongs to.
+    const owner = standInFor.get(node.parentElement) ?? node.parentElement;
     if (owner) owner.dataset.parityRuns = `${owner.dataset.parityRuns ?? ''} ${run}`.trim();
     // `text-overflow: ellipsis` cutting one line: Chrome reports the whole
     // run and, on the same line, the part it paints, which ends where the
