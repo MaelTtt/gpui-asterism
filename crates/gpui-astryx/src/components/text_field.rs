@@ -126,8 +126,8 @@ pub(super) struct EngineConfig {
     pub(super) masked: bool,
     /// Multi-line fields only: the visible rows.
     pub(super) rows: usize,
-    /// One-line fields only: that it searches, and when it does so over a
-    /// list of options, whether it has any.
+    /// One-line fields only: that it searches, or, with a list of options
+    /// under it, whether that shows any.
     pub(super) search: Option<Option<bool>>,
 }
 

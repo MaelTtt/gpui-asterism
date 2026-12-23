@@ -40,7 +40,14 @@ class ParityDate extends RealDate {
     return PARITY_NOW;
   }
 }
-const PINNED_CLOCK = new Set(['Calendar', 'DateInput', 'DateRangeInput', 'Timer', 'Timestamp']);
+const PINNED_CLOCK = new Set([
+  'Calendar',
+  'DateInput',
+  'DateRangeInput',
+  'DateTimeInput',
+  'Timer',
+  'Timestamp',
+]);
 
 // While timers are held, one started with a delay waits for the release to
 // run: GPUI's clock stands still while it draws a case, but a slow machine
@@ -445,6 +452,8 @@ function dateProps({dateConstraints, presets, ...rest}) {
 const DATE_COMPONENTS = new Set(['Calendar', 'DateInput', 'DateRangeInput']);
 
 function caseProps(component, raw) {
+  // It calls the `onChange` it requires as keys enter a date or time.
+  if (component === 'DateTimeInput') return {...dateProps(raw), onChange: () => {}};
   if (DATE_COMPONENTS.has(component)) return dateProps(raw);
   if (component === 'CommandPalette') return commandPaletteProps(raw);
   if (component === 'Citation') return citationProps(raw);

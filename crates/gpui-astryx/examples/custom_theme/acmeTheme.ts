@@ -66,5 +66,27 @@ export const acmeTheme = defineTheme({
     'time-input': {
       base: {borderColor: '#28292A'},
     },
+    'date-time-input': {
+      base: {backgroundColor: '#2B2C2D'},
+    },
+    'date-time-input-date-segment': {
+      base: {borderColor: '#2E2F30'},
+    },
+    'date-time-input-time-segment': {
+      base: {borderColor: '#313233'},
+    },
+    'date-time-input-toggle-icon': {
+      'state:collapsed': {color: '#343536'},
+      'state:expanded': {color: '#373839'},
+    },
+    'date-time-input-clock-icon': {
+      base: {color: '#3A3B3C'},
+    },
+    'date-time-input-time-listbox': {
+      base: {backgroundColor: '#3D3E3F'},
+    },
+    'date-time-input-time-option': {
+      base: {backgroundColor: '#404142', borderRadius: '3px'},
+    },
   },
 });

@@ -32,6 +32,7 @@ mod date_grid;
 mod date_input;
 mod date_parse;
 mod date_range_input;
+mod date_time_input;
 mod dialog;
 mod divider;
 mod drawer;
@@ -97,6 +98,7 @@ mod text_input;
 mod thumbnail;
 mod time_entry;
 mod time_input;
+mod time_options;
 mod time_parse;
 mod timer;
 mod timestamp;
@@ -146,6 +148,7 @@ pub use date_grid::DateRange;
 pub use date_input::{DateInput, DateInputFormat};
 pub use date_parse::DateInputEntryError;
 pub use date_range_input::{DateRangeInput, DateRangePreset};
+pub use date_time_input::DateTimeInput;
 pub use dialog::{
     Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, EdgeCompensation,
 };
@@ -250,6 +253,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     command_palette::init(cx);
     context_menu::init(cx);
     date_input::init(cx);
+    date_time_input::init(cx);
     drawer::init(cx);
     dropdown_menu::init(cx);
     selection::init(cx);

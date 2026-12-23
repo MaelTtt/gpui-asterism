@@ -46,7 +46,7 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
 
 1. `parity/cases/<component>.json` lists cases: Astryx props, an optional
    `state` (`hover`, `pressed`, `focus`, `contextmenu`), `keys` pressed after the state
-   (by web name; `Escape` dismisses a hint that focus opens, `Tab` moves on
+   (by web name, a held key before it as in `Alt+ArrowDown`; `Escape` dismisses a hint that focus opens, `Tab` moves on
    to a control past the first; the web side hides the other cases while it
    shoots one with keys, as a message typing brings up can reach over the
    next), `clicks` (a list of `[x, y]` like `pointer`)

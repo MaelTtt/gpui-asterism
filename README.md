@@ -239,6 +239,7 @@ timed run shows.
 | `DateRangeInput`, `DateRangePreset` | controlled; a button that shows the range the way the locale writes dates, without the years while both are this one, and opens a calendar in a popover; the second day picked reports the range and closes it; presets beside the calendar, or above it in a narrow window; first and last date, shortest and longest range and your own date constraints; one month or two, any first day of the week; clear button; loading spinner; sm, md, lg; disabled, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip |
 | `DateInput` | controlled; typed text is read the way the locale writes dates (field order, month names, other digit scripts, two-digit years) and reported once it says a whole date, or on Enter or blur; a calendar in a popover, opened from the text, its button, Down or Alt+Down, which follows a typed date; long, short, weekday and ISO formats, or your own; first and last date and your own date constraints; text it rejects stays, with a message saying why, shown at once or on Enter or blur, and an entry error callback; one month or two, any first day of the week; clear button; loading spinner; sm, md, lg; disabled, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; focus and blur callbacks |
 | `TimeInput` | controlled; typed text is read the way the locale writes times or as English does ("2:30 pm", "1430", "2pm") and reported as it is typed; Up and Down step it by your own number of minutes, around midnight, and the time stepped to is announced; 12 or 24 hours, by default the locale's; seconds; first and last time; text it rejects stays, with a message, shown at once or on Enter or blur, and an entry error callback; clear button; loading spinner; sm, md, lg; disabled, disabled message; optional, required marker; error, warning, success status with message, attached, detached or in a tooltip; width; hidden label; label tooltip; focus and blur callbacks |
+| `DateTimeInput` | controlled; a date typed as in `DateInput`, with a calendar in a popover, beside a time typed and stepped as in `TimeInput`, under it where the two do not fit; a list of preset times at your own interval, opened by a press on the time or Alt+Down, that Up, Down, Home, End, Enter and the pointer pick from while focus stays in the text, and that follows a typed time without limiting it; a first date takes the time it is, and a new one keeps the time, moved into the bounds; first and last date and time, each time bounding its own day, and your own date constraints; 12 or 24 hours, seconds; a rejected date or time stays, with a message, shown at once or on Enter or blur, and an entry error callback for the date; one month or two, any first day of the week; clear button; loading spinner; sm, md, lg; disabled, disabled message; optional, required marker; error, warning, success status with message; width; hidden label; label tooltip |
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put; long lists that build only the rows in view (`virtual_items`) |
 | `TreeList`, `TreeListItem` | nested rows that expand and collapse, by their data at first and then by the user; compact, balanced, spacious density; guide lines from parents to children, or none; text or element header; rows with descriptions, start and end content; links, clickable, selected and disabled rows, whose chevron alone expands them when a click does something else; one tab stop, starting on the selected row, with arrow keys, Home, End and typed letters between rows, Right and Left to expand and collapse, Enter and Space to run a row's action; focus moves to a row whose collapse hides it |
@@ -468,13 +469,13 @@ locale, `message.pattern()` Astryx's ICU MessageFormat pattern for it, and
 `cargo run -- --locale ja-JP` and `cargo xtask shot --locale ja-JP` show the
 gallery in a locale.
 
-Dates and times (`Calendar`, `DateInput`, `DateRangeInput`, `TimeInput`, `Timestamp`) are written with the date, time and zone
+Dates and times (`Calendar`, `DateInput`, `DateRangeInput`, `DateTimeInput`, `TimeInput`, `Timestamp`) are written with the date, time and zone
 patterns Chrome's `Intl` uses for each of Astryx's locales, exported with
 the tokens and formatted with ICU4X; relative phrases ("2 hours ago") come
 from the same export. `DateInput` reads typed dates with each locale's words and field order,
 exported from Astryx's own parser, and `TimeInput` typed times with its separators and words for
-morning and afternoon. Components that read the current time (`Calendar`,
-`DateInput`, `DateRangeInput`, `TimeInput`, `Timer`, `Timestamp`) read `gpui_astryx::clock::now`, which an app or test can pin:
+morning and afternoon; `DateTimeInput` reads both ways. Components that read the current time (`Calendar`,
+`DateInput`, `DateRangeInput`, `DateTimeInput`, `TimeInput`, `Timer`, `Timestamp`) read `gpui_astryx::clock::now`, which an app or test can pin:
 
 ```rust
 gpui_astryx::clock::set_now(cx, Some(std::time::SystemTime::UNIX_EPOCH));
@@ -571,6 +572,16 @@ the pinned packages.
   handed to screen readers, Tab into the text does not select it, and
   without a width the field is as wide as its container gives it, at least
   120px, where Chrome makes room for 20 characters.
+
+- `DateTimeInput` is Astryx's mouse and keyboard field only: the bottom
+  sheet and the browser's own date and time fields (`presentation`,
+  `nativePicker`) are not ported, nor are calendars other than the
+  Gregorian. It takes no `changeAction` and whole minutes for
+  `timeIncrement` and `timeOptionInterval`. What `DateInput` and
+  `TimeInput` do not hand to screen readers, it does not either. The
+  highlighted preset time is announced as a key moves to it rather than
+  given as the text's `aria-activedescendant`, which GPUI takes only from
+  an element inside the focused one, and the list is in a layer of its own.
 
 - An element in a `Blockquote`'s cite whose line is taller than the cite's
   supporting text, such as a `Link` (which draws body text), can make the
@@ -712,13 +723,13 @@ the pinned packages.
   label column is as wide as the widest label measured on the frame
   before: the first frame lays each label out at its own width. Labels
   in it do not wrap. Its `defaultEntryErrorBehavior` is read
-  by `DateInput` and `TimeInput`; a `NumberInput` shows its entry error at Enter or blur
+  by `DateInput`, `TimeInput` and `DateTimeInput`; a `NumberInput` shows its entry error at Enter or blur
   under both values. A form's default optionality sets only which marker a label
   shows: GPUI has no `aria-required`.
 - `InputGroup` takes `TextInput`, `NumberInput`, `DateInput`, `TimeInput`, `Button` and
   `InputGroupText` members; `Selector`, `MultiSelector` and the inputs not ported yet
-  (typeahead, tokenizer) do not join it, nor does `DateRangeInput`, as
-  on Astryx web. A focused member is
+  (typeahead, tokenizer) do not join it, nor do `DateRangeInput` and
+  `DateTimeInput`, as on Astryx web. A focused member is
   not raised over the member after it, which draws its start border over
   the focused input's end border, or over the end of a focused button's
   ring: GPUI paints siblings in order and has no z-index in flow.
@@ -871,7 +882,7 @@ the pinned packages.
   index rather than anchored to the link (CSS anchor positioning).
 - `InfoTip`'s tooltip has the gaps given under `Tooltip`. A field's
   `label_tooltip` puts one after the label of `TextInput`, `TextArea`,
-  `NumberInput`, `DateInput`, `TimeInput`, `Selector`, `MultiSelector`, `Slider`, `RadioList` and
+  `NumberInput`, `DateInput`, `TimeInput`, `DateTimeInput`, `Selector`, `MultiSelector`, `Slider`, `RadioList` and
   `Switch`; beside a hidden label it sits before the control and shows only while it has keyboard
   focus, as Astryx's does. Parity
   shows a label tooltip open beside a hidden label only: beside a visible
@@ -1171,7 +1182,7 @@ the pinned packages.
 ### Coverage
 
 <!-- coverage: generated by the readme_coverage_is_current test in crates/parity; refresh with UPDATE_README=1 cargo test -p astryx-parity readme_coverage -->
-133 of 209 Astryx components are ported. For each, the Astryx props its
+134 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see above) or ported without a parity mapping yet:
 
@@ -1207,6 +1218,7 @@ ported (see above) or ported without a parity mapping yet:
 | `Timestamp` | `value`, `format`, `timezoneID`, `autoThreshold`, `hasTooltip`, `tooltipEntries`, `isTimezoneShown`, `isLive`, `type`, `size`, `color`, `weight`, `href` | `as`, `target`, `rel` |
 | `Calendar` | `mode`, `value`, `numberOfMonths`, `min`, `max`, `dateConstraints`, `maxRangeSpan`, `minRangeSpan`, `focusDate`, `hasOutsideDays`, `hasWeekNumbers`, `hasVariableRowCount`, `weekStartsOn` | `defaultValue`, `onChange`, `onFocusDateChange`, `handleRef`, `calendar` |
 | `DateInput` | `label`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `disabledMessage`, `value`, `isLoading`, `min`, `max`, `dateConstraints`, `placeholder`, `size`, `status`, `entryErrorBehavior`, `statusVariant`, `labelTooltip`, `hasClear`, `numberOfMonths`, `weekStartsOn`, `format`, `width` | `onChange`, `changeAction`, `onEntryErrorChange`, `calendar`, `presentation`, `nativePicker`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
+| `DateTimeInput` | `label`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `disabledMessage`, `value`, `isLoading`, `min`, `max`, `dateConstraints`, `hasSeconds`, `hourFormat`, `timeIncrement`, `timeOptionInterval`, `hasClear`, `placeholder`, `timePlaceholder`, `timeLabel`, `size`, `status`, `entryErrorBehavior`, `labelTooltip`, `numberOfMonths`, `weekStartsOn`, `width` | `onChange`, `changeAction`, `calendar`, `onEntryErrorChange`, `presentation`, `nativePicker`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `DateRangeInput` | `label`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `disabledMessage`, `value`, `isLoading`, `min`, `max`, `dateConstraints`, `maxRangeSpan`, `minRangeSpan`, `presets`, `hasClear`, `placeholder`, `size`, `status`, `statusVariant`, `labelTooltip`, `numberOfMonths`, `weekStartsOn`, `width` | `onChange`, `changeAction`, `presentation`, `calendar`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `ClickableCard` | `label`, `href`, `isDisabled`, `children`, `padding`, `variant`, `elevation`, `width`, `height`, `maxWidth` | `onClick`, `target`, `xstyle` |
 | `SelectableCard` | `label`, `isSelected`, `value`, `isDisabled`, `children`, `padding`, `variant`, `elevation`, `width`, `height`, `maxWidth` | `onChange`, `xstyle` |

@@ -3,8 +3,9 @@
 
 use gpui_astryx::{
     ActiveTheme as _, AstryxStyled as _, Button, ButtonVariant, Calendar, ColorExt as _, Context,
-    Date, DateInput, DateRange, DateRangeInput, DateRangePreset, IntoElement, Modifiers,
-    ParentElement as _, Render, Styled as _, TestAppContext, Theme, TimeInput, Window, div, px,
+    Date, DateInput, DateRange, DateRangeInput, DateRangePreset, DateTimeInput, IntoElement,
+    Modifiers, ParentElement as _, Render, Styled as _, TestAppContext, Theme, TimeInput,
+    VisualTestContext, Window, div, px,
     test::TestQueryExt as _,
     tokens::{Color, Component, Mode, Property, themes},
 };
@@ -270,6 +271,89 @@ fn a_time_input_draws_the_border_a_custom_theme_gives_it(cx: &mut TestAppContext
         let quads = &window.rendered_scene().quads;
         assert!(quads.iter().any(|quad| quad.border_color == border));
     });
+}
+
+struct Meeting;
+
+impl Render for Meeting {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .astryx_page(cx)
+            // Away from the pointer, which starts in the corner.
+            .p(px(50.0))
+            .child(DateTimeInput::new("meeting", "Meeting").time_option_interval(60))
+    }
+}
+
+#[gpui_kit::test]
+fn a_date_time_input_draws_every_part_a_custom_theme_restyles(cx: &mut TestAppContext) {
+    cx.update(gpui_astryx::init);
+    cx.update(|cx| {
+        cx.set_reduce_motion(true);
+        Theme::set_theme(&ACME, cx);
+    });
+    let (_, cx) = cx.add_window_view(|_, _| Meeting);
+    let check = |cx: &mut VisualTestContext, fills: &[(&str, u32)], icons: &[(&str, u32)]| {
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let scene = window.rendered_scene();
+            for (part, color) in [("date", 0x2E2F_30FF), ("time", 0x3132_33FF)] {
+                let border = Color::rgba(color).hsla();
+                assert!(
+                    scene.quads.iter().any(|quad| quad.border_color == border),
+                    "the {part}'s border"
+                );
+            }
+            let fill = |color: u32| gpui_astryx::Background::from(Color::rgba(color).hsla());
+            for (part, color) in fills {
+                let color = fill(*color);
+                assert!(
+                    scene.quads.iter().any(|quad| quad.background == color),
+                    "{part}"
+                );
+            }
+            for (part, color) in icons {
+                let color = fill(*color);
+                assert!(
+                    scene.paths.iter().any(|path| {
+                        let (mut paints, mut curves, mut tiles) =
+                            (Vec::new(), Vec::new(), Vec::new());
+                        path.append_to(&mut paints, &mut curves, &mut tiles);
+                        paints.iter().any(|paint| paint.color == color)
+                    }),
+                    "{part}"
+                );
+            }
+        });
+    };
+    let (row, clock) = (("the row", 0x2B2C_2DFF), ("the clock icon", 0x3A3B_3CFF));
+    check(cx, &[row], &[clock, ("the calendar icon", 0x3435_36FF)]);
+
+    let at = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| window.find_by_label(label).bounds().center())
+    };
+    let toggle = at(cx, "Open calendar");
+    cx.simulate_click(toggle, Modifiers::default());
+    check(
+        cx,
+        &[row],
+        &[clock, ("the open calendar's icon", 0x3738_39FF)],
+    );
+
+    cx.simulate_keystrokes("escape");
+    let time = at(cx, "Meeting time");
+    cx.simulate_click(time, Modifiers::default());
+    check(
+        cx,
+        &[
+            row,
+            ("the list of times", 0x3D3E_3FFF),
+            ("a time in the list", 0x4041_42FF),
+        ],
+        &[clock],
+    );
 }
 
 #[gpui_kit::test]

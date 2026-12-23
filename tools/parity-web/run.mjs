@@ -198,8 +198,12 @@ async function applyState(page, i, state, keys = [], pointer = null, clicks = []
   }
   // Each key in a frame of its own, as typed: a key that opens a layer
   // moves focus into it once the layer has rendered.
-  for (const key of keys) {
+  for (const chord of keys) {
+    const held = chord.split('+');
+    const key = held.pop();
+    for (const modifier of held) await page.keyboard.down(modifier);
     await page.keyboard.press(key);
+    for (const modifier of held) await page.keyboard.up(modifier);
     await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   }
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));

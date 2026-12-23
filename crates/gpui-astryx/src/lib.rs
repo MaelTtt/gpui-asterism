@@ -70,11 +70,11 @@ pub use components::{
     CommandPaletteList, CommentPin, CommentUser, CommentUserKind, ContainScroll, ContextMenu,
     ContextMenuCheckboxItem, ContextMenuDivider, ContextMenuGroup, ContextMenuItem,
     ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSubMenu, ControlSize, DateInput,
-    DateInputEntryError, DateInputFormat, DateRange, DateRangeInput, DateRangePreset, Dialog,
-    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
-    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DateInputEntryError, DateInputFormat, DateRange, DateRangeInput, DateRangePreset,
+    DateTimeInput, Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider,
+    DividerVariant, Drawer, DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem,
+    DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem,
+    DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
     DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EmptyState,
     EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement, FieldStatusVariant,
     FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign, GridColumns, GridRepeat,
@@ -114,8 +114,9 @@ pub use components::{
     TreeListVariant, VStack, page_range, paginate, show_toast,
 };
 /// The dates [`Calendar`], [`DateInput`] and [`DateRangeInput`] pick from,
-/// the days their weeks start on, and the times [`TimeInput`] takes.
-pub use jiff::civil::{Date, Time, Weekday};
+/// the days their weeks start on, the times [`TimeInput`] takes, and the
+/// dates with a time [`DateTimeInput`] takes.
+pub use jiff::civil::{Date, DateTime, Time, Weekday};
 pub use styled::AstryxStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme, ThemeSource};
 pub use tokens::Mode;

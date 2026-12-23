@@ -23,18 +23,18 @@ use gpui_astryx::{
     ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
     CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
     CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange,
-    DateRangeInput, DateRangePreset, Dialog, DialogHeader, DialogPosition, DialogPurpose,
-    DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide, DropdownMenu,
-    DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry, DropdownMenuGroup,
-    DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize,
-    Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
-    FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
-    GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HourFormat,
-    HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
-    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
+    DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
+    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
+    FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
+    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
+    HeadingType, HourFormat, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup,
+    InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout,
+    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity,
+    ListEdge, ListItem, ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
     MetadataListColumns, MetadataListItem, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay,
     NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
     OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
@@ -113,6 +113,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TimestampProps>("Timestamp", false, timestamp),
     mapping::<CalendarProps>("Calendar", false, calendar),
     mapping::<DateInputProps>("DateInput", false, date_input),
+    mapping::<DateTimeInputProps>("DateTimeInput", false, date_time_input),
     mapping::<DateRangeInputProps>("DateRangeInput", false, date_range_input),
     mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
     mapping::<SelectableCardProps>("SelectableCard", true, selectable_card),
@@ -2126,6 +2127,102 @@ fn time_input(
             input.entry_error_behavior(b.0)
         })
         .when_some(p.disabled_message, TimeInput::disabled_message)
+        .into_any_element())
+}
+
+/// An Astryx `ISODateTimeString` ("2026-03-21T14:30").
+#[derive(Clone, Copy)]
+struct IsoDateTime(DateTime);
+
+impl<'de> Deserialize<'de> for IsoDateTime {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map(Self).map_err(D::Error::custom)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DateTimeInputProps {
+    label: String,
+    value: Option<IsoDateTime>,
+    min: Option<IsoDateTime>,
+    max: Option<IsoDateTime>,
+    #[serde(default)]
+    date_constraints: Vec<DateConstraint>,
+    number_of_months: Option<u8>,
+    week_starts_on: Option<WeekStart>,
+    hour_format: Option<Astryx<HourFormat>>,
+    #[serde(default)]
+    has_seconds: bool,
+    time_increment: Option<u32>,
+    time_option_interval: Option<u32>,
+    placeholder: Option<String>,
+    time_placeholder: Option<String>,
+    time_label: Option<String>,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    status: Option<StatusProps>,
+    entry_error_behavior: Option<Astryx<EntryErrorBehavior>>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    has_clear: bool,
+}
+
+fn date_time_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DateTimeInputProps = parse(props)?;
+    let week_start = p.week_starts_on.map(|start| start.weekday()).transpose()?;
+    let input = p
+        .date_constraints
+        .into_iter()
+        .fold(DateTimeInput::new(id, p.label), |input, constraint| {
+            input.date_constraint(move |date| constraint.accepts(*date))
+        });
+    Ok(input
+        .value(p.value.map(|at| at.0))
+        .min(p.min.map(|at| at.0))
+        .max(p.max.map(|at| at.0))
+        .has_seconds(p.has_seconds)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .loading(p.is_loading)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .has_clear(p.has_clear)
+        .when_some(p.number_of_months, DateTimeInput::months)
+        .when_some(week_start, DateTimeInput::week_starts_on)
+        .when_some(p.hour_format, |input, format| input.hour_format(format.0))
+        .when_some(p.time_increment, DateTimeInput::time_increment)
+        .when_some(p.time_option_interval, DateTimeInput::time_option_interval)
+        .when_some(p.placeholder, DateTimeInput::placeholder)
+        .when_some(p.time_placeholder, DateTimeInput::time_placeholder)
+        .when_some(p.time_label, DateTimeInput::time_label)
+        .when_some(p.description, DateTimeInput::description)
+        .when_some(p.label_tooltip, DateTimeInput::label_tooltip)
+        .when_some(p.width, |input, width| input.width(px(width)))
+        .when_some(p.status, |input, status| input.status(status.status()))
+        .when_some(p.entry_error_behavior, |input, b| {
+            input.entry_error_behavior(b.0)
+        })
+        .when_some(p.disabled_message, DateTimeInput::disabled_message)
         .into_any_element())
 }
 
@@ -7949,6 +8046,13 @@ mod tests {
             ("DateInput", "statusVariant", names::<FieldStatusVariant>()),
             (
                 "DateInput",
+                "entryErrorBehavior",
+                names::<EntryErrorBehavior>(),
+            ),
+            ("DateTimeInput", "size", names::<ElementSize>()),
+            ("DateTimeInput", "hourFormat", names::<HourFormat>()),
+            (
+                "DateTimeInput",
                 "entryErrorBehavior",
                 names::<EntryErrorBehavior>(),
             ),

@@ -821,6 +821,7 @@ fn gpui_key(web: &str) -> Result<&'static str, String> {
         "ArrowRight" => Ok("right"),
         "ArrowUp" => Ok("up"),
         "ArrowDown" => Ok("down"),
+        "Alt+ArrowDown" => Ok("alt-down"),
         "Home" => Ok("home"),
         "End" => Ok("end"),
         "PageUp" => Ok("pageup"),

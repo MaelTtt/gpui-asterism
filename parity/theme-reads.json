@@ -312,6 +312,51 @@
         "font-size"
       ]
     },
+    "date-time-input": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style"
+      ]
+    },
+    "date-time-input-clock-icon": {
+      "reads": [
+        "color",
+        "font-size"
+      ]
+    },
+    "date-time-input-date-segment": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-inline"
+      ]
+    },
+    "date-time-input-time-listbox": {
+      "reads": []
+    },
+    "date-time-input-time-option": {
+      "reads": []
+    },
+    "date-time-input-time-segment": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-inline"
+      ]
+    },
+    "date-time-input-toggle-icon": {
+      "reads": [
+        "color",
+        "font-size"
+      ]
+    },
     "dialog": {
       "reads": [
         "--*"

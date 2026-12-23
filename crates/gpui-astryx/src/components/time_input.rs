@@ -350,7 +350,7 @@ impl FieldState {
 }
 
 /// `time` moved by `minutes`, around midnight.
-fn stepped(time: Time, minutes: i64) -> Time {
+pub(super) fn stepped(time: Time, minutes: i64) -> Time {
     let from = i64::from(time.hour()) * 60 + i64::from(time.minute());
     let to = (from + minutes).rem_euclid(DAY_MINUTES);
     let part = |n: i64| i8::try_from(n).unwrap_or_default();

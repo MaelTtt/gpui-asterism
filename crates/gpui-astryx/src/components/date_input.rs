@@ -6,9 +6,9 @@ use std::{rc::Rc, sync::Arc};
 
 use astryx_tokens::{Component, Property, Tokens};
 use gpui::{
-    Action, App, Context, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
-    IntoElement, KeyBinding, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window,
+    Action, App, Context, Div, ElementId, Entity, FocusHandle, Focusable as _,
+    InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, RenderOnce, SharedString,
+    Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window,
     base::input::{Escape, Input, InputState, MoveDown},
     div,
     prelude::FluentBuilder as _,
@@ -75,7 +75,7 @@ astryx_values!(DateInputFormat {
 });
 
 impl DateInputFormat {
-    fn write(self, date: Date, locale: &str) -> SharedString {
+    pub(super) fn write(self, date: Date, locale: &str) -> SharedString {
         let format = match self {
             Self::Date => InstantFormat::Date,
             Self::DateLong => InstantFormat::DateLong,
@@ -483,47 +483,82 @@ impl Control {
         self.change(None, window, cx);
         window.focus(&self.input, cx);
     }
+}
 
-    /// Why the field rejects its text.
-    fn message(
-        &self,
-        error: &DateInputEntryError,
-        format: DateInputFormat,
-        cx: &App,
-    ) -> SharedString {
-        let write = |date: Option<Date>| {
-            date.map(|date| format.write(date, &self.rules.locale))
-                .unwrap_or_default()
-        };
-        match error {
-            DateInputEntryError::Unreadable { .. } | DateInputEntryError::Incomplete { .. } => {
-                translate(cx, "@astryx.dateInput.invalidDate", &[])
-            }
-            DateInputEntryError::Nonexistent { .. } => translate(
+/// Why a date field rejects its text.
+pub(super) fn rejection_message(
+    error: &DateInputEntryError,
+    rules: &EntryRules,
+    format: DateInputFormat,
+    cx: &App,
+) -> SharedString {
+    let write = |date: Option<Date>| {
+        date.map(|date| format.write(date, &rules.locale))
+            .unwrap_or_default()
+    };
+    match error {
+        DateInputEntryError::Unreadable { .. } | DateInputEntryError::Incomplete { .. } => {
+            translate(cx, "@astryx.dateInput.invalidDate", &[])
+        }
+        DateInputEntryError::Nonexistent { .. } => translate(
+            cx,
+            "@astryx.dateInput.nonexistentDate",
+            &[("named", "no".into()), ("calendar", "".into())],
+        ),
+        DateInputEntryError::OutOfRange { .. } | DateInputEntryError::Unavailable { .. } => {
+            let DateConstraints { min, max, .. } = rules.constraints;
+            let bounds = match (error, min, max) {
+                (DateInputEntryError::Unavailable { .. }, ..) => "none",
+                (_, Some(_), Some(_)) => "both",
+                (_, Some(_), None) => "min",
+                _ => "max",
+            };
+            translate(
                 cx,
-                "@astryx.dateInput.nonexistentDate",
-                &[("named", "no".into()), ("calendar", "".into())],
-            ),
-            DateInputEntryError::OutOfRange { .. } | DateInputEntryError::Unavailable { .. } => {
-                let DateConstraints { min, max, .. } = self.rules.constraints;
-                let bounds = match (error, min, max) {
-                    (DateInputEntryError::Unavailable { .. }, ..) => "none",
-                    (_, Some(_), Some(_)) => "both",
-                    (_, Some(_), None) => "min",
-                    _ => "max",
-                };
-                translate(
-                    cx,
-                    "@astryx.dateInput.outOfRangeDate",
-                    &[
-                        ("bounds", bounds.into()),
-                        ("min", write(min).into()),
-                        ("max", write(max).into()),
-                    ],
-                )
-            }
+                "@astryx.dateInput.outOfRangeDate",
+                &[
+                    ("bounds", bounds.into()),
+                    ("min", write(min).into()),
+                    ("max", write(max).into()),
+                ],
+            )
         }
     }
+}
+
+/// The element of a date field `id` whose text, `input`, opens the calendar
+/// `popup`: Down and Alt+Down open it and leave focus in the text, and
+/// Escape closes it. `last` says whether the field's last control has focus.
+pub(super) fn text_field(
+    id: &ElementId,
+    popup: &CalendarPopup,
+    input: FocusHandle,
+    last: impl Fn(&Window) -> bool + 'static,
+    cx: &App,
+) -> Stateful<Div> {
+    let open = popup.is_open(cx);
+    popup
+        .field(id, CONTEXT, last, cx)
+        .when(open, |this| {
+            let popup = popup.clone();
+            // Ahead of the engine, which would clear the text.
+            this.capture_action(move |_: &Escape, window, cx| {
+                cx.stop_propagation();
+                popup.close(window, cx);
+            })
+        })
+        .when(!open, |this| {
+            let (down, alt_down) = (popup.clone(), popup.clone());
+            this.capture_action(move |_: &MoveDown, _, cx| {
+                cx.stop_propagation();
+                down.open(cx);
+            })
+            .on_action(move |_: &OpenCalendar, window, cx| {
+                if input.is_focused(window) {
+                    alt_down.open(cx);
+                }
+            })
+        })
 }
 
 impl RenderOnce for DateInput {
@@ -583,7 +618,7 @@ impl RenderOnce for DateInput {
         // caller words the rejection or has yet to hear of it.
         let message = error
             .as_ref()
-            .map(|error| control.message(error, self.format, cx));
+            .map(|error| rejection_message(error, &control.rules, self.format, cx));
         let caller_words = hears_errors
             && (!reported
                 || self.field.status.as_ref().is_some_and(|status| {
@@ -807,29 +842,8 @@ impl RenderOnce for DateInput {
             let input = input.clone();
             move |window: &Window| !(has_clear && input.is_focused(window))
         };
-        let element = popup
-            .field(&id, CONTEXT, last, cx)
+        let element = text_field(&id, &popup, input, last, cx)
             .when(member.is_some(), |this| this.flex_1().min_w_0().h_full())
-            .when(open, |this| {
-                let popup = popup.clone();
-                // Ahead of the engine, which would clear the text.
-                this.capture_action(move |_: &Escape, window, cx| {
-                    cx.stop_propagation();
-                    popup.close(window, cx);
-                })
-            })
-            .when(!open, |this| {
-                let (down, alt_down) = (popup.clone(), popup.clone());
-                this.capture_action(move |_: &MoveDown, _, cx| {
-                    cx.stop_propagation();
-                    down.open(cx);
-                })
-                .on_action(move |_: &OpenCalendar, window, cx| {
-                    if input.is_focused(window) {
-                        alt_down.open(cx);
-                    }
-                })
-            })
             .child(anchored);
         let element = match self.disabled_message.clone().filter(|_| disabled) {
             Some(message) => Tooltip::new(named("disabled-message"), element)

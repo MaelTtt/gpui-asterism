@@ -90,6 +90,9 @@ pub struct Gallery {
     /// The TimeInput examples' times.
     start: Option<Time>,
     lap: Option<Time>,
+    /// The DateTimeInput examples' dates and times.
+    meeting: Option<DateTime>,
+    departure: Option<DateTime>,
     /// The file open in the TreeList example.
     open_file: SharedString,
     /// The gallery's selected selectable cards, by id.
@@ -236,6 +239,8 @@ impl Gallery {
             launch: Some(Date::constant(2026, 6, 24)),
             start: Some(Time::constant(14, 30, 0, 0)),
             lap: None,
+            meeting: Some(DateTime::constant(2026, 6, 18, 14, 30, 0, 0)),
+            departure: None,
             stay: Some(DateRange::new(
                 Date::constant(2026, 6, 24),
                 Date::constant(2026, 7, 7),
@@ -3041,6 +3046,54 @@ impl Render for Gallery {
                         .disabled_message("Set by the building"),
                 )
         });
+        let date_time_inputs = shown.has("DateTimeInput").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(420.0))
+                .child(
+                    DateTimeInput::new("date-time-meeting", "Meeting")
+                        .description("A weekday; press the time for one every half hour.")
+                        .has_clear(true)
+                        .date_constraint(|date| {
+                            !matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday)
+                        })
+                        .time_option_interval(30)
+                        .value(self.meeting)
+                        .on_change(cx.listener(|this, value: &Option<DateTime>, _, cx| {
+                            this.meeting = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    DateTimeInput::new("date-time-departure", "Departure (24 hours)")
+                        .optional(true)
+                        .hour_format(HourFormat::TwentyFourHour)
+                        .time_increment(5)
+                        .min(DateTime::constant(2026, 6, 15, 9, 0, 0, 0))
+                        .max(DateTime::constant(2026, 7, 31, 18, 0, 0, 0))
+                        .value(self.departure)
+                        .on_change(cx.listener(|this, value: &Option<DateTime>, _, cx| {
+                            this.departure = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div().w(px(240.0)).child(
+                        DateTimeInput::new("date-time-review", "Review (small, narrow)")
+                            .size(ElementSize::Sm)
+                            .value(DateTime::constant(2026, 6, 19, 12, 15, 0, 0))
+                            .status(InputStatus::warning("Close to lunch")),
+                    ),
+                )
+                .child(
+                    DateTimeInput::new("date-time-release", "Release")
+                        .value(DateTime::constant(2026, 6, 24, 10, 0, 0, 0))
+                        .disabled(true)
+                        .disabled_message("Set by the release manager"),
+                )
+        });
         let steppers = shown.has("Stepper").then(|| {
             div()
                 .w_full()
@@ -5154,6 +5207,11 @@ impl Render for Gallery {
                 "TimeInput",
                 "Controlled; reads typed times the locale's way, with arrow-key steps, bounds, 12 or 24 hours, seconds and statuses.",
                 time_inputs,
+            ),
+            Demo::new(
+                "DateTimeInput",
+                "Controlled; a typed date with a calendar beside a typed time with preset times, wrapping when narrow, with bounds and statuses.",
+                date_time_inputs,
             ),
             Demo::new(
                 "Pagination",
