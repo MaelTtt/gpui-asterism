@@ -1,0 +1,68 @@
+{
+  "component": "ChatComposer",
+  "cases": [
+    {"name": "default", "width": 360},
+    {"name": "value", "width": 360, "props": {"value": "Why did the nightly build fail?"}},
+    {"name": "wrapping", "width": 260, "props": {"value": "Why did the nightly build fail, and who can take a look at it?"}},
+    {"name": "placeholder", "width": 360, "props": {"placeholder": "Ask anything"}},
+    {"name": "stop", "width": 360, "props": {"isStopShown": true}},
+    {"name": "disabled", "width": 360, "props": {"isDisabled": true, "value": "Hello"}},
+    {"name": "disabled-stop", "width": 360,
+     "fuzzy": {"pixels": 810, "maxDelta": 52, "rect": [302, 52, 40, 40], "reason": "GPUI has no group opacity: Astryx fades the disabled composer and its Stop button as one group, GPUI fades the button's fill, border and icon each on their own, so y2k's fill shows through its dark border and icon"},
+     "props": {"isDisabled": true, "isStopShown": true}},
+    {"name": "disabled-flat", "width": 360, "props": {"isDisabled": true, "elevation": "none"}},
+    {"name": "compact", "width": 360, "props": {"density": "compact", "headerContext": "12k tokens"}},
+    {"name": "spacious", "width": 360, "props": {"density": "spacious"}},
+    {"name": "flat", "width": 360, "props": {"elevation": "none"}},
+    {"name": "flat-compact", "width": 360, "props": {"elevation": "none", "density": "compact"}},
+    {"name": "header", "width": 360, "props": {
+      "headerActions": [
+        {"component": "Button", "props": {"label": "Attach", "size": "sm", "variant": "ghost"}},
+        {"component": "Button", "props": {"label": "Mention", "size": "sm"}}
+      ],
+      "headerContext": "12k of 200k tokens"
+    }},
+    {"name": "header-context", "width": 360, "props": {"headerContext": "12k of 200k tokens"}},
+    {"name": "actions", "width": 380, "props": {
+      "value": "Hello",
+      "footerActions": [
+        {"component": "Button", "props": {"label": "Attach"}},
+        {"component": "Button", "props": {"label": "Search", "variant": "ghost"}}
+      ],
+      "sendActions": {"component": "Button", "props": {"label": "Dictate"}}
+    }},
+    {"name": "actions-wrap", "width": 240, "props": {
+      "footerActions": [
+        {"component": "Button", "props": {"label": "Attach"}},
+        {"component": "Button", "props": {"label": "Search"}},
+        {"component": "Button", "props": {"label": "Think"}}
+      ]
+    }},
+    {"name": "drawer", "width": 360, "props": {
+      "drawer": {"component": "ChatComposerDrawer", "props": {"count": 2, "label": "Files"}, "children": [
+        {"component": "Badge", "props": {"label": "notes.md"}},
+        {"component": "Badge", "props": {"label": "plan.md"}}
+      ]}
+    }},
+    {"name": "input", "width": 360, "props": {
+      "value": "Hi there",
+      "input": {"component": "ChatComposerInput", "props": {"label": "Message"}}
+    }},
+    {"name": "send-button", "width": 360, "props": {
+      "value": "Hello",
+      "sendButton": {"component": "ChatSendButton", "props": {"size": "sm"}}
+    }},
+    {"name": "error", "width": 360, "props": {"status": {"type": "error", "message": "The message was not sent."}}},
+    {"name": "warning", "width": 360, "props": {"status": {"type": "warning", "message": "You are close to your limit."}}},
+    {"name": "error-top", "width": 360, "props": {"statusPosition": "top", "status": {"type": "error", "message": "The message was not sent."}}},
+    {"name": "warning-top", "width": 360, "props": {"statusPosition": "top", "status": {"type": "warning", "message": "You are close to your limit."}}},
+    {"name": "status-compact", "width": 360, "props": {"density": "compact", "status": {"type": "warning", "message": "You are close to your limit."}}},
+    {"name": "hover", "width": 360, "state": "hover"},
+    {"name": "flat-hover", "width": 360, "state": "hover", "props": {"elevation": "none"}},
+    {"name": "focus", "width": 360, "state": "focus",
+     "fuzzy": {"pixels": 60, "maxDelta": 60, "rect": [-4, -4, 24, 120], "reason": "Chrome antialiases the rounded corners of the focus outline and the ring inside it softer than GPUI; the rect holds the left corners, and the right ones keep the undeclared budget"}},
+    {"name": "flat-focus", "width": 360, "state": "focus", "props": {"elevation": "none"},
+     "fuzzy": {"pixels": 75, "maxDelta": 62, "rect": [-4, -4, 24, 120], "reason": "Chrome antialiases the rounded corners of the focus outline and the ring inside it softer than GPUI; the rect holds the left corners, and the right ones keep the undeclared budget"}},
+    {"name": "focus-button", "width": 360, "state": "focus", "keys": ["Tab"], "props": {"value": "Hello"}}
+  ]
+}

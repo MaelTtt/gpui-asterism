@@ -197,7 +197,9 @@
       ]
     },
     "chat-send-button": {
-      "reads": []
+      "reads": [
+        "border-radius"
+      ]
     },
     "chat-system-message": {
       "reads": [

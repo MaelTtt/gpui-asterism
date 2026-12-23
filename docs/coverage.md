@@ -2,7 +2,7 @@
 
 # Coverage
 
-145 of 209 Astryx components are ported. For each, the Astryx props its
+146 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -27,6 +27,7 @@ yet:
 | `AvatarGroup` | `children`, `size`, `shape` | `ref`, `xstyle`, `data-testid` |
 | `AvatarGroupOverflow` | `count`, `children`, `onClick` | `ref`, `xstyle` |
 | `CommentPin` | `label`, `participants`, `size`, `threadCount`, `unreadCount`, `isHighlighted`, `isDisabled`, `onClick` | `xstyle` |
+| `ChatComposer` | `isStopShown`, `value`, `placeholder`, `isDisabled`, `density`, `elevation`, `drawer`, `headerActions`, `headerContext`, `input`, `footerActions`, `sendActions`, `sendButton`, `status`, `statusPosition` | `onSubmit`, `onStop`, `onChange` |
 | `ChatComposerDrawer` | `children`, `count`, `label`, `collapsedSummary`, `isCollapsed`, `defaultIsCollapsed` | `onCollapsedChange` |
 | `ChatComposerInput` | `value`, `placeholder`, `maxRows`, `triggers`, `label`, `isDisabled`, `enterKeyHint` | `handleRef`, `onChange`, `debounceMs`, `hasHistory`, `onPaste`, `pasteAsToken`, `onFiles`, `onSubmit`, `onKeyDown` |
 | `ChatSendButton` | `isStopShown`, `isDisabled`, `sendIcon`, `stopIcon`, `size` | `onSend`, `onStop`, `xstyle` |

@@ -285,16 +285,25 @@ fn compare_case(
         let lift = baseline_anchor(&w.boxes[*wi], &w.ink, &faces);
         let behind = backdrop.behind(w.boxes[*wi].rect, *wi);
         let under = backdrop.faded_under(w.boxes[*wi].rect, *wi);
-        compare_box(
-            findings,
-            notes,
-            runs,
-            &w.boxes[*wi],
-            &g_boxes[*gi],
-            lift,
-            under,
-            behind,
-        );
+        let (mut web, gpui) = (w.boxes[*wi].clone(), &g_boxes[*gi]);
+        let nested = web
+            .opacity
+            .zip(web.background.as_deref())
+            .zip(gpui.background.as_deref())
+            .and_then(|((o, ink), painted)| {
+                backdrop.in_outer_group(web.rect, *wi, ink, o, painted)
+            });
+        if let Some((shown, outer)) = nested {
+            notes.push(nested_fade(
+                &format!("box {} background", web.what),
+                web.background.as_deref(),
+                &shown,
+                outer,
+            ));
+            web.background = Some(shown);
+            web.opacity = Some(outer);
+        }
+        compare_box(findings, notes, runs, &web, gpui, lift, under, behind);
     }
     for wi in &pairs.web_only {
         findings.push(format!(
@@ -891,6 +900,47 @@ impl Backdrop<'_> {
             .and_then(|b| b.background.as_deref())
     }
 
+    /// What `web`, an opaque color in a group faded to `opacity`, shows in
+    /// the box around it that a group further out fades less, as that group
+    /// fades it, and the outer group's opacity. The browser composites the
+    /// inner group first, over that box. None when `gpui` did not paint it
+    /// with the outer group's fade.
+    fn in_outer_group(
+        &self,
+        rect: [f32; 4],
+        before: usize,
+        web: &str,
+        opacity: f32,
+        gpui: &str,
+    ) -> Option<(String, f32)> {
+        let [x, y, w, h] = rect;
+        let ink = parse_hex(web)?;
+        let opaque = |c: [u8; 4], opacity: f32| f32::from(c[3]) / 255.0 / opacity >= 0.97;
+        if !opaque(ink, opacity) {
+            return None;
+        }
+        let (under, outer) = self.boxes[..before.min(self.boxes.len())]
+            .iter()
+            .rev()
+            .filter_map(|b| {
+                let outer = b.opacity.filter(|outer| *outer > opacity + 0.01)?;
+                let [bx, by, bw, bh] = b.rect;
+                let holds = bx <= x + 0.5
+                    && by <= y + 0.5
+                    && bx + bw >= x + w - 0.5
+                    && by + bh >= y + h - 0.5;
+                let [r, g, b, a] = parse_hex(b.background.as_deref()?)?;
+                (holds && opaque([r, g, b, a], outer)).then_some(([r, g, b, 255], outer))
+            })
+            .next()?;
+        let alpha = (outer * 255.0).round() as u8;
+        if parse_hex(gpui)?[3].abs_diff(alpha) > 1 {
+            return None;
+        }
+        let [r, g, b, _] = parse_hex(&composited(ink, opacity / outer, under)?)?;
+        Some((format!("#{r:02X}{g:02X}{b:02X}{alpha:02X}"), outer))
+    }
+
     /// The opaque color behind `rect`: the unfaded boxes among the first
     /// `before` web boxes that hold it, blended in order over the page.
     fn behind(&self, rect: [f32; 4], before: usize) -> [u8; 4] {
@@ -913,6 +963,14 @@ impl Backdrop<'_> {
                     .unwrap_or(under)
             })
     }
+}
+
+/// The note for a color [`Backdrop::in_outer_group`] resolves.
+fn nested_fade(what: &str, web: Option<&str>, shown: &str, outer: f32) -> String {
+    format!(
+        "{what}: web {} in a faded group inside one faded to {outer} compared as {shown}, what the inner group shows there (GPUI has no group opacity)",
+        web.unwrap_or("none")
+    )
 }
 
 /// An opaque color faded with its group to `opacity` over `backdrop`, which
@@ -1727,13 +1785,24 @@ fn compare_ink(
                 num(findings, &what, ea[k], vertical[k / 2], TOLERANCE.glyph);
             }
         }
+        let color_what = format!("{what} color");
+        let nested = a
+            .opacity
+            .and_then(|o| backdrop.in_outer_group(a.rect, usize::MAX, &a.color, o, &b.color));
+        if let Some((shown, outer)) = &nested {
+            notes.push(nested_fade(&color_what, Some(&a.color), shown, *outer));
+        }
+        let (web, opacity) = match &nested {
+            Some((shown, outer)) => (shown, Some(*outer)),
+            None => (&a.color, a.opacity),
+        };
         faded_color(
             findings,
             notes,
-            &format!("{what} color"),
-            Some(&a.color),
+            &color_what,
+            Some(web),
             Some(&b.color),
-            a.opacity,
+            opacity,
             backdrop.faded_under(a.rect, usize::MAX),
             backdrop.behind(a.rect, usize::MAX),
         );
@@ -4125,6 +4194,40 @@ mod tests {
             );
             assert_eq!(findings.len(), differs, "{gpui}: {findings:?}");
         }
+    }
+
+    #[test]
+    fn a_group_faded_inside_another_shows_over_the_outer_ones_box() {
+        // A button at half in a white composer at 0.6.
+        let boxes = [PaintBox {
+            rect: [0.0, 0.0, 100.0, 40.0],
+            background: Some("#FFFFFF99".into()),
+            gradient: None,
+            border: [0.0; 4],
+            border_color: None,
+            radii: [0.0; 4],
+            what: "<div>".into(),
+            opacity: Some(0.6),
+        }];
+        let backdrop = Backdrop {
+            page: [0, 0, 0, 255],
+            boxes: &boxes,
+        };
+        let shown = |rect, web, opacity, gpui| {
+            backdrop
+                .in_outer_group(rect, usize::MAX, web, opacity, gpui)
+                .map(|(shown, _)| shown)
+        };
+        let inside = [10.0, 10.0, 20.0, 20.0];
+        assert_eq!(
+            shown(inside, "#1B1B1B4D", 0.3, "#00000099").as_deref(),
+            Some("#8D8D8D99")
+        );
+        assert_eq!(shown(inside, "#1B1B1B4D", 0.3, "#8D8D8DFF"), None);
+        assert_eq!(shown(inside, "#1B1B1B99", 0.6, "#1B1B1B99"), None);
+        assert_eq!(shown(inside, "#1B1B1B26", 0.3, "#8D8D8D99"), None);
+        let outside = [90.0, 10.0, 20.0, 20.0];
+        assert_eq!(shown(outside, "#1B1B1B4D", 0.3, "#8D8D8D99"), None);
     }
 
     #[test]

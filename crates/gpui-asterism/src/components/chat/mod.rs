@@ -1,6 +1,7 @@
 //! Astryx's Chat: the messages of a conversation and the list they sit in.
 
 mod bubble;
+mod composer;
 mod composer_draft;
 mod composer_drawer;
 mod composer_input;
@@ -20,6 +21,7 @@ use std::{cell::Cell, rc::Rc};
 use asterism_tokens::Tokens;
 
 pub use bubble::{ChatBubbleGroup, ChatMessageBubble, ChatMessageBubbleVariant};
+pub use composer::{ChatComposer, ChatComposerStatus, ChatComposerStatusPosition};
 pub use composer_drawer::ChatComposerDrawer;
 pub use composer_input::{ChatComposerFile, ChatComposerInput, ChatComposerInputHandle};
 pub use composer_trigger::{ChatComposerInsert, ChatComposerTrigger};

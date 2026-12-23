@@ -540,6 +540,11 @@ impl Element for PublishedToggleGroup {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct AlignsEdges(pub bool);
 
+/// The corner radius a container gives the buttons in it, in place of
+/// `--radius-element` (Astryx's `--_button-radius`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct ButtonRadius(pub f32);
+
 /// A stack of `T` values, for [`publish_scoped`].
 struct Scoped<T>(RefCell<Vec<T>>);
 

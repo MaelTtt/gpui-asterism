@@ -6289,6 +6289,15 @@ const BUTTER_DARK_CARD_RULES: &[ComponentRule] = &[
         declarations: AVATAR_1,
     },
 ];
+const CHAT_SEND_BUTTON_0: &[Declaration] = &[Declaration {
+    property: Property::BorderRadius,
+    value: StyleValue::Lengths(&[16.0]),
+}];
+const BUTTER_CHAT_SEND_BUTTON_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("within", "chat-composer")],
+    state: None,
+    declarations: CHAT_SEND_BUTTON_0,
+}];
 const CITATION_0: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0x725538FF)),
@@ -7157,7 +7166,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_LIGHT_CARD_RULES,
     &[],
     BUTTER_LIGHT_AVATAR_RULES,
-    &[],
+    BUTTER_CHAT_SEND_BUTTON_RULES,
     &[],
     &[],
     &[],
@@ -7402,7 +7411,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     BUTTER_DARK_CARD_RULES,
     &[],
     BUTTER_DARK_AVATAR_RULES,
-    &[],
+    BUTTER_CHAT_SEND_BUTTON_RULES,
     &[],
     &[],
     &[],

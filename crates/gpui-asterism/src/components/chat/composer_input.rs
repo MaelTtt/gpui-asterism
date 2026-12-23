@@ -46,7 +46,7 @@ const LINE_HEIGHT: f32 = 22.0;
 /// preview of what it stands for, in UTF-16 units.
 const PASTE_LIMIT: usize = 200;
 
-type TextHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+pub(super) type TextHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type PasteHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App) -> bool>;
 type KeyHandler = Rc<dyn Fn(&Keystroke, &mut Window, &mut App) -> bool>;
 type FilesHandler = Rc<dyn Fn(&[ChatComposerFile], &mut Window, &mut App)>;
@@ -59,8 +59,11 @@ pub(super) struct ComposerContext {
     pub(super) value: SharedString,
     pub(super) placeholder: Option<SharedString>,
     pub(super) disabled: bool,
+    pub(super) stop_shown: bool,
+    pub(super) can_send: bool,
     pub(super) on_change: TextHandler,
     pub(super) on_submit: TextHandler,
+    pub(super) on_stop: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
     /// The input in the composer, which a click beside it focuses.
     pub(super) input: ChatComposerInputHandle,
 }

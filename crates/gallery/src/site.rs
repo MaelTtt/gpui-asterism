@@ -53,7 +53,7 @@ fn category(title: &str) -> &'static str {
     match title {
         "Button" | "ButtonGroup" | "ToggleButton" | "DropdownMenu" | "ContextMenu" | "Link"
         | "SegmentedControl" => "Action",
-        "ChatMessageList" | "CommentPin" => "Chat",
+        "ChatComposer" | "ChatMessageList" | "CommentPin" => "Chat",
         "Card" | "ClickableCard" | "SelectableCard" | "SelectableCardGroup" | "Collapsible" => {
             "Container"
         }
@@ -94,6 +94,9 @@ fn usage(title: &str) -> String {
         "ChatMessageList" => "ChatMessage, ChatMessageBubble, ChatMessageList, \
              ChatComposerToken, ChatMessageMetadata, ChatMessageSender, ChatSystemMessage, \
              ChatTokenizedText, ChatToolCall, ChatToolCalls"
+            .to_owned(),
+        "ChatComposer" => "ChatComposer, ChatComposerDrawer, ChatComposerInput, \
+             ChatComposerStatus, ChatComposerToken, ChatComposerTrigger, SearchableItem"
             .to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),

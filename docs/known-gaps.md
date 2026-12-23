@@ -127,6 +127,14 @@
   with GPUI's rectangular clip, so content reaching into a rounded corner
   is not cut along the curve. A card with a fixed height clips its
   content where Astryx's scrolls (`overflow: auto`).
+- `ChatComposer` wraps its footer actions up to a pixel per label sooner than
+  Astryx's, because GPUI rounds each text element's width up to a whole
+  pixel. In y2k at 360px, "Attach", "Search" and "Dictate" need 323.9 of the
+  324px there are in Chrome and 325px in GPUI, so "Search" goes to a second
+  line. Parity's `actions` case is 380px wide to stay clear of that exact fit.
+  A disabled composer fades what its slots hold layer by layer, as GPUI has
+  no group opacity: in y2k's dark mode the Stop button's fill shows through
+  its border and icon.
 - `ChatComposerDrawer` cuts the focus outline of its handle with the same
   rectangular clip, so the ends of the outline's top line show past the
   drawer's rounded corners.

@@ -18,6 +18,7 @@ use super::{
 use crate::{
     AsterismStyled as _,
     components::{AstryxValue as _, astryx_values},
+    container::{ButtonRadius, current_scoped},
     fade::Fade,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -390,7 +391,11 @@ impl RenderOnce for Button {
             .over(fill_in(&[":hover", ":active"]))
             .hsla();
         let selected = c.overlay_pressed.over(fill_in(&[":active"])).hsla();
-        let frame = ThemedBox::new(&themed, self.radius.unwrap_or(t.radius.element), on_fill);
+        let radius = self
+            .radius
+            .or_else(|| current_scoped::<ButtonRadius>(cx).map(|radius| radius.0))
+            .unwrap_or(t.radius.element);
+        let frame = ThemedBox::new(&themed, radius, on_fill);
         let themed_pad = themed_padding_inline(&themed);
         let [pad_start, pad_end] = themed_pad.unwrap_or([t.space.s3; 2]);
         let height = px(size.element(&t));
@@ -441,7 +446,7 @@ impl RenderOnce for Button {
         let mut borders = [frame.border.0; 4];
         if let Some(member) = member {
             if themed.edges(Property::BorderRadius).is_none() {
-                frame.corners = member.corners(t.radius.element);
+                frame.corners = member.corners(radius);
             }
             // A theme's `border-width` or `border-style` shorthand covers the
             // divider's edge too; a `border-color` alone only recolors it.

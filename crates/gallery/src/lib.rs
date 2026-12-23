@@ -85,6 +85,11 @@ pub struct Gallery {
     notifications: bool,
     /// Whether the CommentPin example's thread is open.
     pin_open: bool,
+    /// The ChatComposer example: the files attached, the last message sent
+    /// and whether it is being answered.
+    composer_files: Vec<&'static str>,
+    composer_sent: SharedString,
+    composer_answering: bool,
     compact: bool,
     backups: bool,
     terms: bool,
@@ -242,6 +247,9 @@ impl Gallery {
             markdown_replays: 0,
             notifications: true,
             pin_open: false,
+            composer_files: COMPOSER_FILES.to_vec(),
+            composer_sent: SharedString::default(),
+            composer_answering: false,
             compact: false,
             backups: false,
             terms: true,
@@ -2012,6 +2020,92 @@ impl Render for Gallery {
                         ),
                     ),
             )
+        });
+
+        let composer = shown.has("ChatComposer").then(|| {
+            let gallery = cx.entity();
+            let people = [
+                SearchableItem::new("ada", "Ada Lovelace"),
+                SearchableItem::new("alan", "Alan Turing"),
+                SearchableItem::new("grace", "Grace Hopper"),
+            ];
+            let commands = [
+                SearchableItem::new("explain", "Explain a failure"),
+                SearchableItem::new("review", "Review a change"),
+                SearchableItem::new("test", "Run the tests"),
+            ];
+            VStack::new()
+                .gap(SpacingStep::S3)
+                .w(px(480.0))
+                .max_w_full()
+                .child(
+                    ChatComposer::new("composer")
+                        .placeholder("Ask Navi, @ a person or / a command")
+                        .stop_shown(self.composer_answering)
+                        .when(!self.composer_files.is_empty(), |this| {
+                            this.drawer(
+                                ChatComposerDrawer::new("composer-files")
+                                    .count(self.composer_files.len())
+                                    .label("Files")
+                                    .children(self.composer_files.iter().map(|&file| {
+                                        Token::new(file, file).on_remove(cx.listener(
+                                            move |this, _, _, cx| {
+                                                this.composer_files.retain(|f| *f != file);
+                                                cx.notify();
+                                            },
+                                        ))
+                                    })),
+                            )
+                        })
+                        .input(
+                            ChatComposerInput::new("composer-input")
+                                .trigger(ChatComposerTrigger::new('@', people, |person| {
+                                    ChatComposerToken::new(
+                                        format!("@{}", person.id()),
+                                        person.label().clone(),
+                                    )
+                                    .variant(BadgeVariant::Blue)
+                                }))
+                                .trigger(ChatComposerTrigger::new('/', commands, |command| {
+                                    format!("/{} ", command.id())
+                                })),
+                        )
+                        .footer_action(
+                            Button::new("composer-attach", "Attach")
+                                .variant(ButtonVariant::Ghost)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.composer_files = COMPOSER_FILES.to_vec();
+                                    cx.notify();
+                                })),
+                        )
+                        .on_submit(cx.listener(|this, message: &SharedString, _, cx| {
+                            this.composer_sent = message.clone();
+                            this.composer_answering = true;
+                            cx.notify();
+                        }))
+                        .on_stop(move |_, cx| {
+                            gallery.update(cx, |this, cx| {
+                                this.composer_answering = false;
+                                cx.notify();
+                            });
+                        }),
+                )
+                .when(!self.composer_sent.is_empty(), |this| {
+                    this.child(
+                        Text::new(format!("Sent: {}", self.composer_sent))
+                            .role(TextRole::Supporting),
+                    )
+                })
+                .child(
+                    ChatComposer::new("composer-offline")
+                        .density(ChatDensity::Compact)
+                        .elevation(Elevation::None)
+                        .placeholder("Reply to Grace")
+                        .status(
+                            ChatComposerStatus::Warning,
+                            "You are offline. Messages go out once you are back.",
+                        ),
+                )
         });
 
         let comment_pins = shown.has("CommentPin").then(|| {
@@ -5186,6 +5280,11 @@ impl Render for Gallery {
                 chat,
             ),
             Demo::new(
+                "ChatComposer",
+                "Where a message is written: @ and / open menus, Enter sends, and the button then stops the answer; files in a drawer, and a flat one with a warning.",
+                composer,
+            ),
+            Demo::new(
                 "CommentPin",
                 "The avatar-first anchor of a comment thread or a group; click the first to highlight it.",
                 comment_pins,
@@ -5461,6 +5560,9 @@ impl Render for Gallery {
         self.site(demos, window, cx)
     }
 }
+
+/// The files the ChatComposer example attaches.
+const COMPOSER_FILES: [&str; 2] = ["nightly.log", "retry.rs"];
 
 /// The Thumbnail example's pictures: a name, what each shows, and SVG.
 /// The Drawer example's hosts: name, region, status and uptime.

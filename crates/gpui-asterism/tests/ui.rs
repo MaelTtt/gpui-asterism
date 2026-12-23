@@ -2529,6 +2529,99 @@ fn mount_composer<'a>(
     cx
 }
 
+/// A whole composer, 300px wide at the window's origin. `log.value` controls
+/// it, unless it is `None`.
+fn mount_whole_composer<'a>(
+    cx: &'a mut TestAppContext,
+    log: &ComposerLog,
+    configure: impl Fn(gpui_asterism::ChatComposer) -> gpui_asterism::ChatComposer + 'static,
+) -> &'a mut VisualTestContext {
+    let shared = log.clone();
+    let cx = mount_in_root(cx, move || {
+        let (changes, sent) = (shared.changes.clone(), shared.sent.clone());
+        let composer = gpui_asterism::ChatComposer::new("composer")
+            .input(gpui_asterism::ChatComposerInput::new("message").handle(&shared.handle))
+            .on_change(move |value, _, _| changes.borrow_mut().push(value.to_string()))
+            .on_submit(move |value, _, _| sent.borrow_mut().push(value.to_string()))
+            .when_some(shared.value.borrow().clone(), |composer, value| {
+                composer.value(value)
+            });
+        div()
+            .w(px(300.0))
+            .child(configure(composer))
+            .into_any_element()
+    });
+    activate(cx);
+    settle(cx);
+    cx
+}
+
+#[gpui::test]
+fn a_composer_keeps_its_message_and_sends_it(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_whole_composer(cx, &log, |composer| composer);
+    let value = |cx: &mut VisualTestContext| cx.update(|_, cx| log.handle.value(cx));
+    // The room between the text and the footer's button.
+    cx.simulate_click(point(px(100.0), px(60.0)), Modifiers::none());
+    settle(cx);
+    write(cx, " one ");
+    assert_eq!(value(cx), " one ", "a press beside the input focuses it");
+    press_settled(cx, "enter");
+    assert_eq!(*log.sent.borrow(), ["one"]);
+    assert_eq!(value(cx), "");
+
+    write(cx, "two");
+    let (x, y) = center_of_label(cx, "Send");
+    let send = point(px(x), px(y));
+    cx.simulate_click(send, Modifiers::none());
+    settle(cx);
+    assert_eq!(*log.sent.borrow(), ["one", "two"]);
+    assert_eq!(value(cx), "", "the button empties it too");
+    assert_eq!(log.last(), "");
+    cx.simulate_click(send, Modifiers::none());
+    settle(cx);
+    assert_eq!(log.sent.borrow().len(), 2, "nothing to send");
+}
+
+#[gpui::test]
+fn a_controlled_composer_leaves_its_message_to_its_caller(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    *log.value.borrow_mut() = Some("Hello".into());
+    let cx = mount_whole_composer(cx, &log, |composer| composer);
+    let (x, y) = center_of_label(cx, "Send");
+    cx.simulate_click(point(px(x), px(y)), Modifiers::none());
+    settle(cx);
+    assert_eq!(*log.sent.borrow(), ["Hello"]);
+    assert_eq!(*log.changes.borrow(), [""], "it asks to be emptied");
+    assert_eq!(cx.update(|_, cx| log.handle.value(cx)), "Hello");
+}
+
+#[gpui::test]
+fn a_disabled_composer_can_still_be_stopped(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let (stops, presses) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let (stopped, pressed) = (stops.clone(), presses.clone());
+    let cx = mount_whole_composer(cx, &log, move |composer| {
+        let (stopped, pressed) = (stopped.clone(), pressed.clone());
+        composer
+            .disabled(true)
+            .stop_shown(true)
+            .footer_action(
+                Button::new("attach", "Attach")
+                    .on_click(move |_, _, _| pressed.set(pressed.get() + 1)),
+            )
+            .on_stop(move |_, _| stopped.set(stopped.get() + 1))
+    });
+    for label in ["Attach", "Stop"] {
+        let (x, y) = center_of_label(cx, label);
+        cx.simulate_click(point(px(x), px(y)), Modifiers::none());
+        settle(cx);
+    }
+    assert_eq!((presses.get(), stops.get()), (0, 1));
+    write(cx, "text");
+    assert!(log.changes.borrow().is_empty());
+}
+
 fn write(cx: &mut VisualTestContext, text: &str) {
     cx.simulate_input(text);
     settle(cx);

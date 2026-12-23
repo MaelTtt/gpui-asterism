@@ -212,6 +212,9 @@ const STATE_ALIASES = new Map([
   [':not(.astryx-input-group *)', null],
   [':hover:not([data-disabled], [data-readonly], .astryx-input-group *)', ':hover'],
 ]);
+// The ancestors a ported component knows it is in, as a condition of its own:
+// a ChatSendButton reads its composer's context.
+const ANCESTORS = new Map([[':where(.astryx-chat-composer *)', ['within', 'chat-composer']]]);
 
 const kebab = s => (s.startsWith('--') ? s : s.replace(/[A-Z]/g, c => `-${c.toLowerCase()}`));
 
@@ -366,14 +369,16 @@ function componentRules(theme, mode, tokens, warnings, unsupported, declared, ty
       const where = `${theme.name} ${mode}: components.${component}[${JSON.stringify(key)}]`;
       const when = parseKey(key, where);
       const modeBlock = styles[`@${mode}`] ?? {};
-      const blocks = [[null, {...styles, ...modeBlock}]];
+      const blocks = [[null, {...styles, ...modeBlock}, when]];
       for (const source of [styles, modeBlock]) {
         for (const [prop, value] of Object.entries(source)) {
           if (prop.startsWith(':')) {
             if (STATES.has(prop)) {
-              blocks.push([prop, value]);
+              blocks.push([prop, value, when]);
             } else if (STATE_ALIASES.has(prop)) {
-              blocks.push([STATE_ALIASES.get(prop), value]);
+              blocks.push([STATE_ALIASES.get(prop), value, when]);
+            } else if (ANCESTORS.has(prop)) {
+              blocks.push([null, value, [...when, ANCESTORS.get(prop)]]);
             } else if (/\s/.test(prop)) {
               // A rule for the component inside some ancestor (a colored
               // card): components here do not see their ancestors.
@@ -386,7 +391,7 @@ function componentRules(theme, mode, tokens, warnings, unsupported, declared, ty
           }
         }
       }
-      for (const [state, block] of blocks) {
+      for (const [state, block, conditions] of blocks) {
         const declarations = [];
         for (const [prop, raw] of Object.entries(block)) {
           if (raw === undefined || raw === null || typeof raw === 'object') continue;
@@ -406,7 +411,7 @@ function componentRules(theme, mode, tokens, warnings, unsupported, declared, ty
           }
           for (const note of new Set(notes)) warnings.push(`${where} ${prop}: ${note}`);
         }
-        if (declarations.length) rules.push({component, when, state, declarations});
+        if (declarations.length) rules.push({component, when: conditions, state, declarations});
       }
     }
   }

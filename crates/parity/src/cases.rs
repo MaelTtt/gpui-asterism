@@ -17,19 +17,20 @@ use gpui_asterism::{
     AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
     ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, ChatBubbleGroup,
-    ChatComposerDrawer, ChatComposerInput, ChatComposerInsert, ChatComposerToken,
-    ChatComposerTrigger, ChatDensity, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
-    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSendButton,
-    ChatSystemMessage, ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall,
-    ChatToolCallStatus, ChatToolCalls, Checkbox, CheckboxList, CheckboxListItem, Citation,
-    CitationVariant, ClickableCard, Code, CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor,
-    CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
-    CollapsibleGroupType, ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter,
-    CommandPaletteGroup, CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin,
-    CommentUser, CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat,
-    DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
-    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatComposerInsert, ChatComposerStatus,
+    ChatComposerStatusPosition, ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatMessage,
+    ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata,
+    ChatMessageSender, ChatMessageStatus, ChatSendButton, ChatSystemMessage,
+    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
+    Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code,
+    CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
+    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
+    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
+    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
+    CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange,
+    DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader, DialogPosition,
+    DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide,
+    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
@@ -106,6 +107,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
     mapping::<CommentPinProps>("CommentPin", false, comment_pin),
+    mapping::<ChatComposerProps>("ChatComposer", false, chat_composer),
     mapping::<ChatComposerDrawerProps>("ChatComposerDrawer", true, chat_composer_drawer),
     mapping::<ChatComposerInputProps>("ChatComposerInput", false, chat_composer_input),
     mapping::<ChatSendButtonProps>("ChatSendButton", false, chat_send_button),
@@ -326,7 +328,9 @@ pub(crate) fn build(
     Ok(match component {
         // The block the harness gives the parts of a conversation; the others
         // fill the case's row by themselves.
-        "ChatComposerInput" | "ChatToolCalls" => div().w_full().child(element).into_any_element(),
+        "ChatComposer" | "ChatComposerInput" | "ChatToolCalls" => {
+            div().w_full().child(element).into_any_element()
+        }
         // With room for the edge it tucks under the composer.
         "ChatComposerDrawer" => div()
             .w_full()
@@ -1074,6 +1078,87 @@ fn chat_system_message(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatComposerProps {
+    value: Option<String>,
+    placeholder: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_stop_shown: bool,
+    density: Option<Astryx<ChatDensity>>,
+    elevation: Option<Astryx<Elevation>>,
+    drawer: Option<NodeProp>,
+    #[serde(default)]
+    header_actions: NodesProp,
+    #[serde(default)]
+    header_context: NodesProp,
+    input: Option<NodeProp>,
+    #[serde(default)]
+    footer_actions: NodesProp,
+    #[serde(default)]
+    send_actions: NodesProp,
+    send_button: Option<NodeProp>,
+    status: Option<ChatComposerStatusProp>,
+    status_position: Option<Astryx<ChatComposerStatusPosition>>,
+}
+
+/// Astryx's `ChatComposerStatus`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatComposerStatusProp {
+    r#type: Astryx<ChatComposerStatus>,
+    message: String,
+}
+
+fn chat_composer(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatComposerProps = parse(props)?;
+    let one = |node: Option<NodeProp>, name| node.map(|n| n.build(&id, name)).transpose();
+    let drawer = one(p.drawer, "drawer")?;
+    let input = one(p.input, "input-slot")?;
+    let send_button = one(p.send_button, "send-slot")?;
+    let header_actions = p.header_actions.build(&id, "header-action")?;
+    let header_context = p.header_context.build(&id, "header-context")?;
+    let footer_actions = p.footer_actions.build(&id, "footer-action")?;
+    let send_actions = p.send_actions.build(&id, "send-action")?;
+    let mut composer = ChatComposer::new(id)
+        .disabled(p.is_disabled)
+        .stop_shown(p.is_stop_shown)
+        .when_some(p.value, ChatComposer::value)
+        .when_some(p.placeholder, ChatComposer::placeholder)
+        .when_some(p.density, |composer, density| composer.density(density.0))
+        .when_some(p.elevation, |composer, elevation| {
+            composer.elevation(elevation.0)
+        })
+        .when_some(drawer, ChatComposer::drawer)
+        .when_some(input, ChatComposer::input)
+        .when_some(send_button, ChatComposer::send_button)
+        .when_some(p.status, |composer, status| {
+            composer.status(status.r#type.0, status.message)
+        })
+        .when_some(p.status_position, |composer, position| {
+            composer.status_position(position.0)
+        });
+    for action in header_actions {
+        composer = composer.header_action(action);
+    }
+    for context in header_context {
+        composer = composer.header_context(context);
+    }
+    for action in footer_actions {
+        composer = composer.footer_action(action);
+    }
+    for action in send_actions {
+        composer = composer.send_action(action);
+    }
+    Ok(composer.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct ChatComposerDrawerProps {
     count: Option<usize>,
     label: Option<String>,
@@ -1568,6 +1653,34 @@ impl NodeProp {
             Self::Text(text) => Ok(text.into_any_element()),
             Self::Element(element) => element.build(parent, name),
         }
+    }
+}
+
+/// A slot of several elements, or of one.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum NodesProp {
+    Many(Vec<NodeProp>),
+    One(NodeProp),
+}
+
+impl Default for NodesProp {
+    fn default() -> Self {
+        Self::Many(Vec::new())
+    }
+}
+
+impl NodesProp {
+    fn build(self, parent: &ElementId, name: &str) -> Result<Vec<AnyElement>, String> {
+        let nodes = match self {
+            Self::Many(nodes) => nodes,
+            Self::One(node) => vec![node],
+        };
+        nodes
+            .into_iter()
+            .enumerate()
+            .map(|(ix, node)| node.build(parent, &format!("{name}-{ix}")))
+            .collect()
     }
 }
 
@@ -8199,18 +8312,18 @@ mod tests {
     use gpui_asterism::{
         AspectRatioFit, AstryxValue, AutoCapitalize, AvatarShape, AvatarSize,
         AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus,
-        BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, ChatBubbleGroup, ChatDensity,
-        ChatMessageBubbleVariant, ChatMessageSender, ChatMessageStatus, ChatSystemMessageVariant,
-        CitationVariant, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize,
-        CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroupType, ControlSize,
-        DateInputFormat, DialogPurpose, DialogVariant, DividerVariant, DrawerSide,
-        DropdownMenuItemVariant, DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize,
-        Elevation, EnterKeyHint, EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant,
-        FormLayoutDirection, FormOptionality, GridAlign, HeadingType, HourFormat, InfoTipSize,
-        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
-        MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MediaThemeMode,
-        MetadataLabelPosition, MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity,
-        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
+        BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, ChatBubbleGroup,
+        ChatComposerStatusPosition, ChatDensity, ChatMessageBubbleVariant, ChatMessageSender,
+        ChatMessageStatus, ChatSystemMessageVariant, CitationVariant, CodeBlockContainer,
+        CodeBlockSize, CodeColor, CodeSize, CollapsibleChevronPosition, CollapsibleDensity,
+        CollapsibleGroupType, ControlSize, DateInputFormat, DialogPurpose, DialogVariant,
+        DividerVariant, DrawerSide, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation,
+        EdgeCompensation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
+        FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection, FormOptionality, GridAlign,
+        HeadingType, HourFormat, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
+        ListDensity, ListEdge, ListStyle, MarkdownContentAlign, MarkdownDensity, MarkdownDisplay,
+        MediaThemeMode, MetadataLabelPosition, MetadataListColumns, MultiSelectorTriggerDisplay,
+        OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
         PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
         ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
         SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
@@ -8449,6 +8562,12 @@ mod tests {
             ("AvatarGroup", "size", names::<AvatarSize>()),
             ("AvatarGroup", "shape", names::<AvatarShape>()),
             ("ChatMessage", "sender", names::<ChatMessageSender>()),
+            ("ChatComposer", "density", names::<ChatDensity>()),
+            (
+                "ChatComposer",
+                "statusPosition",
+                names::<ChatComposerStatusPosition>(),
+            ),
             ("ChatMessage", "density", names::<ChatDensity>()),
             ("ChatMessageList", "density", names::<ChatDensity>()),
             (
