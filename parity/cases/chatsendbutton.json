@@ -1,0 +1,19 @@
+{
+  "component": "ChatSendButton",
+  "cases": [
+    {"name": "default"},
+    {"name": "enabled", "props": {"isDisabled": false}},
+    {"name": "small", "props": {"isDisabled": false, "size": "sm"}},
+    {"name": "medium", "props": {"isDisabled": false, "size": "md"}},
+    {"name": "stop", "props": {"isStopShown": true}},
+    {"name": "stop-small", "props": {"isStopShown": true, "size": "sm"}},
+    {"name": "stop-stays-enabled", "props": {"isStopShown": true, "isDisabled": true}},
+    {"name": "send-icon", "props": {"isDisabled": false, "sendIcon": "+"}},
+    {"name": "stop-icon", "props": {"isStopShown": true, "stopIcon": "+"}},
+    {"name": "hover", "state": "hover", "props": {"isDisabled": false}},
+    {"name": "pressed", "state": "pressed", "reducedMotion": true, "props": {"isDisabled": false}},
+    {"name": "focus", "state": "focus", "props": {"isDisabled": false}},
+    {"name": "stop-hover", "state": "hover", "props": {"isStopShown": true}},
+    {"name": "stop-focus", "state": "focus", "props": {"isStopShown": true}}
+  ]
+}

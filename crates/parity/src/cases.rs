@@ -17,11 +17,12 @@ use gpui_asterism::{
     AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
     ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, ChatBubbleGroup,
-    ChatComposerToken, ChatDensity, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
-    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSystemMessage,
-    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
-    Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code,
-    CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
+    ChatComposerDrawer, ChatComposerToken, ChatDensity, ChatMessage, ChatMessageBubble,
+    ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata, ChatMessageSender,
+    ChatMessageStatus, ChatSendButton, ChatSystemMessage, ChatSystemMessageVariant,
+    ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls, Checkbox, CheckboxList,
+    CheckboxListItem, Citation, CitationVariant, ClickableCard, Code, CodeBlock,
+    CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
     CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
@@ -105,6 +106,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<AvatarGroupProps>("AvatarGroup", true, avatar_group),
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
     mapping::<CommentPinProps>("CommentPin", false, comment_pin),
+    mapping::<ChatComposerDrawerProps>("ChatComposerDrawer", true, chat_composer_drawer),
+    mapping::<ChatSendButtonProps>("ChatSendButton", false, chat_send_button),
     mapping::<ChatMessageProps>("ChatMessage", true, chat_message),
     mapping::<ChatMessageBubbleProps>("ChatMessageBubble", true, chat_message_bubble),
     mapping::<ChatMessageListProps>("ChatMessageList", true, chat_message_list),
@@ -319,12 +322,17 @@ pub(crate) fn build(
 ) -> Result<AnyElement, String> {
     SPACING.with(|spacing| spacing.set(tokens.map(|t| t.space)));
     let element = node(component, &case.props, case.children.as_ref(), id)?;
-    Ok(if component == "ChatToolCalls" {
+    Ok(match component {
         // The block the harness gives the parts of a conversation; the others
         // fill the case's row by themselves.
-        div().w_full().child(element).into_any_element()
-    } else {
-        element
+        "ChatToolCalls" => div().w_full().child(element).into_any_element(),
+        // With room for the edge it tucks under the composer.
+        "ChatComposerDrawer" => div()
+            .w_full()
+            .pb(px(tokens.map_or(0.0, |t| t.radius.chat)))
+            .child(element)
+            .into_any_element(),
+        _ => element,
     })
 }
 
@@ -1060,6 +1068,66 @@ fn chat_system_message(
     Ok(ChatSystemMessage::new(children.text()?)
         .variant(p.variant.0)
         .when_some(icon, ChatSystemMessage::icon)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatComposerDrawerProps {
+    count: Option<usize>,
+    label: Option<String>,
+    collapsed_summary: Option<NodeProp>,
+    is_collapsed: Option<bool>,
+    #[serde(default)]
+    default_is_collapsed: bool,
+}
+
+fn chat_composer_drawer(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatComposerDrawerProps = parse(props)?;
+    let summary = p
+        .collapsed_summary
+        .map(|n| n.build(&id, "summary"))
+        .transpose()?;
+    let items = children.elements(&id)?;
+    Ok(ChatComposerDrawer::new(id)
+        .default_collapsed(p.default_is_collapsed)
+        .when_some(p.count, ChatComposerDrawer::count)
+        .when_some(p.label, ChatComposerDrawer::label)
+        .when_some(summary, ChatComposerDrawer::collapsed_summary)
+        .when_some(p.is_collapsed, ChatComposerDrawer::collapsed)
+        .children(items)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatSendButtonProps {
+    #[serde(default)]
+    is_stop_shown: bool,
+    is_disabled: Option<bool>,
+    send_icon: Option<NodeProp>,
+    stop_icon: Option<NodeProp>,
+    size: Option<Astryx<ElementSize>>,
+}
+
+fn chat_send_button(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatSendButtonProps = parse(props)?;
+    let send_icon = p.send_icon.map(|e| e.build(&id, "send")).transpose()?;
+    let stop_icon = p.stop_icon.map(|e| e.build(&id, "stop")).transpose()?;
+    Ok(ChatSendButton::new(id)
+        .stop_shown(p.is_stop_shown)
+        .when_some(p.is_disabled, ChatSendButton::disabled)
+        .when_some(send_icon, ChatSendButton::send_icon)
+        .when_some(stop_icon, ChatSendButton::stop_icon)
+        .when_some(p.size, |button, size| button.size(size.0))
         .into_any_element())
 }
 

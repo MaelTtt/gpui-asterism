@@ -249,6 +249,8 @@ pub struct Icons {
     pub check_double: Icon,
     /// A chat message's tool calls.
     pub wrench: Icon,
+    /// A chat composer's stop button.
+    pub stop: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

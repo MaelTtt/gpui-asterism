@@ -2375,6 +2375,151 @@ fn controlled_tool_calls_report_and_a_failed_one_explains_itself(cx: &mut TestAp
 }
 
 #[gpui::test]
+fn a_composer_drawer_folds_and_keeps_its_items_out_of_reach(cx: &mut TestAppContext) {
+    use gpui_asterism::ChatComposerDrawer;
+    let (item, after) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (item, after, changes) = (item.clone(), after.clone(), changes.clone());
+        move || {
+            let (item, after, changes) = (item.clone(), after.clone(), changes.clone());
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    ChatComposerDrawer::new("drawer")
+                        .count(1)
+                        .label("Files")
+                        .on_collapsed_change(move |collapsed, _, _| {
+                            changes.borrow_mut().push(*collapsed);
+                        })
+                        .child(
+                            Button::new("item", "Item")
+                                .on_click(move |_, _, _| item.set(item.get() + 1)),
+                        ),
+                )
+                .child(
+                    Button::new("after", "After")
+                        .on_click(move |_, _, _| after.set(after.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+    let settle = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            wait(cx, 1_000);
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+    };
+    let shows = |cx: &mut VisualTestContext, label: &str| {
+        accessibility_nodes(cx)
+            .iter()
+            .any(|(name, _)| name == label)
+    };
+    assert!(shows(cx, "Collapse Files") && shows(cx, "Item"));
+    let open_at = center_of_label(cx, "After").1;
+
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(item.get(), 1, "Tab reaches the items");
+
+    press(cx, "shift-tab");
+    press(cx, "space");
+    settle(cx);
+    assert_eq!(*changes.borrow(), [true]);
+    assert!(shows(cx, "Expand Files") && !shows(cx, "Item"));
+    let folded_at = center_of_label(cx, "After").1;
+    assert!(folded_at < open_at, "{folded_at} < {open_at}");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!((item.get(), after.get()), (1, 1), "Tab passes over them");
+
+    let handle = center_of_label(cx, "Expand Files");
+    click(cx, handle.0, handle.1);
+    settle(cx);
+    assert_eq!(*changes.borrow(), [true, false]);
+    assert!(shows(cx, "Item"));
+    assert!((center_of_label(cx, "After").1 - open_at).abs() < 0.01);
+}
+
+#[gpui::test]
+fn a_controlled_composer_drawer_waits_and_one_without_a_count_stays_open(cx: &mut TestAppContext) {
+    use gpui_asterism::ChatComposerDrawer;
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let asked = asked.clone();
+        move || {
+            let asked = asked.clone();
+            div()
+                .child(
+                    ChatComposerDrawer::new("controlled")
+                        .count(1)
+                        .collapsed(true)
+                        .on_collapsed_change(move |next, _, _| asked.borrow_mut().push(*next))
+                        .child(Button::new("held", "Held")),
+                )
+                .child(
+                    ChatComposerDrawer::new("plain")
+                        .collapsed(true)
+                        .child(Button::new("shown", "Shown")),
+                )
+                .into_any_element()
+        }
+    });
+    let names = |cx: &mut VisualTestContext| -> BTreeSet<String> {
+        accessibility_nodes(cx)
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect()
+    };
+    let handle = center_of_label(cx, "Expand Items");
+    click(cx, handle.0, handle.1);
+    wait(cx, 1_000);
+    assert_eq!(*asked.borrow(), [false]);
+    let names = names(cx);
+    assert!(
+        names.contains("Expand Items") && !names.contains("Held"),
+        "{names:?}"
+    );
+    assert!(names.contains("Shown"), "{names:?}");
+}
+
+#[gpui::test]
+fn a_send_button_sends_once_enabled_and_stops_an_answer(cx: &mut TestAppContext) {
+    use gpui_asterism::ChatSendButton;
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let log = log.clone();
+        move || {
+            let button = |id: &'static str| {
+                let (sent, stopped) = (log.clone(), log.clone());
+                ChatSendButton::new(id)
+                    .on_send(move |_, _| sent.borrow_mut().push((id, "send")))
+                    .on_stop(move |_, _| stopped.borrow_mut().push((id, "stop")))
+            };
+            div()
+                .flex()
+                .child(button("empty"))
+                .child(button("ready").disabled(false))
+                .child(button("answering").stop_shown(true))
+                .into_any_element()
+        }
+    });
+    let names: Vec<_> = accessibility_nodes(cx)
+        .into_iter()
+        .map(|(name, _)| name)
+        .filter(|name| name == "Send" || name == "Stop")
+        .collect();
+    assert_eq!(names, ["Send", "Send", "Stop"]);
+    // Astryx's medium buttons are 32px wide.
+    for x in [16.0, 48.0, 80.0] {
+        click(cx, x, 16.0);
+    }
+    assert_eq!(*log.borrow(), [("ready", "send"), ("answering", "stop")]);
+}
+
+#[gpui::test]
 fn a_comment_pin_opens_on_press_and_a_disabled_one_keeps_its_tab_stop(cx: &mut TestAppContext) {
     let opened = Rc::new(Cell::new(0));
     let resolved = Rc::new(Cell::new(0));

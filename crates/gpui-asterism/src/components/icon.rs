@@ -40,6 +40,7 @@ pub(crate) enum Glyph {
     Clock,
     CheckDouble,
     Wrench,
+    Stop,
 }
 
 impl Glyph {
@@ -71,6 +72,7 @@ impl Glyph {
             "clock" => Self::Clock,
             "checkDouble" => Self::CheckDouble,
             "wrench" => Self::Wrench,
+            "stop" => Self::Stop,
             _ => return None,
         })
     }
@@ -103,6 +105,7 @@ impl Glyph {
             Self::Clock => &icons.clock,
             Self::CheckDouble => &icons.check_double,
             Self::Wrench => &icons.wrench,
+            Self::Stop => &icons.stop,
         }
     }
 }
@@ -599,6 +602,7 @@ mod tests {
                 Glyph::Clock,
                 Glyph::CheckDouble,
                 Glyph::Wrench,
+                Glyph::Stop,
             ] {
                 for data in glyph.of(theme.icons).paths {
                     let commands = parse(data);

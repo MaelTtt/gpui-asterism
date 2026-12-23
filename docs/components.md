@@ -40,6 +40,8 @@
 | `ChatMessageMetadata` | a time, a footer, and a delivery status with its icon: sending (pulsing, unless motion is reduced), sent, delivered, read, error |
 | `ChatSystemMessage` | centered text with an optional icon, or a divider with a label |
 | `ChatMessageList` | a scrolling log of messages, giving them its density; a gap of its own; messages from the top or resting at the bottom; an empty state; loading older messages, behind a spinner, each time its top comes into view |
+| `ChatSendButton` | a round button that sends, disabled until there is something to send, or stops an answer under way; small, medium; icons of your own |
+| `ChatComposerDrawer` | files or context above a composer, wrapping, its lower edge tucked under what follows; with a count, a handle folds it to a badge and label, or a summary of your own; controlled or uncontrolled; folded items out of reach of Tab |
 | `ChatTokenizedText`, `ChatComposerToken` | a message's text with the tokens found in it (a mention, a command) as badges, or as elements of your own, wrapping with its words; selected and copied as shown |
 | `ChatToolCalls`, `ChatToolCall` | one call on a row, or several behind the latest, unfolding into a list, controlled or uncontrolled; pending, running, complete, error with its message in a tooltip; target, sandbox, added and removed lines, duration, your own stats; a detail under the row, opened with a press, Enter or Space; names and targets cut to fit |
 | `Card` | default, transparent, muted, ten hues; elevation; padding |

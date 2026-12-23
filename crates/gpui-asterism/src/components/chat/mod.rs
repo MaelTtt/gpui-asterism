@@ -1,21 +1,26 @@
 //! Astryx's Chat: the messages of a conversation and the list they sit in.
 
 mod bubble;
+mod composer_drawer;
 mod message;
 mod message_list;
 mod metadata;
+mod send_button;
 mod system_message;
 mod tokenized_text;
 mod tool_calls;
+mod unfold;
 
 use std::{cell::Cell, rc::Rc};
 
 use asterism_tokens::Tokens;
 
 pub use bubble::{ChatBubbleGroup, ChatMessageBubble, ChatMessageBubbleVariant};
+pub use composer_drawer::ChatComposerDrawer;
 pub use message::ChatMessage;
 pub use message_list::ChatMessageList;
 pub use metadata::{ChatMessageMetadata, ChatMessageStatus};
+pub use send_button::ChatSendButton;
 pub use system_message::{ChatSystemMessage, ChatSystemMessageVariant};
 pub use tokenized_text::{ChatComposerToken, ChatTokenizedText};
 pub use tool_calls::{ChatToolCall, ChatToolCallStatus, ChatToolCalls};

@@ -84,6 +84,10 @@ pub enum Component {
     Card,
     /// `center`
     Center,
+    /// `chat-composer-drawer`
+    ChatComposerDrawer,
+    /// `chat-send-button`
+    ChatSendButton,
     /// `chat-system-message`
     ChatSystemMessage,
     /// `chat-tokenized-text`
@@ -504,7 +508,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 241;
+    pub const COUNT: usize = 243;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -541,6 +545,8 @@ impl Component {
         Self::CalendarRangePreview,
         Self::Card,
         Self::Center,
+        Self::ChatComposerDrawer,
+        Self::ChatSendButton,
         Self::ChatSystemMessage,
         Self::ChatTokenizedText,
         Self::CheckboxIndicator,
@@ -788,6 +794,8 @@ impl Component {
             Self::CalendarRangePreview => "calendar-range-preview",
             Self::Card => "card",
             Self::Center => "center",
+            Self::ChatComposerDrawer => "chat-composer-drawer",
+            Self::ChatSendButton => "chat-send-button",
             Self::ChatSystemMessage => "chat-system-message",
             Self::ChatTokenizedText => "chat-tokenized-text",
             Self::CheckboxIndicator => "checkbox-indicator",
@@ -4075,8 +4083,15 @@ const DEFAULT_ICONS: &Icons = &Icons {
             "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z",
         ],
     },
+    stop: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Fill { even_odd: false },
+        paths: &["M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z"],
+    },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -5722,6 +5737,15 @@ const BUTTER_ICONS: &Icons = &Icons {
             "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z",
         ],
     },
+    stop: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z"],
+    },
 };
 const AVATAR_0: &[Declaration] = &[
     Declaration {
@@ -7132,6 +7156,8 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     BUTTER_LIGHT_CARD_RULES,
     &[],
+    BUTTER_LIGHT_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -7374,6 +7400,8 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_CARD_RULES,
+    &[],
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -9243,6 +9271,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -9417,6 +9447,8 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_DARK_CARD_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -11491,6 +11523,8 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     GOTHIC_CARD_RULES,
     &[],
+    GOTHIC_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -13113,6 +13147,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -13287,6 +13323,8 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_DARK_CARD_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -14986,6 +15024,8 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_CITATION_RULES,
     &[],
     &[],
@@ -15222,6 +15262,8 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_CARD_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -17327,6 +17369,8 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     STONE_LIGHT_DATE_INPUT_RULES,
     &[],
     &[],
@@ -17543,6 +17587,8 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_CARD_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -19377,6 +19423,8 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     Y2K_LIGHT_CARD_RULES,
     &[],
+    Y2K_LIGHT_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -19619,6 +19667,8 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_CARD_RULES,
+    &[],
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],

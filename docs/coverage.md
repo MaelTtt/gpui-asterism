@@ -2,7 +2,7 @@
 
 # Coverage
 
-142 of 209 Astryx components are ported. For each, the Astryx props its
+144 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -27,6 +27,8 @@ yet:
 | `AvatarGroup` | `children`, `size`, `shape` | `ref`, `xstyle`, `data-testid` |
 | `AvatarGroupOverflow` | `count`, `children`, `onClick` | `ref`, `xstyle` |
 | `CommentPin` | `label`, `participants`, `size`, `threadCount`, `unreadCount`, `isHighlighted`, `isDisabled`, `onClick` | `xstyle` |
+| `ChatComposerDrawer` | `children`, `count`, `label`, `collapsedSummary`, `isCollapsed`, `defaultIsCollapsed` | `onCollapsedChange` |
+| `ChatSendButton` | `isStopShown`, `isDisabled`, `sendIcon`, `stopIcon`, `size` | `onSend`, `onStop`, `xstyle` |
 | `ChatMessage` | `sender`, `children`, `avatar`, `name`, `metadata`, `density` | none |
 | `ChatMessageBubble` | `children`, `variant`, `name`, `metadata`, `group`, `width` | none |
 | `ChatMessageList` | `children`, `emptyState`, `density`, `gap`, `align` | `scrollToTopAction`, `isStreaming` |

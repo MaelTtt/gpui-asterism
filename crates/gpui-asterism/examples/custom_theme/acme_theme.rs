@@ -15,7 +15,7 @@ use gpui_asterism::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-asterism; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 241, "{}", OUTDATED);
+    assert!(Component::COUNT == 243, "{}", OUTDATED);
     assert!(Component::Badge as usize == 10, "{}", OUTDATED);
     assert!(Component::Button as usize == 24, "{}", OUTDATED);
     assert!(Component::Calendar as usize == 26, "{}", OUTDATED);
@@ -28,75 +28,75 @@ const _: () = {
         OUTDATED
     );
     assert!(Component::Card as usize == 31, "{}", OUTDATED);
-    assert!(Component::Citation as usize == 39, "{}", OUTDATED);
-    assert!(Component::DateInput as usize == 59, "{}", OUTDATED);
+    assert!(Component::Citation as usize == 41, "{}", OUTDATED);
+    assert!(Component::DateInput as usize == 61, "{}", OUTDATED);
     assert!(
-        Component::DateInputToggleIcon as usize == 60,
+        Component::DateInputToggleIcon as usize == 62,
         "{}",
         OUTDATED
     );
-    assert!(Component::DateRangeInput as usize == 61, "{}", OUTDATED);
+    assert!(Component::DateRangeInput as usize == 63, "{}", OUTDATED);
     assert!(
-        Component::DateRangeInputPreset as usize == 62,
-        "{}",
-        OUTDATED
-    );
-    assert!(
-        Component::DateRangeInputPresets as usize == 63,
+        Component::DateRangeInputPreset as usize == 64,
         "{}",
         OUTDATED
     );
     assert!(
-        Component::DateRangeInputToggleIcon as usize == 64,
-        "{}",
-        OUTDATED
-    );
-    assert!(Component::DateTimeInput as usize == 65, "{}", OUTDATED);
-    assert!(
-        Component::DateTimeInputClockIcon as usize == 66,
+        Component::DateRangeInputPresets as usize == 65,
         "{}",
         OUTDATED
     );
     assert!(
-        Component::DateTimeInputDateSegment as usize == 67,
+        Component::DateRangeInputToggleIcon as usize == 66,
+        "{}",
+        OUTDATED
+    );
+    assert!(Component::DateTimeInput as usize == 67, "{}", OUTDATED);
+    assert!(
+        Component::DateTimeInputClockIcon as usize == 68,
         "{}",
         OUTDATED
     );
     assert!(
-        Component::DateTimeInputTimeListbox as usize == 68,
+        Component::DateTimeInputDateSegment as usize == 69,
         "{}",
         OUTDATED
     );
     assert!(
-        Component::DateTimeInputTimeOption as usize == 69,
+        Component::DateTimeInputTimeListbox as usize == 70,
         "{}",
         OUTDATED
     );
     assert!(
-        Component::DateTimeInputTimeSegment as usize == 70,
+        Component::DateTimeInputTimeOption as usize == 71,
         "{}",
         OUTDATED
     );
     assert!(
-        Component::DateTimeInputToggleIcon as usize == 71,
+        Component::DateTimeInputTimeSegment as usize == 72,
         "{}",
         OUTDATED
     );
-    assert!(Component::Heading as usize == 101, "{}", OUTDATED);
-    assert!(Component::Item as usize == 108, "{}", OUTDATED);
-    assert!(Component::ProgressBar as usize == 154, "{}", OUTDATED);
-    assert!(Component::ProgressBarFill as usize == 155, "{}", OUTDATED);
-    assert!(Component::Section as usize == 163, "{}", OUTDATED);
-    assert!(Component::SegmentedControl as usize == 164, "{}", OUTDATED);
     assert!(
-        Component::SegmentedControlItem as usize == 165,
+        Component::DateTimeInputToggleIcon as usize == 73,
         "{}",
         OUTDATED
     );
-    assert!(Component::Switch as usize == 199, "{}", OUTDATED);
-    assert!(Component::Text as usize == 219, "{}", OUTDATED);
-    assert!(Component::TimeInput as usize == 225, "{}", OUTDATED);
-    assert!(Component::TreeListItem as usize == 239, "{}", OUTDATED);
+    assert!(Component::Heading as usize == 103, "{}", OUTDATED);
+    assert!(Component::Item as usize == 110, "{}", OUTDATED);
+    assert!(Component::ProgressBar as usize == 156, "{}", OUTDATED);
+    assert!(Component::ProgressBarFill as usize == 157, "{}", OUTDATED);
+    assert!(Component::Section as usize == 165, "{}", OUTDATED);
+    assert!(Component::SegmentedControl as usize == 166, "{}", OUTDATED);
+    assert!(
+        Component::SegmentedControlItem as usize == 167,
+        "{}",
+        OUTDATED
+    );
+    assert!(Component::Switch as usize == 201, "{}", OUTDATED);
+    assert!(Component::Text as usize == 221, "{}", OUTDATED);
+    assert!(Component::TimeInput as usize == 227, "{}", OUTDATED);
+    assert!(Component::TreeListItem as usize == 241, "{}", OUTDATED);
 };
 
 const ACME_ICONS: &Icons = &Icons {
@@ -363,6 +363,15 @@ const ACME_ICONS: &Icons = &Icons {
         paths: &[
             "M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z",
         ],
+    },
+    stop: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z"],
     },
 };
 const BADGE_0: &[Declaration] = &[
@@ -1413,6 +1422,8 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     ACME_LIGHT_CITATION_RULES,
     &[],
     &[],
@@ -1649,6 +1660,8 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     ACME_CALENDAR_RANGE_RULES,
     ACME_CALENDAR_RANGE_PREVIEW_RULES,
     ACME_DARK_CARD_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],

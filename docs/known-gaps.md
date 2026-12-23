@@ -127,6 +127,9 @@
   with GPUI's rectangular clip, so content reaching into a rounded corner
   is not cut along the curve. A card with a fixed height clips its
   content where Astryx's scrolls (`overflow: auto`).
+- `ChatComposerDrawer` cuts the focus outline of its handle with the same
+  rectangular clip, so the ends of the outline's top line show past the
+  drawer's rounded corners.
 - `ChatMessageList` has no `isStreaming`: GPUI has neither a busy state nor
   a live region, so new messages are not announced. `on_scroll_to_top` is
   Astryx's `scrollToTopAction`, without a parity case. The list does not

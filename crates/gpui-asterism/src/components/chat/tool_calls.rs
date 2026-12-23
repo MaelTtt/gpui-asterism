@@ -2,16 +2,16 @@ use std::rc::Rc;
 
 use asterism_tokens::{Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, ContentMask, CursorStyle, Display, Div, Element, ElementId, Entity,
-    FlexDirection, GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement,
-    LayoutId, Overflow, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, Style, StyleRefinement, Styled, Window, base,
+    AnyElement, App, CursorStyle, Div, ElementId, InteractiveElement as _, IntoElement,
+    ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base,
     base::motion::{self, Transition},
-    div, font, point,
+    div, font,
     prelude::FluentBuilder,
     px,
 };
 
+use super::unfold::Unfold;
 use crate::{
     AsterismStyled as _,
     components::{
@@ -621,18 +621,6 @@ impl RenderOnce for ChatToolCalls {
             .child(chevron(&button_id, is_open, window, cx))
             .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0));
 
-        let motion = t.motion;
-        let shown = motion::transition(
-            ElementId::from((self.id.clone(), "unfold")),
-            if is_open { 1.0 } else { 0.0 },
-            Transition::new(motion.duration.medium).ease(move |p| motion.ease.standard.ease(p)),
-            window,
-            cx,
-        );
-        let height =
-            window.use_keyed_state(ElementId::from((self.id.clone(), "height")), cx, |_, _| {
-                px(0.0)
-            });
         let ids: Vec<_> = self
             .calls
             .iter()
@@ -650,100 +638,11 @@ impl RenderOnce for ChatToolCalls {
             .flex_col()
             .flex_none()
             .px(px(t.space.s1))
-            .children(rows)
-            .into_any_element();
+            .children(rows);
+        let list = Unfold::new(&self.id, is_open, list, window, cx);
         root.child(header)
-            .child(div().flex().flex_col().mx(px(-t.space.s1)).child(Unfold {
-                shown,
-                height,
-                child: list,
-            }))
+            .child(div().flex().flex_col().mx(px(-t.space.s1)).child(list))
             .into_any_element()
-    }
-}
-
-/// Shows the top `shown` share of its child, as Astryx's grid row growing
-/// from `0fr` to `1fr`. A closed child still takes its width, as there, but
-/// is out of reach of the pointer, Tab and assistive technology.
-struct Unfold {
-    shown: f32,
-    /// The child's height in the last frame.
-    height: Entity<Pixels>,
-    child: AnyElement,
-}
-
-impl Unfold {
-    fn closed(&self) -> bool {
-        self.shown <= 0.0
-    }
-}
-
-impl Element for Unfold {
-    type RequestLayoutState = LayoutId;
-    type PrepaintState = ();
-
-    fn id(&self) -> Option<ElementId> {
-        None
-    }
-
-    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
-        None
-    }
-
-    fn request_layout(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, LayoutId) {
-        let child = self.child.request_layout(window, cx);
-        let mut style = Style {
-            display: Display::Flex,
-            flex_direction: FlexDirection::Column,
-            flex_shrink: 0.0,
-            overflow: point(Overflow::Hidden, Overflow::Hidden),
-            ..Style::default()
-        };
-        if self.shown < 1.0 {
-            style.size.height = (*self.height.read(cx) * self.shown.max(0.0)).into();
-        }
-        (window.request_layout(style, [child], cx), child)
-    }
-
-    fn prepaint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        child: &mut LayoutId,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        let height = window.layout_bounds(*child).size.height;
-        self.height.update(cx, |kept, _| *kept = height);
-        if !self.closed() {
-            window.with_content_mask(Some(ContentMask { bounds }), |window| {
-                self.child.prepaint(window, cx);
-            });
-        }
-    }
-
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        _: &mut LayoutId,
-        (): &mut (),
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        if !self.closed() {
-            window.with_content_mask(Some(ContentMask { bounds }), |window| {
-                self.child.paint(window, cx);
-            });
-        }
     }
 }
 

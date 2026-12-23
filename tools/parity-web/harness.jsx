@@ -493,7 +493,11 @@ function caseElement(component, c, i) {
     (component === 'CollapsibleGroup' && !c.props?.hasDividers) ||
     CHAT_BLOCKS.has(component)
       ? h('div', {style: {width: '100%'}}, el)
-      : el;
+      : component === 'ChatComposerDrawer'
+        ? // Room for the edge it tucks under the composer, or that would lie
+          // over the next case.
+          h('div', {style: {width: '100%', paddingBottom: 'var(--radius-chat)'}}, el)
+        : el;
   return h(
     'div',
     {key: i, 'data-parity-slot': i},

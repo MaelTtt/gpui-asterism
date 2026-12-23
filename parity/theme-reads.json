@@ -187,6 +187,18 @@
     "center": {
       "reads": []
     },
+    "chat-composer-drawer": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style"
+      ]
+    },
+    "chat-send-button": {
+      "reads": []
+    },
     "chat-system-message": {
       "reads": [
         "--*"

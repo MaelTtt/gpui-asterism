@@ -1,0 +1,46 @@
+{
+  "component": "ChatComposerDrawer",
+  "cases": [
+    {"name": "plain", "width": 360, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}},
+      {"component": "Token", "props": {"label": "plan.md"}}
+    ]},
+    {"name": "wraps", "width": 240, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}},
+      {"component": "Token", "props": {"label": "quarterly-plan.md"}},
+      {"component": "Token", "props": {"label": "budget.csv"}},
+      {"component": "Token", "props": {"label": "team.json"}}
+    ]},
+    {"name": "expanded", "width": 360, "props": {"count": 2, "label": "Files"}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}},
+      {"component": "Token", "props": {"label": "plan.md"}}
+    ]},
+    {"name": "collapsed", "width": 360, "props": {"count": 2, "isCollapsed": true}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}},
+      {"component": "Token", "props": {"label": "plan.md"}}
+    ]},
+    {"name": "collapsed-label", "width": 360, "props": {"count": 12, "label": "Files", "defaultIsCollapsed": true}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}}
+    ]},
+    {"name": "collapsed-summary", "width": 360, "props": {"count": 2, "isCollapsed": true, "collapsedSummary": {"component": "Badge", "props": {"label": "Two files", "variant": "blue"}}}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}}
+    ]},
+    {"name": "collapsed-without-count", "width": 360, "props": {"isCollapsed": true}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}}
+    ]},
+    {"name": "expanded-hover", "width": 360, "state": "hover", "pointer": [180, 20], "props": {"count": 2}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}}
+    ]},
+    {"name": "collapsed-hover", "width": 360, "state": "hover", "pointer": [180, 20], "props": {"count": 2, "isCollapsed": true}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}}
+    ]},
+    {"name": "expanded-focus", "width": 360, "state": "focus",
+      "fuzzy": {"pixels": 142, "maxDelta": 226, "rect": [0, 7, 360, 8], "reason": "GPUI clips to a rectangle, so the ends of the focus outline's top line are not cut along the drawer's rounded corners"}, "props": {"count": 2}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}}
+    ]},
+    {"name": "collapsed-focus", "width": 360, "state": "focus",
+      "fuzzy": {"pixels": 142, "maxDelta": 226, "rect": [0, 7, 360, 8], "reason": "GPUI clips to a rectangle, so the ends of the focus outline's top line are not cut along the drawer's rounded corners"}, "props": {"count": 2, "isCollapsed": true}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}}
+    ]}
+  ]
+}
