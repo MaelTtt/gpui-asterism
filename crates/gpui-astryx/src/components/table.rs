@@ -2786,7 +2786,6 @@ fn header_end_room(row: impl IntoElement, end_room: f32, align: TableColumnAlign
 }
 
 /// Renders a header cell (`<th>`) with optional sort control.
-#[allow(clippy::too_many_arguments)]
 fn render_header_cell(
     id: ElementId,
     col_idx: usize,
@@ -3072,7 +3071,6 @@ fn render_header_cell(
 }
 
 /// Renders one body or footer data cell (`<td>`).
-#[allow(clippy::too_many_arguments)]
 fn render_data_cell(
     id: ElementId,
     col_idx: usize,
@@ -3136,7 +3134,6 @@ fn render_data_cell(
 }
 
 /// Renders a synthetic narrow utility cell (selection checkbox, expand chevron, or row status).
-#[allow(clippy::too_many_arguments)]
 fn render_utility_cell(
     id: ElementId,
     col_idx: usize,
@@ -3211,7 +3208,6 @@ fn render_utility_cell(
 /// The heading row of a group (`useTableGroupedRows.tsx`): one cell across
 /// the table, on the muted background with a divider under it, holding the
 /// chevron that collapses the group and the group's label.
-#[allow(clippy::too_many_arguments)]
 fn render_group_header(
     row_id: ElementId,
     aria_row_index: usize,
@@ -3443,7 +3439,6 @@ fn strut_metrics(style: &TypeStyle, window: &mut Window) -> (f32, f32) {
 
 /// A tree row's expander, or the header's expand-all toggle: a 24px ghost
 /// button whose chevron turns down while open (`useTableTreeData.tsx`).
-#[allow(clippy::too_many_arguments)]
 fn render_tree_toggle(
     id: ElementId,
     expanded: bool,
@@ -3505,7 +3500,6 @@ fn render_tree_toggle(
 
 /// A tree column cell's content: indented by its level, after its row's
 /// expander or a leaf's spacer of the same width.
-#[allow(clippy::too_many_arguments)]
 fn render_tree_cell(
     row_id: &ElementId,
     key: &SharedString,
@@ -3797,7 +3791,6 @@ impl BodyRows {
 }
 
 /// Renders one row (header, body, or footer) plus its optional expanded detail panel.
-#[allow(clippy::too_many_arguments)]
 fn render_row(
     mut row: TableRow,
     display_index: usize,

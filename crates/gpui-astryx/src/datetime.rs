@@ -460,7 +460,6 @@ fn relative_phrase(data: &DateLocale, narrow: bool, unit: Unit, past: bool, coun
         Unit::Month => &units.month,
         Unit::Year => &units.year,
     };
-    #[allow(clippy::cast_precision_loss)]
     let n = count as f64;
     // The data's own locale picks the plural rules and digits, so the
     // pattern and the number agree.
@@ -485,7 +484,7 @@ mod tests {
     }
 
     /// Locales whose long zone names ICU4X's CLDR spells otherwise than
-    /// Chrome's (README, Known gaps): "미 태평양 표준시" for "북미 태평양 표준시".
+    /// Chrome's (`docs/known-gaps.md`): "미 태평양 표준시" for "북미 태평양 표준시".
     const LONG_ZONE_NAME_GAPS: &[&str] = &["ko-KR", "no-NO", "uk-UA", "vi-VN"];
 
     #[test]
@@ -590,7 +589,7 @@ mod tests {
                     continue;
                 }
                 // Chrome's CLDR ends four Persian month names in a hamza
-                // that ICU4X's does not have (README, Known gaps).
+                // that ICU4X's does not have (`docs/known-gaps.md`).
                 if locale == "fa-IR" && got == expected.replace('\u{654}', "") {
                     persian_gaps += 1;
                 } else {

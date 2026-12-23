@@ -41,6 +41,11 @@
 #[doc(hidden)]
 pub extern crate gpui_kit as gpui;
 
+/// Compiles the README's example.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;
+
 pub mod clock;
 pub mod components;
 mod container;

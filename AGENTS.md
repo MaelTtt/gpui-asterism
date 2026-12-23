@@ -106,9 +106,10 @@ glyphs and colors across all themes and modes (details in
    entry in `MAPPINGS`. Option enums implement `AstryxValue`
    (`astryx_values!`) with Astryx's names, so an `Astryx<T>` field reads
    them; add each one to the contract test there, which fails when Astryx
-   documents a value the enum lacks. The README's coverage table comes from
+   documents a value the enum lacks. `docs/coverage.md` comes from
    these structs; refresh it with
-   `UPDATE_README=1 cargo test -p astryx-parity readme_coverage`.
+   `UPDATE_COVERAGE=1 cargo test -p astryx-parity coverage`, and give the
+   component a row in `docs/components.md` and its name in the README.
    `cargo test` fails on a mapped prop no case sets
    (`crates/parity/src/coverage.rs`).
 3. Run `cargo xtask parity <Component>` (narrow with `--theme`/`--mode`/`--case` while
@@ -116,7 +117,7 @@ glyphs and colors across all themes and modes (details in
 4. Fix the component until it exits 0. Read `target/parity/<component>/report.md`
    and the side-by-side PNGs for the details. Never widen a tolerance to get
    a pass. If a finding is a gap a component cannot close (a missing token
-   export, a GPUI limitation), say so in the README's Known gaps instead.
+   export, a GPUI limitation), say so in `docs/known-gaps.md` instead.
    Before calling a finding a platform difference, check how Astryx's Swift
    port handles it (see Rules above).
 5. Read every theme rule the component's targets export: `cargo test` fails

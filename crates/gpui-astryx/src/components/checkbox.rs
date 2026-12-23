@@ -299,7 +299,6 @@ impl RenderOnce for Checkbox {
 /// while `loading`), the ring while `focus` shows one, and the press layer
 /// while `group` is pressed. `fade` is the opacity of the control it sits in,
 /// if that is faded.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn indicator(
     size: ControlSize,
     state: CheckboxState,
@@ -325,7 +324,6 @@ pub(crate) fn indicator(
 
 /// The [`indicator`] of a checkbox that hovers with `group` but shows a
 /// press of the wider `press_group` (a `CheckboxListItem`'s row).
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn indicator_pressed_by(
     size: ControlSize,
     state: CheckboxState,

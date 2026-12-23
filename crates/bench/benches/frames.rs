@@ -2,8 +2,8 @@
 //! move the pointer, switch the theme. Each iteration sends one input the way
 //! the platform does and draws the frame it asks for.
 //!
-//! `cargo xtask bench` runs it; the README's Performance section says how to
-//! read it.
+//! `cargo xtask bench` runs it; `docs/performance.md` says how to read
+//! it.
 //!
 //! Frames are drawn as fast as they can be, without a display, so this
 //! measures the work in a frame and not when it reaches the screen.

@@ -763,7 +763,6 @@ impl TextRuns {
     /// or right (or widen) by up to `allowance` pixels (left, right) beyond
     /// `tolerance`. `area` is what moves when it does, for the screenshot
     /// comparison.
-    #[allow(clippy::too_many_arguments)]
     fn check(
         &self,
         findings: &mut Vec<String>,
@@ -942,7 +941,6 @@ fn composited(c: [u8; 4], opacity: f32, backdrop: [u8; 4]) -> Option<String> {
 /// `opacity` shows over `backdrop`, painted opaque (a note says so). A
 /// translucent color shows over `under`, the group's own background there
 /// (as faded on the web side), before the group fades.
-#[allow(clippy::too_many_arguments)]
 fn faded_color(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
@@ -2212,7 +2210,6 @@ fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
 /// so faint that only one side clears the noise floor is judged by contrast
 /// alone. A text element inside the case's `fuzzy` rect may differ in
 /// contrast by up to its `maxDelta`.
-#[allow(clippy::too_many_arguments)]
 fn text_ink(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,

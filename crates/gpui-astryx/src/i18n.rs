@@ -54,7 +54,6 @@ impl From<String> for MessageArg {
 macro_rules! number_args {
     ($($ty:ty),*) => {$(
         impl From<$ty> for MessageArg {
-            #[allow(clippy::cast_precision_loss, clippy::cast_lossless)]
             fn from(n: $ty) -> Self {
                 Self::Number(n as f64)
             }
@@ -328,7 +327,6 @@ struct Operands {
 }
 
 impl Operands {
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     fn of(n: f64) -> Self {
         let n = ((n * 1000.0).round() / 1000.0).abs();
         let digits = plain_digits(n);
@@ -857,7 +855,6 @@ pub(crate) fn elapsed_duration(locale: &str, parts: &[(DurationUnit, u64)]) -> S
                         .unwrap_or(c)
                 })
                 .collect();
-            #[allow(clippy::cast_precision_loss)]
             let category = (rules.plural)(Operands::of(n as f64));
             let pattern = match unit {
                 // Turkish alone writes an hour by its plural category.

@@ -428,7 +428,6 @@ impl Shared {
     /// share)` of the span leaving node `span`, toward `filled`. Only a
     /// single step forward animates, along the span it crosses, linearly;
     /// every other change lands at once.
-    #[allow(clippy::too_many_arguments)]
     fn fill(
         &self,
         channel: String,
@@ -743,7 +742,6 @@ impl RenderOnce for Stepper {
 
 /// One step's list item, and its summary row when the stepper collapsed and
 /// this is the current step (`summary` the tokens there).
-#[allow(clippy::too_many_lines)]
 fn render_step(
     mut step: Step,
     index: usize,

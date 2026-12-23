@@ -267,7 +267,6 @@ fn baseline_drops(line: f32, baseline: f32, icon_height: Option<f32>) -> (f32, f
 }
 
 impl RenderOnce for MetadataList {
-    #[allow(clippy::too_many_lines)]
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base_tokens = cx.tokens();
         let columns_name = self.columns.astryx_name();

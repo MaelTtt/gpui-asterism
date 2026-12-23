@@ -645,7 +645,6 @@ fn past_entrance(cx: &mut HeadlessAppContext) {
 /// Captures the page's `k`th case, the case file's `i`th, in its state.
 /// `opened`: the case is an overlay its state and keys open, and its
 /// fonts are recorded until it has settled.
-#[allow(clippy::too_many_arguments)]
 fn capture(
     renderer: &Renderer,
     cx: &mut HeadlessAppContext,

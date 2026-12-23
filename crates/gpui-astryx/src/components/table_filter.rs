@@ -200,7 +200,6 @@ impl FilterColumn<'_> {
 }
 
 /// The control for `filter` holding `value`, reporting through `sink`.
-#[allow(clippy::too_many_arguments)]
 fn control(
     id: ElementId,
     header: &SharedString,

@@ -635,7 +635,6 @@ impl RowReorder {
     /// `label`. `in_row` is the row's align when the handle is the row's own
     /// last child, as it is without end content; with end content it ends
     /// the end slot. It reaches into the row's inline end inset `inset_end`.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn handle(
         &self,
         label: &SharedString,

@@ -1,7 +1,7 @@
 //! Astryx web props to gpui-astryx builders. Each component's props are a
 //! struct that rejects unknown fields, so a case can never pass by silently
 //! dropping what Astryx draws, and its fields are the props gpui-astryx
-//! supports (`supported_props`, listed in the README).
+//! supports (`supported_props`, listed in `docs/coverage.md`).
 
 use std::cell::Cell;
 
@@ -1664,7 +1664,6 @@ enum TimestampValue {
 impl TimestampValue {
     /// Milliseconds since the epoch, as Astryx's `parseValue`; a date
     /// alone is UTC midnight, as `new Date` reads it.
-    #[allow(clippy::cast_possible_truncation)]
     fn millis(&self) -> Result<i64, String> {
         match self {
             Self::Number(n) if *n < 1e12 => Ok((n * 1000.0).round() as i64),
@@ -5860,8 +5859,8 @@ fn menu_entries(
         })
         .collect()
 }
-/// Option fields matching Astryx's `SelectorOption` component (used for
-/// README coverage).
+/// Option fields matching Astryx's `SelectorOption` component, for
+/// `docs/coverage.md`.
 #[cfg(test)]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

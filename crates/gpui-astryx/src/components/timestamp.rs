@@ -486,7 +486,6 @@ impl RenderOnce for Timestamp {
         });
         let diff = now.map_or(0, |now| datetime::seconds_since(instant, now));
         let format = match self.format {
-            #[allow(clippy::cast_precision_loss)]
             TimestampFormat::Auto
                 if diff.unsigned_abs() as f64 > self.auto_threshold.as_secs_f64() =>
             {

@@ -18,10 +18,10 @@
 //! Themes also restyle single components (a pill-shaped button, a bordered
 //! badge). [`Tokens::component`] looks those rules up for a component's props.
 //! Only the components gpui-astryx ports have rules here ([`Component`]);
-//! `data/tokens.json` keeps every theme's full set.
+//! `data/tokens.json`, in the repository, keeps every theme's full set.
 //!
-//! The generated part lives in `generated.rs`; regenerate it with
-//! `cargo xtask export-tokens`.
+//! The generated part lives in `generated.rs`; in the repository,
+//! `cargo xtask export-tokens` regenerates it.
 //!
 //! Astryx is © Meta Platforms, Inc. and licensed under MIT. This crate is an
 //! unofficial port and is not affiliated with or endorsed by Meta.

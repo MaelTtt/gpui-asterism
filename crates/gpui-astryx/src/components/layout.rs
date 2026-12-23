@@ -454,7 +454,6 @@ fn overflowing(handle: &ScrollHandle) -> bool {
 }
 
 /// A header or footer row: `edge` says which.
-#[allow(clippy::too_many_arguments)]
 fn edge_region(
     header: bool,
     has_divider: Option<bool>,

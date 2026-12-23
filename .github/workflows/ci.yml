@@ -38,6 +38,9 @@ jobs:
               grep -qx "$file" files.txt || { echo "$crate's package lacks $file"; cat files.txt; exit 1; }
             done
           done
+      # crates.io would look for them in the crate's directory.
+      - name: The README has no relative links
+        run: "! grep -nE '\\]\\(([^h#]|h[^t])' README.md"
 
   tokens:
     name: Tokens match the pinned Astryx packages

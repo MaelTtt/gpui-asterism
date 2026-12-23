@@ -1,0 +1,661 @@
+# Known gaps
+
+## Across components
+
+- A box given both a width and a smaller max width (a `Center` or `Stack`)
+  lays out at the max width, but a container sized by its content still
+  makes room for the full width; Chrome sizes the container to the clamped
+  width.
+- GPUI's Linux text system (cosmic-text) picks the installed face nearest
+  the requested weight and never sets a variable font's weight axis, so
+  stacks prefer families that ship static faces. With only a variable family
+  installed, every weight draws as the face's default, usually regular.
+- GPUI has no group opacity: it fades each primitive on its own, where
+  Astryx fades a disabled control as one group. Components paint what the
+  faded group shows instead (a thumb, checkmark, dot or label over its fill
+  is painted opaque, mixed with the color behind the control), which is
+  exact when that color is the page or an enclosing Card's background. Over
+  anything else, such as an image or a translucent panel, the tone is off.
+  Elements a component cannot recolor still fade on their own: a disabled
+  Button's extra children, a disabled SegmentedControl's icons and a
+  disabled List row's end content (a Badge's label there shows less
+  contrast than on Astryx web).
+- GPUI cannot transform an element, so a pressed `Button` does not shrink
+  to 98% as on Astryx web; it looks as Astryx's does under reduced motion
+  (the pressed overlay alone). Its parity cases press it with reduced motion.
+- Text is selectable only where `Text::selectable` or `Heading::selectable`
+  asks for it, and not when `max_lines` cuts it. The words components draw
+  themselves (a label, a table's text cells) are not. Copying trims the
+  spaces around the selection, as GPUI Kit's own shortcut does.
+- A `Text` or `Heading` cut by `max_lines` shows no tooltip with its full
+  text, where Astryx's `hasTruncateTooltip` (on by default) adds one.
+- GPUI does not apply a font's kerning between a space and the letter after
+  it (Liberation Sans Bold kerns "A" and a space by -0.5px), so text after
+  such a pair sits up to a pixel right of Chrome's; parity cases avoid those
+  pairs. The trailing-space wrap described under `TextArea` below affects
+  every wrapping text, `Banner`'s included.
+- GPUI scrolls every container under the pointer and jumps three lines
+  per mouse-wheel step. `ScrollableArea`, `Stack`, `Layout`, `SideNav`,
+  `TabList` and `Table` scroll as a browser does instead: only the
+  innermost container that still moves, a wheel step gliding over 150 ms
+  (at once under reduced motion), a touchpad following as it is. Apps get
+  the same for their own containers with `ContainScroll::contain_scroll`;
+  something that takes the wheel for a container (a cover over live
+  content) shares its `ScrollGlide` (`contain_scroll_with`,
+  `ScrollGlide::scroll`).
+- Built-in text follows the locale's language but not its direction: an
+  Arabic or Hebrew locale does not turn the layout right to left. Only
+  Dialog, Popover, Tooltip and Slider follow gpui-base's
+  `LayoutDirection`; the rest lay out left to right. Ordinal
+  plural categories are English's in every locale (no ported message uses
+  them), and plural and number rules cover Astryx's locales only; any other
+  language counts as English does.
+
+## By component
+
+- `AlertDialog` has no touch presentation (Astryx's under a coarse
+  pointer: iOS's 320px phone width, the alert scaling in and fading out,
+  a press sliding across the actions), as GPUI reports no pointer type.
+  Its `width` is in pixels, where Astryx also takes a CSS length, and its
+  inline preview is not announced as a group.
+- `AspectRatio`'s `ellipse` shape is not ported: GPUI clips to rectangles
+  only, so it cannot clip content to an ellipse. Its `cover` and `contain`
+  stretch children that have no size of their own, where Astryx sets every
+  child to the box's size; an image needs its own object fit.
+- `Avatar` draws `src` and `fallback_src` with GPUI's image element, falling
+  back to the initials or icon while an image loads or when it fails; parity
+  does not compare image pixels, so its cases cover initials, the icon, the
+  status dot and shapes. A link avatar opens with the platform, so `as`,
+  `target` and `rel` are not ported. Parity gives the
+  status dot's icon a `Spinner`: a text glyph there sits up to 1.5px above
+  Chrome's in the themes on Liberation Sans, from the same font metric
+  rounding as other text.
+- `AvatarGroup` moves focus between clickable faces with GPUI Kit's
+  `Toolbar`: the arrow keys wrap through them as in Astryx, but each
+  clickable face (and a clickable overflow) is its own Tab stop where
+  Astryx's group is one Tab stop with roving focus, Home and End do not
+  jump to the ends, and such a group announces itself as a toolbar rather
+  than a group. Astryx's keyboard hint is the toolbar's accessible
+  description.
+- `Banner`'s edge compensation pulls in a ghost `Button` passed as
+  `end_content` directly, not one wrapped in another element.
+- An element in a `Blockquote`'s cite whose line is taller than the cite's
+  supporting text, such as a `Link` (which draws body text), can make the
+  cite a pixel shorter than on Astryx web in some themes. Chrome aligns the
+  element's baseline with the cite's own line and grows the line to fit
+  both; GPUI's layout has no text baselines, so the cite is as tall as the
+  element.
+- `Breadcrumbs` takes text separators only, and opens an item's URL with
+  the platform (no `as`). GPUI has no `aria-current`, so the current page
+  is not announced as such; it is drawn as Astryx draws it. An item's
+  `menu` takes `DropdownMenu` rows rather than Astryx's data objects. Its focus parity cases show a
+  lone item: the ring, 5px out, crosses a neighboring separator 4px away,
+  which the comparator reads as that separator's ink.
+- `Button`'s `click_action` takes a GPUI `Task` where Astryx's
+  `clickAction` takes a promise. Parity covers `isInterruptible` at rest
+  only: its web side turns animations off, which leaves Astryx's delayed
+  content hide unapplied, so the held-back spinner of an action's or an
+  interruptible button's loading is checked by headless tests instead. It
+  has no form props (`type`, `name`, `value`, `form`) and no tooltip
+  showing a cut label on keyboard focus. With an `href` it opens the link
+  with the platform, so `target`, `rel` and `as` are not ported.
+- `ButtonGroup` moves focus with GPUI Kit's `Toolbar`, with `AvatarGroup`'s
+  gaps: each button is its own Tab stop where Astryx's group is one Tab stop
+  with roving focus, Home and End do not jump to the ends, and the group
+  announces itself as a toolbar rather than a group. A disabled group's
+  buttons leave the tab order, as a disabled `Button` does, where Astryx
+  keeps the group's one stop. The touch presentation (a press that slides
+  across the buttons, grown touch targets) is not ported, and the members
+  do not follow a right-to-left layout. Its parity cases with solid
+  members declare a `fuzzy` allowance: in matcha, chocolate and stone,
+  Chrome and GPUI antialias the curves of several rounded solid buttons,
+  and the white divider along them, differently enough that together they
+  exceed the screenshot budget.
+- `Calendar` shows the Gregorian calendar only: Astryx's `calendar` prop
+  (Buddhist, Hebrew, Islamic and others) is not ported. It is always
+  controlled, like the other inputs here, so Astryx's `defaultValue` has no
+  counterpart: a date picked shows once the app passes it back. Four Persian
+  month names lack the hamza Chrome writes, as ICU4X's data omits it. GPUI
+  has no `aria-current` or `aria-multiselectable`, so today and a range
+  calendar are not announced as such. A disabled day takes no focus from a
+  click, where Astryx's does, and the disabled previous and next buttons
+  keep their tab stops as Astryx's do but are not announced as disabled. A
+  theme's hover rules for the `calendar-nav` target are not read. A calendar
+  too narrow for its title on one line wraps it with each line about 2px
+  left of Chrome's, for the reason given for `EmptyState`.
+- `Card` clips what overflows it inside its border, as Astryx's does, but
+  with GPUI's rectangular clip, so content reaching into a rounded corner
+  is not cut along the curve. A card with a fixed height clips its
+  content where Astryx's scrolls (`overflow: auto`).
+- A disabled `Checkbox` leaves the tab order, as a disabled `Switch` does
+  (GPUI Kit's checkbox takes it out), so its disabled message shows on hover
+  only and centers on the box and label, where Astryx anchors it on the box.
+  A read-only checkbox is not announced as read-only, and a loading one is
+  not announced as busy (GPUI has no live region). `changeAction` and its
+  optimistic value and `htmlName` are not ported, `label_icon` takes an
+  element rather than a semantic icon name, and the touch hit area around
+  the box is not ported.
+- `CheckboxList` has no `changeAction` (Astryx's optimistic async change
+  with a spinner on the toggled item; set an item's `loading` instead) and
+  takes no part in form submission, so `required` only marks the label.
+  Items take a plain-text label.
+- `Citation` opens its URL with the platform, so `target` and `rel` are
+  not ported, and it shows no native `title` tooltip on hover. Astryx gives
+  a linked citation no focus style, which leaves Chrome's default outline;
+  this one draws the theme's focus ring, and parity has no focus case. Its
+  `src` image is drawn with GPUI's image element and, as with `Avatar`,
+  parity does not compare image pixels; its icon cases use an element.
+- `ClickableCard` tells a click on a control inside it from one on its
+  surface by whether a focusable element took the press first (GPUI's
+  `prevent_default` on mouse down), where Astryx looks for an interactive
+  ancestor of the click target: a control that is not focusable passes its
+  click on to the card. Its hover and press tints change at once, with no
+  `--duration-fast` fade, and it has no touch press (Astryx's press
+  controller). It has no `target`, and Ctrl or Cmd-click is an ordinary
+  click: GPUI opens every link in the system browser.
+- `CodeBlock` colors JSON and Rust only; code in another language is drawn
+  in one color. Diffs (`isDiff`), collapsing, custom tokenizers and
+  per-block syntax themes are not ported, and a theme's own rules for the
+  header, title or copy button (no bundled theme has any) are not read. A Rust raw string opened with more
+  than four `#` is not read as one string. A copy cannot fail in GPUI, so
+  there is no `onCopyError`. All of the code is laid out at once, so a very
+  long file costs more than its visible part. Wrapped code breaks as
+  described under `TextArea`, and its parity cases avoid that edge. GPUI
+  rounds a line's height to a whole pixel, so several lines of `sm` code can
+  stand slightly apart from Chrome's; the `sm` parity cases have one line.
+  The focus ring follows the block's rounded corners, where Chrome cuts a
+  square ring along them.
+- `Collapsible` opens and closes at once: `animatedLayout`, which glides
+  the content after it and plays the revealed content's entrance, is not
+  ported. Closing one does not move focus from its hidden content back to
+  its trigger, as Astryx web does. A wrapped trigger label breaks lines as
+  GPUI does (see the trailing-space wrap under `TextArea`).
+- `CommandPalette` does not announce the highlighted command to screen
+  readers: Astryx points the search field at it (`aria-activedescendant`),
+  and GPUI allows that only for an element inside the focused one. When a
+  search finds nothing it announces "No results", also when
+  `empty_search_text` shows something else. An item has no `aria-disabled`,
+  which GPUI lacks, and a `CommandPaletteItem` with content of its own needs
+  an `aria_label`. A message that wraps sits half a space left of Astryx's
+  on each wrapped line, as GPUI centers a line with the space it broke at. A
+  search's task has no error to report, so one that fails answers with an
+  empty list. Its `width` and `max_height` are in pixels, where Astryx also
+  takes a CSS length. A `CommandPaletteInput` outside a palette fills the
+  width it is given, and has none of its own, where a browser gives a text
+  field one.
+- `CommentPin` keeps a disabled pin's tab stop as Astryx does, so it does
+  not mark the pin disabled for assistive technology (GPUI Kit's `Button`
+  drops the tab stop of a button it marks disabled), as `ClickableCard`.
+  A `CommentUser`'s `kind` and `href` only matter to Astryx's Comments
+  family, which is not ported.
+- `ContextMenu` has no bottom-sheet presentation and no long press, as
+  GPUI reports no touch input (`presentation` is not ported), and
+  `triggerAs` is not ported (GPUI has no inline elements). A disabled
+  context menu passes the right-click to what is under it, where a
+  browser shows its own menu. The menu opens as the right button goes
+  down, as Chrome's `contextmenu` event does on Linux and macOS (Windows
+  fires it on release). Its rows are passed as entries rather than
+  Astryx's `items` data objects.
+- `DateInput` is Astryx's mouse and keyboard field only: the bottom sheet
+  with month and year wheels and the browser's own date field, which Astryx
+  shows on touch screens, are not ported, nor are calendars other than the
+  Gregorian. Astryx hands text its own rules cannot read to the browser's
+  `Date` as a last resort; here that text is an invalid date. The rules
+  themselves are tested against Astryx's parser in all of its locales. It
+  posts no form value (`htmlName`), takes no `changeAction`, and does not
+  hand its description, status message or disabled message to screen
+  readers, for the reason given for `TextInput`; nor is its text announced
+  as opening a dialog. Tab into the text does not select it, as a browser
+  does. Without a width the field is as wide as its container gives it,
+  at least 180px, where Chrome makes room for 20 characters.
+- `DateRangeInput` has the calendar popover only: the bottom sheet of
+  scrolling months, which Astryx shows on touch screens, is not ported, nor
+  are calendars other than the Gregorian. A preset holds its range, where
+  Astryx's works one out on each render (`getRange`): build the presets as
+  you render for one that follows today's date. It takes no `changeAction`.
+  Screen readers are not told that a preset is disabled, as gpui-base's
+  button says so only of one that takes no focus, nor which is applied, or
+  that the field is busy, invalid or opens a dialog: GPUI has no
+  `aria-current`, `aria-busy`, `aria-invalid` or `aria-haspopup`.
+- `DateTimeInput` is Astryx's mouse and keyboard field only: the bottom
+  sheet and the browser's own date and time fields (`presentation`,
+  `nativePicker`) are not ported, nor are calendars other than the
+  Gregorian. It takes no `changeAction` and whole minutes for
+  `timeIncrement` and `timeOptionInterval`. What `DateInput` and
+  `TimeInput` do not hand to screen readers, it does not either. The
+  highlighted preset time is announced as a key moves to it rather than
+  given as the text's `aria-activedescendant`, which GPUI takes only from
+  an element inside the focused one, and the list is in a layer of its own.
+- `Dialog` slides in from the control that opened it, as Astryx's does,
+  but does not grow from 95% (GPUI cannot scale an element). GPUI reports
+  no element's bounds, so the opener's place is known when it is a
+  focused `Button`, which records its own; another opener counts as the
+  pointer's position, or, opened from the keyboard, the dialog rises from
+  below as Astryx's does without a trigger. Its `padding` and
+  `position` offsets are in pixels, where Astryx also takes a spacing step
+  or any CSS length. The dialog does not see the title of a
+  `DialogHeader` it holds inside a `Layout` (Astryx links them through
+  `aria-labelledby`, and GPUI has no relations), so `aria_label` names it.
+- `Drawer` is not a native `<dialog>`: without a scrim it is a panel drawn
+  over the page that leaves the page usable, and Escape closes it while
+  focus is on the page unless another modal layer holds focus, where
+  Astryx keeps one stack of open layers so only the topmost closes. A
+  narrow window is one 640 pixels wide or less, as Astryx's mobile
+  breakpoint, but the drawer keeps no room for a device's safe area at
+  its bottom edge. Its `width` and `padding` are in pixels, where Astryx
+  also takes a CSS length and a spacing step. A drawer holding a
+  `DrawerHeader` inside a `Layout` is named by its `label`, as Astryx's.
+- `DropdownMenu` fades and slides in as `Popover` does. There is no
+  bottom-sheet presentation (`presentation`) and no `items` data array
+  (rows are passed as children). A sub-menu's `Adaptive` presentation
+  flies out, as Astryx's does on a pointer device; GPUI has no touch-only
+  mode to drill in from. Disabled rows stay reachable by arrow keys and
+  typeahead, as Astryx's do. The trigger opens the menu on a click, not
+  on the press as Astryx's does, so there is no press, drag and release
+  onto a row.
+- `EmptyState` breaks its title and description into lines at its text
+  group's 360px and centers each line as its own box, because GPUI centers a
+  wrapped line with the space it broke at, half a space left of Chrome. In a
+  container narrower than that, GPUI wraps those lines again and the
+  correction is lost.
+- `FieldStatus` does not announce its message (GPUI has no live region)
+  and has no `id` for a control's `aria-describedby`; it appears at once,
+  without Astryx's slide-down entry. Alone, an attached status paints over
+  the control above it as on the web, where a field keeps its control on
+  top; the docs show the reversed column that does the same. A word that
+  ends a line exactly wraps as described under `TextArea`, so its parity
+  messages avoid that edge.
+- `FormLayout`'s horizontal-labels layout gives only fields (text
+  inputs, text areas, number inputs, selectors, sliders and radio lists)
+  their two cells; anything else takes a whole row, where Astryx's grid
+  puts it in the next cell. GPUI's grid has only equal columns, so the
+  label column is as wide as the widest label measured on the frame
+  before: the first frame lays each label out at its own width. Labels
+  in it do not wrap. Its `defaultEntryErrorBehavior` is read
+  by `DateInput`, `TimeInput` and `DateTimeInput`; a `NumberInput` shows its entry error at Enter or blur
+  under both values. A form's default optionality sets only which marker a label
+  shows: GPUI has no `aria-required`.
+- `Grid` lays its tracks out with GPUI's grid, which has no `auto-fill`,
+  `auto-fit`, `grid-auto-rows` or `justify-items`: responsive columns are
+  counted in the width the grid was laid out at the frame before (or the
+  width its style fixes), so a grid without a fixed width draws its first
+  frame at its cap (or one column), a row height sizes as many explicit
+  rows as its items take, and justified items sit in a flex cell. It takes
+  an id for that width.
+- `HoverCard` is built on `Tooltip` and shares its gaps, except that, as
+  in Astryx, any focus opens it, a click's included. Its accessible name
+  (`label`) is not ported: GPUI's accessibility tree cannot name the
+  card's popup apart from its trigger.
+- `InfoTip`'s tooltip has the gaps given under `Tooltip`. A field's
+  `label_tooltip` puts one after the label of `TextInput`, `TextArea`,
+  `NumberInput`, `DateInput`, `TimeInput`, `DateTimeInput`, `Selector`, `MultiSelector`, `Slider`, `RadioList` and
+  `Switch`; beside a hidden label it sits before the control and shows only while it has keyboard
+  focus, as Astryx's does. Parity
+  shows a label tooltip open beside a hidden label only: beside a visible
+  label, the button's focus ring touches the label's last glyph, so ring
+  pixels read as the label's ink. The button follows the label, at a
+  fractional pixel in Chrome, so its icon antialiases differently there
+  (`NumberInput`'s case declares it).
+- `InputGroup` takes `TextInput`, `NumberInput`, `DateInput`, `TimeInput`, `Button` and
+  `InputGroupText` members; `Selector`, `MultiSelector` and the inputs not ported yet
+  (typeahead, tokenizer) do not join it, nor do `DateRangeInput` and
+  `DateTimeInput`, as on Astryx web. A focused member is
+  not raised over the member after it, which draws its start border over
+  the focused input's end border, or over the end of a focused button's
+  ring: GPUI paints siblings in order and has no z-index in flow.
+- `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
+  web) only when given an `id`: GPUI leaves elements without one out of its
+  accessibility tree, and two identical shortcuts side by side would share a
+  derived one, which GPUI rejects. A key whose glyph the body font lacks (⌫ ⇥ ↵)
+  falls back to another font as in Chrome, but parity only moves GPUI's
+  baseline onto Chrome's for a case drawn with one font, so each parity case
+  holds keys of one font. The arrow keys have no parity case:
+  Chrome spreads an arrow's one-pixel shaft over two device rows and GPUI
+  snaps it to one, which moves the measured ink bounds by up to 5px.
+- `Layout`'s regions take a `role` and `label` for screen readers, and a
+  scrolling content or panel whose content overflows becomes a named group
+  as in Astryx; GPUI exposes no node for a label without a role, so a label
+  alone names only such a scroll region. Parity cannot see the accessibility
+  tree, so a unit test covers the role a region takes. Its `padding` and the
+  regions' are in pixels, where Astryx takes a step of the spacing scale.
+- `Link` has no `display`. With an `href` it opens the URL with the platform,
+  so `target`, `rel`, `download` and `referrerPolicy` are not ported.
+- `List` has no layout animation (`animatedLayout`), swipe actions
+  (`swipe`) or nested-control ownership (`interactiveRef`), and link rows
+  open with the platform, so `target` and `rel` are not ported. Its
+  `virtual_items`, which Astryx's `List` has no equivalent of, give every row
+  the first one's height, and build every row in a reorderable list.
+  Reordering
+  has no touch press-and-hold, no spring glide of the rows into place, no
+  scrolling while a drag nears the window's edge and no screen reader
+  announcement of each move. A disabled button or link row leaves the
+  tab order, where Astryx web keeps it reachable with `aria-disabled`:
+  GPUI Kit's button takes a disabled button out of the tab order itself. A text
+  header names the list for screen readers; GPUI has no relations, so it is
+  copied as the list's label rather than referenced (`aria-labelledby`), and
+  a header built from other elements names nothing.
+  A cut label keeps the spaces and punctuation before its ellipsis, as
+  Chrome does; GPUI's own truncation drops them, so List and
+  SegmentedControl draw their own.
+- `MediaTheme`'s `auto` mode takes its `fallback` side: Astryx measures
+  the surface painted behind it, which GPUI cannot read. `fallback` has
+  no parity case for that reason.
+- `MetadataList` sizes its label column from the labels and icons
+  measured on the frame before, like `FormLayout`: the first frame lays
+  each label out at its own width. GPUI has no baseline alignment, so a
+  label and its value are lined up from the font's metrics, as Chrome's
+  grid places them. The Show more toggle draws Astryx's focus ring where
+  Chrome draws its default focus outline with the same values.
+- `MoreMenu` takes `DropdownMenu` rows rather than Astryx's `items` data
+  array, and has no `presentation` (see `DropdownMenu`). Its focus
+  parity case presses Escape to close the tooltip, as `IconButton`'s does:
+  the tooltip's box is centered on a text width GPUI rounds up to a whole
+  pixel, which moves its glyphs by up to a pixel.
+- `MultiSelector` has no bottom-sheet presentation (`presentation`), no
+  trigger of your own (`renderTrigger`, `handleRef`) and no row actions
+  (an option's `action`, which turns the list into a grid). `changeAction`,
+  `renderOption`, `htmlName` and `InputGroup` integration are not ported.
+  Astryx announces the selection and the number of search results through a
+  live region, which GPUI does not have. With `has_search`, Astryx's popup
+  is never narrower than the browser's default text input; here it follows
+  the trigger's width, so parity cases with a search use a trigger wide
+  enough for both. The same goes for `Selector`.
+- `NumberInput` posts no form value (`htmlName`, `autoComplete`), takes no
+  `onKeyDown`, and shows its steppers on every pointer, where Astryx hides
+  them for coarse (touch) pointers. Parity covers it at rest, hovered,
+  focused and with a stepper hovered or pressed; typed drafts, rejections,
+  stepping and held steppers are covered by headless tests.
+- `Outline` has no DOM to find headings by id: each item names its
+  heading's child index in the scroll container (`OutlineItem::target`),
+  whose `ScrollHandle` the app passes; there is no nearest scrollable
+  ancestor to find. A link lands on its heading at once, as Astryx does
+  under reduced motion, so its navigate end follows its start in the same
+  frame. Astryx's `href` hash and its `linkComponent` have no GPUI
+  counterpart. Each link is one line, so the active bar is placed from its
+  index rather than anchored to the link (CSS anchor positioning).
+- `Overlay` cannot read its media's corner radius as Astryx's does; set
+  it with `radius`. Its scrim does not fade in when it first shows
+  (Astryx's `@starting-style`), and does not take the pointer from the
+  media under it. There is no tap to toggle on touch screens. The parity
+  cases show the hover reveal only as hidden: parity's headless Chrome
+  reports a pointer that cannot hover, where Astryx's hover mode becomes
+  tap to toggle.
+- `Pagination` is controlled with no optimistic page: `on_change` reports
+  the page asked for, and the caller passes it back. `changeAction` and
+  page links (`getPageHref`, `as`) are not ported, and page changes are
+  not announced (GPUI has no live region). Disabled controls leave the Tab
+  order, as `Button` does, where Astryx keeps them focusable; that goes for
+  disabled dots too. The chevrons do not mirror in right-to-left layouts,
+  and a dot changes color at once, without Astryx's fade. Parity covers the
+  variants at rest and a page button hovered and pressed; clicks, steps,
+  the dots' arrow keys, the page box and the page-size selector are covered
+  by headless tests.
+- `Popover`, `DropdownMenu`, `Selector` and `MultiSelector` place their layer as Astryx's
+  layer runtime does: flipped, then slid along the trigger, when it does not
+  fit, kept `--spacing-4` from the window edges and capped to the window.
+  GPUI reports a layer's size only once it is painted, so a layer that must
+  move lands in its place one frame after it opens, while it is still
+  fading in. `Popover` fades and slides in as Astryx's does, but does not
+  grow from 95% (GPUI cannot scale an element). There is no bottom-sheet
+  presentation and no separate anchor (`anchorRef`). GPUI Kit's popover
+  gives its content the dialog role itself and takes no label for it, so
+  `label` and `role` are not ported, and GPUI's accessibility tree has no
+  modal marker (`isModal`). Escape always
+  closes it (`hasEscapeDismiss`), opening always moves focus into it
+  (`hasAutoFocus`), and `isEnabled` is not ported.
+- `ProgressBar` marks keep Astryx's default 2 by 8 pixel tick: no bundled
+  theme sizes the `progress-bar-mark` target, so none is exported to read.
+  The tooltip a focused mark shows has no parity case of its own; it is
+  the ported `Tooltip`, which has its own.
+- A disabled `RadioList`'s options leave the tab order, where Astryx keeps
+  them focusable while the group has a disabled message: GPUI Kit's radios
+  take disabled options out. The message therefore shows on hover only.
+  `htmlName` and the container and control style props are not ported.
+- `Resizable` sizes are in pixels: percent and string sizes, a container
+  to measure them against (`containerRef`), saved sizes (`autoSaveId`),
+  groups of regions sharing a container (`regions`, `shrinkOrder`) and
+  the legacy width options are not ported. A collapsing or opening panel
+  changes size at once, without Astryx's slide or its velocity-driven
+  release, and the handle does not follow a right-to-left layout. The
+  handle does not build on gpui-base's `resize_handle`, whose grab band is
+  a fixed 9px: Astryx's is `--spacing-4` wide, capped by the pane, and its
+  pill grabs too.
+- `ScrollableArea` draws no scrollbar: Astryx shows the platform's native
+  one (and parity hides Chrome's), and GPUI's overflow draws none. Its
+  `overscroll` setting is not ported, nor `stickyContainment`, which
+  only matters to a Sticky (not ported either). Its logical axes and
+  padding map to left-to-right only.
+- `Section` takes pixel sizes (GPUI lengths through `Styled`) where
+  Astryx also takes CSS strings, and has no `as` or `xstyle`.
+- A disabled `SegmentedControl` leaves the tab order, where Astryx web keeps
+  its selected segment focusable with `aria-disabled`: GPUI Kit's radio
+  takes a disabled radio out of the tab order itself. Its disabled message
+  therefore shows on hover only. The selection slides for pointer and
+  keyboard changes; touch drags and their spring are not ported.
+- `SelectableCard` tells a nested control's click from the surface's as
+  `ClickableCard` does, and like it has no tint fade and no touch press.
+- `SelectableCardGroup` takes no part in form submission (`htmlName`).
+- `Selector`'s popup defaults to below the trigger rather than overlaying
+  the selected option over it, and has no bottom-sheet presentation
+  (`presentation`). `changeAction`, `renderOption`,
+  `renderValue`, `htmlName`, and `InputGroup` integration are not
+  ported, and `start_icon` and an
+  option's `icon` take an element rather than a semantic icon name. An
+  element can be drawn once, so while the list is open the selected
+  option's icon shows in its row and not in the trigger, where Astryx
+  shows it in both.
+- `Stepper` takes each `Step`'s index from its position (no `step`
+  prop). GPUI has no `aria-current` or `aria-disabled`: the current step
+  is not announced as such, and a disabled step's button keeps its tab
+  stop but does nothing, as Astryx's `aria-disabled` button does, without
+  saying it is disabled. The track's fill and the summary's previous and
+  next buttons do not follow a right-to-left layout.
+- A disabled `Switch` leaves the tab order, where Astryx web keeps it
+  focusable with `aria-disabled`: GPUI Kit's switch takes a disabled switch
+  out of the tab order itself. Its disabled message therefore shows on hover
+  only. The message centers on the switch's row, where Astryx anchors it on
+  the switch (`Tooltip` has no separate anchor). A loading switch is not
+  announced ("Loading": GPUI has no live region), `changeAction` and its
+  optimistic value and `htmlName` are not ported, and `label_icon` takes an
+  element rather than a semantic icon name. The thumb moves at once instead
+  of sliding, and the touch presentation (a thumb that lifts and follows the
+  finger) is not ported.
+- `Table` implements data-driven and children modes, sorting (single and
+  multi-sort), selection, row expansion, row status, grouped rows, column
+  settings, tree rows, incremental loading, column resizing, sticky columns, pagination and filtering directly as builder options
+  rather than Astryx's React hook plugin registry. Tree rows nest as `TableRow::sub_rows`
+  rather than a `childrenKey` field; `sortSiblings` has no counterpart,
+  as the caller orders each row's sub-rows, and the expanders carry no
+  `aria-controls`. Grouping reads each row's `TableRow::group` rather than
+  a `groupBy` function over raw data. Column settings is, as in Astryx, the
+  state only (`TableColumnSettings`); no column picker UI comes with it.
+  Reordering columns remaps cells by position, so it skips rows whose cells
+  span columns. Incremental loading (`useTableInfiniteScroll`) is its
+  "Load more" command only: `on_load_more`, `has_more` and
+  `loading_more` are the caller's, with no request latch, no automatic
+  load when the rows' end scrolls into view, and no focus hand-off when the
+  last batch removes a focused button. The button centers under the rows
+  but does not stay in view while the table scrolls sideways (Astryx makes
+  it sticky). Column resizing reads left to right only; the boundary
+  hints do not hide while the table scrolls sideways (Astryx's scroll
+  gate) and still take coarse pointers; and a focused separator shows its
+  accent line without the browser's own focus outline, which Astryx leaves
+  unstyled. A separator announces the width its column had in the last
+  frame. A resize keeps the width of every column it does not move (a
+  `resizable: false` column, the selection, expansion and status
+  columns) out of the remainder the last resizable column absorbs.
+  Astryx's `computeColumnWidths` sums only the resizable columns, so a
+  press on a handle collapses a proportional `resizable: false` column
+  (its text then wraps a letter per line and the rows grow) and pushes a
+  pixel one past the table's edge. Headless tests check both; parity
+  cannot, as Astryx web fails them. Sticky columns pin in data-driven mode
+  only, left to right; the
+  pinned base is always the card background (no `--table-sticky-background`
+  override), and a pinned cell draws the row's divider at the table's
+  border width, with no carried app border (Astryx's
+  `--_table-row-divider-app-*`). Parity covers pinned tables at rest: the
+  harness does not scroll, so the scrolled state is checked by a headless
+  test only. Pagination (`useTablePagination`) has `Pagination`'s gaps,
+  and with `position` none the caller places its own `Pagination`.
+  Filtering (`useTableFiltering`) covers text, number, single-choice and
+  multi-choice columns through `TableColumn::filter` with a `TableFilter`, in place of
+  Astryx's `searchConfig` field types and operators (PowerSearch); the
+  date, time and tokenizer field types draw no control.
+  `filters` holds one value per column key rather than a PowerSearch
+  query, and the caller filters the rows it passes. A number filter in
+  the popover drafts like the inline one: it reports a parsed number
+  while typing and the number from before the edit when the draft cannot
+  commit (Astryx's `useLiveNumberFilter`).
+  Windowed rows (`useTableRowsVirtualization`) are `virtual_rows`: the
+  table measures its first row rather than taking a `rowHeight`, and
+  scrolls in the container around it rather than one of its own. It allows
+  cells holding elements and a status column, for which Astryx builds
+  every row, but trusts the caller to keep the rows as tall as the first.
+  The caller says whether all or some rows are selected (`all_selected`,
+  `some_selected`) and whether there is a `status_column`. Tables whose
+  rows expand, nest or are grouped build every row, as in Astryx. Parity
+  does not cover `virtual_rows`; headless tests compare them with `rows`.
+  Windowed columns (`useTableColumnsVirtualization`)
+  and cell `contextMenuActions` are not ported. `TableSelectionToolbar` takes the selected count and an `on_clear` handler rather than Astryx's
+  `TableSelectionState`, as the caller owns the selected keys either way.
+  A column divider is drawn as the right border of the column before it;
+  between pixel-width columns, the first column takes half a divider more
+  and the last half less, so each divider centers on the line Chrome
+  centers it on (Chrome then paints it on the whole pixel after, half a
+  pixel from GPUI's).
+  Children-mode tables approximate CSS `table-layout: auto` by measuring
+  shaped text widths. With column dividers, a row whose cells span
+  columns draws its column edges up to about half a pixel off the other
+  rows', as each cell's divider takes room the collapsed CSS border
+  shares.
+- `TabList` paints its scrolled edges' fades over the tabs in what lies
+  behind the list, since GPUI has no masks: over a backdrop that is not one
+  flat color (an image, a gradient) the fade shows as a band of the
+  nearest flat color. Link tabs (`href`) and the navigation pattern
+  (`role="navigation"`) are not ported: gpui-base's `Tab` sets its
+  accessibility role itself, after the caller's, so a tab cannot become a
+  link. The panel link (`panelId`) is not ported either. A tab is disabled with
+  `Tab::disabled`, which Astryx web has only as `aria-disabled`.
+- `TextArea` has the same gaps as `TextInput`. Its resize grip has no
+  keyboard or accessibility counterpart (neither has Chrome's), and the
+  height it sets is kept per field for as long as the field is shown, not
+  reported. A word that fills a line exactly,
+  followed by a space, wraps to the next line in GPUI, where CSS lets the
+  space hang past the edge. `on_paste` reports the pasted text but cannot
+  stop the paste. `htmlMaxLength` is not ported: GPUI Kit's multi-line
+  state has no length cap or edit validator, and refusing an edit after the
+  fact would move the caret.
+- `TextInput`, `TextArea` and `NumberInput` do not hand their description,
+  status message or disabled message to screen readers: GPUI Kit's editor
+  builds its own accessibility node and takes no description for it.
+- `TextInput`'s and `TextArea`'s `loading` spinner shows for the caller's
+  flag only: Astryx also shows it while a `changeAction` is under way, which
+  is not ported. Parity covers the disabled message and the tooltip status variant at rest; their tooltips
+  are covered by headless tests. `TextInput` passes `enterKeyHint`,
+  `autoCapitalize` and `hasAutoCorrect` to a touch keyboard, but GPUI
+  asks for no keyboard layout (`inputMode`), knows no autofill
+  (`autoComplete`), and ties spellcheck to autocorrect (`hasSpellCheck`).
+  Unset, GPUI Kit turns capitalization and autocorrect off, where a browser
+  keeps its own defaults.
+- `Thumbnail` draws its image with GPUI's image element, as `Avatar`; parity
+  does not compare image pixels, so its cases cover an image that fails to
+  load (the placeholder) and the parts drawn over one. It does not announce
+  its loading state (Astryx's busy announcement). Under a coarse pointer
+  Astryx keeps the remove button shown, widens its hit area by 2px and
+  drops the press tint; GPUI reports no pointer type, so none of this is
+  ported. Its disabled buttons keep their tab stops without being marked
+  disabled for assistive technology, as `ClickableCard`.
+- `TimeInput` is Astryx's typed field only: the bottom sheet with time
+  wheels and the browser's own time field, which Astryx shows on touch
+  screens or for some `presentation`s, are not ported. Its rules for typed
+  times are tested against Astryx's parser in all of its locales. It takes
+  no `changeAction` and whole minutes for `increment`. As with `DateInput`,
+  its description, status message, disabled message and busy state are not
+  handed to screen readers, Tab into the text does not select it, and
+  without a width the field is as wide as its container gives it, at least
+  120px, where Chrome makes room for 20 characters.
+- `Timer` writes its compact units as `Intl` does for Astryx's locales
+  (narrow unit style and list joining, from Node's ICU) and as English for
+  any other; `pseudo` is English. Its `<time>` element's ISO 8601
+  `dateTime` has no GPUI counterpart. Parity pins Chrome's clock for its
+  cases (`PARITY_NOW` in the web harness), and its code-type case shows no
+  colon: Chrome draws a theme's bundled JetBrains Mono, which leaves a
+  colon between digits on the baseline, where GPUI draws the installed
+  JetBrains Mono, which raises it.
+- `Timestamp` formats the Gregorian calendar only, as Astryx's locales
+  all use it. Long zone names ("Eastern Daylight Time", used in its
+  accessible name and full card line) differ from Chrome's for `ko-KR`,
+  `no-NO`, `uk-UA` and `vi-VN`, where ICU4X's data and Chrome's ICU
+  disagree; short names and offsets match. Copying is synchronous in GPUI
+  and cannot fail, so the "Copy failed" message never shows. Without a
+  link or card it is plain text with no tab stop, where Chrome's `<time>`
+  takes none either; with a card but no link it is a tab stop drawing
+  Astryx's focus ring rather than Chrome's default outline. GPUI underlines
+  through descenders, where Chrome's `text-decoration-skip-ink` leaves a
+  gap around them, so its link case reads a phrase without descenders.
+  Its code-type case shows no colon (see `Timer`), and its card case puts
+  the copy button on the row with the widest label, since the comparator
+  credits GPUI's text rounding per row, not per grid column.
+- `Toast` has no swipe to dismiss (Astryx's pointer and touch drag), and
+  its viewport draws above everything, dialogs included, rather than moving
+  into the topmost modal outlet. A `Toast` drawn on its own sits at rest:
+  only toasts shown through `show_toast` in a `ToastViewport` fade and
+  slide in and out, where Astryx animates any card's first render. New
+  toasts are not read out (GPUI has no live region; the cards carry the
+  alert and status roles), and `isExiting` is the viewport's to set. As in
+  `TextArea`, a word that fills a line exactly, followed by a space, wraps
+  to the next line.
+- `ToggleButton` reports its next state without the click event, so a
+  handler cannot cancel `pressed_change_action` with `preventDefault`, and
+  it has no `onClick` of its own or visible `children` in place of its
+  label. Its `loading` is `Button`'s; parity leaves it out for the reason
+  given under `Button` (a toggle is always interruptible), and the
+  optimistic state while an action runs is covered by a headless test.
+  `ToggleButtonGroup` has no touch presentation (a press sliding across
+  the toggles), and its scope reaches every toggle rendered inside it,
+  where Astryx's context stops at a layer (a toggle in a popover a member
+  opens).
+- `Token` has no tint fade and no touch press, as `ClickableCard`. It
+  takes no names from PowerSearch (Astryx's `TokenNamingContext`), and
+  a link token with a remove button has no Cmd/Ctrl-click to open in a new
+  tab.
+- `Toolbar` moves focus with GPUI Kit's `Toolbar`, with `AvatarGroup`'s
+  gaps: each control is its own Tab stop where Astryx's toolbar is one Tab
+  stop with roving focus, and Home and End do not jump to the ends. It
+  shows no "← → to navigate" hint (the hint is placed from the focused
+  item, which a toolbar of arbitrary controls cannot measure), does not
+  watch its lanes wrap to move a bottom divider onto a tab list's
+  indicator, and does not fold an `OverflowList`, which is not ported.
+- `Tooltip` fades and slides in as Astryx's does, but does not grow from 95%
+  (GPUI cannot scale an element). It does not describe its trigger to screen
+  readers (`aria-describedby`): GPUI's accessibility tree has no relations
+  between nodes, and the trigger is the app's element, whose node a wrapper
+  cannot add a description to. Components with a tooltip, a description or a
+  status message of their own (`Button`, `Link`, `Avatar`, `Switch`,
+  `Selector`, `Slider` and the like) hand that text to screen readers as the
+  control's description instead. Like Astryx's, it opens on keyboard
+  (focus-visible) focus, not on focus from a click. Of `focusTrigger`'s
+  choices, `auto` (the default) acts as `always`, opening for focus anywhere
+  inside the trigger: Astryx leaves out focus inside a trigger that is not
+  focusable itself, but the trigger is the app's element, whose focus handle
+  a wrapper cannot read, so focus on it and focus inside it look the same.
+  It has no touch behavior (`touchTrigger`) or separate anchor
+  (`anchorRef`). A text trigger's dashed underline follows Chrome's dash
+  pattern and antialiasing on Linux. In gothic, matcha and y2k, the text of
+  a tooltip can sit a pixel right of Chrome's for some strings: GPUI rounds
+  each text element's width up to a whole pixel, which moves centered text
+  by up to half of one, and the glyphs snap to the next device pixel.
+  Whether it fits on a side leaves out its gap to the trigger
+  (`--spacing-1`), which gpui-base does not count: with room for the
+  tooltip but not the gap, it stays closer to the trigger where Astryx's
+  flips.
+- `TreeList` has no layout animation (`animatedLayout`), and its links open
+  with the platform, so `target` is not ported. A label is text, not an
+  element. Enter and Space on a row run its own link or click handler;
+  Astryx also presses the first button in a row that has neither, where here
+  Tab reaches that button. A disabled row's start and end content fade layer
+  by layer, as GPUI has no group opacity: white text on a solid `Badge`
+  there reads fainter than Astryx's. GPUI has no `aria-disabled`, so a
+  disabled row is not announced as such, and rows are siblings in the
+  accessibility tree, placed by their level and position rather than nested
+  in groups.
