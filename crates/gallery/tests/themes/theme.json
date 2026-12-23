@@ -1,0 +1,55 @@
+{
+  "name": "acme",
+  "extends": "neutral",
+  "color": {
+    "accent": [
+      "#7C3AED",
+      "#A78BFA"
+    ],
+    "neutralStyle": "warm",
+    "contrast": "high"
+  },
+  "radius": {
+    "base": 4.0,
+    "multiplier": 1.3
+  },
+  "typography": {
+    "scale": {
+      "base": 15.0,
+      "ratio": 1.2
+    },
+    "body": {
+      "family": "Inter",
+      "fallbacks": "\"Segoe UI\", sans-serif"
+    },
+    "code": {
+      "family": "Fira Code"
+    }
+  },
+  "motion": {
+    "fast": 100.0,
+    "medium": 250.0,
+    "ratio": 0.75
+  },
+  "tokens": {
+    "--color-background-body": [
+      "#FAFAF9",
+      "#0C0A09"
+    ],
+    "--color-error": "#B91C1C",
+    "--color-success": [
+      "var(--color-accent)",
+      "#16A34A80"
+    ],
+    "--color-text-accent": "var(--color-text-primary)",
+    "--duration-fast": "0.25ms",
+    "--duration-medium": 300.0,
+    "--ease-standard": "cubic-bezier(0.2, 0, 0, 1)",
+    "--font-weight-bold": 650.0,
+    "--radius-inner": "0.5rem",
+    "--shadow-low": [
+      "var(--shadow-med)",
+      "var(--shadow-high)"
+    ]
+  }
+}

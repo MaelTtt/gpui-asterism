@@ -2,9 +2,10 @@
 //!
 //! `cargo run` (the gallery is the default member), optionally with
 //! `-- --theme <name> --mode <light|dark> --locale <tag> --page <page>` (`components`,
-//! `components/<title>`, `templates` or `templates/<name>`). `--theme-file <path>`
-//! draws it with a JSON theme, again at each save. `cargo xtask shot` saves
-//! screenshots of it without a display.
+//! `components/<title>`, `templates`, `templates/<name>` or `themes`).
+//! `--theme-file <path>` draws it with a JSON theme, again at each save, which
+//! the Themes page then edits. `cargo xtask shot` saves screenshots of it
+//! without a display.
 
 use gallery::{Gallery, Page};
 use gpui_astryx::{
@@ -31,7 +32,9 @@ fn main() {
             "--locale" => locale = args.next(),
             "--page" => match args.next().as_deref().map(Page::parse) {
                 Some(Some(parsed)) => page = parsed,
-                _ => eprintln!("unknown page; use components[/<title>] or templates[/<name>]"),
+                _ => eprintln!(
+                    "unknown page; use components[/<title>], templates[/<name>] or themes"
+                ),
             },
             "--smoothness" => smoothness = true,
             _ => {}
@@ -49,13 +52,6 @@ fn main() {
                 Some(theme) => Theme::set_theme(theme, cx),
                 None => eprintln!("unknown theme {name:?}; bundled themes: {}", theme_names()),
             }
-        }
-        if let Some(path) = theme_file {
-            Theme::watch_file(path.clone(), cx, move |loaded, _| match loaded {
-                Ok(()) => eprintln!("{path}: loaded"),
-                Err(error) => eprintln!("{path}: {error}"),
-            })
-            .detach();
         }
         if let Some(tag) = locale {
             if !i18n::locales().any(|bundled| bundled.eq_ignore_ascii_case(&tag)) {
@@ -84,7 +80,16 @@ fn main() {
             ..Default::default()
         };
         gpui_astryx::open_window(options, cx, move |_window, cx| {
-            let gallery = cx.new(|_| Gallery::new().with_page(page));
+            let gallery = cx.new(|cx| {
+                let gallery = Gallery::new().with_page(page);
+                let Some(path) = theme_file else {
+                    return gallery;
+                };
+                gallery.with_theme_file(path.clone(), cx, move |loaded| match loaded {
+                    Ok(()) => eprintln!("{path}: loaded"),
+                    Err(error) => eprintln!("{path}: {error}"),
+                })
+            });
             #[cfg(feature = "profiler")]
             if smoothness {
                 smoothness::measure(gallery.read(cx).scroll().clone(), _window);

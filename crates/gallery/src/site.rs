@@ -1,6 +1,6 @@
 //! The gallery's pages, laid out like Astryx's website
 //! (<https://astryx.atmeta.com>): the component library with one page per
-//! component, and templates.
+//! component, templates, and a page to make a theme.
 
 use gpui_astryx::{
     prelude::FluentBuilder as _,
@@ -24,6 +24,10 @@ fn preview_in_view(top: Pixels, view: &Bounds<Pixels>) -> bool {
 }
 
 const REPOSITORY: &str = "https://github.com/maelttt/gpui-astryx";
+
+/// The top bar's value for the theme of the Themes page, whose name may be a
+/// bundled theme's too.
+const OWN_THEME: &str = "own theme";
 
 /// The library's categories, in the order Astryx's website lists them.
 const CATEGORIES: [&str; 10] = [
@@ -159,6 +163,8 @@ pub enum Page {
     Components(Option<SharedString>),
     /// The templates: their index, or one template full size.
     Templates(Option<Template>),
+    /// The theme editor.
+    Themes,
 }
 
 impl Default for Page {
@@ -168,8 +174,8 @@ impl Default for Page {
 }
 
 impl Page {
-    /// Parses `components`, `components/<title>`, `templates` or
-    /// `templates/<name>`.
+    /// Parses `components`, `components/<title>`, `templates`,
+    /// `templates/<name>` or `themes`.
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         let (head, tail) = match name.split_once('/') {
@@ -185,6 +191,7 @@ impl Page {
                     .into_iter()
                     .find(|t| t.slug().eq_ignore_ascii_case(name))?,
             )),
+            ("themes", None) => Self::Themes,
             _ => return None,
         })
     }
@@ -194,6 +201,7 @@ impl Page {
         match self {
             Self::Components(_) => "components",
             Self::Templates(_) => "templates",
+            Self::Themes => "themes",
         }
     }
 }
@@ -257,6 +265,53 @@ fn preview_link(
             cx.stop_propagation();
         })
         .on_click(on_click)
+}
+
+/// A block of code to copy.
+pub(crate) fn code_block(
+    id: &'static str,
+    language: &'static str,
+    code: SharedString,
+    cx: &App,
+) -> Div {
+    let t = cx.tokens();
+    let copied = code.clone();
+    div()
+        .flex()
+        .flex_col()
+        .rounded(px(t.radius.container))
+        .border(px(t.size.border_width))
+        .border_color(t.color.border.hsla())
+        .overflow_hidden()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px(px(t.space.s3))
+                .py(px(t.space.s1))
+                .bg(t.color.background_muted.hsla())
+                .child(
+                    Text::new(language)
+                        .role(TextRole::Supporting)
+                        .color(TextColor::Secondary),
+                )
+                .child(
+                    Button::new(id, "Copy")
+                        .variant(ButtonVariant::Ghost)
+                        .size(ElementSize::Sm)
+                        .on_click(move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(copied.to_string()));
+                        }),
+                ),
+        )
+        .child(
+            div()
+                .px(px(t.space.s3))
+                .py(px(t.space.s3))
+                .bg(t.color.background_body.hsla())
+                .child(Text::new(code).role(TextRole::Code)),
+        )
 }
 
 const NAV_WIDTH: Pixels = px(220.0);
@@ -380,6 +435,10 @@ impl Gallery {
     fn show(&mut self, page: Page, cx: &mut Context<'_, Self>) {
         if self.page != page {
             self.page_scroll.set_offset(Point::default());
+            if page == Page::Themes {
+                self.theme_editor(cx)
+                    .update(cx, |editor, cx| editor.enter(cx));
+            }
         }
         self.page = page;
         self.nav_changed(cx);
@@ -394,7 +453,7 @@ impl Gallery {
                 viewport: self.overview_scroll.bounds(),
                 scroll_y: self.overview_scroll.offset().y,
             },
-            Page::Templates(_) => ShownDemos::None,
+            Page::Templates(_) | Page::Themes => ShownDemos::None,
         }
     }
 
@@ -415,6 +474,7 @@ impl Gallery {
             Page::Components(selected) => self.components(selected, demos, window, cx),
             Page::Templates(None) => self.templates_index(cx),
             Page::Templates(Some(template)) => self.template_page(template, window, cx),
+            Page::Themes => self.theme_editor(cx).into_any_element(),
         };
         div()
             .flex()
@@ -430,13 +490,22 @@ impl Gallery {
 
     fn top_bar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let t = cx.tokens();
-        let active_theme = cx.theme().astryx().name.clone();
+        let own = self
+            .theme_editor
+            .as_ref()
+            .filter(|editor| editor.read(cx).edited());
+        let active_theme = match cx.theme().source() {
+            ThemeSource::Shared(_) if own.is_some() => OWN_THEME.into(),
+            theme => theme.name.clone(),
+        };
+        let own = own.map(|editor| SelectorOption::new(OWN_THEME, editor.read(cx).name()));
         let dark = cx.theme().mode() == Mode::Dark;
         let section = self.page.section();
         let mut links = Vec::new();
         for (id, label, page) in [
             ("top-components", "Components", Page::Components(None)),
             ("top-templates", "Templates", Page::Templates(None)),
+            ("top-themes", "Themes", Page::Themes),
         ] {
             let selected = page.section() == section;
             links.push(
@@ -478,23 +547,31 @@ impl Gallery {
                     .items_center()
                     .justify_end()
                     .gap(px(t.space.s2))
-                    .child(
-                        Selector::new("top-theme", "Theme")
-                            .label_hidden(true)
-                            .size(ElementSize::Sm)
-                            .variant(SelectorVariant::Ghost)
-                            .value(active_theme)
-                            .options(
-                                themes::ALL
-                                    .iter()
-                                    .map(|theme| SelectorOption::new(&*theme.name, &*theme.name)),
-                            )
-                            .on_change(|name: &SharedString, _, cx| {
-                                if let Some(theme) = themes::by_name(name) {
-                                    Theme::set_theme(theme, cx);
-                                }
-                            }),
-                    )
+                    // The Themes page has a choice of its own, which keeps
+                    // the changes made there.
+                    .when(self.page != Page::Themes, |this| {
+                        this.child(
+                            Selector::new("top-theme", "Theme")
+                                .label_hidden(true)
+                                .size(ElementSize::Sm)
+                                .variant(SelectorVariant::Ghost)
+                                .value(active_theme)
+                                .options(own)
+                                .options(
+                                    themes::ALL.iter().map(|theme| {
+                                        SelectorOption::new(&*theme.name, &*theme.name)
+                                    }),
+                                )
+                                .on_change(cx.listener(|this, name: &SharedString, _, cx| {
+                                    if name == OWN_THEME {
+                                        this.theme_editor(cx)
+                                            .update(cx, |editor, cx| editor.apply(cx));
+                                    } else if let Some(theme) = themes::by_name(name) {
+                                        Theme::set_theme(theme, cx);
+                                    }
+                                })),
+                        )
+                    })
                     .child(
                         IconButton::new(
                             "top-mode",
@@ -802,7 +879,7 @@ impl Gallery {
                             )
                             .child(Heading::new(2, "Usage"))
                             .child(Text::new(demo.description))
-                            .child(Self::code_block("usage-copy", "rust", code, cx))
+                            .child(code_block("usage-copy", "rust", code, cx))
                             .child(
                                 div()
                                     .flex()
@@ -815,54 +892,6 @@ impl Gallery {
                     ),
             )
             .into_any_element()
-    }
-
-    fn code_block(
-        id: &'static str,
-        language: &'static str,
-        code: SharedString,
-        cx: &mut Context<'_, Self>,
-    ) -> impl IntoElement {
-        let t = cx.tokens();
-        let copied = code.clone();
-        div()
-            .flex()
-            .flex_col()
-            .rounded(px(t.radius.container))
-            .border(px(t.size.border_width))
-            .border_color(t.color.border.hsla())
-            .overflow_hidden()
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px(px(t.space.s3))
-                    .py(px(t.space.s1))
-                    .bg(t.color.background_muted.hsla())
-                    .child(
-                        Text::new(language)
-                            .role(TextRole::Supporting)
-                            .color(TextColor::Secondary),
-                    )
-                    .child(
-                        Button::new(id, "Copy")
-                            .variant(ButtonVariant::Ghost)
-                            .size(ElementSize::Sm)
-                            .on_click(move |_, _, cx| {
-                                cx.write_to_clipboard(ClipboardItem::new_string(
-                                    copied.to_string(),
-                                ));
-                            }),
-                    ),
-            )
-            .child(
-                div()
-                    .px(px(t.space.s3))
-                    .py(px(t.space.s3))
-                    .bg(t.color.background_body.hsla())
-                    .child(Text::new(code).role(TextRole::Code)),
-            )
     }
 
     // ----- Templates -----

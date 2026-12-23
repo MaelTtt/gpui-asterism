@@ -8,16 +8,19 @@
 //! Frames are drawn as fast as they can be, without a display, so this
 //! measures the work in a frame and not when it reaches the screen.
 
+use std::collections::HashSet;
+
 use gallery::{Gallery, Page};
 use gpui::{
     AppContext as _, BenchAppContext, BenchWindowContext, Context, Entity, InputEvent,
-    InteractiveElement as _, IntoElement, Keystroke, Modifiers, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ParentElement as _, Render, ScrollDelta, ScrollEvent, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, point, px, size,
+    InteractiveElement as _, IntoElement, Keystroke, Modifiers, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, Render, ScrollDelta, ScrollEvent,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, point,
+    px, size,
 };
 use gpui_astryx::{
-    Button, ButtonVariant, Checkbox, ContainScroll as _, FormLayout, List, ListItem, Spinner,
-    Table, TableColumn, TableRow, TextArea, TextInput, Theme,
+    ActiveTheme as _, Button, ButtonVariant, Checkbox, ContainScroll as _, FormLayout, List,
+    ListItem, Spinner, Table, TableColumn, TableRow, TextArea, TextInput, Theme,
     tokens::{Mode, themes},
 };
 use gpui_kit::base::Root;
@@ -177,6 +180,41 @@ fn overview_theme(cx: &mut BenchAppContext<'_, '_>) {
         let mode = if dark { Mode::Dark } else { Mode::Light };
         window.update(|_, cx| Theme::set_mode(mode, cx));
     });
+}
+
+/// A drag of the Themes page's hue slider: a new theme at each step.
+#[gpui::bench]
+fn theme_drag(cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, _) = gallery("themes", cx);
+    // The slider is 288px wide at 16px from the left.
+    let at = |step: usize| point(px(40.0 + (step * 7 % 240) as f32), px(360.0));
+    send(
+        &mut window,
+        MouseDownEvent {
+            position: at(0),
+            click_count: 1,
+            ..Default::default()
+        },
+    );
+    let mut step = 0;
+    let mut accents = HashSet::new();
+    window.bench_window(|window| {
+        step += 1;
+        send(
+            window,
+            MouseMoveEvent {
+                position: at(step),
+                pressed_button: Some(MouseButton::Left),
+                modifiers: Modifiers::default(),
+            },
+        );
+        accents.insert(window.update(|_, cx| cx.tokens().color.accent));
+    });
+    assert!(
+        step < 32 || accents.len() > 10,
+        "the drag changed the theme ({} accents in {step} steps)",
+        accents.len()
+    );
 }
 
 const PEOPLE: [&str; 4] = [
@@ -405,6 +443,7 @@ gpui::bench_group!(
     overview_wheel,
     overview_hover,
     overview_theme,
+    theme_drag,
     table_page_swipe,
     list_500_swipe,
     list_10000_virtual_swipe,

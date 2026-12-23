@@ -73,13 +73,13 @@ release.
 
 Laid out like the Astryx website: a Components page (a searchable sidebar,
 an overview of live previews by category, and a page per component with its
-usage) and a Templates page with full-page examples (a store dashboard and a
-sign-in form).
+usage), a Templates page with full-page examples (a store dashboard and a
+sign-in form), and a Themes page to [make a theme](#your-own-theme-in-the-gallery).
 
 ```sh
 cargo run                                   # Components page, theme picker, mode switch
 cargo run -- --theme matcha --mode dark
-cargo run -- --page components/Button       # or templates, templates/dashboard, templates/login
+cargo run -- --page components/Button       # or templates, templates/dashboard, templates/login, themes
 ```
 
 The `driver` feature (GPUI Kit's, also a feature of `gpui-astryx` for apps)
@@ -116,6 +116,7 @@ Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
 | `overview_swipe`, `overview_wheel` | scrolls the overview, by touchpad or wheel | 2.1 ms |
 | `overview_hover` | moves the pointer between the sidebar's links beside it | 2.9 ms |
 | `overview_theme` | switches it between light and dark | 3.1 ms |
+| `theme_drag` | drags the Themes page's hue slider, a new theme at each step | 2.3 ms |
 | `table_page_swipe` | scrolls the Table page | 2.4 ms |
 | `list_500_swipe` | scrolls a `List` of 500 items | 7.6 ms |
 | `list_10000_virtual_swipe` | scrolls a `List` of 10,000 `virtual_items` | 0.6 ms |
@@ -260,6 +261,18 @@ foundation pieces match.
 
 `cx.tokens()` is a shared handle (`Rc<Tokens>`): keep it as long as you need,
 and pass `&t` where a function takes `&Tokens`.
+
+### Your own theme, in the gallery
+
+`cargo run -- --page themes` opens a page to make one: start from a bundled
+theme and change its accent, neutral colors, contrast, corners, text sizes,
+fonts and any single token. The whole gallery draws with it at each step, and
+the page gives it as JSON or as Rust to copy into an app. The next section
+shows both.
+
+To go on with a theme later, save its JSON and open it with
+`cargo run -- --page themes --theme-file theme.json`. The page never writes to
+the file, and a save made elsewhere replaces what the page shows.
 
 ### Your own theme, at runtime
 

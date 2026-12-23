@@ -3,12 +3,16 @@
 
 mod site;
 mod templates;
+mod themes;
 
-use gpui_astryx::{prelude::FluentBuilder as _, *};
+use std::path::PathBuf;
+
+use gpui_astryx::{prelude::FluentBuilder as _, tokens::custom::ThemeFile, *};
 
 use site::Demo;
 pub use site::Page;
 pub use templates::Template;
+use themes::ThemeEditor;
 
 /// Every component, with the state its controlled ones need.
 pub struct Gallery {
@@ -31,8 +35,12 @@ pub struct Gallery {
     nav_scroll: ScrollHandle,
     page_scroll: ScrollHandle,
     dash_scroll: ScrollHandle,
+    /// The Themes page's preview and exports.
+    themes_scroll: ScrollHandle,
     /// The library's sidebar, once shown.
     nav: Option<Entity<site::Nav>>,
+    /// The Themes page, once shown or given a file.
+    theme_editor: Option<Entity<ThemeEditor>>,
     /// Where each overview tile was last painted, and the overview's scroll
     /// offset then: a tile out of view is only its link, since laying out
     /// every component's example made each scrolled frame slow.
@@ -182,7 +190,9 @@ impl Gallery {
             nav_scroll: ScrollHandle::new(),
             page_scroll: ScrollHandle::new(),
             dash_scroll: ScrollHandle::new(),
+            themes_scroll: ScrollHandle::new(),
             nav: None,
+            theme_editor: None,
             tile_tops: site::TileTops::default(),
             outline_scroll: ScrollHandle::new(),
             dash_range: "30d".into(),
@@ -301,6 +311,7 @@ impl Gallery {
             Page::Components(Some(_)) => &self.page_scroll,
             Page::Templates(Some(Template::Dashboard)) => &self.dash_scroll,
             Page::Templates(_) => &self.templates_scroll,
+            Page::Themes => &self.themes_scroll,
         }
     }
 
@@ -309,6 +320,34 @@ impl Gallery {
     pub fn with_page(mut self, page: Page) -> Self {
         self.page = page;
         self
+    }
+
+    /// The gallery drawn with a JSON theme, again at each save, which the
+    /// Themes page then edits. `on_load` hears of each load.
+    #[must_use]
+    pub fn with_theme_file(
+        mut self,
+        path: impl Into<PathBuf>,
+        cx: &mut Context<'_, Self>,
+        on_load: impl Fn(Result<(), tokens::custom::ThemeFileError>) + 'static,
+    ) -> Self {
+        let path = path.into();
+        let editor = self.theme_editor(cx);
+        Theme::watch_file(path.clone(), cx, move |loaded, cx| {
+            on_load(loaded.and_then(|()| {
+                let file = ThemeFile::read(&path)?;
+                editor.update(cx, |editor, cx| editor.open(file, cx))
+            }));
+        })
+        .detach();
+        self
+    }
+
+    fn theme_editor(&mut self, cx: &mut Context<'_, Self>) -> Entity<ThemeEditor> {
+        let scroll = &self.themes_scroll;
+        self.theme_editor
+            .get_or_insert_with(|| cx.new(|cx| ThemeEditor::new(scroll.clone(), cx)))
+            .clone()
     }
 }
 

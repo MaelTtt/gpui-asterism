@@ -291,5 +291,6 @@ fn pages_parse_from_their_names() {
         Some(Page::Templates(Some(Template::Dashboard)))
     );
     assert_eq!(Page::parse("templates/unknown"), None);
+    assert_eq!(Page::parse("themes"), Some(Page::Themes));
     assert_eq!(Page::parse("home"), None);
 }
