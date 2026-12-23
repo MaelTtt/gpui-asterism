@@ -275,7 +275,7 @@ impl Gallery {
                     .header(
                         SideNavHeading::new("dash-head", "Acme")
                             .superheading("Store")
-                            .icon(brand(t)),
+                            .icon(brand(&t)),
                     )
                     .child(store)
                     .child(settings),
@@ -448,7 +448,7 @@ impl Gallery {
             .flex_col()
             .gap(px(t.space.s4))
             .w(px(360.0))
-            .child(brand(t))
+            .child(brand(&t))
             .child(
                 div()
                     .flex()

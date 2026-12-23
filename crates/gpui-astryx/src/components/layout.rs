@@ -742,7 +742,7 @@ fn themed(
         Some(kind) => &[("container", kind)],
         None => &[],
     };
-    scope(scoped_tokens(cx.tokens(), component, props, cx), element)
+    scope(scoped_tokens(&cx.tokens(), component, props, cx), element)
 }
 
 /// The content of a [`Layout`], as Astryx's `LayoutContent`: inset by the

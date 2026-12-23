@@ -267,7 +267,7 @@ impl Field {
                 self.description.filter(|_| !self.label_hidden),
                 control,
                 detached,
-                t,
+                &t,
                 cx,
             );
         }
@@ -284,7 +284,7 @@ impl Field {
                         .flex_col()
                         .child(label)
                         .when_some(self.description, |this, description| {
-                            this.child(supporting_text(description, t, cx))
+                            this.child(supporting_text(description, &t, cx))
                         }),
                 )
             })

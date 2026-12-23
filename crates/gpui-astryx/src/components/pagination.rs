@@ -412,7 +412,7 @@ impl RenderOnce for Pagination {
 
         let indicator: Option<AnyElement> = match self.variant {
             PaginationVariant::Pages => total.map(|total| {
-                let ellipsis_box = px(size.element(t));
+                let ellipsis_box = px(size.element(&t));
                 div()
                     .flex()
                     .flex_wrap()
@@ -490,7 +490,7 @@ impl RenderOnce for Pagination {
                         .when(disabled, |this| this.opacity(0.5))
                         .when(!disabled, |this| this.cursor_pointer())
                         .on_change(move |_, _, window, cx| change(n, window, cx))
-                        .children(focus.ring(t, t.focus.outline_color, f32::from(dot) / 2.0, 0.0))
+                        .children(focus.ring(&t, t.focus.outline_color, f32::from(dot) / 2.0, 0.0))
                 });
                 gpui::base::RadioGroup::new(named("dots".into()))
                     .axis(Axis::Horizontal)
@@ -520,7 +520,7 @@ impl RenderOnce for Pagination {
                 .integer_only(true)
                 .size(size)
                 .status_variant(FieldStatusVariant::Tooltip)
-                .width(px(page_box_width(size, is_rejected, t)))
+                .width(px(page_box_width(size, is_rejected, &t)))
                 .disabled(disabled || total.is_none())
                 .on_entry_error_change(move |error, window, cx| {
                     rejected.update(cx, |rejected, _| *rejected = error.is_some());

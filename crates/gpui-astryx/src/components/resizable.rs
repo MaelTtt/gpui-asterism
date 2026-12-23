@@ -844,7 +844,7 @@ impl RenderOnce for ResizeHandle {
             handle: focus.clone(),
             visible: is_focus_visible(&focus, window),
         }
-        .ring(t, t.focus.outline_color, 0.0, 0.0);
+        .ring(&t, t.focus.outline_color, 0.0, 0.0);
         let keys = (self.region.clone(), self.reversed);
 
         div()

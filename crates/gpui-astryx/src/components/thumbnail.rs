@@ -323,7 +323,7 @@ impl RenderOnce for Thumbnail {
                 "@astryx.thumbnail.remove",
                 &[("accessibleName", MessageArg::from(name.to_string()))],
             );
-            let close = Glyph::Close.of(&cx.theme().astryx().icons);
+            let close = Glyph::Close.of(cx.theme().astryx().icons);
             // Astryx Icon's `xsm` size.
             let close_side = 0.75 * f32::from(window.rem_size());
             let pressed = remove_pressed.clone();
@@ -422,7 +422,7 @@ impl RenderOnce for Thumbnail {
         // Focus on either button rings the image (Astryx's `focusWithin`).
         let ring = (open_focus.visible || remove_focus.visible).then(|| {
             outline(
-                t,
+                &t,
                 t.focus.outline_color.with_alpha_factor(fade),
                 [radius; 4],
                 [0.0; 4],
@@ -444,7 +444,7 @@ impl RenderOnce for Thumbnail {
                 this.style().refine(&self.style);
                 this
             });
-        let tokens = scoped_tokens(t, Component::Thumbnail, &[], cx);
+        let tokens = scoped_tokens(&t, Component::Thumbnail, &[], cx);
         let root = scope(tokens, root);
         match self.label {
             Some(label) => Tooltip::new(child_id("tooltip"), root)

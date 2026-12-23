@@ -1,7 +1,7 @@
 //! The active Astryx theme, light and dark mode, and conversion of Astryx
 //! token values into GPUI values.
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{cell::RefCell, collections::HashMap, ops::Deref, rc::Rc};
 
 use astryx_tokens::{Color, Mode, ShadowLayer, Tokens, TypeStyle};
 use gpui::{
@@ -9,8 +9,8 @@ use gpui::{
     point, px,
 };
 
-/// The active Astryx theme: which bundled theme, which mode, and whether the
-/// mode follows the system appearance.
+/// The active Astryx theme: which theme, which mode, and whether the mode
+/// follows the system appearance.
 ///
 /// Read it with [`ActiveTheme::theme`] or [`ActiveTheme::tokens`]; change it
 /// with [`Theme::set_theme`], [`Theme::set_mode`] and
@@ -19,10 +19,67 @@ use gpui::{
 /// scrollbars and resize handles match.
 #[derive(Clone, Debug)]
 pub struct Theme {
-    theme: &'static astryx_tokens::Theme,
+    source: ThemeSource,
+    /// The theme's tokens, handed out on every read: sharing them costs a
+    /// count, and a theme that is replaced goes once nothing drawn with it
+    /// is left.
+    tokens: Rc<ModeTokens>,
     mode: Mode,
     follow_system: bool,
     fonts: Fonts,
+}
+
+#[derive(Debug)]
+struct ModeTokens {
+    light: Rc<Tokens>,
+    dark: Rc<Tokens>,
+    on_dark: Rc<Tokens>,
+    on_light: Rc<Tokens>,
+}
+
+/// A theme to draw with: a `static` one, such as those in
+/// [`tokens::themes`](crate::tokens::themes), or one made at runtime by
+/// [`ThemeBuilder`](crate::tokens::custom::ThemeBuilder).
+#[derive(Clone, Debug)]
+pub enum ThemeSource {
+    Static(&'static astryx_tokens::Theme),
+    Shared(Rc<astryx_tokens::Theme>),
+}
+
+impl Deref for ThemeSource {
+    type Target = astryx_tokens::Theme;
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Static(theme) => theme,
+            Self::Shared(theme) => theme,
+        }
+    }
+}
+
+impl From<&'static astryx_tokens::Theme> for ThemeSource {
+    fn from(theme: &'static astryx_tokens::Theme) -> Self {
+        Self::Static(theme)
+    }
+}
+
+/// An item of [`tokens::themes::ALL`](crate::tokens::themes::ALL)'s iterator.
+impl From<&&'static astryx_tokens::Theme> for ThemeSource {
+    fn from(theme: &&'static astryx_tokens::Theme) -> Self {
+        Self::Static(theme)
+    }
+}
+
+impl From<astryx_tokens::Theme> for ThemeSource {
+    fn from(theme: astryx_tokens::Theme) -> Self {
+        Self::Shared(Rc::new(theme))
+    }
+}
+
+impl From<Rc<astryx_tokens::Theme>> for ThemeSource {
+    fn from(theme: Rc<astryx_tokens::Theme>) -> Self {
+        Self::Shared(theme)
+    }
 }
 
 /// GPUI-ready font families, resolved once per theme instead of per render.
@@ -54,51 +111,71 @@ impl Fonts {
             .map(SharedString::from)
             .collect();
         names.sort();
-        let installed: Rc<[SharedString]> = names.into();
-        let is_installed =
-            |name: &str| installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok();
+        Self::among(names.into(), Rc::default(), theme)
+    }
+
+    /// The fonts of another theme, among the same installed ones: listing
+    /// those takes longer than all the rest of a theme change.
+    fn with_theme(&self, theme: &astryx_tokens::Theme) -> Self {
+        Self::among(self.installed.clone(), self.resolved.clone(), theme)
+    }
+
+    fn among(
+        installed: Rc<[SharedString]>,
+        resolved: Rc<RefCell<HashMap<usize, FontStack>>>,
+        theme: &astryx_tokens::Theme,
+    ) -> Self {
         // Families are the same in both modes.
         let family = &theme.light.font.family;
-        let mono = platform_monospace();
+        let stack = |families| resolve_stack(&installed, &resolved, families);
         Self {
-            body: font_stack(family.body, &is_installed, mono),
-            heading: font_stack(family.heading, &is_installed, mono),
-            code: font_stack(family.code, &is_installed, mono),
+            body: stack(family.body),
+            heading: stack(family.heading),
+            code: stack(family.code),
             installed,
-            resolved: Rc::default(),
+            resolved,
         }
     }
 
     fn stack(&self, families: &'static [&'static str]) -> FontStack {
-        self.resolved
-            .borrow_mut()
-            .entry(families.as_ptr() as usize)
-            .or_insert_with(|| {
-                let installed = &self.installed;
-                font_stack(
-                    families,
-                    &|name: &str| installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok(),
-                    platform_monospace(),
-                )
-            })
-            .clone()
+        resolve_stack(&self.installed, &self.resolved, families)
     }
+}
+
+fn resolve_stack(
+    installed: &[SharedString],
+    resolved: &RefCell<HashMap<usize, FontStack>>,
+    families: &'static [&'static str],
+) -> FontStack {
+    resolved
+        .borrow_mut()
+        .entry(families.as_ptr() as usize)
+        .or_insert_with(|| {
+            font_stack(
+                families,
+                &|name: &str| installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok(),
+                platform_monospace(),
+            )
+        })
+        .clone()
 }
 
 impl Global for Theme {}
 
 impl Theme {
-    fn new(
-        theme: &'static astryx_tokens::Theme,
-        mode: Mode,
-        follow_system: bool,
-        cx: &App,
-    ) -> Self {
+    fn new(source: ThemeSource, mode: Mode, follow_system: bool, fonts: Fonts) -> Self {
+        let tokens = ModeTokens {
+            light: Rc::new(source.light),
+            dark: Rc::new(source.dark),
+            on_dark: Rc::new(source.on_dark),
+            on_light: Rc::new(source.on_light),
+        };
         Self {
-            theme,
+            source,
+            tokens: Rc::new(tokens),
             mode,
             follow_system,
-            fonts: Fonts::resolve(theme, cx),
+            fonts,
         }
     }
 
@@ -118,18 +195,37 @@ impl Theme {
         cx.global::<Self>()
     }
 
-    /// The bundled Astryx theme in use.
+    /// The Astryx theme in use.
     #[must_use]
-    pub fn astryx(&self) -> &'static astryx_tokens::Theme {
-        self.theme
+    pub fn astryx(&self) -> &astryx_tokens::Theme {
+        &self.source
+    }
+
+    /// The theme in use, to go back to with [`Theme::set_theme`].
+    #[must_use]
+    pub fn source(&self) -> &ThemeSource {
+        &self.source
     }
 
     /// The tokens of the active theme in the active mode, ignoring any
     /// component's scoped overrides; components read
     /// [`ActiveTheme::tokens`] instead.
     #[must_use]
-    pub fn tokens(&self) -> &'static Tokens {
-        self.theme.tokens(self.mode)
+    pub fn tokens(&self) -> Rc<Tokens> {
+        match self.mode {
+            Mode::Light => self.tokens.light.clone(),
+            Mode::Dark => self.tokens.dark.clone(),
+        }
+    }
+
+    /// The tokens for content on a dark or light surface, whatever the
+    /// active mode.
+    #[must_use]
+    pub fn surface_tokens(&self, surface: Mode) -> Rc<Tokens> {
+        match surface {
+            Mode::Light => self.tokens.on_light.clone(),
+            Mode::Dark => self.tokens.on_dark.clone(),
+        }
     }
 
     /// The active mode.
@@ -169,10 +265,28 @@ impl Theme {
         self.fonts.stack(families)
     }
 
-    /// Switch to another bundled theme, keeping the mode.
-    pub fn set_theme(theme: &'static astryx_tokens::Theme, cx: &mut App) {
+    /// Switch to another theme, keeping the mode: a bundled one, or one made
+    /// at runtime.
+    ///
+    /// ```
+    /// use gpui_astryx::{Theme, tokens::{Color, custom::ThemeBuilder, themes}};
+    ///
+    /// fn brand(accent: Color, cx: &mut gpui::App) {
+    ///     let theme = ThemeBuilder::new("acme", &themes::NEUTRAL)
+    ///         .accent(accent)
+    ///         .radius(4.0, 1.5)
+    ///         .build();
+    ///     Theme::set_theme(theme, cx);
+    /// }
+    /// ```
+    ///
+    /// This is cheap enough to call for each step of a color picker's drag.
+    /// The theme it replaces is freed.
+    pub fn set_theme(theme: impl Into<ThemeSource>, cx: &mut App) {
+        let source = theme.into();
         let current = Self::global(cx);
-        let next = Self::new(theme, current.mode, current.follow_system, cx);
+        let fonts = current.fonts.with_theme(&source);
+        let next = Self::new(source, current.mode, current.follow_system, fonts);
         Self::apply(next, cx);
     }
 
@@ -181,7 +295,10 @@ impl Theme {
     /// bundle a theme's web font.
     pub fn refresh_fonts(cx: &mut App) {
         let current = Self::global(cx);
-        let next = Self::new(current.theme, current.mode, current.follow_system, cx);
+        let next = Self {
+            fonts: Fonts::resolve(&current.source, cx),
+            ..current.clone()
+        };
         Self::apply(next, cx);
     }
 
@@ -211,18 +328,19 @@ impl Theme {
 
     fn apply(theme: Self, cx: &mut App) {
         project_into_base(&theme, cx);
+        let same_tokens = Rc::ptr_eq(&theme.tokens, &Self::global(cx).tokens);
         cx.set_global(theme);
+        if !same_tokens {
+            crate::scope::forget(cx);
+        }
         cx.refresh_windows();
     }
 }
 
 pub(crate) fn init(cx: &mut App) {
-    let theme = Theme::new(
-        &astryx_tokens::themes::DEFAULT,
-        mode_for(cx.window_appearance()),
-        true,
-        cx,
-    );
+    let source = ThemeSource::from(&astryx_tokens::themes::DEFAULT);
+    let fonts = Fonts::resolve(&source, cx);
+    let theme = Theme::new(source, mode_for(cx.window_appearance()), true, fonts);
     project_into_base(&theme, cx);
     cx.set_global(theme);
 }
@@ -573,7 +691,9 @@ pub trait ActiveTheme {
     /// The active tokens: the theme's values in the active mode, with the
     /// overrides an enclosing component scopes to its children (such as the
     /// text colors of a themed card variant).
-    fn tokens(&self) -> &'static Tokens;
+    ///
+    /// Reading them shares them: it copies and allocates nothing.
+    fn tokens(&self) -> Rc<Tokens>;
 }
 
 impl ActiveTheme for App {
@@ -582,7 +702,7 @@ impl ActiveTheme for App {
         Theme::global(self)
     }
 
-    fn tokens(&self) -> &'static Tokens {
+    fn tokens(&self) -> Rc<Tokens> {
         crate::scope::current(self).unwrap_or_else(|| self.theme().tokens())
     }
 }

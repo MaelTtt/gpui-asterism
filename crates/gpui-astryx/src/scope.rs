@@ -6,7 +6,7 @@
 //! makes [`ActiveTheme::tokens`](crate::ActiveTheme::tokens) return the
 //! overridden tokens while its subtree lays out and paints.
 
-use std::{cell::RefCell, collections::HashMap};
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use astryx_tokens::{Color, Component, Tokens};
 use gpui::{
@@ -16,14 +16,20 @@ use gpui::{
 
 #[derive(Default)]
 pub(crate) struct TokenScope {
-    stack: RefCell<Vec<&'static Tokens>>,
+    stack: RefCell<Vec<Rc<Tokens>>>,
     /// Scoped token sets by base tokens, component and the component rules
-    /// that apply. Themes and their rules are static, so the set of distinct
-    /// scopes is small and bounded; each is leaked once and reused.
-    cache: RefCell<HashMap<(usize, Component, u64), Option<&'static Tokens>>>,
+    /// that apply. A theme has few distinct scopes.
+    cache: RefCell<HashMap<(usize, Component, u64), Scoped>>,
     /// Token sets with their `--color-text-primary` restated, by base tokens
-    /// and color, leaked once each like `cache`.
-    restated: RefCell<HashMap<(usize, Color), &'static Tokens>>,
+    /// and color.
+    restated: RefCell<HashMap<(usize, Color), Scoped>>,
+}
+
+struct Scoped {
+    /// The base tokens, kept so that no others take the address that is
+    /// their key.
+    _base: Rc<Tokens>,
+    tokens: Option<Rc<Tokens>>,
 }
 
 impl gpui::Global for TokenScope {}
@@ -32,56 +38,66 @@ pub(crate) fn init(cx: &mut App) {
     cx.set_global(TokenScope::default());
 }
 
+/// Lets go of the scopes made from a theme that is no longer in use.
+pub(crate) fn forget(cx: &App) {
+    let scope = cx.global::<TokenScope>();
+    scope.cache.borrow_mut().clear();
+    scope.restated.borrow_mut().clear();
+}
+
 /// The innermost scoped tokens, if a component scoped any.
-pub(crate) fn current(cx: &App) -> Option<&'static Tokens> {
+pub(crate) fn current(cx: &App) -> Option<Rc<Tokens>> {
     cx.try_global::<TokenScope>()
-        .and_then(|scope| scope.stack.borrow().last().copied())
+        .and_then(|scope| scope.stack.borrow().last().cloned())
 }
 
 /// The tokens inside `component` with `props`: `base` with the token
 /// overrides the theme scopes to it, or `None` when it scopes none.
 pub(crate) fn scoped_tokens(
-    base: &'static Tokens,
+    base: &Rc<Tokens>,
     component: Component,
     props: &[(&str, &str)],
     cx: &App,
-) -> Option<&'static Tokens> {
+) -> Option<Rc<Tokens>> {
     let style = base.component(component, props);
-    let key = (
-        core::ptr::from_ref(base) as usize,
-        component,
-        style.applying(),
-    );
-    *cx.global::<TokenScope>()
+    let key = (Rc::as_ptr(base) as usize, component, style.applying());
+    cx.global::<TokenScope>()
         .cache
         .borrow_mut()
         .entry(key)
-        .or_insert_with(|| {
-            style
-                .scoped_tokens(base)
-                .map(|tokens| &*Box::leak(Box::new(tokens)))
+        .or_insert_with(|| Scoped {
+            _base: base.clone(),
+            tokens: style.scoped_tokens(base).map(Rc::new),
         })
+        .tokens
+        .clone()
 }
 
 /// `base` with `--color-text-primary` restated as `color`, as a component
 /// that sets the property on its subtree, so text there follows it.
-pub(crate) fn with_text_primary(base: &'static Tokens, color: Color, cx: &App) -> &'static Tokens {
+pub(crate) fn with_text_primary(base: &Rc<Tokens>, color: Color, cx: &App) -> Rc<Tokens> {
     if base.color.text_primary == color {
-        return base;
+        return base.clone();
     }
     cx.global::<TokenScope>()
         .restated
         .borrow_mut()
-        .entry((core::ptr::from_ref(base) as usize, color))
+        .entry((Rc::as_ptr(base) as usize, color))
         .or_insert_with(|| {
-            let mut tokens = *base;
+            let mut tokens = **base;
             tokens.color.text_primary = color;
-            Box::leak(Box::new(tokens))
+            Scoped {
+                _base: base.clone(),
+                tokens: Some(Rc::new(tokens)),
+            }
         })
+        .tokens
+        .clone()
+        .unwrap_or_else(|| base.clone())
 }
 
 /// Wraps `element` so its subtree reads `tokens`, or returns it as is.
-pub(crate) fn scope(tokens: Option<&'static Tokens>, element: impl IntoElement) -> AnyElement {
+pub(crate) fn scope(tokens: Option<Rc<Tokens>>, element: impl IntoElement) -> AnyElement {
     match tokens {
         Some(tokens) => ScopedTokens {
             tokens,
@@ -96,7 +112,7 @@ pub(crate) fn scope(tokens: Option<&'static Tokens>, element: impl IntoElement) 
 /// Wraps `element` so its subtree reads `tokens` and inherits `color` as
 /// its text color.
 pub(crate) fn scope_with_color(
-    tokens: &'static Tokens,
+    tokens: Rc<Tokens>,
     color: Hsla,
     element: impl IntoElement,
 ) -> AnyElement {
@@ -110,7 +126,7 @@ pub(crate) fn scope_with_color(
 
 /// An element whose subtree reads scoped tokens. It adds no layout node.
 pub(crate) struct ScopedTokens {
-    tokens: &'static Tokens,
+    tokens: Rc<Tokens>,
     /// The text color the subtree inherits, if the scope sets one.
     color: Option<Hsla>,
     child: AnyElement,
@@ -127,7 +143,7 @@ impl ScopedTokens {
         cx.global::<TokenScope>()
             .stack
             .borrow_mut()
-            .push(self.tokens);
+            .push(self.tokens.clone());
         let style = self.color.map(|color| TextStyleRefinement {
             color: Some(color),
             ..TextStyleRefinement::default()

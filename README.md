@@ -256,9 +256,43 @@ The default follows the system appearance; `gpui_astryx::open_window` keeps
 it in sync. Changes also reach GPUI Kit's base theme, so scrollbars and other
 foundation pieces match.
 
-### Your own theme
+`cx.tokens()` is a shared handle (`Rc<Tokens>`): keep it as long as you need,
+and pass `&t` where a function takes `&Tokens`.
 
-Write it as an Astryx theme, with `defineTheme`, and generate Rust from it:
+### Your own theme, at runtime
+
+`ThemeBuilder` makes a theme from another while the app runs, with nothing to
+install or generate:
+
+```rust
+use gpui_astryx::{Theme, tokens::{Color, Token, TokenValue, custom::ThemeBuilder, themes}};
+
+let theme = ThemeBuilder::new("acme", &themes::NEUTRAL)
+    .accent(Color::rgba(0x7C3A_EDFF))   // and neutral colors of its hue
+    .radius(4.0, 1.5)
+    .type_scale(14.0, 1.2)
+    .set(Token::ColorBackgroundBody, TokenValue::Color(Color::rgba(0xFAFA_F9FF)))
+    .build();
+Theme::set_theme(theme, cx);
+```
+
+The scales are ports of Astryx core's: `accent`, `neutral_style`, `contrast`,
+`radius`, `type_scale` and `motion` give the values `defineTheme` gives, which
+a test compares with core's own. Any token can also be `set` on its own, or
+made to `follow` another. Tokens that depend on a changed one follow it (the
+focus ring follows the accent), and so do the base theme's component styles.
+
+Building a theme takes well under a millisecond, so a color picker can apply
+one at each step of a drag. A theme is freed once another replaces it; only
+lists of font families stay, each distinct one once.
+
+Two things differ from `defineTheme`: component styles of your own
+(`components`) need the generator below, and with a `type_scale`, Butter,
+Gothic and Y2K keep the typeface they give display text.
+
+### Your own theme, from `defineTheme`
+
+Or write it as an Astryx theme, with `defineTheme`, and generate Rust from it:
 
 ```ts
 // acmeTheme.ts
@@ -306,8 +340,8 @@ component icon slots, component rules in `onDark` and `onLight`, and tokens
 Astryx does not have. An icon that is not made of paths, circles and
 rectangles in `currentColor` falls back to core's, also with a warning.
 `adaptations` (values for a touch screen or a narrow window) are left out too,
-without a warning. Themes are compiled in: an app cannot load or edit one at
-run time.
+without a warning. A generated theme is compiled in; `ThemeBuilder` can start
+from it to change it at runtime.
 
 ### Component styles and fonts
 

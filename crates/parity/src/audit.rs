@@ -54,7 +54,7 @@ impl Render for Page {
                             component,
                             case,
                             format!("case-{i}").into(),
-                            Some(cx.tokens()),
+                            Some(&cx.tokens()),
                         )
                         .unwrap_or_else(|e| panic!("{component} {}: {e}", case.name))
                     }),
@@ -149,8 +149,8 @@ fn every_theme_rule_is_read(cx: &mut TestAppContext) {
                         let key = (component.name(), declaration.property.name());
                         if !read(key.0, key.1) {
                             let themes = unread.entry(key).or_default();
-                            if !themes.contains(&theme.name) {
-                                themes.push(theme.name);
+                            if !themes.contains(&&*theme.name) {
+                                themes.push(&theme.name);
                             }
                         }
                     }

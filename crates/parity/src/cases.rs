@@ -286,7 +286,7 @@ thread_local! {
     /// The spacing scale of the theme a case renders in, for props given
     /// as a spacing step. Unset while cases are only checked, when any
     /// size will do.
-    static SPACING: Cell<Option<&'static SpaceTokens>> = const { Cell::new(None) };
+    static SPACING: Cell<Option<SpaceTokens>> = const { Cell::new(None) };
 }
 
 /// Builds the GPUI element for one case, in the theme of `tokens` (none
@@ -295,9 +295,9 @@ pub(crate) fn build(
     component: &str,
     case: &Case,
     id: ElementId,
-    tokens: Option<&'static Tokens>,
+    tokens: Option<&Tokens>,
 ) -> Result<AnyElement, String> {
-    SPACING.with(|spacing| spacing.set(tokens.map(|t| &t.space)));
+    SPACING.with(|spacing| spacing.set(tokens.map(|t| t.space)));
     node(component, &case.props, case.children.as_ref(), id)
 }
 
@@ -4338,7 +4338,7 @@ fn space_step(name: &str, step: Option<f32>) -> Result<Option<f32>, String> {
         10.0 => |s| s.s10,
         _ => return Err(format!("{name} {step}: not a step of the spacing scale")),
     };
-    Ok(Some(SPACING.with(Cell::get).map_or(0.0, size)))
+    Ok(Some(SPACING.with(Cell::get).as_ref().map_or(0.0, size)))
 }
 
 /// A Layout header or footer slot, kept typed so the Layout sees the
@@ -4889,7 +4889,7 @@ impl RenderOnce for OverlayCase {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let radius = self
             .radius
-            .map(|r| r.pixels(gpui_astryx::ActiveTheme::tokens(cx)));
+            .map(|r| r.pixels(&gpui_astryx::ActiveTheme::tokens(cx)));
         self.overlay
             .when_some(radius.filter(|r| *r > px(0.0)), Overlay::radius)
     }

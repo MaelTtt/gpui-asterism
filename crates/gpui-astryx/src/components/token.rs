@@ -193,7 +193,7 @@ const REMOVE_ICON_SIZE: f32 = 12.0;
 
 impl RenderOnce for Token {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let icons = &cx.theme().astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let t = cx.tokens();
         let c = &t.color;
         let (bg, fg) = match self.color {
@@ -323,7 +323,7 @@ impl RenderOnce for Token {
                             REMOVE_ICON_SIZE,
                             0.0,
                         ))
-                        .children(focus.ring(t, ring, remove_radius, 0.0)),
+                        .children(focus.ring(&t, ring, remove_radius, 0.0)),
                 )
         });
         // Whether the press a click ends began on a control inside the
@@ -351,7 +351,7 @@ impl RenderOnce for Token {
             .min_w_0()
             .items_center()
             .gap(px(t.space.s1))
-            .h(px(self.size.element(t) - 8.0))
+            .h(px(self.size.element(&t) - 8.0))
             .px(px(t.space.s2))
             .rounded(px(t.radius.inner))
             .overflow_hidden()
@@ -418,7 +418,7 @@ impl RenderOnce for Token {
                     })
             })
             .child(chip)
-            .children(focus.and_then(|focus| focus.ring(t, ring, t.radius.inner, 0.0)))
+            .children(focus.and_then(|focus| focus.ring(&t, ring, t.radius.inner, 0.0)))
             .map(|mut this| {
                 this.style().refine(&self.style);
                 this

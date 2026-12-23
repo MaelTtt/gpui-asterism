@@ -149,7 +149,7 @@ impl Section {
     pub(crate) fn resolved_padding(&self, cx: &App) -> [f32; 4] {
         let t = cx.tokens();
         let propagated = container::current(cx).and_then(|c| c.layout.section_padding);
-        self.resolve(t, propagated)
+        self.resolve(&t, propagated)
     }
 
     fn resolve(&self, t: &Tokens, propagated: Option<f32>) -> [f32; 4] {
@@ -225,12 +225,12 @@ impl RenderOnce for Section {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let parent = container::current(cx);
-        let padding = self.resolve(t, parent.and_then(|c| c.layout.section_padding));
+        let padding = self.resolve(&t, parent.and_then(|c| c.layout.section_padding));
         let props = [("variant", self.variant.astryx_name())];
         // The variant's scoped colors apply to the section's own background
         // and dividers, as CSS custom properties on the same element do.
-        let inside = scoped_tokens(t, Component::Section, &props, cx);
-        let colors = &inside.unwrap_or(t).color;
+        let inside = scoped_tokens(&t, Component::Section, &props, cx);
+        let colors = &inside.as_ref().unwrap_or(&t).color;
         let bg = match self.variant {
             SectionVariant::Section => Some(colors.background_surface),
             SectionVariant::Transparent => None,

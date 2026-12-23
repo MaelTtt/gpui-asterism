@@ -273,12 +273,12 @@ impl RenderOnce for ScrollableArea {
         let base = cx.tokens();
         let axis = self.axis;
         let scoped = scoped_tokens(
-            base,
+            &base,
             Component::ScrollableArea,
             &[("axis", axis.astryx_name())],
             cx,
         );
-        let t = scoped.unwrap_or(base);
+        let t = scoped.clone().unwrap_or(base);
         let key = ElementId::NamedChild(Arc::new(self.id.clone()), "scroll".into());
         let handle = window
             .use_keyed_state(key, cx, |_, _| ScrollHandle::new())
@@ -286,7 +286,7 @@ impl RenderOnce for ScrollableArea {
             .clone();
         let scrollable = scrolls(&handle, axis);
         let focus = ControlFocus::new(&self.id, !scrollable, window, cx);
-        let padding = self.padding_steps().map(|step| step.px(t));
+        let padding = self.padding_steps().map(|step| step.px(&t));
         let outer = container::current(cx);
         // A full-bleed viewport reaches past its container's padding: the
         // top only as the container's first child, the bottom as its last.
@@ -397,7 +397,7 @@ impl RenderOnce for ScrollableArea {
             .children(
                 focus
                     .visible
-                    .then(|| focus.ring(t, t.focus.outline_color, 0.0, 0.0))
+                    .then(|| focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
                     .flatten(),
             );
         scope(scoped, area)

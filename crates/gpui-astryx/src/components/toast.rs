@@ -3,7 +3,7 @@
 
 use std::{cell::Cell, collections::HashMap, rc::Rc, sync::Arc, time::Duration, time::Instant};
 
-use astryx_tokens::{Color, Component, Tokens};
+use astryx_tokens::{Color, Component, Mode, Tokens};
 use gpui::{
     Anchor, AnyElement, App, BorrowAppContext as _, Context, ElementId, FocusHandle, Global,
     InteractiveElement as _, IntoElement, KeystrokeEvent, MouseButton, ParentElement, Pixels,
@@ -420,33 +420,33 @@ impl RenderOnce for Toast {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
         let scoped = scoped_tokens(
-            base,
+            &base,
             Component::Toast,
             &[("type", self.kind.astryx_name())],
             cx,
         );
-        let t = scoped.unwrap_or(base);
-        let astryx = cx.theme().astryx();
+        let t = scoped.clone().unwrap_or(base);
+        let icons = cx.theme().astryx().icons;
         let error = self.kind == ToastType::Error;
         let fill = if error {
             t.color.background_error_inverted
         } else {
             t.color.background_inverted
         };
-        let side = inverted_side(fill, t);
+        let side = inverted_side(fill, &t);
         // On an inverted side, the card restates `--color-text-primary` as
         // the side's `--color-on-dark` or `--color-on-light` as well as its
         // text color, so a caller's text follows the side too.
         let media = match side {
             MediaThemeMode::Dark => {
-                let media = &astryx.on_dark;
-                with_text_primary(media, media.color.on_dark, cx)
+                let media = cx.theme().surface_tokens(Mode::Dark);
+                with_text_primary(&media, media.color.on_dark, cx)
             }
             MediaThemeMode::Light => {
-                let media = &astryx.on_light;
-                with_text_primary(media, media.color.on_light, cx)
+                let media = cx.theme().surface_tokens(Mode::Light);
+                with_text_primary(&media, media.color.on_light, cx)
             }
-            _ => t,
+            _ => t.clone(),
         };
         let auto_hide = self.auto_hide.unwrap_or(!error);
         let duration = self.auto_hide_duration;
@@ -506,7 +506,6 @@ impl RenderOnce for Toast {
                 cx,
             ),
             None => {
-                let icons = &astryx.icons;
                 let label = translate(cx, "@astryx.toast.dismiss", &[]);
                 let close = Button::new(child_id(&self.id, "close"), label)
                     .variant(ButtonVariant::Ghost)
@@ -538,7 +537,7 @@ impl RenderOnce for Toast {
                             .mr(px(-t.space.s1))
                             .children(self.end_content)
                             .child(scope(
-                                scoped_tokens(media, Component::ToastClose, &[], cx),
+                                scoped_tokens(&media, Component::ToastClose, &[], cx),
                                 close,
                             )),
                     )
@@ -586,7 +585,8 @@ impl RenderOnce for Toast {
                 side,
                 match side {
                     MediaThemeMode::Dark | MediaThemeMode::Light => {
-                        scope_with_color(media, media.color.text_primary.hsla(), content)
+                        let color = media.color.text_primary.hsla();
+                        scope_with_color(media, color, content)
                     }
                     _ => content,
                 },

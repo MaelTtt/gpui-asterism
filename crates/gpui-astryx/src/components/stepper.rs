@@ -574,19 +574,19 @@ impl RenderOnce for Stepper {
 
         let base = cx.tokens();
         let frame_scope = horizontal
-            .then(|| scoped_tokens(base, Component::StepperFrame, &[], cx))
+            .then(|| scoped_tokens(&base, Component::StepperFrame, &[], cx))
             .flatten();
-        let t_frame = frame_scope.unwrap_or(base);
+        let t_frame = frame_scope.clone().unwrap_or_else(|| base.clone());
         let list_props = [
             ("orientation", self.orientation.astryx_name()),
             ("indicatorPosition", self.indicator_position.astryx_name()),
         ];
-        let list_scope = scoped_tokens(t_frame, Component::Stepper, &list_props, cx);
-        let t_list = list_scope.unwrap_or(t_frame);
+        let list_scope = scoped_tokens(&t_frame, Component::Stepper, &list_props, cx);
+        let t_list = list_scope.clone().unwrap_or_else(|| t_frame.clone());
         let summary_scope = horizontal
-            .then(|| scoped_tokens(t_frame, Component::StepperSummary, &[], cx))
+            .then(|| scoped_tokens(&t_frame, Component::StepperSummary, &[], cx))
             .flatten();
-        let t_summary = summary_scope.unwrap_or(t_frame);
+        let t_summary = summary_scope.clone().unwrap_or(t_frame);
 
         let shared = Shared {
             id: id.clone(),
@@ -616,8 +616,8 @@ impl RenderOnce for Stepper {
                     step,
                     index,
                     &shared,
-                    t_list,
-                    shows_summary.then_some(t_summary),
+                    &t_list,
+                    shows_summary.then_some(&t_summary),
                     window,
                     cx,
                 );
@@ -748,8 +748,8 @@ fn render_step(
     mut step: Step,
     index: usize,
     shared: &Shared,
-    t_list: &'static Tokens,
-    summary: Option<&'static Tokens>,
+    t_list: &Rc<Tokens>,
+    summary: Option<&Rc<Tokens>>,
     window: &mut Window,
     cx: &mut App,
 ) -> (AnyElement, Option<AnyElement>) {
@@ -772,13 +772,15 @@ fn render_step(
     }
     let description_props = &step_props[..1 + usize::from(status.is_some())];
     let step_scope = scoped_tokens(t_list, Component::Step, &step_props, cx);
-    let t = step_scope.unwrap_or(t_list);
-    let t_indicator = scoped_tokens(t, Component::StepIndicator, &part_props, cx).unwrap_or(t);
-    let t_label = scoped_tokens(t, Component::StepLabel, &part_props, cx).unwrap_or(t);
-    let t_description =
-        scoped_tokens(t, Component::StepDescription, description_props, cx).unwrap_or(t);
-    let t_bar = scoped_tokens(t, Component::StepBar, &[], cx).unwrap_or(t);
-    let t_connector = scoped_tokens(t, Component::StepConnector, &[], cx).unwrap_or(t);
+    let t = step_scope.clone().unwrap_or_else(|| t_list.clone());
+    let part = |component, props: &[(&str, &str)]| {
+        scoped_tokens(&t, component, props, cx).unwrap_or_else(|| t.clone())
+    };
+    let t_indicator = part(Component::StepIndicator, &part_props);
+    let t_label = part(Component::StepLabel, &part_props);
+    let t_description = part(Component::StepDescription, description_props);
+    let t_bar = part(Component::StepBar, &[]);
+    let t_connector = part(Component::StepConnector, &[]);
 
     let space = &t.space;
     let inline_pad = if density == StepperDensity::Spacious {
@@ -792,7 +794,7 @@ fn render_step(
         StepperDensity::Spacious => space.s3,
     };
     let has_indicator = step.indicator != StepIndicator::None;
-    let indicator = indicator(&mut step, index, progress, t_indicator, shared.rem, cx);
+    let indicator = indicator(&mut step, index, progress, &t_indicator, shared.rem, cx);
 
     let label_color = if disabled {
         t_label.color.text_disabled
@@ -885,7 +887,7 @@ fn render_step(
         .flatten()
         .map(|t_summary| {
             let t_step = scoped_tokens(t_summary, Component::Step, &step_props, cx);
-            let row = parts.icon_label_row(t, !shared.on_track);
+            let row = parts.icon_label_row(&t, !shared.on_track);
             let description = parts.description_text(true);
             scope(
                 t_step,
@@ -930,7 +932,7 @@ fn render_step(
                         }
                     })
                     .child(inner.children(children))
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                    .children(focus.ring(&t, t.focus.outline_color, radius, 0.0))
                     .into_any_element()
             }
             None => style(div().w_full()).children(children).into_any_element(),
@@ -1003,14 +1005,14 @@ fn render_step(
                 // around it.
                 .my(px(-density_space))
                 .child(
-                    connector(t_connector, axis, before, 0.0, !first)
+                    connector(&t_connector, axis, before, 0.0, !first)
                         .flex_none()
                         .w(px(bar))
                         .h(px(density_space)),
                 )
                 .children(parts.indicator.take())
                 .child(
-                    connector(t_connector, axis, rail, 0.0, !last)
+                    connector(&t_connector, axis, rail, 0.0, !last)
                         .w(px(bar))
                         .flex_grow(1.0)
                         .flex_basis(relative(0.0))
@@ -1022,7 +1024,7 @@ fn render_step(
                 .flex_1()
                 .gap(px(space.s0_5))
                 .min_w_0()
-                .child(parts.label_line(t, true))
+                .child(parts.label_line(&t, true))
                 .children(parts.description_text(false));
             let row = target(
                 vec![column.into_any_element(), body.into_any_element()],
@@ -1037,7 +1039,7 @@ fn render_step(
                 div()
                     .relative()
                     .child(
-                        connector(t_connector, axis, content_fill, 0.0, !last)
+                        connector(&t_connector, axis, content_fill, 0.0, !last)
                             .absolute()
                             .top_0()
                             .bottom_0()
@@ -1065,14 +1067,14 @@ fn render_step(
                 .items_center()
                 .w_full()
                 .child(
-                    connector(t_connector, axis, before, 0.0, !first)
+                    connector(&t_connector, axis, before, 0.0, !first)
                         .flex_1()
                         .min_w(px(space.s2))
                         .h(px(bar)),
                 )
                 .children(parts.indicator.take())
                 .child(
-                    connector(t_connector, axis, rail, 0.0, !last)
+                    connector(&t_connector, axis, rail, 0.0, !last)
                         .flex_1()
                         .min_w(px(space.s2))
                         .h(px(bar)),
@@ -1083,7 +1085,7 @@ fn render_step(
                     .flex_col()
                     .gap(px(space.s0_5))
                     .mt(px(density_space))
-                    .child(parts.label_line(t, false))
+                    .child(parts.label_line(&t, false))
                     .children(parts.description_text(true))
                     .into_any_element()
             });
@@ -1129,7 +1131,7 @@ fn render_step(
                 .children(content)
         });
         let label_box = (!shared.compact).then(|| {
-            let row = parts.icon_label_row(t, true).into_any_element();
+            let row = parts.icon_label_row(&t, true).into_any_element();
             let description = parts.description_text(false).map(|text| {
                 div()
                     .when(has_indicator, |this| this.pl(px(space.s6)))
@@ -1154,7 +1156,7 @@ fn render_step(
                 .gap(px(space.s0_5))
                 .relative()
                 .child(
-                    connector(t_bar, Axis::Vertical, fill, radius, true)
+                    connector(&t_bar, Axis::Vertical, fill, radius, true)
                         .flex_none()
                         .w(px(space.s1)),
                 )
@@ -1174,7 +1176,7 @@ fn render_step(
                 .flex_1()
                 .min_w_0()
                 .child(
-                    connector(t_bar, Axis::Horizontal, fill, radius, true)
+                    connector(&t_bar, Axis::Horizontal, fill, radius, true)
                         .flex_none()
                         .w_full()
                         .h(px(space.s1))
@@ -1212,7 +1214,7 @@ fn indicator(
     step: &mut Step,
     index: usize,
     progress: Progress,
-    t: &'static Tokens,
+    t: &Tokens,
     rem: f32,
     cx: &App,
 ) -> Option<AnyElement> {

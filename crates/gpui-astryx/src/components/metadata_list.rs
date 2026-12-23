@@ -272,7 +272,7 @@ impl RenderOnce for MetadataList {
         let base_tokens = cx.tokens();
         let columns_name = self.columns.astryx_name();
         let scoped = scoped_tokens(
-            base_tokens,
+            &base_tokens,
             Component::MetadataList,
             &[
                 ("columns", columns_name.as_ref()),
@@ -280,7 +280,7 @@ impl RenderOnce for MetadataList {
             ],
             cx,
         );
-        let t = scoped.unwrap_or(base_tokens);
+        let t = scoped.clone().unwrap_or(base_tokens);
         let id = self.id.clone();
         let named = |name: &'static str| ElementId::NamedChild(Arc::new(id.clone()), name.into());
         let horizontal = self.orientation == Axis::Horizontal;
@@ -309,7 +309,7 @@ impl RenderOnce for MetadataList {
         let icons = measures.icons.replace(HashMap::new());
 
         let medium = FontWeight(t.font.weight.medium);
-        let label_style = body_style(t, medium, window);
+        let label_style = body_style(&t, medium, window);
         let label_widths: Vec<f32> = items
             .iter()
             .enumerate()
@@ -320,7 +320,7 @@ impl RenderOnce for MetadataList {
                 icon + label_text_width(&item.label, &label_style, window)
             })
             .collect();
-        let baseline = body_baseline(t, &body_style(t, FontWeight::NORMAL, window), window);
+        let baseline = body_baseline(&t, &body_style(&t, FontWeight::NORMAL, window), window);
         let line = t.text.body.line_height();
 
         let label_color = t.color.text_secondary.hsla();
@@ -358,15 +358,15 @@ impl RenderOnce for MetadataList {
                 .gap(px(t.space.s0_5))
                 .min_w_0()
                 .child(
-                    body(t)
+                    body(&t)
                         .font_weight(medium)
                         .text_color(label_color)
                         .child(label_content(index, item.label, item.icon)),
                 )
-                .child(body(t).text_color(value_color).children(item.value))
+                .child(body(&t).text_color(value_color).children(item.value))
         };
         let side_label = |index: usize, item_label: SharedString, icon: Option<AnyElement>| {
-            body(t)
+            body(&t)
                 .font_weight(medium)
                 .text_color(label_color)
                 .min_h(px(SIDE_MIN_HEIGHT))
@@ -375,7 +375,7 @@ impl RenderOnce for MetadataList {
                 .child(label_content(index, item_label, icon))
         };
         let side_value = |value: Vec<AnyElement>| {
-            body(t)
+            body(&t)
                 .text_color(value_color)
                 .min_h(px(SIDE_MIN_HEIGHT))
                 .children(value)
@@ -527,7 +527,7 @@ impl RenderOnce for MetadataList {
                     },
                     &[],
                 ))
-                .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0))
+                .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
         });
 
         let has_title = self.title.is_some();

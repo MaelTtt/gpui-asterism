@@ -97,7 +97,7 @@ impl Render for Page {
                             &self.component,
                             case,
                             ("parity", i).into(),
-                            Some(cx.tokens()),
+                            Some(&cx.tokens()),
                         )
                         .expect("cases are validated before the window opens");
                         let store = self.bounds.clone();
@@ -592,7 +592,7 @@ pub(crate) fn render(
 
     let capture = Capture {
         component: file.component.clone(),
-        theme: theme.name.into(),
+        theme: theme.name.to_string(),
         mode: mode.name().into(),
         margin: MARGIN,
         cases: selected.iter().filter_map(|&i| paints[i].take()).collect(),

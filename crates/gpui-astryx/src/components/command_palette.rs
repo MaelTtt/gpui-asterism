@@ -818,7 +818,7 @@ impl RenderOnce for CommandPaletteInput {
                 rows: 1,
                 search: Some(has_options),
             },
-            style: editor_style(t),
+            style: editor_style(&t),
             paddings: Default::default(),
             value: palette
                 .as_ref()
@@ -857,7 +857,7 @@ impl RenderOnce for CommandPaletteInput {
 
         let rem = f32::from(window.rem_size());
         let search_icon = icon(
-            Glyph::Search.of(&cx.theme().astryx().icons),
+            Glyph::Search.of(cx.theme().astryx().icons),
             rem,
             t.color.text_secondary.hsla(),
         );
@@ -925,7 +925,7 @@ impl RenderOnce for CommandPaletteInput {
                     .child(Input::new(&editor))
                     .when(ringed, |this| {
                         this.child(outline(
-                            t,
+                            &t,
                             t.focus.outline_color,
                             [0.0; 4],
                             [0.0; 4],

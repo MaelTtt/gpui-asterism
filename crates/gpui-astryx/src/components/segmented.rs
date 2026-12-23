@@ -313,7 +313,7 @@ impl RenderOnce for SegmentedControl {
             if disabled {
                 props.push(("disabled", "disabled"));
             }
-            let scoped = scoped_tokens(t, Component::SegmentedControlItem, &props, cx);
+            let scoped = scoped_tokens(&t, Component::SegmentedControlItem, &props, cx);
             let themed = t.component(Component::SegmentedControlItem, &props);
             (
                 scoped,
@@ -368,8 +368,8 @@ impl RenderOnce for SegmentedControl {
                 let disabled = self.disabled || item.disabled;
                 let (scoped, themed_height, themed_shadow) =
                     segment_tokens(is_selected, disabled, cx);
-                let row_t = scoped.unwrap_or(t);
-                let mut color = label_color(row_t, is_selected, disabled);
+                let row_t = scoped.clone().unwrap_or_else(|| t.clone());
+                let mut color = label_color(&row_t, is_selected, disabled);
                 // Labels ease to their new color on the slide's clock, as
                 // Astryx's color transition does.
                 if let Some(s) = sliding.as_ref().filter(|_| !disabled) {
@@ -379,8 +379,10 @@ impl RenderOnce for SegmentedControl {
                         (item.value == s.previous).then_some(true)
                     };
                     if let Some(was) = was_selected {
-                        let before = segment_tokens(was, false, cx).0.unwrap_or(t);
-                        color = label_color(before, was, false).mix(color, s.progress);
+                        let before = segment_tokens(was, false, cx)
+                            .0
+                            .unwrap_or_else(|| t.clone());
+                        color = label_color(&before, was, false).mix(color, s.progress);
                     }
                 }
                 // Astryx fades the whole control; GPUI paints what that shows.
@@ -407,7 +409,7 @@ impl RenderOnce for SegmentedControl {
                 // `max(<height>, 1lh)`, in Astryx and in a theme's height:
                 // a label line taller than the size grows the segment.
                 let height = themed_height
-                    .unwrap_or_else(|| self.size.element(t) - 4.0)
+                    .unwrap_or_else(|| self.size.element(&t) - 4.0)
                     .max(type_style.line_height());
                 let weight = if is_selected {
                     t.font.weight.semibold
@@ -484,7 +486,7 @@ impl RenderOnce for SegmentedControl {
                                 .child(truncated_line(item.label)),
                         )
                     })
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                    .children(focus.ring(&t, t.focus.outline_color, radius, 0.0))
                     .when(focused == Some(i), |this| this.child(hint.measure()));
                 scope(scoped, segment)
             })

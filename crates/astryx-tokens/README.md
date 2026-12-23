@@ -17,5 +17,9 @@ published `@astryxdesign/*` packages, so they match the web: lengths are CSS
 pixels at a 16px root. For GPUI components built on these tokens, see
 [gpui-astryx](https://github.com/maelttt/gpui-astryx).
 
+The `custom` feature adds `custom::ThemeBuilder`, which makes a theme at
+runtime from an accent, radius, type and motion scales, or single tokens, with
+Astryx core's own math. It uses `std`.
+
 Licensed under MIT or Apache-2.0. Token values are derived from Astryx, MIT,
 © Meta Platforms, Inc.; see NOTICE.

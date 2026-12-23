@@ -287,8 +287,13 @@ impl RenderOnce for Drawer {
 
         let side = state.side.get();
         let base = cx.tokens();
-        let scoped = scoped_tokens(base, Component::Drawer, &[("side", side.astryx_name())], cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(
+            &base,
+            Component::Drawer,
+            &[("side", side.astryx_name())],
+            cx,
+        );
+        let t = scoped.clone().unwrap_or(base);
         let scroll = scroll_handle(&self.id, window, cx);
         let theme = cx.theme();
         let viewport = window.viewport_size();

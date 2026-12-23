@@ -641,9 +641,9 @@ impl RenderOnce for Avatar {
             ("size", size_name.as_ref()),
             ("shape", self.shape.astryx_name()),
         ];
-        let scoped = scoped_tokens(base, Component::Avatar, &props, cx);
-        let t = scoped.unwrap_or(base);
-        let radius = self.shape.radius(t, side);
+        let scoped = scoped_tokens(&base, Component::Avatar, &props, cx);
+        let t = scoped.clone().unwrap_or(base);
+        let radius = self.shape.radius(&t, side);
         // In a group the face's ring is a border around it, outside its side.
         let group_overlap = self.group_overlap;
         let ring_width = if group_overlap.is_some() {
@@ -652,7 +652,7 @@ impl RenderOnce for Avatar {
             0.0
         };
         let outer = side + 2.0 * ring_width;
-        let outer_radius = self.shape.radius(t, outer);
+        let outer_radius = self.shape.radius(&t, outer);
         let surface = t.color.background_surface.hsla();
 
         let name = meaningful(self.name);
@@ -775,7 +775,7 @@ impl RenderOnce for Avatar {
         let focus = focusable.then(|| ControlFocus::new(&self.id, false, window, cx));
         let ring = focus
             .as_ref()
-            .and_then(|focus| focus.ring(t, t.focus.outline_color, outer_radius, 0.0));
+            .and_then(|focus| focus.ring(&t, t.focus.outline_color, outer_radius, 0.0));
         let locator = focus.as_ref().and_then(|focus| focus.locator(window));
         let style = self.style;
         let tooltip_id = ElementId::NamedChild(Arc::new(self.id.clone()), "tooltip".into());

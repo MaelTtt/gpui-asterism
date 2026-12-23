@@ -812,9 +812,9 @@ impl RenderOnce for NumberInput {
         let base = cx.tokens();
         let f = &self.field;
         let props = f.theme_props();
-        let scoped = scoped_tokens(base, Component::NumberInput, &props, cx);
-        let t: &Tokens = scoped.unwrap_or(base);
-        let icons = &cx.theme().astryx().icons;
+        let scoped = scoped_tokens(&base, Component::NumberInput, &props, cx);
+        let t: &Tokens = &scoped.clone().unwrap_or_else(|| base.clone());
+        let icons = cx.theme().astryx().icons;
         let themed = base.component(Component::NumberInput, &props);
 
         let traits = f.traits;

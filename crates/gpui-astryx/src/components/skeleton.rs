@@ -133,7 +133,7 @@ impl Skeleton {
 impl RenderOnce for Skeleton {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
-        let radius = self.radius.pixels(t);
+        let radius = self.radius.pixels(&t);
         let fill = t.color.skeleton;
         let fill = t
             .component(Component::Skeleton, &[])

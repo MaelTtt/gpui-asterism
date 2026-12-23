@@ -348,7 +348,7 @@ impl RenderOnce for Link {
             .when(external_icon, |this| {
                 // Icon size `xsm`, 0.75rem, in the link's color.
                 this.child(current_color_icon(
-                    Glyph::ExternalLink.of(&theme.astryx().icons),
+                    Glyph::ExternalLink.of(theme.astryx().icons),
                     0.75 * rem,
                     0.0,
                 ))
@@ -365,7 +365,7 @@ impl RenderOnce for Link {
                 .inset_0(),
             )
             .when(!self.inline, |this| {
-                this.children(focus.ring(t, t.focus.outline_color, 0.0, 0.0))
+                this.children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
             });
         match self.tooltip {
             Some(tooltip) => Tooltip::new((self.id, "tooltip"), link)

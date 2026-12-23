@@ -64,7 +64,6 @@ impl MediaTheme {
 
 impl RenderOnce for MediaTheme {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        let theme = cx.theme().astryx();
         let side = match self.mode {
             MediaThemeMode::Dark => Some(Mode::Dark),
             MediaThemeMode::Light => Some(Mode::Light),
@@ -73,11 +72,9 @@ impl RenderOnce for MediaTheme {
         };
         match side {
             Some(side) => {
-                let tokens = match side {
-                    Mode::Dark => &theme.on_dark,
-                    Mode::Light => &theme.on_light,
-                };
-                scope_with_color(tokens, tokens.color.text_primary.hsla(), self.child)
+                let tokens = cx.theme().surface_tokens(side);
+                let color = tokens.color.text_primary.hsla();
+                scope_with_color(tokens, color, self.child)
             }
             None => self.child,
         }

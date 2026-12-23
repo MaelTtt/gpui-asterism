@@ -252,7 +252,8 @@ impl RenderOnce for Switch {
         if self.disabled {
             props.push(("disabled", "disabled"));
         }
-        let track_tokens = scoped_tokens(t, Component::Switch, &props, cx).unwrap_or(t);
+        let track_tokens =
+            scoped_tokens(&t, Component::Switch, &props, cx).unwrap_or_else(|| t.clone());
         let (track, hover_tint) = if self.checked {
             (track_tokens.color.accent, 0.15)
         } else {
@@ -351,7 +352,7 @@ impl RenderOnce for Switch {
                                 )
                             }),
                     )
-                    .children(focus.ring(t, t.focus.outline_color, t.radius.full, 0.0)),
+                    .children(focus.ring(&t, t.focus.outline_color, t.radius.full, 0.0)),
             );
 
         // Astryx's `FieldLabel` beside the switch, in a column as tall as the
@@ -402,7 +403,7 @@ impl RenderOnce for Switch {
                     .id(ElementId::from((self.id.clone(), "label")))
                     .child(text)
                     .when_some(self.description, |this, description| {
-                        this.child(supporting_text(description, t, cx))
+                        this.child(supporting_text(description, &t, cx))
                     })
                     .when(interactive, |this| this.cursor_pointer())
                     // A press on the label or its description acts on the

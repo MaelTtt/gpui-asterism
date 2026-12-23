@@ -16,8 +16,17 @@ include = ["src/**", "README.md", "LICENSE-*", "NOTICE"]
 # Records which theme rule properties components ask for (`audit::take`),
 # for the check that every exported rule is read. Uses std; off by default.
 audit = []
+# Themes made at runtime (`custom::ThemeBuilder`). Uses std; off by default.
+custom = []
 
 [dependencies]
+
+[dev-dependencies]
+serde_json = "1"
+
+[[test]]
+name = "scales"
+required-features = ["custom"]
 
 [lints]
 workspace = true

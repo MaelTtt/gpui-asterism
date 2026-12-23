@@ -138,7 +138,7 @@ impl RenderOnce for AvatarGroup {
             ("size", size_name.as_ref()),
             ("shape", self.shape.astryx_name()),
         ];
-        let scoped = scoped_tokens(cx.tokens(), Component::AvatarGroup, &props, cx);
+        let scoped = scoped_tokens(&cx.tokens(), Component::AvatarGroup, &props, cx);
         let overlap = (self.size.pixels() * OVERLAP_RATIO).round();
         let interactive = self.avatars.iter().any(Avatar::is_interactive)
             || self
@@ -272,12 +272,12 @@ impl RenderOnce for AvatarGroupOverflow {
             ("size", size_name.as_ref()),
             ("shape", self.shape.astryx_name()),
         ];
-        let scoped = scoped_tokens(base, Component::AvatarGroupOverflow, &props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::AvatarGroupOverflow, &props, cx);
+        let t = scoped.clone().unwrap_or(base);
         let c = &t.color;
         // The ring is part of the declared size, as on the faces beside it.
         let outer = side + 2.0 * GROUP_RING_WIDTH;
-        let radius = self.shape.radius(t, outer);
+        let radius = self.shape.radius(&t, outer);
         // A neutral tint over an opaque surface, so faces do not show through.
         let rest = c.neutral.over(c.background_surface);
         let label = self
@@ -317,7 +317,7 @@ impl RenderOnce for AvatarGroupOverflow {
                 let focus = ControlFocus::new(&self.id, false, window, cx);
                 let hover = c.overlay_hover.over(rest).hsla();
                 let pressed = c.overlay_pressed.over(rest).hsla();
-                let ring = focus.ring(t, t.focus.outline_color, radius, GROUP_RING_WIDTH);
+                let ring = focus.ring(&t, t.focus.outline_color, radius, GROUP_RING_WIDTH);
                 let locator = focus.locator(window);
                 let mut button = paint
                     .apply(gpui::base::Button::new(self.id.clone()))

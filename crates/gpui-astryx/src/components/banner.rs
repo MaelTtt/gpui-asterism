@@ -325,9 +325,9 @@ impl RenderOnce for Banner {
 
         // The header scopes the status colors a theme sets on it, and the
         // content area the text colors.
-        let header_tokens = scoped_tokens(t, Component::Banner, &header_props, cx);
-        let content_tokens = scoped_tokens(t, Component::BannerContent, &header_props, cx);
-        let h = header_tokens.unwrap_or(t);
+        let header_tokens = scoped_tokens(&t, Component::Banner, &header_props, cx);
+        let content_tokens = scoped_tokens(&t, Component::BannerContent, &header_props, cx);
+        let h = header_tokens.as_ref().unwrap_or(&t);
         let (fill, on_fill, glyph) = match self.status {
             BannerStatus::Info => (h.color.info_muted, h.color.on_info_muted, Glyph::Info),
             BannerStatus::Warning => (
@@ -376,7 +376,7 @@ impl RenderOnce for Banner {
         let has_end_area = has_end_content || self.dismissable || has_toggle;
         let single_line = self.description.is_none() && (has_end_content || self.dismissable);
 
-        let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
+        let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(&t))
             .into_iter()
             .partition(|shadow| shadow.inset);
         let frame_corners = if card && self.elevation != Elevation::None {
@@ -591,7 +591,7 @@ impl RenderOnce for Banner {
             .children(end_area);
 
         let content = show_content.then(|| {
-            let ct = content_tokens.unwrap_or(t);
+            let ct = content_tokens.as_ref().unwrap_or(&t);
             let content_radius = if card { radius } else { 0.0 };
             let area = div()
                 .py(px(t.space.s3))

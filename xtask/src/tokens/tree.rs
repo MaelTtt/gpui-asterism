@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::{
     Result,
-    names::{pascal, rust_path},
+    names::{pascal, rust_path, token_variant},
     values,
 };
 
@@ -195,6 +195,65 @@ pub(super) fn render_color_lookup(
         }
     }
     out.push_str("_ => return None,\n})\n}\n}\n\n");
+    Ok(())
+}
+
+/// The `Token` enum: every token by name, and how `Tokens` reads and sets
+/// one.
+pub(super) fn render_token_enum(
+    reference: &serde_json::Map<String, Value>,
+    out: &mut String,
+) -> Result<()> {
+    let mut variants = String::new();
+    let mut all = String::new();
+    let mut names = String::new();
+    let mut get = String::new();
+    let mut set = String::new();
+    for (token, entry) in reference {
+        let variant = token_variant(token);
+        let field = rust_path(token)?.join(".");
+        let kind = match entry["kind"].as_str().unwrap_or_default() {
+            "color" => "Color",
+            "length" => "Length",
+            "weight" | "leading" => "Number",
+            "families" => "Families",
+            "shadow" => "Shadow",
+            "duration" => "Duration",
+            "easing" => "Easing",
+            other => return Err(format!("unknown token kind {other}")),
+        };
+        let _ = writeln!(variants, "/// `{token}`\n{variant},");
+        let _ = write!(all, "Self::{variant}, ");
+        let _ = writeln!(names, "Self::{variant} => {token:?},");
+        let _ = writeln!(get, "Token::{variant} => TokenValue::{kind}(self.{field}),");
+        let _ = writeln!(
+            set,
+            "(Token::{variant}, TokenValue::{kind}(value)) => self.{field} = value,"
+        );
+    }
+    let _ = writeln!(
+        out,
+        "/// Every token, by name: for code that is told which one at runtime. A\n\
+         /// component reads the fields of [`Tokens`].\n\
+         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
+         pub enum Token {{\n{variants}}}\n\n\
+         impl Token {{\n\
+         /// How many tokens there are.\n\
+         pub const COUNT: usize = {};\n\n\
+         /// Every token, in declaration order.\n\
+         pub const ALL: [Self; Self::COUNT] = [{all}];\n\n\
+         /// The CSS name, such as `\"--color-accent\"`.\n\
+         #[must_use]\n\
+         pub const fn name(self) -> &'static str {{\nmatch self {{\n{names}}}\n}}\n}}\n\n\
+         impl Tokens {{\n\
+         /// The value of one token.\n\
+         #[must_use]\n\
+         pub const fn get(&self, token: Token) -> TokenValue {{\nmatch token {{\n{get}}}\n}}\n\n\
+         /// Sets one token. Returns whether it takes that kind of value.\n\
+         pub fn set(&mut self, token: Token, value: TokenValue) -> bool {{\n\
+         match (token, value) {{\n{set}_ => return false,\n}}\ntrue\n}}\n}}\n",
+        reference.len()
+    );
     Ok(())
 }
 

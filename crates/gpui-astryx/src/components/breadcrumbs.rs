@@ -284,7 +284,7 @@ impl RenderOnce for Breadcrumbs {
                         .absolute()
                         .inset_0(),
                     )
-                    .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0))
+                    .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
             };
             let body: AnyElement = if let Some(entries) = item.menu {
                 // Astryx's menu trigger: the link with a chevron, opening a

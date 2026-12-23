@@ -110,7 +110,7 @@ pub use components::{
     page_range, paginate, show_toast,
 };
 pub use styled::AstryxStyled;
-pub use theme::{ActiveTheme, ColorExt, Theme};
+pub use theme::{ActiveTheme, ColorExt, Theme, ThemeSource};
 pub use tokens::Mode;
 
 /// Initialize GPUI Kit's foundation and the Astryx theme.

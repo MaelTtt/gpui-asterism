@@ -245,7 +245,7 @@ impl RenderOnce for Card {
         });
         let (inset, outset): (Vec<_>, Vec<_>) = ring
             .into_iter()
-            .chain(shadows(self.elevation.layers(t)))
+            .chain(shadows(self.elevation.layers(&t)))
             .partition(|shadow| shadow.inset);
         let mut style = self.style;
         // Astryx's card clips what overflows it inside its border (CSS
@@ -330,12 +330,12 @@ impl RenderOnce for Card {
                 this.style().refine(&style);
                 this
             });
-        let tokens = scoped_tokens(t, Component::Card, &props, cx);
+        let tokens = scoped_tokens(&t, Component::Card, &props, cx);
         let tokens = match self.press {
             Some(Pressable {
                 target: (target, props),
                 ..
-            }) => scoped_tokens(tokens.unwrap_or(t), target, &props, cx).or(tokens),
+            }) => scoped_tokens(tokens.as_ref().unwrap_or(&t), target, &props, cx).or(tokens),
             None => tokens,
         };
         scope(tokens, card)

@@ -125,8 +125,8 @@ impl RenderOnce for Citation {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base_tokens = cx.tokens();
         let props = [("variant", self.variant.astryx_name())];
-        let scoped = scoped_tokens(base_tokens, Component::Citation, &props, cx);
-        let t = scoped.unwrap_or(base_tokens);
+        let scoped = scoped_tokens(&base_tokens, Component::Citation, &props, cx);
+        let t = scoped.clone().unwrap_or(base_tokens);
         let c = &t.color;
         let href = self.url.filter(|url| is_safe_url(url));
         let linked = href.is_some();
@@ -174,7 +174,7 @@ impl RenderOnce for Citation {
                 .children(
                     focus
                         .as_ref()
-                        .and_then(|f| f.ring(t, t.focus.outline_color, t.radius.full, 0.0)),
+                        .and_then(|f| f.ring(&t, t.focus.outline_color, t.radius.full, 0.0)),
                 ),
             CitationVariant::Label => {
                 let side = t.space.s4;
@@ -227,7 +227,7 @@ impl RenderOnce for Citation {
                     })
                     .child(div().min_w_0().child(truncated_line(title)))
                     .children(focus.as_ref().and_then(|f| {
-                        f.ring(t, t.focus.outline_color, radius, t.size.border_width)
+                        f.ring(&t, t.focus.outline_color, radius, t.size.border_width)
                     }))
             }
         };

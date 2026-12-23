@@ -120,7 +120,7 @@ impl RenderOnce for ButtonGroup {
         });
         // Astryx rounds the group's shadow with the element radius, whatever
         // radius a theme gives its buttons.
-        let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(t))
+        let (inset, outset): (Vec<_>, Vec<_>) = shadows(self.elevation.layers(&t))
             .into_iter()
             .partition(|shadow| shadow.inset);
         let radius = t.radius.element;

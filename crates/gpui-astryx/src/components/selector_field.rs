@@ -375,7 +375,8 @@ pub(super) fn trailing_icon(
         return None;
     }
     let props = [("state", if open { "expanded" } else { "collapsed" })];
-    let style = cx.tokens().component(targets.indicator_icon, &props);
+    let tokens = cx.tokens();
+    let style = tokens.component(targets.indicator_icon, &props);
     let color = style
         .color(Property::Color, t.color.icon_secondary)
         .unwrap_or(t.color.icon_secondary);
@@ -680,7 +681,7 @@ pub(super) fn search_row(
     let editor = slot.read(cx).editor.clone();
     let focus = editor.read(cx).focus_handle(cx);
 
-    let icons = &cx.theme().astryx().icons;
+    let icons = cx.theme().astryx().icons;
     let rem = f32::from(window.rem_size());
     let clear = (!query.is_empty()).then(|| {
         let clear_label = translate(
@@ -830,8 +831,8 @@ impl ListSurface {
     /// (`scoped`) set them.
     pub(super) fn render(
         self,
-        t: &'static Tokens,
-        scoped: Option<&'static Tokens>,
+        t: &Tokens,
+        scoped: Option<Rc<Tokens>>,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {

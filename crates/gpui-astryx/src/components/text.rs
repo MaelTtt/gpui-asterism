@@ -328,25 +328,25 @@ impl Text {
         let themed = t.component(Component::Text, &props);
         // An explicit size outranks a theme's `text` rule for the type, as
         // on Astryx web; the rule's line height stays.
-        let typed = self.role.style(t).map(|base| {
+        let typed = self.role.style(&t).map(|base| {
             let (font, type_style) = themed_type(&themed, theme, font, base);
             match self.size {
                 Some(size) => (
                     font,
                     TypeStyle {
-                        size: size.of(t),
+                        size: size.of(&t),
                         ..type_style
                     },
                 ),
                 None => (font, type_style),
             }
         });
-        let color = color.of(t);
+        let color = color.of(&t);
         div()
             .when_some(typed, |this, (font, type_style)| {
                 this.font_stack(&font).type_style(&type_style)
             })
-            .when_some(self.weight, |this, weight| this.font_weight(weight.of(t)))
+            .when_some(self.weight, |this, weight| this.font_weight(weight.of(&t)))
             .when_some(color, |this, color| this.text_color(color.hsla()))
             .when(self.tabular_numbers, |this| {
                 this.font_features(tabular_figures())
@@ -536,8 +536,8 @@ impl RenderOnce for Heading {
         div()
             .font_stack(&font)
             .type_style(&type_style)
-            .when_some(self.weight, |this, weight| this.font_weight(weight.of(t)))
-            .when_some(self.color.of(t), |this, color| {
+            .when_some(self.weight, |this, weight| this.font_weight(weight.of(&t)))
+            .when_some(self.color.of(&t), |this, color| {
                 this.text_color(color.hsla())
             })
             .map(|this| {

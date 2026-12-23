@@ -401,7 +401,7 @@ impl RenderOnce for Outline {
                             .overflow_hidden()
                             .child(truncated_line(item.label.clone())),
                     )
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0)),
+                    .children(focus.ring(&t, t.focus.outline_color, radius, 0.0)),
             )
         });
 

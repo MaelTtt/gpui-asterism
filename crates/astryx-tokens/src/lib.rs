@@ -29,9 +29,12 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
-#[cfg(feature = "audit")]
+extern crate alloc;
+#[cfg(any(feature = "audit", feature = "custom"))]
 extern crate std;
 
+#[cfg(feature = "custom")]
+pub mod custom;
 mod generated;
 
 /// Which theme rule properties components ask for (the `audit` feature):
@@ -62,6 +65,9 @@ pub mod audit {
         READS.with(|reads| core::mem::take(&mut *reads.borrow_mut()))
     }
 }
+
+use alloc::borrow::Cow;
+use core::time::Duration;
 
 pub use generated::*;
 
@@ -114,10 +120,10 @@ impl Mode {
 }
 
 /// An Astryx theme: a name, its status icons and one [`Tokens`] per [`Mode`].
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Theme {
     /// The Astryx theme name, such as `"neutral"`.
-    pub name: &'static str,
+    pub name: Cow<'static, str>,
     /// The npm package the theme was resolved from, or an app's own theme's
     /// file.
     pub package: &'static str,
@@ -125,7 +131,7 @@ pub struct Theme {
     /// resolved an app's own theme.
     pub version: &'static str,
     /// The icons the theme's icon registry resolves for statuses.
-    pub icons: Icons,
+    pub icons: &'static Icons,
     pub light: Tokens,
     pub dark: Tokens,
     /// Content on a dark surface (Astryx's `MediaTheme` with `mode="dark"`):
@@ -135,6 +141,66 @@ pub struct Theme {
     /// Content on a light surface, as [`on_dark`](Self::on_dark) for
     /// `onLight`.
     pub on_light: Tokens,
+    /// Which tokens follow others, for a theme derived from this one.
+    pub links: Links,
+}
+
+/// The tokens a theme declares as references to others (`var()`), for each
+/// of its [`Tokens`]. Their values are already resolved there; a theme made
+/// from this one with other values resolves them again.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Links {
+    pub light: Cow<'static, [Link]>,
+    pub dark: Cow<'static, [Link]>,
+    /// Every token [`Theme::on_dark`] overrides, whether it follows another
+    /// or not.
+    pub on_dark: Cow<'static, [Link]>,
+    pub on_light: Cow<'static, [Link]>,
+    /// The status colors, and the colors those are measured against, that
+    /// the theme sets itself. The status colors it leaves out are computed
+    /// to read on its surfaces.
+    pub authored: Cow<'static, [Token]>,
+}
+
+/// A token's declaration as a reference to another.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Link {
+    pub token: Token,
+    /// The token it follows; `None` for a surface's override that is a value
+    /// of its own.
+    pub source: Option<Token>,
+    /// What a color's alpha is multiplied by on the way.
+    pub alpha: f32,
+}
+
+impl Token {
+    /// The token with the CSS name `name`, such as `"--color-accent"`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|token| token.name() == name)
+    }
+}
+
+/// The value of one [`Token`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TokenValue {
+    Color(Color),
+    /// A length in CSS pixels.
+    Length(f32),
+    /// A font weight, or a line height as a multiple of the font size.
+    Number(f32),
+    Families(&'static [&'static str]),
+    Shadow(&'static [ShadowLayer]),
+    Duration(Duration),
+    Easing(CubicBezier),
+}
+
+impl TokenValue {
+    /// Whether both are the same kind of value.
+    #[must_use]
+    pub fn same_kind(&self, other: &Self) -> bool {
+        core::mem::discriminant(self) == core::mem::discriminant(other)
+    }
 }
 
 /// The icons components draw from a theme's registry (Astryx's `getIcon`).
@@ -378,6 +444,28 @@ pub enum StyleValue {
     Families(&'static [&'static str]),
     /// Shadow layers; none for `box-shadow: none`.
     Shadow(&'static [ShadowLayer]),
+    /// The value of a token where the component is (`var()`), a color's
+    /// alpha multiplied by the factor. [`ComponentStyle`] resolves it, so no
+    /// lookup returns one.
+    Token(Token, f32),
+}
+
+impl StyleValue {
+    fn resolve(self, tokens: &Tokens) -> Option<Self> {
+        let Self::Token(token, alpha) = self else {
+            return Some(self);
+        };
+        Some(match tokens.get(token) {
+            TokenValue::Color(color) if alpha == 1.0 => Self::Color(color),
+            TokenValue::Color(color) => Self::Color(color.with_alpha_factor(alpha)),
+            TokenValue::Length(px) => Self::Length(px),
+            TokenValue::Number(n) => Self::Number(n),
+            TokenValue::Families(families) => Self::Families(families),
+            TokenValue::Shadow(layers) => Self::Shadow(layers),
+            // No property a rule sets takes a time.
+            TokenValue::Duration(_) | TokenValue::Easing(_) => return None,
+        })
+    }
 }
 
 impl Tokens {
@@ -389,11 +477,12 @@ impl Tokens {
     /// later rule wins a tie.
     #[must_use]
     pub fn component<'a>(
-        &self,
+        &'a self,
         component: Component,
         props: &'a [(&'a str, &'a str)],
     ) -> ComponentStyle<'a> {
         ComponentStyle {
+            tokens: self,
             rules: self.components[component as usize],
             #[cfg(feature = "audit")]
             component,
@@ -406,6 +495,8 @@ impl Tokens {
 /// A component's theme styles; see [`Tokens::component`].
 #[derive(Clone, Copy, Debug)]
 pub struct ComponentStyle<'a> {
+    /// What the rules' token references read.
+    tokens: &'a Tokens,
     rules: &'static [ComponentRule],
     #[cfg(feature = "audit")]
     component: Component,
@@ -451,7 +542,7 @@ impl<'a> ComponentStyle<'a> {
                 }
             }
         }
-        best.map(|(_, value)| value)
+        best.and_then(|(_, value)| value.resolve(self.tokens))
     }
 
     /// Which of the component's rules apply, one bit each in rule order.
@@ -499,7 +590,7 @@ impl<'a> ComponentStyle<'a> {
                     let Property::Token(name) = declaration.property else {
                         continue;
                     };
-                    let StyleValue::Color(color) = declaration.value else {
+                    let Some(StyleValue::Color(color)) = declaration.value.resolve(base) else {
                         panic!("scoped token {name} is not a plain color");
                     };
                     *scoped
@@ -749,7 +840,7 @@ mod tests {
     #[test]
     fn themes_are_found_by_name() {
         assert_eq!(themes::by_name("astryx"), Some(&themes::DEFAULT));
-        assert_eq!(themes::by_name("y2k").map(|t| t.name), Some("y2k"));
+        assert_eq!(themes::by_name("y2k").map(|t| &*t.name), Some("y2k"));
         assert_eq!(themes::by_name("missing"), None);
     }
 

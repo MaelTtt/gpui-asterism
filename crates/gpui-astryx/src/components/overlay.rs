@@ -276,7 +276,7 @@ impl RenderOnce for Overlay {
         });
 
         let props = [("position", self.position.astryx_name())];
-        let tokens = scoped_tokens(cx.tokens(), Component::OverlayScrim, &props, cx);
+        let tokens = scoped_tokens(&cx.tokens(), Component::OverlayScrim, &props, cx);
         let scrim = scrim.map(|scrim| scope(tokens, scrim));
         let container = div()
             .id(id)
@@ -294,7 +294,7 @@ impl RenderOnce for Overlay {
             })
             .children(self.children)
             .children(scrim);
-        let tokens = scoped_tokens(cx.tokens(), Component::Overlay, &[], cx);
+        let tokens = scoped_tokens(&cx.tokens(), Component::Overlay, &[], cx);
         scope(tokens, container)
     }
 }

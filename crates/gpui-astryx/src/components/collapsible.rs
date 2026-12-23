@@ -251,7 +251,7 @@ impl RenderOnce for Collapsible {
                 .text_color(t.color.icon_secondary.hsla())
                 .when(at_start, |this| this.mr(px(t.space.s2)))
                 .child(current_color_icon(
-                    glyph.of(&theme.astryx().icons),
+                    glyph.of(theme.astryx().icons),
                     large.size,
                     turn,
                 ))
@@ -331,7 +331,7 @@ impl RenderOnce for Collapsible {
             .when(at_start, |this| this.child(chevron()))
             .child(label)
             .when(!at_start, |this| this.child(chevron()))
-            .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0));
+            .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0));
 
         let content_padding = density.map(|density| match density {
             CollapsibleDensity::Compact => t.space.s1,

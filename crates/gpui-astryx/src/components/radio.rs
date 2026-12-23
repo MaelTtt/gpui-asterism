@@ -293,7 +293,8 @@ impl RenderOnce for RadioList {
                 if disabled {
                     props.push(("disabled", "disabled"));
                 }
-                let row_t = scoped_tokens(t, Component::Item, &props, cx).unwrap_or(t);
+                let row_t =
+                    scoped_tokens(&t, Component::Item, &props, cx).unwrap_or_else(|| t.clone());
                 let value = item.value;
                 let item_description =
                     described_by([item.description.as_ref(), disabled_reason.as_ref()]);
@@ -352,7 +353,7 @@ impl RenderOnce for RadioList {
                                     .child(item.label),
                             )
                             .when_some(item.description, |this, description| {
-                                this.child(supporting_text(description, row_t, cx))
+                                this.child(supporting_text(description, &row_t, cx))
                             }),
                     )
                     .when_some(item.end_content, |this, end| {
@@ -365,7 +366,7 @@ impl RenderOnce for RadioList {
                     })
                     // Astryx rings the row too, square, around the circle's
                     // own ring.
-                    .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0))
+                    .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
             })
             .collect();
 
@@ -458,7 +459,7 @@ pub(crate) fn indicator(
             )
         })
         .children(
-            focus.and_then(|focus| focus.ring(t, t.focus.outline_color, radius, border_width)),
+            focus.and_then(|focus| focus.ring(&t, t.focus.outline_color, radius, border_width)),
         )
         .map(|this| with_press_overlay(this, disabled, group, c.overlay_pressed, radius))
 }

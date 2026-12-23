@@ -723,10 +723,10 @@ impl RenderOnce for Selector {
         let status_variant = resolve_status_variant(self.variant, self.status_variant);
         let theme_props =
             trigger_theme_props(self.variant, self.size, status_type, disabled, read_only);
-        let scoped = scoped_tokens(base, TARGETS.root, &theme_props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, TARGETS.root, &theme_props, cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
         let themed = base.component(TARGETS.root, &theme_props);
-        let icons = &cx.theme().astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let rem = f32::from(window.rem_size());
 
         let flat = Rc::new(flatten_options(&self.entries));
@@ -974,7 +974,7 @@ impl RenderOnce for Selector {
                     }
                     window.focus(&trigger_handle, cx);
                 },
-                t,
+                &t,
                 window,
                 cx,
             )
@@ -987,7 +987,7 @@ impl RenderOnce for Selector {
             status_variant,
             open,
             read_only,
-            t,
+            &t,
             window,
             cx,
         );
@@ -1021,7 +1021,7 @@ impl RenderOnce for Selector {
             themed: &themed,
             focus: &trigger_focus,
         }
-        .render(t, window, cx);
+        .render(&t, window, cx);
 
         if !open {
             entrance(id.clone(), false, gap, window, cx);
@@ -1131,8 +1131,8 @@ impl RenderOnce for Selector {
                 }
 
                 let base = cx.tokens();
-                let popup_scoped = scoped_tokens(base, TARGETS.popup, &[], cx);
-                let t = popup_scoped.unwrap_or(base);
+                let popup_scoped = scoped_tokens(&base, TARGETS.popup, &[], cx);
+                let t = popup_scoped.clone().unwrap_or(base);
                 let pad_inline = if variant == SelectorVariant::Input {
                     t.space.s1 + t.size.border_width
                 } else {
@@ -1147,7 +1147,7 @@ impl RenderOnce for Selector {
                         search_placeholder,
                         pad_inline,
                         &state,
-                        t,
+                        &t,
                         window,
                         cx,
                     )
@@ -1173,7 +1173,7 @@ impl RenderOnce for Selector {
                     } else {
                         empty_text
                     };
-                    list_children.push(empty_row(TARGETS, message, t, cx));
+                    list_children.push(empty_row(TARGETS, message, &t, cx));
                 } else {
                     let mut flat_idx = 0usize;
                     let mut group_idx = 0usize;
@@ -1229,7 +1229,7 @@ impl RenderOnce for Selector {
                         match entry {
                             SelectorEntry::Divider => {
                                 if !is_searching {
-                                    list_children.push(divider_row(t));
+                                    list_children.push(divider_row(&t));
                                 }
                             }
                             SelectorEntry::Section(section) => {
@@ -1252,7 +1252,7 @@ impl RenderOnce for Selector {
                                         TARGETS,
                                         section.title,
                                         rows,
-                                        t,
+                                        &t,
                                         cx,
                                     ));
                                 }
@@ -1335,7 +1335,7 @@ impl RenderOnce for Selector {
                     on_move: Rc::new(on_move),
                     on_key: Rc::new(popup_keys),
                 }
-                .render(t, popup_scoped, window, cx)
+                .render(&t, popup_scoped, window, cx)
             });
 
         let wrapper = Field {
@@ -1357,7 +1357,7 @@ impl RenderOnce for Selector {
             self.status,
             status_variant,
             self.disabled_message.filter(|_| disabled),
-            t,
+            &t,
             cx,
         );
         scope(scoped, wrapped)
@@ -1390,7 +1390,8 @@ impl RenderOnce for OptionRow {
         if self.option.disabled {
             props.push(("disabled", "disabled"));
         }
-        let t = scoped_tokens(base, Component::SelectorOptionRow, &props, cx).unwrap_or(base);
+        let t = scoped_tokens(&base, Component::SelectorOptionRow, &props, cx)
+            .unwrap_or_else(|| base.clone());
         let _ = base.component(Component::SelectorOption, &[]);
         let _ = base.component(Component::SelectorCheck, &[]);
         let icons = &cx.theme().astryx().icons;
@@ -1425,7 +1426,7 @@ impl RenderOnce for OptionRow {
         } else {
             t.font.weight.normal
         };
-        let content = self.option.content(weight, t, icons, rem);
+        let content = self.option.content(weight, &t, icons, rem);
 
         let ring = self.keyboard_highlighted.then(|| {
             div()

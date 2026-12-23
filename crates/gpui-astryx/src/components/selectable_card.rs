@@ -339,7 +339,7 @@ impl RenderOnce for SelectableCard {
             // First, so it is the card's tab stop ahead of any control inside.
             .child(input)
             .child(card)
-            .children(focus.ring_edges(t, t.focus.outline_color, corners, [0.0; 4]))
+            .children(focus.ring_edges(&t, t.focus.outline_color, corners, [0.0; 4]))
             .map(|mut this| {
                 this.style().refine(&self.style);
                 this

@@ -567,7 +567,7 @@ impl Session {
             .flex()
             .items_center()
             .gap(px(t.space.s1))
-            .mt(px(keys_below(t).max(0.0)))
+            .mt(px(keys_below(&t).max(0.0)))
             .child(
                 button(
                     "reorder-up",
@@ -674,7 +674,7 @@ impl RowReorder {
         // (no theme maps the `list-reorder-handle` slot).
         let grip = f32::from(window.rem_size());
         let reach = target_reach(grip);
-        let icon = current_color_icon(Glyph::Drag.of(&cx.theme().astryx().icons), grip, 0.0);
+        let icon = current_color_icon(Glyph::Drag.of(cx.theme().astryx().icons), grip, 0.0);
         let cursor = if disabled {
             CursorStyle::Arrow
         } else if dragging {

@@ -2,13 +2,14 @@
 // Do not edit: change the theme and generate it again.
 
 use core::time::Duration;
+use std::borrow::Cow;
 
 use gpui_astryx::tokens::{
     Color, ColorTokens, Component, ComponentRule, CubicBezier, Declaration, FocusTokens,
-    FontFamilyTokens, FontSizeTokens, FontTokens, FontWeightTokens, Icon, IconPaint, Icons,
-    MotionDurationTokens, MotionEaseTokens, MotionTokens, Property, RadiusTokens, ShadowLayer,
-    ShadowTokens, SizeTokens, SpaceTokens, StrokeCap, StrokeJoin, StyleValue, TextTokens, Theme,
-    Tokens, TypeStyle,
+    FontFamilyTokens, FontSizeTokens, FontTokens, FontWeightTokens, Icon, IconPaint, Icons, Link,
+    Links, MotionDurationTokens, MotionEaseTokens, MotionTokens, Property, RadiusTokens,
+    ShadowLayer, ShadowTokens, SizeTokens, SpaceTokens, StrokeCap, StrokeJoin, StyleValue,
+    TextTokens, Theme, Token, Tokens, TypeStyle,
 };
 
 const _: () = {
@@ -35,7 +36,7 @@ const _: () = {
     assert!(Component::TreeListItem as usize == 205, "{}", OUTDATED);
 };
 
-const ACME_ICONS: Icons = Icons {
+const ACME_ICONS: &Icons = &Icons {
     success: Icon {
         view_box: 24.0,
         paint: IconPaint::Stroke {
@@ -261,204 +262,104 @@ const ACME_ICONS: Icons = Icons {
 const BADGE_0: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xE2E2E2FF)),
+        value: StyleValue::Token(Token::ColorBackgroundGray, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x1B1B1BFF)),
+        value: StyleValue::Token(Token::ColorTextGray, 1.0),
     },
 ];
 const BADGE_1: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xFFC4BEFF)),
+        value: StyleValue::Token(Token::ColorBackgroundRed, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x76000CFF)),
+        value: StyleValue::Token(Token::ColorTextRed, 1.0),
     },
 ];
 const BADGE_2: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xFFC7A1FF)),
+        value: StyleValue::Token(Token::ColorBackgroundOrange, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x622700FF)),
+        value: StyleValue::Token(Token::ColorTextOrange, 1.0),
     },
 ];
 const BADGE_3: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xFAE19EFF)),
+        value: StyleValue::Token(Token::ColorBackgroundYellow, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x4B3900FF)),
+        value: StyleValue::Token(Token::ColorTextYellow, 1.0),
     },
 ];
 const BADGE_4: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xBCE0BBFF)),
+        value: StyleValue::Token(Token::ColorBackgroundGreen, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x00490BFF)),
+        value: StyleValue::Token(Token::ColorTextGreen, 1.0),
     },
 ];
 const BADGE_5: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xA9E2D6FF)),
+        value: StyleValue::Token(Token::ColorBackgroundTeal, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x00463DFF)),
+        value: StyleValue::Token(Token::ColorTextTeal, 1.0),
     },
 ];
 const BADGE_6: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x9AE2F4FF)),
+        value: StyleValue::Token(Token::ColorBackgroundCyan, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x004351FF)),
+        value: StyleValue::Token(Token::ColorTextCyan, 1.0),
     },
 ];
 const BADGE_7: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xB9D7FFFF)),
+        value: StyleValue::Token(Token::ColorBackgroundBlue, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x003978FF)),
+        value: StyleValue::Token(Token::ColorTextBlue, 1.0),
     },
 ];
 const BADGE_8: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xF7D5FFFF)),
+        value: StyleValue::Token(Token::ColorBackgroundPurple, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x5C0E6CFF)),
+        value: StyleValue::Token(Token::ColorTextPurple, 1.0),
     },
 ];
 const BADGE_9: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xFFC0D7FF)),
+        value: StyleValue::Token(Token::ColorBackgroundPink, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x70003FFF)),
+        value: StyleValue::Token(Token::ColorTextPink, 1.0),
     },
 ];
-const BADGE_10: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x303030FF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0xD4D4D4FF)),
-    },
-];
-const BADGE_11: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x5B2B28FF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0xFFAEA7FF)),
-    },
-];
-const BADGE_12: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x503424FF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0xFFB37EFF)),
-    },
-];
-const BADGE_13: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x453A1CFF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0xEEC448FF)),
-    },
-];
-const BADGE_14: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x2B422BFF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x90CA90FF)),
-    },
-];
-const BADGE_15: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x28413CFF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x90D7C8FF)),
-    },
-];
-const BADGE_16: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x274046FF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0x85D5E9FF)),
-    },
-];
-const BADGE_17: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x253C5AFF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0xA1CAFFFF)),
-    },
-];
-const BADGE_18: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x4A2F51FF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0xEAACF8FF)),
-    },
-];
-const BADGE_19: &[Declaration] = &[
-    Declaration {
-        property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0x572B3DFF)),
-    },
-    Declaration {
-        property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0xFFA9CAFF)),
-    },
-];
-const ACME_LIGHT_BADGE_RULES: &[ComponentRule] = &[
+const ACME_BADGE_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "neutral")],
         state: None,
@@ -515,122 +416,44 @@ const ACME_LIGHT_BADGE_RULES: &[ComponentRule] = &[
         declarations: BADGE_0,
     },
 ];
-const ACME_DARK_BADGE_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("variant", "neutral")],
-        state: None,
-        declarations: BADGE_10,
-    },
-    ComponentRule {
-        when: &[("variant", "red")],
-        state: None,
-        declarations: BADGE_11,
-    },
-    ComponentRule {
-        when: &[("variant", "orange")],
-        state: None,
-        declarations: BADGE_12,
-    },
-    ComponentRule {
-        when: &[("variant", "yellow")],
-        state: None,
-        declarations: BADGE_13,
-    },
-    ComponentRule {
-        when: &[("variant", "green")],
-        state: None,
-        declarations: BADGE_14,
-    },
-    ComponentRule {
-        when: &[("variant", "teal")],
-        state: None,
-        declarations: BADGE_15,
-    },
-    ComponentRule {
-        when: &[("variant", "cyan")],
-        state: None,
-        declarations: BADGE_16,
-    },
-    ComponentRule {
-        when: &[("variant", "blue")],
-        state: None,
-        declarations: BADGE_17,
-    },
-    ComponentRule {
-        when: &[("variant", "purple")],
-        state: None,
-        declarations: BADGE_18,
-    },
-    ComponentRule {
-        when: &[("variant", "pink")],
-        state: None,
-        declarations: BADGE_19,
-    },
-    ComponentRule {
-        when: &[("variant", "gray")],
-        state: None,
-        declarations: BADGE_10,
-    },
-];
-const BUTTON_0: &[Declaration] = &[Declaration {
-    property: Property::BorderRadius,
-    value: StyleValue::Lengths(&[9999.0]),
-}];
-const BUTTON_1: &[Declaration] = &[Declaration {
-    property: Property::BackgroundColor,
-    value: StyleValue::Color(Color::rgba(0x7131E333)),
-}];
-const BUTTON_2: &[Declaration] = &[
+const BUTTON_0: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
-        value: StyleValue::Color(Color::rgba(0xFF98903D)),
+        value: StyleValue::Token(Token::ColorErrorMuted, 1.0),
     },
     Declaration {
         property: Property::Color,
-        value: StyleValue::Color(Color::rgba(0xFFAEA7FF)),
+        value: StyleValue::Token(Token::ColorOnErrorMuted, 1.0),
     },
 ];
-const BUTTON_3: &[Declaration] = &[Declaration {
-    property: Property::BackgroundColor,
-    value: StyleValue::Color(Color::rgba(0xDAB8FF40)),
+const BUTTON_1: &[Declaration] = &[Declaration {
+    property: Property::BorderRadius,
+    value: StyleValue::Token(Token::RadiusFull, 1.0),
 }];
-const ACME_LIGHT_BUTTON_RULES: &[ComponentRule] = &[
+const BUTTON_2: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Token(Token::ColorAccentMuted, 1.0),
+}];
+const ACME_BUTTON_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "destructive")],
-        state: None,
-        declarations: BADGE_1,
-    },
-    ComponentRule {
-        when: &[],
         state: None,
         declarations: BUTTON_0,
     },
     ComponentRule {
-        when: &[("variant", "secondary")],
-        state: Some(":hover"),
+        when: &[],
+        state: None,
         declarations: BUTTON_1,
     },
-];
-const ACME_DARK_BUTTON_RULES: &[ComponentRule] = &[
-    ComponentRule {
-        when: &[("variant", "destructive")],
-        state: None,
-        declarations: BUTTON_2,
-    },
-    ComponentRule {
-        when: &[],
-        state: None,
-        declarations: BUTTON_0,
-    },
     ComponentRule {
         when: &[("variant", "secondary")],
         state: Some(":hover"),
-        declarations: BUTTON_3,
+        declarations: BUTTON_2,
     },
 ];
 const CARD_0: &[Declaration] = &[Declaration {
     property: Property::Padding,
-    value: StyleValue::Lengths(&[12.0]),
+    value: StyleValue::Token(Token::Spacing3, 1.0),
 }];
 const CARD_1: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
@@ -638,15 +461,11 @@ const CARD_1: &[Declaration] = &[Declaration {
 }];
 const CARD_2: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-primary"),
-    value: StyleValue::Color(Color::rgba(0x7131E3FF)),
+    value: StyleValue::Token(Token::ColorTextAccent, 1.0),
 }];
 const CARD_3: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
     value: StyleValue::Color(Color::rgba(0xB9B9B9FF)),
-}];
-const CARD_4: &[Declaration] = &[Declaration {
-    property: Property::Token("--color-text-primary"),
-    value: StyleValue::Color(Color::rgba(0xDAB8FFFF)),
 }];
 const ACME_LIGHT_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
@@ -759,7 +578,7 @@ const ACME_DARK_CARD_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "muted")],
         state: None,
-        declarations: CARD_4,
+        declarations: CARD_2,
     },
 ];
 const CITATION_0: &[Declaration] = &[Declaration {
@@ -779,232 +598,151 @@ const ACME_DARK_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
 const HEADING_0: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(24.0),
+        value: StyleValue::Token(Token::TextHeading1Size, 1.0),
     },
     Declaration {
         property: Property::FontWeight,
-        value: StyleValue::Number(600.0),
+        value: StyleValue::Token(Token::TextHeading1Weight, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.3333),
+        value: StyleValue::Token(Token::TextHeading1Leading, 1.0),
     },
 ];
 const HEADING_1: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(20.0),
+        value: StyleValue::Token(Token::TextHeading2Size, 1.0),
     },
     Declaration {
         property: Property::FontWeight,
-        value: StyleValue::Number(600.0),
+        value: StyleValue::Token(Token::TextHeading2Weight, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.4),
+        value: StyleValue::Token(Token::TextHeading2Leading, 1.0),
     },
 ];
 const HEADING_2: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(17.0),
+        value: StyleValue::Token(Token::TextHeading3Size, 1.0),
     },
     Declaration {
         property: Property::FontWeight,
-        value: StyleValue::Number(700.0),
+        value: StyleValue::Token(Token::TextHeading3Weight, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.4118),
+        value: StyleValue::Token(Token::TextHeading3Leading, 1.0),
     },
 ];
 const HEADING_3: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(14.0),
+        value: StyleValue::Token(Token::TextHeading4Size, 1.0),
     },
     Declaration {
         property: Property::FontWeight,
-        value: StyleValue::Number(700.0),
+        value: StyleValue::Token(Token::TextHeading4Weight, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.4286),
+        value: StyleValue::Token(Token::TextHeading4Leading, 1.0),
     },
 ];
 const HEADING_4: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(12.0),
+        value: StyleValue::Token(Token::TextHeading5Size, 1.0),
     },
     Declaration {
         property: Property::FontWeight,
-        value: StyleValue::Number(600.0),
+        value: StyleValue::Token(Token::TextHeading5Weight, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.6667),
+        value: StyleValue::Token(Token::TextHeading5Leading, 1.0),
     },
 ];
 const HEADING_5: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(10.0),
+        value: StyleValue::Token(Token::TextHeading6Size, 1.0),
     },
     Declaration {
         property: Property::FontWeight,
-        value: StyleValue::Number(600.0),
+        value: StyleValue::Token(Token::TextHeading6Weight, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.6),
+        value: StyleValue::Token(Token::TextHeading6Leading, 1.0),
     },
 ];
 const HEADING_6: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(42.0),
+        value: StyleValue::Token(Token::TextDisplay1Size, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.2381),
+        value: StyleValue::Token(Token::TextDisplay1Leading, 1.0),
     },
 ];
 const HEADING_7: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(35.0),
+        value: StyleValue::Token(Token::TextDisplay2Size, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.2571),
+        value: StyleValue::Token(Token::TextDisplay2Leading, 1.0),
     },
 ];
 const HEADING_8: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyHeading, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(29.0),
+        value: StyleValue::Token(Token::TextDisplay3Size, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.3793),
+        value: StyleValue::Token(Token::TextDisplay3Leading, 1.0),
     },
 ];
 const ACME_HEADING_RULES: &[ComponentRule] = &[
@@ -1066,25 +804,16 @@ const ACME_DARK_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
 }];
 const PROGRESS_BAR_0: &[Declaration] = &[Declaration {
     property: Property::Token("--color-background-muted"),
-    value: StyleValue::Color(Color::rgba(0x958E9BFF)),
+    value: StyleValue::Token(Token::ColorBorderEmphasized, 1.0),
 }];
-const PROGRESS_BAR_1: &[Declaration] = &[Declaration {
-    property: Property::Token("--color-background-muted"),
-    value: StyleValue::Color(Color::rgba(0x6C6672FF)),
-}];
-const ACME_LIGHT_PROGRESS_BAR_RULES: &[ComponentRule] = &[ComponentRule {
+const ACME_PROGRESS_BAR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
     declarations: PROGRESS_BAR_0,
 }];
-const ACME_DARK_PROGRESS_BAR_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: PROGRESS_BAR_1,
-}];
 const PROGRESS_BAR_FILL_0: &[Declaration] = &[Declaration {
     property: Property::BackgroundColor,
-    value: StyleValue::Color(Color::rgba(0x4A4450FF)),
+    value: StyleValue::Token(Token::ColorTextSecondary, 1.0),
 }];
 const PROGRESS_BAR_FILL_1: &[Declaration] = &[Declaration {
     property: Property::BackgroundColor,
@@ -1121,7 +850,7 @@ const ACME_SECTION_RULES: &[ComponentRule] = &[ComponentRule {
 }];
 const SEGMENTED_CONTROL_0: &[Declaration] = &[Declaration {
     property: Property::Padding,
-    value: StyleValue::Lengths(&[4.0]),
+    value: StyleValue::Token(Token::Spacing1, 1.0),
 }];
 const ACME_SEGMENTED_CONTROL_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
@@ -1200,111 +929,81 @@ const ACME_DARK_SEGMENTED_CONTROL_ITEM_RULES: &[ComponentRule] = &[
 ];
 const SWITCH_0: &[Declaration] = &[Declaration {
     property: Property::Token("--color-background-gray"),
-    value: StyleValue::Color(Color::rgba(0x958E9BFF)),
+    value: StyleValue::Token(Token::ColorBorderEmphasized, 1.0),
 }];
-const SWITCH_1: &[Declaration] = &[Declaration {
-    property: Property::Token("--color-background-gray"),
-    value: StyleValue::Color(Color::rgba(0x6C6672FF)),
-}];
-const ACME_LIGHT_SWITCH_RULES: &[ComponentRule] = &[ComponentRule {
+const ACME_SWITCH_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
     declarations: SWITCH_0,
 }];
-const ACME_DARK_SWITCH_RULES: &[ComponentRule] = &[ComponentRule {
-    when: &[],
-    state: None,
-    declarations: SWITCH_1,
-}];
 const TEXT_0: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyBody, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(14.0),
+        value: StyleValue::Token(Token::TextBodySize, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.4286),
+        value: StyleValue::Token(Token::TextBodyLeading, 1.0),
     },
 ];
 const TEXT_1: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyBody, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(17.0),
+        value: StyleValue::Token(Token::TextLargeSize, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.4118),
+        value: StyleValue::Token(Token::TextLargeLeading, 1.0),
     },
 ];
 const TEXT_2: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "ui-monospace",
-            "SF Mono",
-            "Monaco",
-            "Consolas",
-            "Liberation Mono",
-            "Courier New",
-            "monospace",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyBody, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(14.0),
+        value: StyleValue::Token(Token::TextLabelSize, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.4286),
+        value: StyleValue::Token(Token::TextLabelLeading, 1.0),
     },
 ];
 const TEXT_3: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
-        value: StyleValue::Families(&[
-            "Figtree",
-            "-apple-system",
-            "BlinkMacSystemFont",
-            "Segoe UI",
-            "Roboto",
-            "Helvetica",
-            "Arial",
-            "sans-serif",
-        ]),
+        value: StyleValue::Token(Token::FontFamilyCode, 1.0),
     },
     Declaration {
         property: Property::FontSize,
-        value: StyleValue::Length(12.0),
+        value: StyleValue::Token(Token::TextCodeSize, 1.0),
     },
     Declaration {
         property: Property::LineHeight,
-        value: StyleValue::Number(1.6667),
+        value: StyleValue::Token(Token::TextCodeLeading, 1.0),
+    },
+];
+const TEXT_4: &[Declaration] = &[
+    Declaration {
+        property: Property::FontFamily,
+        value: StyleValue::Token(Token::FontFamilyBody, 1.0),
+    },
+    Declaration {
+        property: Property::FontSize,
+        value: StyleValue::Token(Token::TextSupportingSize, 1.0),
+    },
+    Declaration {
+        property: Property::LineHeight,
+        value: StyleValue::Token(Token::TextSupportingLeading, 1.0),
     },
 ];
 const ACME_TEXT_RULES: &[ComponentRule] = &[
@@ -1321,17 +1020,17 @@ const ACME_TEXT_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("type", "label")],
         state: None,
-        declarations: TEXT_0,
+        declarations: TEXT_2,
     },
     ComponentRule {
         when: &[("type", "code")],
         state: None,
-        declarations: TEXT_2,
+        declarations: TEXT_3,
     },
     ComponentRule {
         when: &[("type", "supporting")],
         state: None,
-        declarations: TEXT_3,
+        declarations: TEXT_4,
     },
     ComponentRule {
         when: &[("type", "display-1")],
@@ -1360,7 +1059,7 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    ACME_LIGHT_BADGE_RULES,
+    ACME_BADGE_RULES,
     &[],
     &[],
     &[],
@@ -1374,7 +1073,7 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    ACME_LIGHT_BUTTON_RULES,
+    ACME_BUTTON_RULES,
     &[],
     ACME_LIGHT_CARD_RULES,
     &[],
@@ -1471,7 +1170,7 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    ACME_LIGHT_PROGRESS_BAR_RULES,
+    ACME_PROGRESS_BAR_RULES,
     ACME_LIGHT_PROGRESS_BAR_FILL_RULES,
     &[],
     &[],
@@ -1516,7 +1215,7 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    ACME_LIGHT_SWITCH_RULES,
+    ACME_SWITCH_RULES,
     &[],
     &[],
     &[],
@@ -1569,7 +1268,7 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    ACME_DARK_BADGE_RULES,
+    ACME_BADGE_RULES,
     &[],
     &[],
     &[],
@@ -1583,7 +1282,7 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    ACME_DARK_BUTTON_RULES,
+    ACME_BUTTON_RULES,
     &[],
     ACME_DARK_CARD_RULES,
     &[],
@@ -1680,7 +1379,7 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    ACME_DARK_PROGRESS_BAR_RULES,
+    ACME_PROGRESS_BAR_RULES,
     ACME_DARK_PROGRESS_BAR_FILL_RULES,
     &[],
     &[],
@@ -1725,7 +1424,7 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    ACME_DARK_SWITCH_RULES,
+    ACME_SWITCH_RULES,
     &[],
     &[],
     &[],
@@ -2918,10 +2617,534 @@ const ACME_TEXT: TextTokens = TextTokens {
         weight: 400.0,
     },
 };
+const ACME_LIGHT_LINKS: &[Link] = &[
+    Link {
+        token: Token::ColorAccentMuted,
+        source: Some(Token::ColorAccent),
+        alpha: 0.2,
+    },
+    Link {
+        token: Token::ColorBorderControl,
+        source: Some(Token::ColorBorderEmphasized),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorBorderError,
+        source: Some(Token::ColorTextError),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorBorderInfo,
+        source: Some(Token::ColorTextInfo),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorBorderSuccess,
+        source: Some(Token::ColorTextSuccess),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorBorderWarning,
+        source: Some(Token::ColorTextWarning),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconAccent,
+        source: Some(Token::ColorAccent),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconError,
+        source: Some(Token::ColorTextError),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconInfo,
+        source: Some(Token::ColorTextInfo),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconSuccess,
+        source: Some(Token::ColorTextSuccess),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconWarning,
+        source: Some(Token::ColorTextWarning),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorSyntaxAdded,
+        source: Some(Token::ColorSuccessMuted),
+        alpha: 0.25,
+    },
+    Link {
+        token: Token::ColorSyntaxAddedMarker,
+        source: Some(Token::ColorSyntaxPunctuation),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorSyntaxRemoved,
+        source: Some(Token::ColorErrorMuted),
+        alpha: 0.25,
+    },
+    Link {
+        token: Token::ColorSyntaxRemovedMarker,
+        source: Some(Token::ColorSyntaxPunctuation),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorTextAccent,
+        source: Some(Token::ColorAccent),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::DurationExit,
+        source: Some(Token::DurationFast),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::FocusOutlineColor,
+        source: Some(Token::ColorAccent),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextBodySize,
+        source: Some(Token::FontSizeBase),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextBodyWeight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextCodeSize,
+        source: Some(Token::FontSizeBase),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextCodeWeight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay1Size,
+        source: Some(Token::FontSize5xl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay1Weight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay2Size,
+        source: Some(Token::FontSize4xl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay2Weight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay3Size,
+        source: Some(Token::FontSize3xl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay3Weight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading1Size,
+        source: Some(Token::FontSize2xl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading1Weight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading2Size,
+        source: Some(Token::FontSizeXl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading2Weight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading3Size,
+        source: Some(Token::FontSizeLg),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading3Weight,
+        source: Some(Token::FontWeightBold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading4Size,
+        source: Some(Token::FontSizeBase),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading4Weight,
+        source: Some(Token::FontWeightBold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading5Size,
+        source: Some(Token::FontSizeSm),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading5Weight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading6Size,
+        source: Some(Token::FontSizeXs),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading6Weight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextLabelSize,
+        source: Some(Token::FontSizeBase),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextLabelWeight,
+        source: Some(Token::FontWeightMedium),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextLargeSize,
+        source: Some(Token::FontSizeLg),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextLargeWeight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextSupportingSize,
+        source: Some(Token::FontSizeSm),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextSupportingWeight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+];
+const ACME_DARK_LINKS: &[Link] = &[
+    Link {
+        token: Token::ColorAccentMuted,
+        source: Some(Token::ColorAccent),
+        alpha: 0.25,
+    },
+    Link {
+        token: Token::ColorBorderControl,
+        source: Some(Token::ColorBorderEmphasized),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorBorderError,
+        source: Some(Token::ColorTextError),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorBorderInfo,
+        source: Some(Token::ColorTextInfo),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorBorderSuccess,
+        source: Some(Token::ColorTextSuccess),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorBorderWarning,
+        source: Some(Token::ColorTextWarning),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconAccent,
+        source: Some(Token::ColorAccent),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconError,
+        source: Some(Token::ColorTextError),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconInfo,
+        source: Some(Token::ColorTextInfo),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconSuccess,
+        source: Some(Token::ColorTextSuccess),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconWarning,
+        source: Some(Token::ColorTextWarning),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorSyntaxAdded,
+        source: Some(Token::ColorSuccessMuted),
+        alpha: 0.25,
+    },
+    Link {
+        token: Token::ColorSyntaxAddedMarker,
+        source: Some(Token::ColorSyntaxPunctuation),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorSyntaxRemoved,
+        source: Some(Token::ColorErrorMuted),
+        alpha: 0.25,
+    },
+    Link {
+        token: Token::ColorSyntaxRemovedMarker,
+        source: Some(Token::ColorSyntaxPunctuation),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorTextAccent,
+        source: Some(Token::ColorAccent),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::DurationExit,
+        source: Some(Token::DurationFast),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::FocusOutlineColor,
+        source: Some(Token::ColorAccent),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextBodySize,
+        source: Some(Token::FontSizeBase),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextBodyWeight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextCodeSize,
+        source: Some(Token::FontSizeBase),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextCodeWeight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay1Size,
+        source: Some(Token::FontSize5xl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay1Weight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay2Size,
+        source: Some(Token::FontSize4xl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay2Weight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay3Size,
+        source: Some(Token::FontSize3xl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextDisplay3Weight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading1Size,
+        source: Some(Token::FontSize2xl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading1Weight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading2Size,
+        source: Some(Token::FontSizeXl),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading2Weight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading3Size,
+        source: Some(Token::FontSizeLg),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading3Weight,
+        source: Some(Token::FontWeightBold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading4Size,
+        source: Some(Token::FontSizeBase),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading4Weight,
+        source: Some(Token::FontWeightBold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading5Size,
+        source: Some(Token::FontSizeSm),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading5Weight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading6Size,
+        source: Some(Token::FontSizeXs),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextHeading6Weight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextLabelSize,
+        source: Some(Token::FontSizeBase),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextLabelWeight,
+        source: Some(Token::FontWeightMedium),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextLargeSize,
+        source: Some(Token::FontSizeLg),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextLargeWeight,
+        source: Some(Token::FontWeightSemibold),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextSupportingSize,
+        source: Some(Token::FontSizeSm),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::TextSupportingWeight,
+        source: Some(Token::FontWeightNormal),
+        alpha: 1.0,
+    },
+];
+const ACME_ON_DARK_LINKS: &[Link] = &[
+    Link {
+        token: Token::ColorAccent,
+        source: Some(Token::ColorOnDark),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconPrimary,
+        source: Some(Token::ColorOnDark),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorTextPrimary,
+        source: Some(Token::ColorOnDark),
+        alpha: 1.0,
+    },
+];
+const ACME_ON_LIGHT_LINKS: &[Link] = &[
+    Link {
+        token: Token::ColorAccent,
+        source: Some(Token::ColorOnLight),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorIconPrimary,
+        source: Some(Token::ColorOnLight),
+        alpha: 1.0,
+    },
+    Link {
+        token: Token::ColorTextPrimary,
+        source: Some(Token::ColorOnLight),
+        alpha: 1.0,
+    },
+];
+const ACME_AUTHORED: &[Token] = &[
+    Token::ColorBackgroundCard,
+    Token::ColorBackgroundSurface,
+    Token::ColorError,
+    Token::ColorErrorMuted,
+    Token::ColorInfo,
+    Token::ColorInfoMuted,
+    Token::ColorOnDark,
+    Token::ColorOnError,
+    Token::ColorOnErrorMuted,
+    Token::ColorOnInfo,
+    Token::ColorOnInfoMuted,
+    Token::ColorOnLight,
+    Token::ColorOnSuccess,
+    Token::ColorOnSuccessMuted,
+    Token::ColorOnWarning,
+    Token::ColorOnWarningMuted,
+    Token::ColorSuccess,
+    Token::ColorSuccessMuted,
+    Token::ColorTextError,
+    Token::ColorTextInfo,
+    Token::ColorTextSuccess,
+    Token::ColorTextWarning,
+    Token::ColorWarning,
+    Token::ColorWarningMuted,
+];
 /// The `acme` theme from `acmeTheme.ts`, resolved by Astryx 0.7.25, in light and dark.
 #[allow(unreachable_pub)]
 pub static ACME: Theme = Theme {
-    name: "acme",
+    name: Cow::Borrowed("acme"),
     package: "acmeTheme.ts",
     version: "0.7.25",
     icons: ACME_ICONS,
@@ -2972,5 +3195,12 @@ pub static ACME: Theme = Theme {
         size: ACME_SIZE,
         space: ACME_SPACE,
         text: ACME_TEXT,
+    },
+    links: Links {
+        light: Cow::Borrowed(ACME_LIGHT_LINKS),
+        dark: Cow::Borrowed(ACME_DARK_LINKS),
+        on_dark: Cow::Borrowed(ACME_ON_DARK_LINKS),
+        on_light: Cow::Borrowed(ACME_ON_LIGHT_LINKS),
+        authored: Cow::Borrowed(ACME_AUTHORED),
     },
 };

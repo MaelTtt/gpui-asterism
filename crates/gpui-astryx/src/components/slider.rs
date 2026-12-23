@@ -899,7 +899,7 @@ impl RenderOnce for Slider {
                                     )
                             })
                             .children(focus.ring(
-                                t,
+                                &t,
                                 t.focus.outline_color,
                                 t.radius.full.min(THUMB_SIZE / 2.0),
                                 0.0,

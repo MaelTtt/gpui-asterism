@@ -494,7 +494,7 @@ fn open(href: &str, cx: &App) {
 
 /// What every row of a tree shares.
 struct RowStyle<'a> {
-    base: &'static Tokens,
+    base: Rc<Tokens>,
     density: TreeListDensity,
     guides: bool,
     /// Whether leaves leave room for the chevron of the rows beside them.
@@ -506,7 +506,7 @@ struct RowStyle<'a> {
 
 impl RowStyle<'_> {
     fn guides(&self, row: &Row) -> Vec<Div> {
-        let t = self.base;
+        let t = &self.base;
         // Centers the column on the chevron (`GUIDE_COLUMN_START`).
         let start = t.space.s2 + t.space.s4 / 2.0 - t.space.s5 / 2.0;
         let line = |column: usize, bottom: f32| {
@@ -566,12 +566,12 @@ impl RowStyle<'_> {
         } = row;
         // A theme's rules for a selected row restate tokens for its content.
         let scoped = scoped_tokens(
-            self.base,
+            &self.base,
             Component::TreeListItem,
             &item.theme_props(self.density),
             cx,
         );
-        let t = scoped.unwrap_or(self.base);
+        let t = scoped.clone().unwrap_or_else(|| self.base.clone());
         let c = &t.color;
         let rtl = self.rtl;
         let disabled = item.disabled;
@@ -631,7 +631,7 @@ impl RowStyle<'_> {
                 .size(px(t.space.s4))
                 .text_color(shown(fade, c.icon_secondary, fill).hsla())
                 .child(current_color_icon(
-                    Glyph::ChevronRight.of(&cx.theme().astryx().icons),
+                    Glyph::ChevronRight.of(cx.theme().astryx().icons),
                     t.space.s4,
                     turn,
                 ))
@@ -656,7 +656,7 @@ impl RowStyle<'_> {
                 .flex_none()
                 .items_center()
                 .when(disabled, |this| this.opacity(DISABLED_OPACITY))
-                .child(scope(scoped, content))
+                .child(scope(scoped.clone(), content))
         };
         let label = div()
             .id((id.clone(), "label"))
@@ -713,7 +713,7 @@ impl RowStyle<'_> {
                 }
             })
             .children(chevron)
-            .children(item.start_content.map(slot))
+            .children(item.start_content.map(&slot))
             .child(label)
             .children(item.end_content.map(slot));
 

@@ -36,12 +36,14 @@ import {
 import {contracts} from './contracts.mjs';
 import {loadTheme} from './custom.mjs';
 import {exportDates} from './dates.mjs';
+import {scaleSamples} from './scales.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
 const DEFAULT_OUT = path.join(REPO, 'crates', 'astryx-tokens', 'data', 'tokens.json');
 const CONTRACTS_OUT = path.join(REPO, 'parity', 'contracts.json');
 const DATE_SAMPLES_OUT = path.join(REPO, 'parity', 'intl-dates.json');
+const SCALES_OUT = path.join(REPO, 'parity', 'scales.json');
 
 // Core's defaults first, then every theme package this exporter depends
 // on, sorted: the workspace catalog (tools/pnpm-workspace.yaml) is the one
@@ -215,6 +217,57 @@ function resolveVars(value, tokens) {
   return out;
 }
 
+/**
+ * The exported token `value` is in `mode`, when it is nothing but a reference
+ * to one, with its alpha multiplied by `alpha` (`color-mix()` with
+ * `transparent`). `raw` holds what other tokens, a theme's local ones among
+ * them, are declared as: a reference to one Rust leaves out is followed to
+ * the one it stands for.
+ */
+function referenceOf(value, mode, raw, exported) {
+  let alpha = 1;
+  let v = String(value);
+  for (let depth = 0; depth < 16; depth++) {
+    v = valueForMode(v, mode).trim();
+    const mix = /^color-mix\(\s*in srgb\s*,\s*(var\(\s*--[\w-]+\s*\))\s+([\d.]+)%\s*,\s*transparent\s*\)$/i.exec(v);
+    if (mix) alpha *= Number(mix[2]) / 100;
+    const token = /^var\(\s*(--[\w-]+)\s*\)$/.exec(mix ? mix[1] : v)?.[1];
+    if (token === undefined) return undefined;
+    if (token in exported) return {token, alpha};
+    if (!(token in raw)) return undefined;
+    v = raw[token];
+  }
+  return undefined;
+}
+
+/** What every token of a theme is declared as, references unresolved. */
+const declaredTokens = (theme, defaults) => ({...defaults, ...theme?.localTokens, ...theme?.tokens});
+
+/**
+ * The tokens declared as a reference to another, so that a theme derived
+ * from this one at runtime can resolve them again.
+ */
+function tokenLinks(declared, mode, typed) {
+  const links = {};
+  for (const token of Object.keys(typed)) {
+    const link = declared[token] === undefined ? undefined : referenceOf(declared[token], mode, declared, typed);
+    if (!link || link.token === token) continue;
+    // Core computes the status colors a theme leaves out from its surfaces,
+    // whatever their defaults refer to.
+    if (link.alpha === 1 && JSON.stringify(typed[link.token].value) !== JSON.stringify(typed[token].value)) continue;
+    links[token] = link;
+  }
+  return links;
+}
+
+/**
+ * The status colors, and those they are computed from (core's
+ * `statusRoleDerivation.ts`), that a theme sets itself.
+ */
+const AUTHORED = /^--color-((on-|text-)?(info|success|warning|error)(-muted)?|background-(surface|card)|on-(dark|light))$/;
+const authoredTokens = (theme, typed) =>
+  Object.keys(typed).filter(token => AUTHORED.test(token) && theme?.tokens[token] !== undefined);
+
 function toComponentColor(value, notes) {
   const v = value.trim();
   if (/^currentcolor$/i.test(v)) return {kind: 'currentColor', value: 1};
@@ -280,7 +333,21 @@ function parseKey(key, where) {
   });
 }
 
-function componentRules(theme, mode, tokens, warnings, unsupported) {
+/**
+ * The token a declaration's value refers to, for Rust to read when it draws.
+ * The value stays the reference: one the token does not match, such as a
+ * line height in pixels divided by the rule's own font size, stays a value.
+ */
+function declarationReference(raw, {kind, value}, mode, declared, typed) {
+  const reference = referenceOf(raw, mode, declared, typed);
+  if (!reference) return {};
+  const {token, alpha} = reference;
+  if (alpha !== 1) return kind === 'color' ? {token, alpha} : {};
+  const single = kind === 'lengths' && value.length === 1 ? value[0] : value;
+  return JSON.stringify(typed[token].value) === JSON.stringify(single) ? {token} : {};
+}
+
+function componentRules(theme, mode, tokens, warnings, unsupported, declared, typed) {
   const rules = [];
   const components = Object.keys(theme?.components ?? {}).sort();
   for (const component of components) {
@@ -318,7 +385,9 @@ function componentRules(theme, mode, tokens, warnings, unsupported) {
           }
           const notes = [];
           try {
-            declarations.push({property: kebab(prop), ...convertDeclaration(prop, raw, block, tokens, mode, notes)});
+            const converted = convertDeclaration(prop, raw, block, tokens, mode, notes);
+            const reference = declarationReference(raw, converted, mode, declared, typed);
+            declarations.push({property: kebab(prop), ...converted, ...reference});
           } catch (error) {
             if (!(error instanceof CssValueError)) throw error;
             unsupported(`${where} ${state ?? ''} ${prop} = ${raw}: ${error.message}`);
@@ -449,7 +518,11 @@ function resolveMedia(theme, side, raw, typed, unsupported) {
       throw new Error(`${where}: ${token} = ${media[token]}: ${error.message}`);
     }
   }
-  return {tokens: Object.fromEntries(Object.entries(tokens).sort(([a], [b]) => a.localeCompare(b, 'en'))), raw: media};
+  return {
+    tokens: Object.fromEntries(Object.entries(tokens).sort(([a], [b]) => a.localeCompare(b, 'en'))),
+    raw: media,
+    declared: overrides,
+  };
 }
 function resolveMode(resolveThemeTokens, theme, mode, warnings) {
   const resolved = resolveThemeTokens(theme, {mode});
@@ -502,7 +575,7 @@ function rawTokens(resolveThemeTokens, theme, mode) {
  * for each part of it with no Rust form, and what is done about it unless
  * it is left out; it throws or lets it go.
  */
-function exportTheme({name, theme, package: pkg, version}, {resolveThemeTokens, getIcon}, warnings, unsupported) {
+function exportTheme({name, theme, package: pkg, version}, {resolveThemeTokens, tokenDefaults, getIcon}, warnings, unsupported) {
   const core = resolveThemeTokens(null, {mode: 'light'});
   for (const token of Object.keys(theme?.tokens ?? {})) {
     // `defineTheme` keeps values of its own under `--_astryx`.
@@ -517,19 +590,27 @@ function exportTheme({name, theme, package: pkg, version}, {resolveThemeTokens, 
   }
   const components = {};
   const media = {};
-  for (const mode of ['light', 'dark']) {
+  const links = {authored: authoredTokens(theme, light)};
+  const declared = declaredTokens(theme, tokenDefaults);
+  for (const [mode, typed] of [['light', light], ['dark', dark]]) {
     const raw = rawTokens(resolveThemeTokens, theme, mode);
-    components[mode] = componentRules(theme, mode, raw, warnings, unsupported);
+    components[mode] = componentRules(theme, mode, raw, warnings, unsupported, declared, typed);
+    links[mode] = tokenLinks(declared, mode, typed);
     const surface = mode === 'dark' ? 'onDark' : 'onLight';
-    const resolved = resolveMedia(theme, mode, raw, mode === 'dark' ? dark : light, unsupported);
+    const resolved = resolveMedia(theme, mode, raw, typed, unsupported);
     media[surface] = resolved.tokens;
+    const onMedia = {...declared, ...resolved.declared};
+    // `null` for an override that is a value of its own.
+    links[surface] = Object.fromEntries(
+      Object.keys(resolved.tokens).map(token => [token, referenceOf(onMedia[token], mode, onMedia, typed) ?? null]),
+    );
     // The mode's warnings already cover these rules; rules the surface
     // leaves as they are in its mode are not written twice.
-    const rules = componentRules(theme, mode, resolved.raw, [], () => {});
+    const rules = componentRules(theme, mode, resolved.raw, [], () => {}, onMedia, {...typed, ...resolved.tokens});
     if (JSON.stringify(rules) !== JSON.stringify(components[mode])) components[surface] = rules;
   }
   const icons = exportIcons(getIcon, theme, unsupported);
-  return {name, package: pkg, version, icons, light, dark, onDark: media.onDark, onLight: media.onLight, components};
+  return {name, package: pkg, version, icons, light, dark, onDark: media.onDark, onLight: media.onLight, links, components};
 }
 
 /** `--theme`: one theme of an app's own, without the catalog around it. */
@@ -562,7 +643,7 @@ async function main(argv) {
     core.resolveThemeTokens(theme && {...theme, __inputTokens: undefined}, options);
   const {getIcon} = await import('@astryxdesign/core');
   const themeAt = argv.indexOf('--theme');
-  if (themeAt !== -1) return exportCustomTheme(argv[themeAt + 1], out, {resolveThemeTokens, getIcon});
+  if (themeAt !== -1) return exportCustomTheme(argv[themeAt + 1], out, {resolveThemeTokens, tokenDefaults: core.tokenDefaults, getIcon});
 
   const coreVersion = packageVersion('@astryxdesign/core');
   const sources = [{name: 'astryx', theme: null, package: '@astryxdesign/core'}];
@@ -579,7 +660,7 @@ async function main(argv) {
     throw new Error(message);
   };
   const themes = sources.map(source =>
-    exportTheme({...source, version: packageVersion(source.package)}, {resolveThemeTokens, getIcon}, warnings, unsupported),
+    exportTheme({...source, version: packageVersion(source.package)}, {resolveThemeTokens, tokenDefaults: core.tokenDefaults, getIcon}, warnings, unsupported),
   );
 
   const reference = Object.keys(themes[0].light).join();
@@ -588,6 +669,14 @@ async function main(argv) {
       throw new Error(`${theme.name} does not resolve the same token names as core`);
     }
   }
+
+  const scales = scaleSamples({
+    defineTheme: core.defineTheme,
+    themes: Object.fromEntries(sources.map(({name, theme}) => [name, theme])),
+    // What a sample cannot export, its base theme already warned about.
+    exported: theme =>
+      exportTheme({name: theme?.name ?? 'astryx', theme}, {resolveThemeTokens, tokenDefaults: core.tokenDefaults, getIcon}, [], unsupported),
+  });
 
   // `properties` is what a rule can set besides scoped color tokens: Rust
   // generates its `Property` enum from it.
@@ -606,6 +695,7 @@ async function main(argv) {
     [out, json, `${themes.length} themes, ${Object.keys(themes[0].light).length} tokens each, ${warnings.length} warnings`],
     [CONTRACTS_OUT, contractsJson, `${Object.keys(components).length} component contracts`],
     [DATE_SAMPLES_OUT, samplesJson, `${samples.formats.length + samples.relative.length} Intl date samples`],
+    [SCALES_OUT, `[\n${sampleLines(scales)}\n]\n`, `${scales.length} derived themes`],
   ];
   printWarnings(warnings);
   for (const [file, content, summary] of outputs) {

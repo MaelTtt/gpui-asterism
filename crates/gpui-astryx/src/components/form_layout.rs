@@ -160,12 +160,12 @@ impl RenderOnce for FormLayout {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let direction = self.direction;
         let tokens = scoped_tokens(
-            cx.tokens(),
+            &cx.tokens(),
             Component::FormLayout,
             &[("direction", direction.astryx_name())],
             cx,
         );
-        let t = tokens.unwrap_or_else(|| cx.tokens());
+        let t = tokens.clone().unwrap_or_else(|| cx.tokens());
         let collapsed = direction == FormLayoutDirection::HorizontalLabels
             && f32::from(window.viewport_size().width) <= HORIZONTAL_LABELS_COLLAPSE;
         let column =

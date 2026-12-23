@@ -275,15 +275,15 @@ impl RenderOnce for CommentPin {
             }
         }
         let base = cx.tokens();
-        let scoped = scoped_tokens(base, Component::CommentPin, &props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::CommentPin, &props, cx);
+        let t = scoped.clone().unwrap_or(base);
         let c = &t.color;
         let themed = t.component(Component::CommentPin, &props);
         // A disabled pin keeps its tab stop and its outline (Astryx sets
         // `aria-disabled` rather than the native attribute).
         let focus = ControlFocus::new(&self.id, false, window, cx);
 
-        let height = self.size.element(t);
+        let height = self.size.element(&t);
         let face = match self.size {
             ElementSize::Sm => FACE_SM,
             ElementSize::Md => FACE_MD,
@@ -466,7 +466,7 @@ impl RenderOnce for CommentPin {
             })
             .child(rail)
             .children(trailing)
-            .children(focus.ring_edges(t, t.focus.outline_color, corners, [border; 4]))
+            .children(focus.ring_edges(&t, t.focus.outline_color, corners, [border; 4]))
             .children(focus.locator(window));
         let pin = match behind {
             Some(layers) => div()

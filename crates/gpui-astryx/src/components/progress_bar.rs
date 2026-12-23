@@ -237,8 +237,8 @@ impl RenderOnce for ProgressBar {
         let base = cx.tokens();
         let variant = self.variant.astryx_name();
         // A theme can scope tokens to the whole bar (neutral's track color).
-        let t = scoped_tokens(base, Component::ProgressBar, &[("variant", variant)], cx)
-            .unwrap_or(base);
+        let t = scoped_tokens(&base, Component::ProgressBar, &[("variant", variant)], cx)
+            .unwrap_or_else(|| base.clone());
         let c = &t.color;
         let (value, share) = self.share();
         let show_value = self.value_label && !self.indeterminate;
@@ -295,7 +295,7 @@ impl RenderOnce for ProgressBar {
                 .w(px(MARK_WIDTH))
                 .h(px(MARK_HEIGHT))
                 .bg(color.hsla())
-                .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0));
+                .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0));
             // Centered on its value and on the track, as Astryx's
             // `translate(-50%, -50%)`.
             div().absolute().top_0().left(relative(at)).child(
@@ -362,7 +362,7 @@ impl RenderOnce for ProgressBar {
         };
 
         scope(
-            (!core::ptr::eq(t, base)).then_some(t),
+            (!Rc::ptr_eq(&t, &base)).then(|| t.clone()),
             div()
                 .flex()
                 .flex_col()

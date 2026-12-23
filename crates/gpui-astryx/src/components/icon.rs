@@ -122,7 +122,7 @@ impl IconSlot {
         match self {
             Self::Element(icon) => icon,
             Self::Glyph(glyph) => current_color_icon(
-                glyph.of(&cx.theme().astryx().icons),
+                glyph.of(cx.theme().astryx().icons),
                 f32::from(window.rem_size()),
                 0.0,
             )
@@ -584,7 +584,7 @@ mod tests {
                 Glyph::Drag,
                 Glyph::Copy,
             ] {
-                for data in glyph.of(&theme.icons).paths {
+                for data in glyph.of(theme.icons).paths {
                     let commands = parse(data);
                     assert!(matches!(commands.first(), Some(Command::Move(_))));
                 }

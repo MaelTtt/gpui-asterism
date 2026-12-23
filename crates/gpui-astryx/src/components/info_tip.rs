@@ -159,7 +159,7 @@ impl RenderOnce for InfoTip {
         let hover = t.color.icon_primary.hsla();
         let ring = t.focus.outline_color.hsla();
         let outset = t.focus.outline_offset + t.focus.outline_width;
-        let info = Glyph::Info.of(&cx.theme().astryx().icons);
+        let info = Glyph::Info.of(cx.theme().astryx().icons);
 
         let button = gpui::base::Button::new((self.id.clone(), "button"))
             .track_focus(&focus)

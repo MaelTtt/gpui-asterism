@@ -79,6 +79,11 @@ pub(super) fn pascal(s: &str) -> String {
         .collect()
 }
 
+/// A token's variant of the `Token` enum: `--color-accent` is `ColorAccent`.
+pub(super) fn token_variant(token: &str) -> String {
+    pascal(&token.trim_start_matches("--").replace('-', "_"))
+}
+
 /// The static a theme is generated as: `DEFAULT` for core's own.
 pub(super) fn theme_const(name: &str) -> String {
     if name == "astryx" {

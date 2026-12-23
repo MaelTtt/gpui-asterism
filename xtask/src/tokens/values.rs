@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use serde_json::Value;
 
-use super::Result;
+use super::{Result, names::token_variant};
 
 fn float(v: &Value) -> Result<String> {
     let n = v.as_f64().ok_or_else(|| format!("{v} is not a number"))?;
@@ -75,6 +75,31 @@ pub(super) fn value(kind: &str, v: &Value) -> Result<String> {
         }
         other => return Err(format!("unknown token kind {other}")),
     })
+}
+
+/// The tokens one of a theme's `Tokens` declares as references, as a Rust
+/// `&[Link]`.
+pub(super) fn links(links: &Value) -> Result<String> {
+    let links = links
+        .as_object()
+        .ok_or("a theme lists no token links")?
+        .iter()
+        .map(|(token, link)| {
+            let source = link["token"].as_str().map_or_else(
+                || "None".to_owned(),
+                |source| format!("Some(Token::{})", token_variant(source)),
+            );
+            let alpha = match &link["alpha"] {
+                Value::Null => "1.0".to_owned(),
+                alpha => float(alpha)?,
+            };
+            Ok(format!(
+                "Link {{ token: Token::{}, source: {source}, alpha: {alpha} }}",
+                token_variant(token)
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(format!("&[{}]", links.join(", ")))
 }
 
 /// A theme's icons as a Rust `Icons` value: each exported icon by its
@@ -152,6 +177,16 @@ pub(super) fn render_icons(name: &str, icons: &Value) -> Result<String> {
 
 /// A component rule declaration's value as a Rust `StyleValue`.
 pub(super) fn style_value(d: &Value) -> Result<String> {
+    if let Some(token) = d["token"].as_str() {
+        let alpha = match &d["alpha"] {
+            Value::Null => "1.0".to_owned(),
+            alpha => float(alpha)?,
+        };
+        return Ok(format!(
+            "StyleValue::Token(Token::{}, {alpha})",
+            token_variant(token)
+        ));
+    }
     let v = &d["value"];
     Ok(match d["kind"].as_str().unwrap_or_default() {
         "color" => format!("StyleValue::Color({})", color(v)?),

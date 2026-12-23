@@ -294,10 +294,10 @@ impl RenderOnce for TextArea {
         let base = cx.tokens();
         let f = &self.field;
         let props = f.theme_props();
-        let scoped = scoped_tokens(base, Component::TextArea, &props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::TextArea, &props, cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
         let s = &t.space;
-        let icons = &cx.theme().astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let themed = base.component(Component::TextArea, &props);
         let status = f.status_type();
         // A detached status shows its icon in its own box instead.
@@ -352,7 +352,7 @@ impl RenderOnce for TextArea {
         });
         let sync = Sync {
             config: f.engine_config(false, self.rows),
-            style: editor_style(t),
+            style: editor_style(&t),
             paddings: Edges {
                 top: px(pad_block),
                 right: px(engine_pad_end),
@@ -375,7 +375,7 @@ impl RenderOnce for TextArea {
         let focus = editor.read(cx).focus_handle(cx);
         let disabled = f.disabled;
         let frame = FieldFrame::new(
-            t,
+            &t,
             &themed,
             status,
             shows_focus(&focus, disabled, window),
@@ -421,7 +421,7 @@ impl RenderOnce for TextArea {
             .type_style(&t.text.body)
             .font_weight(FontWeight(t.font.weight.normal))
             .text_color(t.color.text_primary.hsla())
-            .child(frame.render(t, group))
+            .child(frame.render(&t, group))
             .child(
                 div()
                     .h(px(text_height))
@@ -466,7 +466,7 @@ impl RenderOnce for TextArea {
                             )
                         })
                         .children(field_status.map(|status| {
-                            let icon = status_icon(status, t, icons, 20.0, disabled);
+                            let icon = status_icon(status, &t, icons, 20.0, disabled);
                             match f.status.as_ref().and_then(InputStatus::message_text) {
                                 Some(message)
                                     if self.status_variant == FieldStatusVariant::Tooltip =>
@@ -589,7 +589,7 @@ impl RenderOnce for TextArea {
                 .into_any_element(),
             None => control.into_any_element(),
         };
-        self.field.wrap(control, self.status_variant, t, cx)
+        self.field.wrap(control, self.status_variant, &t, cx)
     }
 }
 

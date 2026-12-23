@@ -632,10 +632,10 @@ impl RenderOnce for MultiSelector {
         let status_variant = resolve_status_variant(self.variant, self.status_variant);
         let theme_props =
             trigger_theme_props(self.variant, self.size, status_type, disabled, read_only);
-        let scoped = scoped_tokens(base, TARGETS.root, &theme_props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, TARGETS.root, &theme_props, cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
         let themed = base.component(TARGETS.root, &theme_props);
-        let icons = &cx.theme().astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let rem = f32::from(window.rem_size());
 
         let all = flatten_options(&self.entries);
@@ -899,7 +899,7 @@ impl RenderOnce for MultiSelector {
                         window.focus(&trigger_handle, cx);
                     }
                 },
-                t,
+                &t,
                 window,
                 cx,
             )
@@ -911,7 +911,7 @@ impl RenderOnce for MultiSelector {
             status_variant,
             open,
             read_only,
-            t,
+            &t,
             window,
             cx,
         );
@@ -954,7 +954,7 @@ impl RenderOnce for MultiSelector {
             themed: &themed,
             focus: &trigger_focus,
         }
-        .render(t, window, cx);
+        .render(&t, window, cx);
         if !open {
             entrance(id.clone(), false, gap, window, cx);
         }
@@ -1036,8 +1036,8 @@ impl RenderOnce for MultiSelector {
                     .read(cx)
                     .clone();
                 let base = cx.tokens();
-                let popup_scoped = scoped_tokens(base, TARGETS.popup, &[], cx);
-                let t = popup_scoped.unwrap_or(base);
+                let popup_scoped = scoped_tokens(&base, TARGETS.popup, &[], cx);
+                let t = popup_scoped.clone().unwrap_or(base);
                 let search = has_search.then(|| {
                     let label = translate(cx, "@astryx.multiSelector.searchOptions", &[]);
                     search_row(
@@ -1047,7 +1047,7 @@ impl RenderOnce for MultiSelector {
                         search_placeholder,
                         t.space.s1,
                         &state,
-                        t,
+                        &t,
                         window,
                         cx,
                     )
@@ -1068,7 +1068,7 @@ impl RenderOnce for MultiSelector {
                     .collect();
                 if !has_options {
                     if !loading && lead_count == 0 {
-                        rows.push(empty_row(TARGETS, empty_message, t, cx));
+                        rows.push(empty_row(TARGETS, empty_message, &t, cx));
                     }
                 } else {
                     let mut index = lead_count;
@@ -1085,7 +1085,7 @@ impl RenderOnce for MultiSelector {
                     for (position, group) in groups.into_iter().enumerate() {
                         match group {
                             Group::Divider if searching => {}
-                            Group::Divider => rows.push(divider_row(t)),
+                            Group::Divider => rows.push(divider_row(&t)),
                             Group::Options(options) => rows.extend(option_rows(options)),
                             Group::Section { options, .. } if options.is_empty() => {}
                             Group::Section { title, options } => rows.push(section_group(
@@ -1093,7 +1093,7 @@ impl RenderOnce for MultiSelector {
                                 TARGETS,
                                 title,
                                 option_rows(options),
-                                t,
+                                &t,
                                 cx,
                             )),
                         }
@@ -1132,7 +1132,7 @@ impl RenderOnce for MultiSelector {
                     on_move: Rc::new(on_move),
                     on_key: Rc::new(on_key),
                 }
-                .render(t, popup_scoped, window, cx)
+                .render(&t, popup_scoped, window, cx)
             });
 
         let wrapper = Field {
@@ -1154,7 +1154,7 @@ impl RenderOnce for MultiSelector {
             self.status,
             status_variant,
             self.disabled_message.filter(|_| disabled),
-            t,
+            &t,
             cx,
         );
         scope(scoped, wrapped)
@@ -1314,7 +1314,7 @@ impl RenderOnce for Row {
                 props.push((name, name));
             }
         }
-        let scoped = scoped_tokens(base, Component::MultiSelectorOption, &props, cx);
+        let scoped = scoped_tokens(&base, Component::MultiSelectorOption, &props, cx);
         let t = scoped.unwrap_or(base);
         let icons = &cx.theme().astryx().icons;
         let rem = f32::from(window.rem_size());
@@ -1367,7 +1367,7 @@ impl RenderOnce for Row {
             self.label.clone()
         };
         let content = match self.rich {
-            Some(option) => option.content(t.font.weight.medium, t, icons, rem),
+            Some(option) => option.content(t.font.weight.medium, &t, icons, rem),
             None => div()
                 .min_w_0()
                 .overflow_hidden()

@@ -329,11 +329,11 @@ impl RenderOnce for Stack {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let (main, cross) = self.alignment();
-        let [top, right, bottom, left] = self.resolved_padding().map(|p| p.map(|p| p.px(t)));
+        let [top, right, bottom, left] = self.resolved_padding().map(|p| p.map(|p| p.px(&t)));
         let mut stack = div()
             .flex()
             .when(self.direction == Axis::Vertical, Div::flex_col)
-            .when_some(self.gap, |this, gap| this.gap(px(gap.px(t))))
+            .when_some(self.gap, |this, gap| this.gap(px(gap.px(&t))))
             .when_some(top, |this, p| this.pt(px(p)))
             .when_some(right, |this, p| this.pr(px(p)))
             .when_some(bottom, |this, p| this.pb(px(p)))

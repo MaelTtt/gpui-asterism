@@ -3701,7 +3701,7 @@ fn render_row(
         let exp_id: ElementId = (row_id.clone(), SharedString::from("expand")).into();
         let exp_el = if row.expandable && (row.detail.is_some() || on_toggle_expand.is_some()) {
             let focus = ControlFocus::new(&exp_id, false, window, cx);
-            let icons = &cx.theme().astryx().icons;
+            let icons = cx.theme().astryx().icons;
             let btn_size = t.space.s6.min(EXPANSION_COLUMN_WIDTH);
             let (duration, ease) = (t.motion.duration.fast, t.motion.ease.standard);
             let degrees = motion::transition(
@@ -4006,7 +4006,7 @@ fn render_row(
 impl RenderOnce for Table {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
-        read_table_theme_targets(t, self.density, self.striped);
+        read_table_theme_targets(&t, self.density, self.striped);
         let children_mode = self.columns.is_empty()
             && (self.header.is_some() || self.body.is_some() || self.footer.is_some());
         // Astryx admits loading only for flat rows (`rowModel: 'flat'`).
@@ -4053,8 +4053,8 @@ impl RenderOnce for Table {
             }
             c
         });
-        let pad_block = self.density.padding_block(t);
-        let pad_inline = self.density.padding_inline(t);
+        let pad_block = self.density.padding_block(&t);
+        let pad_inline = self.density.padding_inline(&t);
         // Inside a bordered Card (`overflow: clip`), CSS clips a bleeding table
         // at the Card's inner padding box (inside its border, with radius
         // reduced by `border_width`). Keeping the bleed inside the Card border
@@ -4360,7 +4360,7 @@ impl RenderOnce for Table {
             group_header: self.group_header.clone(),
             compact: self.density == TableDensity::Compact,
             tree_col,
-            tree_indent_step: self.tree_indent.step(t),
+            tree_indent_step: self.tree_indent.step(&t),
             on_toggle_tree_row: self.on_toggle_tree_row.clone(),
             tree_row_click: self.tree_row_click,
             sticky,
@@ -4409,7 +4409,7 @@ impl RenderOnce for Table {
                         None,
                         None,
                         &ctx,
-                        t,
+                        &t,
                         window,
                         cx,
                     ));
@@ -4464,7 +4464,7 @@ impl RenderOnce for Table {
                         None,
                         None,
                         &ctx,
-                        t,
+                        &t,
                         window,
                         cx,
                     ));
@@ -4517,7 +4517,7 @@ impl RenderOnce for Table {
                         None,
                         None,
                         &ctx,
-                        t,
+                        &t,
                         window,
                         cx,
                     ));
@@ -4682,8 +4682,13 @@ impl RenderOnce for Table {
                             TableFilterVariant::Popover => {
                                 if let Some(column) = filter_column {
                                     let group = hover_group("table-th", &cell_id);
-                                    slots.after =
-                                        Some(popover_trigger(column, group.clone(), t, window, cx));
+                                    slots.after = Some(popover_trigger(
+                                        column,
+                                        group.clone(),
+                                        &t,
+                                        window,
+                                        cx,
+                                    ));
                                     slots.group = Some(group);
                                 }
                             }
@@ -4691,7 +4696,7 @@ impl RenderOnce for Table {
                                 slots.below = Some(inline_slot(
                                     filter_column,
                                     filter_variant == TableFilterVariant::InlineCompact,
-                                    t,
+                                    &t,
                                     cx,
                                 ));
                             }
@@ -4722,7 +4727,7 @@ impl RenderOnce for Table {
                                 label,
                                 move |window, cx| handler(&next, window, cx),
                                 ctx.compact,
-                                t,
+                                &t,
                                 window,
                                 cx,
                             ))
@@ -4748,7 +4753,7 @@ impl RenderOnce for Table {
                         resize_handle,
                         slots,
                         &ctx,
-                        t,
+                        &t,
                         window,
                         cx,
                     ));
@@ -4828,7 +4833,7 @@ impl RenderOnce for Table {
                         self.on_select_row.as_ref(),
                         self.on_toggle_expand.as_ref(),
                         &ctx,
-                        t,
+                        &t,
                         window,
                         cx,
                     ));
@@ -4898,7 +4903,7 @@ impl RenderOnce for Table {
                     plan,
                     &ctx,
                     &resize_tracks,
-                    t,
+                    &t,
                     window,
                     cx,
                 ));
@@ -4960,7 +4965,7 @@ impl RenderOnce for Table {
                     (load_more_id, SharedString::from("load-more")).into(),
                     self.loading_more,
                     handler,
-                    t,
+                    &t,
                     cx,
                 ))
             });

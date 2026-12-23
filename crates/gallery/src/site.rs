@@ -430,7 +430,7 @@ impl Gallery {
 
     fn top_bar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let t = cx.tokens();
-        let active_theme = cx.theme().astryx().name;
+        let active_theme = cx.theme().astryx().name.clone();
         let dark = cx.theme().mode() == Mode::Dark;
         let section = self.page.section();
         let mut links = Vec::new();
@@ -461,7 +461,7 @@ impl Gallery {
                         .id("top-home")
                         .cursor_pointer()
                         .on_click(home)
-                        .child(wordmark(t)),
+                        .child(wordmark(&t)),
                 ),
             )
             .child(
@@ -487,7 +487,7 @@ impl Gallery {
                             .options(
                                 themes::ALL
                                     .iter()
-                                    .map(|theme| SelectorOption::new(theme.name, theme.name)),
+                                    .map(|theme| SelectorOption::new(&*theme.name, &*theme.name)),
                             )
                             .on_change(|name: &SharedString, _, cx| {
                                 if let Some(theme) = themes::by_name(name) {
@@ -633,7 +633,7 @@ impl Gallery {
                                     .child(preview_link(
                                         SharedString::from(format!("tile-{}", demo.title)),
                                         format!("Open {}", demo.title),
-                                        t,
+                                        &t,
                                         (self.overview_scroll.clone(), self.overview_glide.clone()),
                                         open,
                                     )),
@@ -918,7 +918,7 @@ impl Gallery {
                             .child(preview_link(
                                 SharedString::from(format!("template-card-{}", template.slug())),
                                 format!("Open the {} template", template.name()),
-                                t,
+                                &t,
                                 (self.templates_scroll.clone(), self.templates_glide.clone()),
                                 open,
                             )),

@@ -234,7 +234,7 @@ impl RenderOnce for Checkbox {
                     cx,
                 ))
                 .when_some(self.description, |this, description| {
-                    this.child(supporting_text(description, t, cx))
+                    this.child(supporting_text(description, &t, cx))
                 })
         });
 
@@ -391,7 +391,7 @@ pub(crate) fn indicator_pressed_by(
                 (None, CheckboxState::Unchecked) => this,
             })
             .children(focus.and_then(|focus| {
-                focus.ring(t, t.focus.outline_color, t.radius.inner, border_width)
+                focus.ring(&t, t.focus.outline_color, t.radius.inner, border_width)
             })),
         disabled,
         press_group,

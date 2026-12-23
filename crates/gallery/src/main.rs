@@ -89,7 +89,7 @@ fn main() {
 fn theme_names() -> String {
     themes::ALL
         .iter()
-        .map(|t| t.name)
+        .map(|t| &*t.name)
         .collect::<Vec<_>>()
         .join(", ")
 }

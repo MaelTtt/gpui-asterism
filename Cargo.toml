@@ -14,7 +14,7 @@ categories = ["gui"]
 keywords = ["gpui", "astryx", "design-system", "ui", "desktop"]
 
 [workspace.dependencies]
-astryx-tokens = { path = "crates/astryx-tokens", version = "0.1.0" }
+astryx-tokens = { path = "crates/astryx-tokens", version = "0.1.0", features = ["custom"] }
 gpui-astryx = { path = "crates/gpui-astryx", version = "0.1.0" }
 
 # GPUI arrives through GPUI Kit, which pins the exact GPUI release it was

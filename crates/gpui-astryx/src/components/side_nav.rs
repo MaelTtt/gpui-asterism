@@ -442,8 +442,8 @@ impl Styled for SideNav {
 impl RenderOnce for SideNav {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
-        let scoped = scoped_tokens(base, Component::SideNav, &[], cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::SideNav, &[], cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
         let _themed = base.component(Component::SideNav, &[]);
 
         let id = self.id;
@@ -768,8 +768,8 @@ impl Styled for SideNavHeading {
 impl RenderOnce for SideNavHeading {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
-        let scoped = scoped_tokens(base, Component::SideNavHeading, &[], cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::SideNavHeading, &[], cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
         let _themed = base.component(Component::SideNavHeading, &[]);
 
         let nav_ctx = current_side_nav(cx);
@@ -808,7 +808,7 @@ impl RenderOnce for SideNavHeading {
                     .hover(|s| s.bg(t.color.overlay_hover.hsla()))
                     .active(|s| s.bg(t.color.overlay_pressed.hsla()))
                     .child(icon_box)
-                    .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0))
+                    .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
                     .on_click(move |event, window, cx| {
                         if let Some(cb) = &on_click {
                             cb(event, window, cx);
@@ -832,7 +832,7 @@ impl RenderOnce for SideNavHeading {
                 let border = t.color.border.hsla();
                 let radius = t.radius.container;
                 let pad = t.space.s1;
-                let icons = &cx.theme().astryx().icons;
+                let icons = cx.theme().astryx().icons;
                 let chevron_glyph = Glyph::ChevronDown.of(icons);
                 let body_size = t.text.body.size;
                 let icon_secondary = t.color.icon_secondary.hsla();
@@ -863,7 +863,7 @@ impl RenderOnce for SideNavHeading {
                             .rounded(px(t.radius.element))
                             .cursor(CursorStyle::PointingHand)
                             .child(icon_box)
-                            .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0)),
+                            .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0)),
                     )
                     .content(move |_, _, cx| {
                         let popover = cx.entity();
@@ -998,7 +998,7 @@ impl RenderOnce for SideNavHeading {
         let text_secondary = t.color.text_secondary.hsla();
         let icon_secondary = t.color.icon_secondary.hsla();
         let hover_bg = t.color.overlay_hover.hsla();
-        let icons = &cx.theme().astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let chevron_glyph = Glyph::ChevronDown.of(icons);
         let body_size = t.text.body.size;
 
@@ -1071,7 +1071,7 @@ impl RenderOnce for SideNavHeading {
                     .child(self.heading.clone());
                 if let Some(focus) = &head_link_focus {
                     btn = btn.track_focus(&focus.handle).children(focus.ring(
-                        t,
+                        &t,
                         t.focus.outline_color,
                         t.radius.element,
                         0.0,
@@ -1325,7 +1325,7 @@ impl RenderOnce for SideNavHeading {
                             })
                             .when_some(icon_el, |d, ic| d.child(ic))
                             .child(build_text_column(None, false))
-                            .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0)),
+                            .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0)),
                     )
                     .child(end);
                 root.style().refine(&self.style);
@@ -1349,7 +1349,7 @@ impl RenderOnce for SideNavHeading {
                 })
                 .when_some(icon_el, |d, ic| d.child(ic))
                 .child(build_text_column(None, false))
-                .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0));
+                .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
             link.style().refine(&self.style);
             return scope(scoped, link);
         }
@@ -1431,8 +1431,8 @@ impl Styled for SideNavSection {
 impl RenderOnce for SideNavSection {
     fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
-        let scoped = scoped_tokens(base, Component::SideNavSection, &[], cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::SideNavSection, &[], cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
         let _themed = base.component(Component::SideNavSection, &[]);
 
         let is_collapsed = current_side_nav(cx).is_collapsed;
@@ -1684,8 +1684,8 @@ impl RenderOnce for SideNavItem {
         if self.disabled {
             theme_props.push(("disabled", "disabled"));
         }
-        let scoped = scoped_tokens(base, Component::SideNavItem, &theme_props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::SideNavItem, &theme_props, cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
         let _themed = base.component(Component::SideNavItem, &theme_props);
 
         let nav_ctx = current_side_nav(cx);
@@ -1696,7 +1696,7 @@ impl RenderOnce for SideNavItem {
         let id = self.id;
         let selected = self.selected;
         let disabled = self.disabled;
-        let row_height = self.size.element(t);
+        let row_height = self.size.element(&t);
         let base_px = match self.size {
             ElementSize::Sm => t.space.s1,
             ElementSize::Md | ElementSize::Lg => t.space.s2,
@@ -1725,7 +1725,7 @@ impl RenderOnce for SideNavItem {
         let pressed_bg = t.color.overlay_pressed.hsla();
         let selected_bg = t.color.neutral.hsla();
 
-        let icons = &cx.theme().astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let icon_size = f32::from(window.rem_size());
         let display_icon: Option<AnyElement> = if selected {
             if let Some(el) = self.selected_icon {
@@ -1802,7 +1802,7 @@ impl RenderOnce for SideNavItem {
                     })
                     .when(!disabled, |b| b.cursor(CursorStyle::PointingHand))
                     .when_some(icon_el, |b, ic| b.child(ic))
-                    .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0));
+                    .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
 
                 let pop = Popover::new(id)
                     .anchor(Anchor::TopRight)
@@ -1882,7 +1882,7 @@ impl RenderOnce for SideNavItem {
                         })
                 })
                 .when_some(icon_el, |b, ic| b.child(ic))
-                .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0));
+                .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
 
             let tipped = Tooltip::new(ElementId::Name(format!("{id}-tip").into()), leaf)
                 .content(self.label)
@@ -2010,7 +2010,7 @@ impl RenderOnce for SideNavItem {
                 .when_some(end_el, |b, end| b.child(end))
                 .when_some(inline_chevron, |b, ch| b.child(ch))
                 .when(!has_actions, |b| {
-                    b.children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0))
+                    b.children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
                 });
 
             let expand_toggle = expand_focus.map(|ef| {
@@ -2053,7 +2053,7 @@ impl RenderOnce for SideNavItem {
                             .h(px(t.space.s6))
                             .child(current_color_icon(chevron_glyph, chevron_size, chevron_deg)),
                     )
-                    .children(ef.ring(t, t.focus.outline_color, t.radius.element, 0.0))
+                    .children(ef.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
             });
 
             let actions_slot = self.actions.map(|acts| {
@@ -2087,7 +2087,7 @@ impl RenderOnce for SideNavItem {
                 .when_some(expand_toggle, |d, btn| d.child(btn))
                 .when_some(actions_slot, |d, acts| d.child(acts))
                 .when(has_actions, |d| {
-                    d.children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0))
+                    d.children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
                 })
                 .into_any_element()
         } else {
@@ -2129,7 +2129,7 @@ impl RenderOnce for SideNavItem {
                 .child(label_el)
                 .when_some(end_el, |b, end| b.child(end))
                 .when_some(inline_chevron, |b, ch| b.child(ch))
-                .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0))
+                .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
                 .into_any_element()
         };
 
@@ -2248,7 +2248,7 @@ impl RenderOnce for SideNavCollapseButton {
             )
         });
 
-        let icons = &cx.theme().astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let icon_el: AnyElement = self.icon.unwrap_or_else(|| {
             let deg = if is_collapsed { 180.0 } else { 0.0 };
             let glyph = Glyph::ChevronLeft.of(icons);

@@ -740,10 +740,10 @@ impl RenderOnce for Popover {
                     })
                     .child(content)
                     .child(placed.measure_layer())
-                    .children(focus.ring(t, t.focus.outline_color, radius, 0.0))
+                    .children(focus.ring(&t, t.focus.outline_color, radius, 0.0))
                     .children(close);
                 // Themes recolor text inside the surface (`astryx-popover`).
-                scope(scoped_tokens(t, Component::Popover, &[], cx), surface)
+                scope(scoped_tokens(&t, Component::Popover, &[], cx), surface)
             })
     }
 }

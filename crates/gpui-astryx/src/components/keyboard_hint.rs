@@ -144,7 +144,7 @@ impl KeyboardHint {
         let t = cx.tokens();
         let keys = ["left", "right"];
         let label = translate(cx, "@astryx.keyboardHint.toNavigate", &[]);
-        let below = keys_below(t);
+        let below = keys_below(&t);
         anchored_hint(
             &self.placed,
             self.opacity,

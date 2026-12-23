@@ -210,9 +210,9 @@ impl RenderOnce for TextInput {
         let base = cx.tokens();
         let f = &self.field;
         let props = f.theme_props();
-        let scoped = scoped_tokens(base, Component::TextInput, &props, cx);
-        let t = scoped.unwrap_or(base);
-        let icons = &cx.theme().astryx().icons;
+        let scoped = scoped_tokens(&base, Component::TextInput, &props, cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
+        let icons = cx.theme().astryx().icons;
         let themed = base.component(Component::TextInput, &props);
 
         let traits = f.traits;
@@ -221,7 +221,7 @@ impl RenderOnce for TextInput {
         });
         let sync = Sync {
             config: f.engine_config(self.masked, 1),
-            style: editor_style(t),
+            style: editor_style(&t),
             paddings: Default::default(),
             value: f.value.clone(),
             handlers: Handlers {
@@ -239,7 +239,7 @@ impl RenderOnce for TextInput {
         let disabled = f.disabled;
         let status = f.status_type();
         let mut frame = FieldFrame::new(
-            t,
+            &t,
             &themed,
             status,
             shows_focus(&focus, disabled, window),
@@ -254,7 +254,7 @@ impl RenderOnce for TextInput {
         let [pad_start, pad_end] = super::themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
         let height = f
             .size
-            .element(t)
+            .element(&t)
             .max(t.text.body.line_height() + 2.0 * border_width);
         let group = hover_group("text-input", &f.id);
         let rem = f32::from(window.rem_size());
@@ -276,7 +276,7 @@ impl RenderOnce for TextInput {
                         }
                         focus.focus(window, cx);
                     },
-                    t,
+                    &t,
                     window,
                     cx,
                 )
@@ -292,7 +292,7 @@ impl RenderOnce for TextInput {
         let trailing_status = status
             .filter(|_| member.is_none() && self.status_variant != FieldStatusVariant::Detached)
             .map(|status| {
-                let icon = status_icon(status, t, icons, 20.0, disabled);
+                let icon = status_icon(status, &t, icons, 20.0, disabled);
                 match f.status.as_ref().and_then(InputStatus::message_text) {
                     Some(message) if self.status_variant == FieldStatusVariant::Tooltip => {
                         Tooltip::new(named("status-tooltip"), icon)
@@ -319,7 +319,7 @@ impl RenderOnce for TextInput {
             .font_stack(cx.theme().body_font())
             .map(|this| control_type(this, &t.text.body))
             .text_color(t.color.text_primary.hsla())
-            .child(frame.render(t, group))
+            .child(frame.render(&t, group))
             .when_some(start_icon, |this, start_icon| {
                 this.child(
                     div()
@@ -381,7 +381,7 @@ impl RenderOnce for TextInput {
             Some(_) => control,
             None => self
                 .field
-                .wrap(control, self.status_variant, t, cx)
+                .wrap(control, self.status_variant, &t, cx)
                 .into_any_element(),
         }
     }

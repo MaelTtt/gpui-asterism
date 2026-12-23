@@ -311,8 +311,8 @@ impl RenderOnce for List {
             let mut widen = |i: usize, item: &ListItem| {
                 let props = item.theme_props(self.density);
                 let themed = t.component(Component::Item, &props);
-                let [inset, _] = insets(t, &themed, self.density, edge);
-                let (_, advance) = rows.number(i, t, window, cx);
+                let [inset, _] = insets(&t, &themed, self.density, edge);
+                let (_, advance) = rows.number(i, &t, window, cx);
                 rows.column = rows.column.max(advance - inset);
             };
             if virtual_items.is_some() {
@@ -433,7 +433,7 @@ impl Rows {
                 ListStyle::Disc => Some(Marker::Disc),
                 ListStyle::Circle => Some(Marker::Circle),
                 ListStyle::Decimal => {
-                    let (text, advance) = self.number(index, cx.tokens(), window, cx);
+                    let (text, advance) = self.number(index, &cx.tokens(), window, cx);
                     Some(Marker::Number(Number {
                         text,
                         advance,
@@ -641,10 +641,10 @@ impl RenderOnce for ListItem {
         let themed = base.component(Component::Item, &props);
         // A theme's item rules (a selected row's secondary text) reach the
         // row's content.
-        let scoped = scoped_tokens(base, Component::Item, &props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::Item, &props, cx);
+        let t = scoped.clone().unwrap_or_else(|| base.clone());
         let c = &t.color;
-        let [inset_start, inset_end] = insets(t, &themed, row.density, row.edge);
+        let [inset_start, inset_end] = insets(&t, &themed, row.density, row.edge);
         let [reach_start, reach_end] = row.reach;
         let (margin, padding) = match row.edge {
             // The row steps back in by what its inset does not fill of the
@@ -716,16 +716,16 @@ impl RenderOnce for ListItem {
         let in_row = self.end_content.is_none().then_some(self.align);
         let mut handle = reorder
             .as_ref()
-            .map(|r| r.handle(&self.label, disabled, in_row, inset_end, t, window, cx));
+            .map(|r| r.handle(&self.label, disabled, in_row, inset_end, &t, window, cx));
         let dragged = reorder.as_ref().is_some_and(|r| r.is_dragged(cx));
         let handle_pressed = reorder.as_ref().is_some_and(|r| r.is_pressed(cx));
         let mut children: Vec<AnyElement> = Vec::new();
         let baseline =
-            first_line.then(|| body_baseline(cx.theme().body_font(), &t.text.body, t, window));
-        children.extend(row.marker.map(|m| marker(m, t, line, baseline, cx)));
+            first_line.then(|| body_baseline(cx.theme().body_font(), &t.text.body, &t, window));
+        children.extend(row.marker.map(|m| marker(m, &t, line, baseline, cx)));
         children.extend(
             self.start_content
-                .map(|e| slot(scope(scoped, e)).into_any_element()),
+                .map(|e| slot(scope(scoped.clone(), e)).into_any_element()),
         );
         children.push(content.into_any_element());
         children.extend(self.end_content.map(|e| {
@@ -783,7 +783,7 @@ impl RenderOnce for ListItem {
                 .clone();
             let ring = control
                 .focus
-                .ring(t, t.focus.outline_color, corners[0], 0.0)
+                .ring(&t, t.focus.outline_color, corners[0], 0.0)
                 .map(|ring| match divider {
                     Some(width) => ring.bottom(px(-(t.focus.outline_offset
                         + t.focus.outline_width
@@ -794,7 +794,7 @@ impl RenderOnce for ListItem {
             // background replaces the row's overlay color.
             let overlay = layout.fill.is_none();
             return layout
-                .apply(div().id(self.id), t, cx)
+                .apply(div().id(self.id), &t, cx)
                 .group(control.group)
                 .role(Role::ListItem)
                 .when(!disabled, |this| {
@@ -823,7 +823,7 @@ impl RenderOnce for ListItem {
 
         if self.on_click.is_none() && self.href.is_none() {
             return layout
-                .apply(div().id(self.id), t, cx)
+                .apply(div().id(self.id), &t, cx)
                 .when(dragged, |this| this.opacity(MOVING_OPACITY))
                 .role(Role::ListItem)
                 .children(children)
@@ -838,7 +838,7 @@ impl RenderOnce for ListItem {
         // Insets start at the padding box, which a divider ends above.
         let ring =
             focus
-                .ring(t, t.focus.outline_color, corners[0], 0.0)
+                .ring(&t, t.focus.outline_color, corners[0], 0.0)
                 .map(|ring| match divider {
                     Some(width) => ring.bottom(px(-(t.focus.outline_offset
                         + t.focus.outline_width
@@ -861,7 +861,7 @@ impl RenderOnce for ListItem {
         let href = self.href;
         let is_link = href.is_some();
         layout
-            .apply(gpui::base::Button::new(self.id), t, cx)
+            .apply(gpui::base::Button::new(self.id), &t, cx)
             .track_focus(&focus.handle)
             .disabled(disabled)
             .when(is_link, |this| this.role(Role::Link))

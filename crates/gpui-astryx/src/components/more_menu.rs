@@ -152,7 +152,7 @@ impl RenderOnce for MoreMenu {
                     _ => 1.0,
                 };
             current_color_icon(
-                Glyph::MoreHorizontal.of(&cx.theme().astryx().icons),
+                Glyph::MoreHorizontal.of(cx.theme().astryx().icons),
                 side,
                 0.0,
             )

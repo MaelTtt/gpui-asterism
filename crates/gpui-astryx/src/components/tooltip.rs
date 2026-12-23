@@ -582,7 +582,7 @@ impl RenderOnce for Tooltip {
                     // Themes recolor what is inside the tooltip
                     // (`astryx-tooltip`).
                     scope(
-                        scoped_tokens(t, Component::Tooltip, &[], cx),
+                        scoped_tokens(&t, Component::Tooltip, &[], cx),
                         surface.child(
                             gpui::base::Tooltip::new((self.id.clone(), "tooltip"))
                                 .flex()
@@ -603,8 +603,8 @@ impl RenderOnce for Tooltip {
                 LayerKind::HoverCard => {
                     // Themes restate the text colors on the card
                     // (`astryx-hover-card`), its own color among them.
-                    let scoped = scoped_tokens(t, Component::HoverCard, &[], cx);
-                    let t = scoped.unwrap_or(t);
+                    let scoped = scoped_tokens(&t, Component::HoverCard, &[], cx);
+                    let t = scoped.clone().unwrap_or_else(|| t.clone());
                     let radius = t.radius.container;
                     let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.med)
                         .into_iter()

@@ -87,8 +87,8 @@ impl RenderOnce for Code {
             None => vec![color],
         };
         // Some themes give `code` its own text colors.
-        let scoped = scoped_tokens(base, Component::Code, &props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::Code, &props, cx);
+        let t = scoped.clone().unwrap_or(base);
         let c = &t.color;
         let mut root = div()
             .flex_none()

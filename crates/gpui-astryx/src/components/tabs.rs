@@ -554,7 +554,7 @@ impl RenderOnce for TabList {
             matches!(edge, TabListEdge::Outset | TabListEdge::OutsetEnd),
             around_end,
         );
-        let icons = &cx.theme().astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let t = cx.tokens();
         let font = cx.theme().body_font().clone();
         let c = &t.color;
@@ -857,10 +857,10 @@ impl RenderOnce for TabList {
                                 ))
                             })
                             .children(focus.ring_at(
-                                t,
+                                &t,
                                 t.focus.outline_color,
                                 radius,
-                                tab_ring_offset(t),
+                                tab_ring_offset(&t),
                             ))
                             .children(measure_hint)
                             .into_any_element()
@@ -1272,7 +1272,7 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
                 t.radius.full,
             ))
         })
-        .children(focus.ring_at(t, t.focus.outline_color, radius, tab_ring_offset(t)))
+        .children(focus.ring_at(&t, t.focus.outline_color, radius, tab_ring_offset(&t)))
         .children(hint)
         .child(popup)
         .into_any_element()
@@ -1450,7 +1450,7 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
                             .child(current_color_icon(Glyph::Check.of(icons), rem, 0.0)),
                     )
                 })
-                .children(focus.ring(t, t.focus.outline_color, t.radius.element, 0.0))
+                .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
                 .into_any_element()
         })
         .collect();

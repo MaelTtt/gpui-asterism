@@ -1320,7 +1320,7 @@ impl RenderOnce for DropdownMenu {
                     footer,
                     max_height,
                     (named("frame"), frame_focus),
-                    t,
+                    &t,
                 );
                 let surface = div()
                     .id(named("surface"))
@@ -1348,7 +1348,7 @@ impl RenderOnce for DropdownMenu {
                     .child(measure_layer.measure_layer())
                     .child(note_surface(state.clone(), 0));
                 // Themes recolor text in the menu (`astryx-dropdown-menu`).
-                scope(scoped_tokens(t, theme.0, theme.1, cx), surface)
+                scope(scoped_tokens(&t, theme.0, theme.1, cx), surface)
             })
             .when_some(anchor_style, |mut popover, style| {
                 popover.style().refine(&style);
@@ -2280,7 +2280,7 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         footer,
         max_height,
         (named("frame"), frame_focus),
-        t,
+        &t,
     );
     let surface = div()
         .id(named("surface"))
@@ -2310,7 +2310,7 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         .child(note_surface(state, depth + 1));
     let props = [("presentation", "popover")];
     scope(
-        scoped_tokens(t, Component::DropdownMenu, &props, cx),
+        scoped_tokens(&t, Component::DropdownMenu, &props, cx),
         surface,
     )
 }
@@ -2426,7 +2426,7 @@ fn indicator(glyph: Glyph, themed: bool, window: &Window, cx: &App) -> AnyElemen
         .size(px(rem))
         .text_color(color.hsla())
         .child(current_color_icon(
-            glyph.of(&cx.theme().astryx().icons),
+            glyph.of(cx.theme().astryx().icons),
             rem,
             degrees,
         ))
@@ -2557,7 +2557,8 @@ impl RenderOnce for MenuRow {
         if destructive {
             props.push(("variant", "destructive"));
         }
-        let t = scoped_tokens(base, Component::DropdownMenuItem, &props, cx).unwrap_or(base);
+        let t = scoped_tokens(&base, Component::DropdownMenuItem, &props, cx)
+            .unwrap_or_else(|| base.clone());
         let c = &t.color;
         // `menuRowCorners`: the menu's radius less its padding.
         let corner = (t.radius.container - t.space.s1).max(0.0);
@@ -2629,7 +2630,7 @@ impl RenderOnce for MenuRow {
                 if disabled {
                     props.push(("disabled", "disabled"));
                 }
-                let radio_t = scoped_tokens(base, Component::DropdownMenuRadio, &props, cx);
+                let radio_t = scoped_tokens(&base, Component::DropdownMenuRadio, &props, cx);
                 Some(scope(
                     radio_t,
                     radio::indicator(
@@ -2730,7 +2731,7 @@ impl RenderOnce for MenuRow {
                         .ml_auto()
                         .child(end)))
                 })
-                .children(ring.inset_ring(t, t.focus.outline_color, corner)),
+                .children(ring.inset_ring(&t, t.focus.outline_color, corner)),
         )
     }
 }
@@ -2744,7 +2745,8 @@ struct MenuHeading {
 impl RenderOnce for MenuHeading {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
-        let t = scoped_tokens(base, Component::DropdownMenuSectionHeading, &[], cx).unwrap_or(base);
+        let t =
+            scoped_tokens(&base, Component::DropdownMenuSectionHeading, &[], cx).unwrap_or(base);
         div()
             .py(px(t.space.s1))
             .px(px(t.space.s2))

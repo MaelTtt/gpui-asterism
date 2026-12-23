@@ -405,8 +405,8 @@ fn justified(el: AnyElement, justify: GridAlign, align: Option<GridAlign>) -> Di
 impl RenderOnce for Grid {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
-        let column_gap = self.column_gap.or(self.gap).map_or(0.0, |g| g.px(t));
-        let row_gap = self.row_gap.or(self.gap).map_or(0.0, |g| g.px(t));
+        let column_gap = self.column_gap.or(self.gap).map_or(0.0, |g| g.px(&t));
+        let row_gap = self.row_gap.or(self.gap).map_or(0.0, |g| g.px(&t));
         let columns = self.columns.unwrap_or(GridColumns::Count(1));
         let responsive = matches!(columns, GridColumns::Responsive { .. });
 

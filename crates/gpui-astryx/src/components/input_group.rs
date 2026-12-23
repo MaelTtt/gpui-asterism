@@ -189,8 +189,8 @@ impl RenderOnce for InputGroup {
         if let Some(status) = status {
             props.push(("status", status.astryx_name()));
         }
-        let scoped = scoped_tokens(base, Component::InputGroup, &props, cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::InputGroup, &props, cx);
+        let t = scoped.as_ref().unwrap_or(&base);
         let disabled = self.disabled;
         let count = self.children.len();
         let members = self.children.into_iter().enumerate().map(|(i, child)| {
@@ -251,8 +251,8 @@ impl RenderOnce for InputGroupText {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let member = GroupMember::take(cx);
         let base = cx.tokens();
-        let scoped = scoped_tokens(base, Component::InputGroupText, &[], cx);
-        let t = scoped.unwrap_or(base);
+        let scoped = scoped_tokens(&base, Component::InputGroupText, &[], cx);
+        let t = scoped.as_ref().unwrap_or(&base);
         let themed = base.component(Component::InputGroupText, &[]);
         let border_width = t.size.border_width;
         let radius = t.radius.element;

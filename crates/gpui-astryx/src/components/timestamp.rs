@@ -601,7 +601,7 @@ impl RenderOnce for Timestamp {
                     })
                     .child(shown)
                     .children(
-                        focus.and_then(|focus| focus.ring(t, t.focus.outline_color, 0.0, 0.0)),
+                        focus.and_then(|focus| focus.ring(&t, t.focus.outline_color, 0.0, 0.0)),
                     )
                     .into_any_element()
             }
@@ -746,7 +746,7 @@ impl RenderOnce for CopyButton {
         let glyph = if copied { Glyph::Check } else { Glyph::Copy };
         // A small button's icon is "sm", 1rem (`iconSizeByButtonSize`).
         let rem = f32::from(window.rem_size());
-        let icon = current_color_icon(glyph.of(&cx.theme().astryx().icons), rem, 0.0);
+        let icon = current_color_icon(glyph.of(cx.theme().astryx().icons), rem, 0.0);
         let value = self.value;
         div()
             .relative()

@@ -364,18 +364,22 @@ impl RenderOnce for Dialog {
         let fullscreen = self.variant == DialogVariant::Fullscreen;
         // Themes recolor text inside the dialog, its own included.
         let scoped = scoped_tokens(
-            base,
+            &base,
             Component::Dialog,
             &[("variant", self.variant.astryx_name())],
             cx,
         );
         let scoped = match &self.alert {
-            Some(_) => {
-                scoped_tokens(scoped.unwrap_or(base), Component::AlertDialog, &[], cx).or(scoped)
-            }
+            Some(_) => scoped_tokens(
+                scoped.as_ref().unwrap_or(&base),
+                Component::AlertDialog,
+                &[],
+                cx,
+            )
+            .or(scoped),
             None => scoped,
         };
-        let t = scoped.unwrap_or(base);
+        let t = scoped.clone().unwrap_or(base);
         let theme = cx.theme();
         let viewport = window.viewport_size();
         let radius = if fullscreen { 0.0 } else { t.radius.container };
@@ -660,7 +664,7 @@ impl RenderOnce for DialogHeader {
             .icon_only(true)
             // Astryx's `sm` icon in a medium button (`iconSizeByButtonSize`).
             .icon(current_color_icon(
-                Glyph::Close.of(&theme.astryx().icons),
+                Glyph::Close.of(theme.astryx().icons),
                 icon_size,
                 0.0,
             ))

@@ -391,7 +391,7 @@ impl RenderOnce for Button {
         let frame = ThemedBox::new(&themed, self.radius.unwrap_or(t.radius.element), on_fill);
         let themed_pad = themed_padding_inline(&themed);
         let [pad_start, pad_end] = themed_pad.unwrap_or([t.space.s3; 2]);
-        let height = px(size.element(t));
+        let height = px(size.element(&t));
         let label_style = TypeStyle {
             weight: t.font.weight.medium,
             ..t.text.label
@@ -478,7 +478,7 @@ impl RenderOnce for Button {
         } else {
             self.elevation
         };
-        let (inset, outset): (Vec<_>, Vec<_>) = shadows(elevation.layers(t))
+        let (inset, outset): (Vec<_>, Vec<_>) = shadows(elevation.layers(&t))
             .into_iter()
             .map(|mut shadow| {
                 if let Some(fade) = fade {
@@ -719,7 +719,7 @@ impl RenderOnce for Button {
                         ),
                 )
             })
-            .children(focus.ring_edges(t, ring_color, frame.corners, borders))
+            .children(focus.ring_edges(&t, ring_color, frame.corners, borders))
             .children(focus.locator(window))
             .map(|mut this| {
                 this.style().refine(&style);

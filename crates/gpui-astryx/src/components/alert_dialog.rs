@@ -228,15 +228,29 @@ impl RenderOnce for AlertBody {
         // The title and description look like a level 2 heading and
         // secondary body text, but carry only their own theme targets. The
         // title is an `h2`, which Astryx's reset sets in the heading font.
-        let title_tokens = scoped_tokens(t, Component::AlertDialogTitle, &[], cx);
+        let title_tokens = scoped_tokens(&t, Component::AlertDialogTitle, &[], cx);
         let title = div()
             .font_stack(cx.theme().heading_font())
-            .text_color(title_tokens.unwrap_or(t).color.text_primary.hsla())
+            .text_color(
+                title_tokens
+                    .as_ref()
+                    .unwrap_or(&t)
+                    .color
+                    .text_primary
+                    .hsla(),
+            )
             .type_style(&t.text.heading_2)
             .child(self.title);
-        let description_tokens = scoped_tokens(t, Component::AlertDialogDescription, &[], cx);
+        let description_tokens = scoped_tokens(&t, Component::AlertDialogDescription, &[], cx);
         let description = div()
-            .text_color(description_tokens.unwrap_or(t).color.text_secondary.hsla())
+            .text_color(
+                description_tokens
+                    .as_ref()
+                    .unwrap_or(&t)
+                    .color
+                    .text_secondary
+                    .hsla(),
+            )
             .type_style(&t.text.body)
             .child(self.description);
         let [first, second] = self.actions;
