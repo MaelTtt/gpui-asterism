@@ -167,8 +167,8 @@ timed run shows.
 | `ToggleButton`, `ToggleButtonGroup` | a ghost button that stays pressed: pressed overlay and semibold label with its width held, pressed icon; sm, md, lg; elevation; disabled; loading; pressed-change action shown optimistically and interruptible; tooltip. A group of toggles with values, single (pressing the pressed one releases it) or multiple, horizontal (wrapping) or vertical, size and disabled handed to its toggles, accessible label |
 | `ButtonGroup` | buttons and icon buttons joined in a row or column, rounding the group's outer corners with a divider between members (on-accent between solid ones); sm, md, lg handed to its buttons; elevation lifting the group as one surface; disabled; a button in a tooltip or a menu trigger joins too; arrow keys between its buttons; accessible label |
 | `Spinner` | sm, md, lg, xl; default, on media, subtle, inherit shades; visible or accessible-only label |
-| `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; size 4xs-4xl, weight, justify, max lines, strikethrough, tabular numbers |
-| `Heading` | levels 1-6; display 1-3 types; primary, secondary, disabled, accent, inherit; weight, justify, max lines, strikethrough |
+| `Text` | body, large, label, supporting, code, display 1-3; primary, secondary, disabled, accent, inherit; size 4xs-4xl, weight, justify, max lines, strikethrough, tabular numbers; [selectable](#selectable-text) |
+| `Heading` | levels 1-6; display 1-3 types; primary, secondary, disabled, accent, inherit; weight, justify, max lines, strikethrough; [selectable](#selectable-text) |
 | `Link` | a URL opened with the platform, a click action, or both; underlined on hover or always; pressed overlay; disabled; external links with an icon and a translated "opens in new tab" name; accessible label; tooltip; standalone or inside a run of text; `Text` roles, sizes, weights and colors; max lines, the underline running to the ellipsis |
 | `Badge` | neutral, info, success, warning, error, nine hues; icon |
 | `Token` | default and ten hues; sm, md, lg; icon; end content; hidden label; remove button named "Remove {label}" with its own focus outline and a hit area past its circle; an action (`on_click`) or a link (`href`, middle click opens it) that tints on hover and press, takes focus as one control and shows the outline around the token, while its remove button and controls in its end content keep their clicks; disabled fades the token as one group and keeps its tab stops; long labels end in an ellipsis |
@@ -243,6 +243,22 @@ timed run shows.
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
 only for keyboard focus, like `:focus-visible`.
+
+### Selectable text
+
+Text is not selectable by default, unlike on the web. Give it an id to make
+it so:
+
+```rust
+Heading::new(2, "Release notes").selectable("title");
+Text::new("Faster lists, new themes.").selectable("notes");
+```
+
+Drag over it, double click a word or triple click a line, then copy with
+Ctrl-C or Cmd-C. A drag runs on through every selectable text of the window.
+The window needs the root `gpui_astryx::open_window` gives it, and the
+highlight is the theme's accent. A drag that selects text in a
+`ClickableCard`, a `SelectableCard` or a clickable row does not click it.
 
 ## Theming
 
@@ -527,6 +543,10 @@ the pinned packages.
 - GPUI cannot transform an element, so a pressed `Button` does not shrink
   to 98% as on Astryx web; it looks as Astryx's does under reduced motion
   (the pressed overlay alone). Its parity cases press it with reduced motion.
+- Text is selectable only where `Text::selectable` or `Heading::selectable`
+  asks for it, and not when `max_lines` cuts it. The words components draw
+  themselves (a label, a table's text cells) are not. Copying trims the
+  spaces around the selection, as GPUI Kit's own shortcut does.
 - A `Text` or `Heading` cut by `max_lines` shows no tooltip with its full
   text, where Astryx's `hasTruncateTooltip` (on by default) adds one.
 - `Button`'s `click_action` takes a GPUI `Task` where Astryx's
@@ -938,8 +958,7 @@ the pinned packages.
   click on to the card. Its hover and press tints change at once, with no
   `--duration-fast` fade, and it has no touch press (Astryx's press
   controller). It has no `target`, and Ctrl or Cmd-click is an ordinary
-  click: GPUI opens every link in the system browser. GPUI text is not
-  selectable, so there is no text-selection drag to tell from a click.
+  click: GPUI opens every link in the system browser.
 - `SelectableCard` tells a nested control's click from the surface's as
   `ClickableCard` does, and like it has no tint fade and no touch press.
 - `SelectableCardGroup` takes no part in form submission (`htmlName`).

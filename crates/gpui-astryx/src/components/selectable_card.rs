@@ -16,6 +16,7 @@ use super::{
     card::Pressable,
     field::Field,
     focus::{ControlFocus, hover_group},
+    selection::selected_text,
 };
 use crate::{
     container::{current_scoped, publish_scoped},
@@ -329,8 +330,8 @@ impl RenderOnce for SelectableCard {
                 this.on_mouse_down(MouseButton::Left, move |_, window, _| {
                     pressed.set(window.default_prevented());
                 })
-                .on_click(move |_, window, cx| {
-                    if !nested.get() {
+                .on_click(move |event, window, cx| {
+                    if !nested.get() && !selected_text(event, window, cx) {
                         change(window, cx);
                     }
                 })

@@ -576,6 +576,14 @@ impl Render for Gallery {
                     .max_lines(2)
                     .w(px(280.)),
                 )
+                .child(
+                    Text::new(
+                        "Drag over this text, or double click a word, and copy it: text is \
+                     selectable when it asks to be.",
+                    )
+                    .selectable("typography-selectable")
+                    .w(px(280.)),
+                )
         });
 
         let badges = shown.has("Badge").then(|| {

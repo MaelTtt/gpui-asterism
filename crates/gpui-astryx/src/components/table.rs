@@ -20,6 +20,7 @@ use super::{
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
     scroll_chain::ContainScroll as _,
+    selection::selected_text,
     snap_border_width,
     table_filter::{
         FilterColumn, FilterHandler, TableFilter, TableFilterValue, TableFilterVariant,
@@ -4133,9 +4134,13 @@ fn render_row(
         .and_then(|meta| {
             let toggle = ctx.on_toggle_tree_row.clone()?;
             let next = (row.key.clone(), !meta.expanded);
-            Some(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
-                toggle(&next, window, cx);
-            })
+            Some(
+                move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
+                    if !selected_text(event, window, cx) {
+                        toggle(&next, window, cx);
+                    }
+                },
+            )
         });
     let row_style = row.style;
     let [c_tl, c_tr, c_br, c_bl] = row_corners;

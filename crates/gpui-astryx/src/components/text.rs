@@ -1,8 +1,9 @@
 use astryx_tokens::{Color, Component, ComponentStyle, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, Div, FontWeight, IntoElement, ParentElement as _, Refineable as _, RenderOnce,
-    SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
+    AnyElement, App, Div, ElementId, FontWeight, IntoElement, ParentElement as _, Refineable as _,
+    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
 };
+use gpui_kit::base::SelectableText;
 
 use crate::{
     AstryxStyled as _,
@@ -207,6 +208,7 @@ pub struct Text {
     style: StyleRefinement,
     /// Drawn over the text in its style, as a link's underline.
     overlay: Option<AnyElement>,
+    selectable: Option<ElementId>,
 }
 
 impl Text {
@@ -224,7 +226,20 @@ impl Text {
             tabular_numbers: false,
             style: StyleRefinement::default(),
             overlay: None,
+            selectable: None,
         }
+    }
+
+    /// Let the pointer select the text, as on the web: drag over it, double
+    /// click a word or triple click a line, then copy with Ctrl-C or Cmd-C.
+    /// A drag runs on through every selectable text of the window, in the
+    /// order they are drawn. `id` tells this text from its siblings.
+    ///
+    /// Text cut by [`Text::max_lines`] is not selectable.
+    #[must_use]
+    pub fn selectable(mut self, id: impl Into<ElementId>) -> Self {
+        self.selectable = Some(id.into());
+        self
     }
 
     /// A font size from Astryx's scale over the role's and a theme's,
@@ -365,6 +380,7 @@ impl RenderOnce for Text {
                     self.justify,
                     self.max_lines,
                     self.strikethrough,
+                    self.selectable,
                 )
             })
             .when_some(self.overlay, |this, overlay| this.relative().child(overlay))
@@ -383,6 +399,7 @@ fn lines(
     justify: TextJustify,
     max_lines: usize,
     strikethrough: bool,
+    selectable: Option<ElementId>,
 ) -> Div {
     let strike = strikethrough.then(|| {
         let text = content.clone();
@@ -407,7 +424,12 @@ fn lines(
         TextJustify::End => this.text_right(),
     })
     .map(|this| match max_lines {
-        0 => this.child(content),
+        0 => match selectable {
+            Some(id) => this
+                .cursor_text()
+                .child(SelectableText::new(id, content).in_paint_order()),
+            None => this.child(content),
+        },
         1 => this.overflow_hidden().child(truncated_line(content)),
         lines => this.line_clamp(lines).text_ellipsis().child(content),
     })
@@ -437,6 +459,7 @@ pub struct Heading {
     max_lines: usize,
     strikethrough: bool,
     style: StyleRefinement,
+    selectable: Option<ElementId>,
 }
 
 impl Heading {
@@ -452,7 +475,15 @@ impl Heading {
             max_lines: 0,
             strikethrough: false,
             style: StyleRefinement::default(),
+            selectable: None,
         }
+    }
+
+    /// Let the pointer select the heading, as [`Text::selectable`].
+    #[must_use]
+    pub fn selectable(mut self, id: impl Into<ElementId>) -> Self {
+        self.selectable = Some(id.into());
+        self
     }
 
     /// Take a display style's size and weight in place of the level's; the
@@ -547,6 +578,7 @@ impl RenderOnce for Heading {
                     self.justify,
                     self.max_lines,
                     self.strikethrough,
+                    self.selectable,
                 )
             })
             .map(|mut this| {

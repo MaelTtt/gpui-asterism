@@ -11099,6 +11099,96 @@ fn a_new_version_searches_again(cx: &mut TestAppContext) {
     assert_eq!(searches.get(), 2);
 }
 
+/// Presses the left button at `from`, moves to `to` and lets go.
+fn drag(cx: &mut VisualTestContext, from: (f32, f32), to: (f32, f32)) {
+    let at = |(x, y)| point(px(x), px(y));
+    cx.simulate_mouse_down(at(from), MouseButton::Left, Modifiers::default());
+    cx.simulate_mouse_move(at(to), Some(MouseButton::Left), Modifiers::default());
+    cx.simulate_mouse_up(at(to), MouseButton::Left, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+fn selected(cx: &mut VisualTestContext) -> String {
+    cx.update(gpui_astryx::base::TextSelection::selected_text)
+}
+
+/// A selectable heading and paragraph, 40px tall each, around a paragraph
+/// that is not selectable.
+fn selectable_texts() -> AnyElement {
+    let row = || div().h(px(40.0));
+    div()
+        .child(row().child(Heading::new(3, "Release notes").selectable("title")))
+        .child(row().child(Text::new("Not this one")))
+        .child(row().child(Text::new("Faster lists").selectable("body")))
+        .into_any_element()
+}
+
+#[gpui::test]
+fn selectable_text_is_dragged_over_and_copied(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, selectable_texts);
+    drag(cx, (1.0, 10.0), (290.0, 10.0));
+    assert_eq!(selected(cx), "Release notes");
+    press(cx, "secondary-c");
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some("Release notes"));
+
+    click(cx, 290.0, 200.0);
+    assert_eq!(selected(cx), "", "a press elsewhere lets go");
+
+    drag(cx, (1.0, 50.0), (290.0, 50.0));
+    assert_eq!(selected(cx), "", "text is not selectable unless asked");
+}
+
+#[gpui::test]
+fn a_selection_runs_across_selectable_texts(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, selectable_texts);
+    drag(cx, (1.0, 10.0), (290.0, 90.0));
+    assert_eq!(selected(cx), "Release notes\nFaster lists");
+}
+
+#[gpui::test]
+fn a_double_click_selects_a_word(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, selectable_texts);
+    let at = point(px(8.0), px(90.0));
+    for click_count in 1..=2 {
+        cx.simulate_event(gpui::MouseDownEvent {
+            position: at,
+            click_count,
+            ..Default::default()
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            position: at,
+            click_count,
+            ..Default::default()
+        });
+    }
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    assert_eq!(selected(cx), "Faster");
+}
+
+#[gpui::test]
+fn selecting_text_in_a_card_does_not_click_it(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            ClickableCard::new("team", "Team")
+                .w(px(240.0))
+                .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                .child(Text::new("Design systems").selectable("name"))
+                .into_any_element()
+        }
+    });
+    let text = (18.0, 26.0);
+    drag(cx, text, (200.0, 26.0));
+    assert_eq!(selected(cx), "Design systems");
+    assert_eq!(clicks.get(), 0);
+
+    click(cx, text.0, text.1);
+    assert_eq!(clicks.get(), 1, "a plain click still opens the card");
+}
+
 #[gpui::test]
 fn an_inline_command_palette_leaves_focus_alone(cx: &mut TestAppContext) {
     let log = PaletteLog::default();

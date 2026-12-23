@@ -18,6 +18,7 @@ use super::{
     focus::ControlFocus,
     list_reorder::{MOVING_OPACITY, Reorderable, RowReorder, Session},
     paint_outside,
+    selection::selected_text,
     text::plain_text,
     themed_padding_inline,
     truncate::truncated_line,
@@ -809,7 +810,7 @@ impl RenderOnce for ListItem {
                         })
                         .when_some(control.on_press, |this, on_press| {
                             this.on_click(move |event, window, cx| {
-                                if !nested.get() {
+                                if !nested.get() && !selected_text(event, window, cx) {
                                     on_press(event, window, cx);
                                 }
                             })
@@ -878,6 +879,9 @@ impl RenderOnce for ListItem {
                     .when(handle_pressed, |this| this.bg(hover))
             })
             .on_click(move |event, window, cx| {
+                if selected_text(event, window, cx) {
+                    return;
+                }
                 if let Some(href) = &href {
                     cx.open_url(href);
                 }

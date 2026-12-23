@@ -32,6 +32,7 @@ use super::{
     AstryxValue as _, astryx_values,
     citation::is_safe_url,
     icon::{Glyph, current_color_icon},
+    selection::selected_text,
     text::plain_text,
     typeahead::{Typeahead, printable_char},
 };
@@ -781,7 +782,7 @@ impl RowStyle<'_> {
                             }
                             return;
                         }
-                        if taken.take() || nested.get() {
+                        if taken.take() || nested.get() || selected_text(event, window, cx) {
                             return;
                         }
                         match (&on_click, &href) {

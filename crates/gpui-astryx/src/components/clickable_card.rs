@@ -12,7 +12,7 @@ use gpui::{
 
 use super::{
     AstryxValue as _, Card, CardVariant, Elevation, card::Pressable, citation::is_safe_url,
-    focus::ControlFocus, focus::hover_group,
+    focus::ControlFocus, focus::hover_group, selection::selected_text,
 };
 use crate::theme::ActiveTheme as _;
 
@@ -209,7 +209,7 @@ impl RenderOnce for ClickableCard {
                         pressed.set(window.default_prevented());
                     })
                     .on_click(move |event, window, cx| {
-                        if !nested.get() {
+                        if !nested.get() && !selected_text(event, window, cx) {
                             activate(event, window, cx);
                         }
                     })

@@ -63,6 +63,7 @@ mod search_source;
 mod section;
 mod segmented;
 mod selectable_card;
+mod selection;
 mod selector;
 mod selector_field;
 mod side_nav;
@@ -227,6 +228,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     context_menu::init(cx);
     drawer::init(cx);
     dropdown_menu::init(cx);
+    selection::init(cx);
     selector_field::init(cx);
     tabs::init(cx);
     tree_list::init(cx);
