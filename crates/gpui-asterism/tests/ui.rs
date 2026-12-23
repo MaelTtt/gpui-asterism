@@ -7741,6 +7741,86 @@ fn side_nav_nested_items_toggle_and_split_action_separates_clicks(cx: &mut TestA
         "second chevron click collapses nested child"
     );
 }
+
+#[gpui::test]
+fn side_nav_names_its_controls_and_tells_which_are_open(cx: &mut TestAppContext) {
+    let railed = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let railed = railed.clone();
+        move || {
+            SideNav::new("nav")
+                .collapsible(true)
+                .collapsed(railed.get())
+                .header(
+                    SideNavHeading::new("heading", "Harbor")
+                        .icon(div().size(px(16.0)))
+                        .menu(Button::new("switch", "Switch port")),
+                )
+                .child(
+                    SideNavItem::new("home", "Home")
+                        .icon_named("search")
+                        .href("https://example.com"),
+                )
+                .child(
+                    SideNavItem::new("ships", "Ships")
+                        .icon_named("search")
+                        .child(SideNavItem::new("ferries", "Ferries")),
+                )
+                .child(
+                    SideNavItem::new("crew", "Crew")
+                        .default_collapsed(true)
+                        .on_click(|_, _, _| {})
+                        .child(SideNavItem::new("pilots", "Pilots")),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let state = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| {
+            let control = window.find_by_label(label);
+            (control.role(), control.expanded())
+        })
+    };
+    let shown = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| window.try_find_by_label(label).is_some())
+    };
+    assert_eq!(state(cx, "Home"), (Some(Role::Link), None));
+    assert_eq!(state(cx, "Ships"), (Some(Role::Button), Some(true)));
+    assert_eq!(state(cx, "Ferries"), (Some(Role::Button), None));
+    assert_eq!(state(cx, "Crew"), (Some(Role::Button), None));
+    assert_eq!(state(cx, "Expand Crew").1, Some(false));
+    click_label(cx, "Expand Crew");
+    assert_eq!(state(cx, "Collapse Crew").1, Some(true));
+    assert!(shown(cx, "Pilots"));
+    click_label(cx, "Ships");
+    assert_eq!(state(cx, "Ships").1, Some(false));
+
+    let menu = "Harbor, Open menu";
+    assert_eq!(state(cx, menu), (Some(Role::Button), Some(false)));
+    cx.update(|window, cx| window.blur(cx));
+    press_settled(cx, "tab");
+    press_settled(cx, "enter");
+    assert_eq!(state(cx, menu).1, Some(true), "the first tab stop opens it");
+    assert!(shown(cx, "Switch port"));
+    press_settled(cx, "escape");
+    assert_eq!(state(cx, menu).1, Some(false));
+    assert!(!shown(cx, "Switch port"));
+    click_label(cx, menu);
+    assert!(shown(cx, "Switch port"), "a press opens it once");
+    press_settled(cx, "escape");
+
+    railed.set(true);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(state(cx, "Harbor"), (Some(Role::Button), Some(false)));
+    assert_eq!(state(cx, "Home").0, Some(Role::Link));
+    assert_eq!(state(cx, "Ships").1, Some(false));
+    click_label(cx, "Ships");
+    assert_eq!(state(cx, "Ships").1, Some(true));
+    assert!(shown(cx, "Ferries"));
+}
+
 /// Where a tooltip's content painted in the last frame, if it showed.
 type Shown = Rc<Cell<Option<gpui::Point<gpui::Pixels>>>>;
 

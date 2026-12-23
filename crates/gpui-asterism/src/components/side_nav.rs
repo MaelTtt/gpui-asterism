@@ -5,7 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use asterism_tokens::{Component, TypeStyle};
 use gpui::{
-    Anchor, AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Empty,
+    Anchor, AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Empty, Entity,
     GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
@@ -891,6 +891,8 @@ impl RenderOnce for SideNavHeading {
                 );
                 let on_click = self.on_heading_click;
                 let mut btn = base::Button::new(id.clone())
+                    .role(Role::Link)
+                    .accessibility_label(self.heading)
                     .track_focus(&focus.handle)
                     .relative()
                     .flex()
@@ -942,12 +944,15 @@ impl RenderOnce for SideNavHeading {
                 let s2 = t.space.s2;
                 let s7 = t.space.s7;
                 let s8 = t.space.s8;
+                let open = popover_open(&id, window, cx);
 
                 Popover::new(id.clone())
                     .anchor(Anchor::BottomLeft)
                     .offset(px(s1))
                     .trigger(
                         base::Button::new(ElementId::Name(format!("{id}-trigger").into()))
+                            .accessibility_label(self.heading)
+                            .aria_expanded(*open.read(cx))
                             .track_focus(&focus.handle)
                             .relative()
                             .flex()
@@ -960,10 +965,14 @@ impl RenderOnce for SideNavHeading {
                             .child(icon_box)
                             .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0)),
                     )
+                    .on_open_change(track_open(open))
                     .content(move |_, _, cx| {
                         let popover = cx.entity();
                         let menu_el = menu_slot.borrow_mut().take();
                         div()
+                            .id("menu")
+                            .role(Role::Group)
+                            .aria_label(translate(cx, "@astryx.sideNav.heading.dialogLabel", &[]))
                             .flex()
                             .flex_col()
                             .bg(surface)
@@ -974,6 +983,7 @@ impl RenderOnce for SideNavHeading {
                             .p(px(pad))
                             .child(
                                 base::Button::new("popover-heading")
+                                    .accessibility_label(heading.clone())
                                     .flex()
                                     .items_center()
                                     .gap(px(s2))
@@ -1120,6 +1130,8 @@ impl RenderOnce for SideNavHeading {
                     .filter(|_| !is_whole_heading_link)
                 {
                     base::Button::new(ElementId::Name(format!("{id}-super").into()))
+                        .role(Role::Link)
+                        .accessibility_label(text.clone())
                         .justify_start()
                         .type_style(&xsm_link_style)
                         .text_color(text_secondary)
@@ -1150,6 +1162,8 @@ impl RenderOnce for SideNavHeading {
             {
                 let on_click = self.on_heading_click.clone();
                 let mut btn = base::Button::new(ElementId::Name(format!("{id}-head-link").into()))
+                    .role(Role::Link)
+                    .accessibility_label(self.heading.clone())
                     .relative()
                     .justify_start()
                     .type_style(&heading_style)
@@ -1189,6 +1203,8 @@ impl RenderOnce for SideNavHeading {
                     .filter(|_| !is_whole_heading_link)
                 {
                     base::Button::new(ElementId::Name(format!("{id}-sub").into()))
+                        .role(Role::Link)
+                        .accessibility_label(text.clone())
                         .justify_start()
                         .type_style(&xsm_link_style)
                         .text_color(text_secondary)
@@ -1248,14 +1264,24 @@ impl RenderOnce for SideNavHeading {
 
         // Menu mode (either whole heading or mixed links + chevron trigger)
         if let Some(menu) = self.menu {
-            let _open_menu_label = translate(
+            let open_menu_label = translate(
                 cx,
                 "@astryx.sideNav.heading.openMenu",
                 &[("heading", self.heading.clone().into())],
             );
-            let _dialog_label = translate(cx, "@astryx.sideNav.heading.dialogLabel", &[]);
+            let open = popover_open(&id, window, cx);
+            let focus = ControlFocus::new(
+                &ElementId::Name(format!("{id}-menu-focus").into()),
+                false,
+                window,
+                cx,
+            );
 
-            let chevron_btn = div()
+            let chevron_btn = base::Button::new(ElementId::Name(format!("{id}-menu").into()))
+                .accessibility_label(open_menu_label)
+                .aria_expanded(*open.read(cx))
+                .track_focus(&focus.handle)
+                .relative()
                 .flex_none()
                 .flex()
                 .items_center()
@@ -1267,6 +1293,7 @@ impl RenderOnce for SideNavHeading {
                 .cursor(CursorStyle::PointingHand)
                 .hover(move |s| s.bg(hover_bg))
                 .child(current_color_icon(chevron_glyph, body_size, 0.0))
+                .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
                 .into_any_element();
 
             let mut trigger_row = div()
@@ -1298,10 +1325,14 @@ impl RenderOnce for SideNavHeading {
                 .anchor(Anchor::BottomLeft)
                 .offset(px(s1))
                 .trigger_with(move |_, _, _| trigger_row.into_any_element())
+                .on_open_change(track_open(open))
                 .content(move |_, _, cx| {
                     let popover = cx.entity();
                     let menu_el = menu_slot.borrow_mut().take();
                     div()
+                        .id("menu")
+                        .role(Role::Group)
+                        .aria_label(translate(cx, "@astryx.sideNav.heading.dialogLabel", &[]))
                         .flex()
                         .flex_col()
                         .bg(surface)
@@ -1312,6 +1343,7 @@ impl RenderOnce for SideNavHeading {
                         .p(px(s1))
                         .child(
                             base::Button::new("popover-heading")
+                                .accessibility_label(heading.clone())
                                 .flex()
                                 .items_center()
                                 .gap(px(s2))
@@ -1394,6 +1426,16 @@ impl RenderOnce for SideNavHeading {
             );
             let href = self.heading_href.clone().unwrap_or_default();
             let on_click = self.on_heading_click.clone();
+            let name = [
+                self.superheading.as_ref(),
+                Some(&self.heading),
+                self.subheading.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            .map(SharedString::as_ref)
+            .collect::<Vec<&str>>()
+            .join(" ");
             if let Some(end) = end_el {
                 let mut root = div()
                     .flex()
@@ -1403,6 +1445,8 @@ impl RenderOnce for SideNavHeading {
                     .px(px(t.space.s2))
                     .child(
                         base::Button::new(id.clone())
+                            .role(Role::Link)
+                            .accessibility_label(name)
                             .track_focus(&focus.handle)
                             .relative()
                             .flex()
@@ -1427,6 +1471,8 @@ impl RenderOnce for SideNavHeading {
                 return scope(scoped, root);
             }
             let mut link = base::Button::new(id.clone())
+                .role(Role::Link)
+                .accessibility_label(name)
                 .track_focus(&focus.handle)
                 .relative()
                 .flex()
@@ -1769,6 +1815,25 @@ impl Styled for SideNavItem {
     }
 }
 
+/// Whether the popover of the item or heading `id` is open, for its trigger
+/// to announce: kept by [`track_open`].
+fn popover_open(id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<bool> {
+    window.use_keyed_state(
+        ElementId::Name(format!("{id}-popover-open").into()),
+        cx,
+        |_, _| false,
+    )
+}
+
+fn track_open(open: Entity<bool>) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+    move |next, _, cx| {
+        open.update(cx, |open, cx| {
+            *open = *next;
+            cx.notify();
+        });
+    }
+}
+
 /// `on_click`, which in a shell's drawer then closes it, as Astryx's
 /// `useCloseMobileDrawerOnActivate`. A press on a link with the platform's
 /// modifier leaves it open for the next one.
@@ -1878,7 +1943,7 @@ impl RenderOnce for SideNavItem {
             });
 
             if has_children {
-                let _submenu_label = translate(
+                let submenu_label = translate(
                     cx,
                     "@astryx.sideNavItem.submenuLabel",
                     &[("label", self.label.clone().into())],
@@ -1902,7 +1967,10 @@ impl RenderOnce for SideNavItem {
                 };
                 let text_secondary = t.color.text_secondary.hsla();
 
+                let open = popover_open(&id, window, cx);
                 let trigger = base::Button::new(ElementId::Name(format!("{id}-trigger").into()))
+                    .accessibility_label(self.label)
+                    .aria_expanded(*open.read(cx))
                     .track_focus(&focus.handle)
                     .relative()
                     .disabled(disabled)
@@ -1925,6 +1993,7 @@ impl RenderOnce for SideNavItem {
                     .anchor(Anchor::TopRight)
                     .offset(px(s1))
                     .trigger(trigger)
+                    .on_open_change(track_open(open))
                     .content(move |_, _, cx| {
                         let popover = cx.entity();
                         let kids = children_slot.borrow_mut().take().unwrap_or_default();
@@ -1934,6 +2003,9 @@ impl RenderOnce for SideNavItem {
                             toggle: None,
                         };
                         div()
+                            .id("submenu")
+                            .role(Role::Group)
+                            .aria_label(submenu_label.clone())
                             .flex()
                             .flex_col()
                             .min_w(px(FLYOUT_MIN_WIDTH))
@@ -1973,6 +2045,8 @@ impl RenderOnce for SideNavItem {
             let href = self.href;
             let on_click = self.on_click;
             let leaf = base::Button::new(id.clone())
+                .when(href.is_some(), |b| b.role(Role::Link))
+                .accessibility_label(self.label.clone())
                 .track_focus(&focus.handle)
                 .relative()
                 .disabled(disabled)
@@ -2083,6 +2157,8 @@ impl RenderOnce for SideNavItem {
         let href = self.href;
         let on_click = close_drawer_after(self.on_click, href.is_some(), cx);
         let toggle_for_primary = toggle_item.clone();
+        let is_link = href.is_some();
+        let row_toggles = is_item_collapsible && !has_independent_toggle;
 
         let row_element: AnyElement = if has_row_wrapper {
             let expand_focus = has_independent_toggle.then(|| {
@@ -2095,6 +2171,9 @@ impl RenderOnce for SideNavItem {
             });
 
             let primary = base::Button::new(id.clone())
+                .when(is_link, |b| b.role(Role::Link))
+                .accessibility_label(self.label.clone())
+                .when(row_toggles, |b| b.aria_expanded(!is_item_collapsed))
                 .track_focus(&focus.handle)
                 .relative()
                 .disabled(disabled)
@@ -2110,7 +2189,7 @@ impl RenderOnce for SideNavItem {
                 .when(!disabled, |b| {
                     b.cursor(CursorStyle::PointingHand)
                         .on_click(move |event, window, cx| {
-                            if is_item_collapsible && !has_independent_toggle {
+                            if row_toggles {
                                 toggle_for_primary(window, cx);
                                 return;
                             }
@@ -2131,7 +2210,7 @@ impl RenderOnce for SideNavItem {
                 });
 
             let expand_toggle = expand_focus.map(|ef| {
-                let _toggle_label = translate(
+                let toggle_label = translate(
                     cx,
                     if is_item_collapsed {
                         "@astryx.sideNavItem.expand"
@@ -2142,6 +2221,8 @@ impl RenderOnce for SideNavItem {
                 );
                 let toggle_btn_cb = toggle_item.clone();
                 base::Button::new(ElementId::Name(format!("{id}-expand").into()))
+                    .accessibility_label(toggle_label)
+                    .aria_expanded(!is_item_collapsed)
                     .track_focus(&ef.handle)
                     .relative()
                     .disabled(disabled)
@@ -2208,7 +2289,10 @@ impl RenderOnce for SideNavItem {
                 })
                 .into_any_element()
         } else {
-            base::Button::new(id)
+            base::Button::new(id.clone())
+                .when(is_link, |b| b.role(Role::Link))
+                .accessibility_label(self.label.clone())
+                .when(row_toggles, |b| b.aria_expanded(!is_item_collapsed))
                 .track_focus(&focus.handle)
                 .relative()
                 .disabled(disabled)
@@ -2250,8 +2334,18 @@ impl RenderOnce for SideNavItem {
                 .into_any_element()
         };
 
-        let nested = (has_children && !is_item_collapsed)
-            .then(|| publish_depth(depth + 1, div().flex().flex_col().children(self.children)));
+        let nested = (has_children && !is_item_collapsed).then(|| {
+            publish_depth(
+                depth + 1,
+                div()
+                    .id(ElementId::Name(format!("{id}-children").into()))
+                    .role(Role::Group)
+                    .aria_label(self.label)
+                    .flex()
+                    .flex_col()
+                    .children(self.children),
+            )
+        });
 
         let mut root = div()
             .flex()
@@ -2385,6 +2479,7 @@ impl RenderOnce for SideNavCollapseButton {
             .size(resolved_size)
             .icon_only(true)
             .icon(icon_el)
+            .expanded(!is_collapsed)
             .on_click(move |_, window, cx| {
                 if let Some(cb) = &on_toggle {
                     let next = !is_collapsed;

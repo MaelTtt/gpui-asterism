@@ -517,6 +517,11 @@
   element can be drawn once, so while the list is open the selected
   option's icon shows in its row and not in the trigger, where Astryx
   shows it in both.
+- `SideNav`'s selected item is not announced as the current page (GPUI has
+  no `aria-current`), and a `SideNavSection` is not announced as a group:
+  that takes an id, which it does not ask for. An item is named by its
+  label alone, without its end content. A heading's menu opens on a press
+  or a key, not on hover.
 - `Stepper` takes each `Step`'s index from its position (no `step`
   prop). GPUI has no `aria-current` or `aria-disabled`: the current step
   is not announced as such, and a disabled step's button keeps its tab
