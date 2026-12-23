@@ -4295,6 +4295,29 @@ impl Render for Gallery {
                 ("edsger", "Edsger Dijkstra", "Researcher", 90, "Research"),
                 ("barbara", "Barbara Liskov", "Engineer", 93, "Core"),
             ];
+            // Ten thousand rows, of which only those in view are built.
+            let orders_table = Card::new().child(
+                ScrollableArea::new("table-orders-scroll", "Orders")
+                    .height(px(240.0))
+                    .child(
+                        Table::new("gallery-table-orders")
+                            .accessibility_label("Ten thousand orders")
+                            .striped(true)
+                            .hover(true)
+                            .columns([
+                                TableColumn::new("order", "Order"),
+                                TableColumn::new("status", "Status"),
+                                TableColumn::new("total", "Total").align(TableColumnAlign::End),
+                            ])
+                            .virtual_rows(10_000, |index, _, _| {
+                                TableRow::new(index.to_string()).cells([
+                                    format!("Order {}", index + 1),
+                                    "Ready to ship".to_owned(),
+                                    format!("${}", index * 37 % 1000),
+                                ])
+                            }),
+                    ),
+            );
             let grouped_table = div()
                 .flex()
                 .flex_col()
@@ -4548,6 +4571,7 @@ impl Render for Gallery {
                 .child(resize_table)
                 .child(sticky_table)
                 .child(filtered_table)
+                .child(orders_table)
                 .child(
                     Table::new("gallery-table-children")
                         .density(TableDensity::Compact)

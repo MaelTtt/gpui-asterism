@@ -193,6 +193,24 @@ fn person(row: usize) -> ListItem {
         .on_click(|_, _, _| {})
 }
 
+fn people_table() -> Table {
+    Table::new("people").columns([
+        TableColumn::new("name", "Name"),
+        TableColumn::new("team", "Team"),
+        TableColumn::new("email", "Email"),
+        TableColumn::new("score", "Score"),
+    ])
+}
+
+fn person_cells(row: usize) -> TableRow {
+    TableRow::new(format!("row-{row}")).cells([
+        PEOPLE[row % PEOPLE.len()].to_owned(),
+        TEAMS[row % TEAMS.len()].to_owned(),
+        format!("person{row}@acme.dev"),
+        (row * 37 % 1000).to_string(),
+    ])
+}
+
 /// A long list or table that fills the window.
 struct Rows {
     count: usize,
@@ -210,21 +228,8 @@ impl Render for Rows {
             .track_scroll(&self.scroll)
             .contain_scroll(&self.scroll)
             .child(if self.table {
-                Table::new("people")
-                    .columns([
-                        TableColumn::new("name", "Name"),
-                        TableColumn::new("team", "Team"),
-                        TableColumn::new("email", "Email"),
-                        TableColumn::new("score", "Score"),
-                    ])
-                    .rows(rows.map(|row| {
-                        TableRow::new(format!("row-{row}")).cells([
-                            PEOPLE[row % PEOPLE.len()].to_owned(),
-                            TEAMS[row % TEAMS.len()].to_owned(),
-                            format!("person{row}@acme.dev"),
-                            (row * 37 % 1000).to_string(),
-                        ])
-                    }))
+                people_table()
+                    .rows(rows.map(person_cells))
                     .into_any_element()
             } else {
                 List::new("people")
@@ -251,8 +256,9 @@ fn list_500_swipe(cx: &mut BenchAppContext<'_, '_>) {
     rows_swipe(500, false, cx);
 }
 
-/// The same list twenty times as long, which builds only the rows in view.
+/// The same list or table with 10,000 rows, which builds only those in view.
 struct VirtualRows {
+    table: bool,
     scroll: ScrollHandle,
 }
 
@@ -264,27 +270,42 @@ impl Render for VirtualRows {
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .contain_scroll(&self.scroll)
-            .child(
+            .child(if self.table {
+                people_table()
+                    .virtual_rows(10_000, |row, _, _| person_cells(row))
+                    .into_any_element()
+            } else {
                 List::new("people")
                     .dividers(true)
-                    .virtual_items(10_000, |row, _, _| person(row)),
-            )
+                    .virtual_items(10_000, |row, _, _| person(row))
+                    .into_any_element()
+            })
     }
+}
+
+fn virtual_rows_swipe(table: bool, cx: &mut BenchAppContext<'_, '_>) {
+    let scroll = ScrollHandle::new();
+    let (mut window, _) = open(cx, |_| VirtualRows {
+        table,
+        scroll: scroll.clone(),
+    });
+    swipe(&mut window, &scroll);
 }
 
 #[gpui::bench]
 fn list_10000_virtual_swipe(cx: &mut BenchAppContext<'_, '_>) {
-    let scroll = ScrollHandle::new();
-    let (mut window, _) = open(cx, |_| VirtualRows {
-        scroll: scroll.clone(),
-    });
-    swipe(&mut window, &scroll);
+    virtual_rows_swipe(false, cx);
 }
 
 /// A table of 500 rows of four cells.
 #[gpui::bench]
 fn table_500_swipe(cx: &mut BenchAppContext<'_, '_>) {
     rows_swipe(500, true, cx);
+}
+
+#[gpui::bench]
+fn table_10000_virtual_swipe(cx: &mut BenchAppContext<'_, '_>) {
+    virtual_rows_swipe(true, cx);
 }
 
 /// A page still loading: rows, below the spinner that says more are coming.
@@ -388,6 +409,7 @@ gpui::bench_group!(
     list_500_swipe,
     list_10000_virtual_swipe,
     table_500_swipe,
+    table_10000_virtual_swipe,
     spinner_idle,
     form_typing,
 );

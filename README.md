@@ -116,22 +116,24 @@ Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
 | `overview_swipe`, `overview_wheel` | scrolls the overview, by touchpad or wheel | 2.1 ms |
 | `overview_hover` | moves the pointer between the sidebar's links beside it | 2.9 ms |
 | `overview_theme` | switches it between light and dark | 3.1 ms |
-| `table_page_swipe` | scrolls the Table page | 2.3 ms |
+| `table_page_swipe` | scrolls the Table page | 2.4 ms |
 | `list_500_swipe` | scrolls a `List` of 500 items | 7.6 ms |
 | `list_10000_virtual_swipe` | scrolls a `List` of 10,000 `virtual_items` | 0.6 ms |
 | `table_500_swipe` | scrolls a `Table` of 500 rows of four cells | 10.4 ms |
+| `table_10000_virtual_swipe` | scrolls a `Table` of 10,000 `virtual_rows` | 1.6 ms |
 | `spinner_idle` | turns a `Spinner` above a `List` of 40 items | 0.05 ms |
 | `form_typing` | types or deletes a character | 0.5 ms |
 
 A frame rebuilds everything in its view, whatever changed, so most animations
 cost as much as scrolling, and `List` and `Table` build every row, on screen
-or not. Give a long `List` its rows through `virtual_items` instead: it builds
-only those in view, so its length no longer matters. Two animations are cheaper: the window turns a `Spinner` in the scene
-it already has, without rebuilding the view (except under reduced motion,
-where GPUI would hold it still and Astryx only slows it down), and a
+or not. Give a long `List` its rows through `virtual_items` instead, and a long
+`Table` through `virtual_rows`: they build only those in view, so their length
+no longer matters. Two animations are cheaper: the window turns a `Spinner` in
+the scene it already has, without rebuilding the view (except under reduced
+motion, where GPUI would hold it still and Astryx only slows it down), and a
 `Skeleton` rebuilds its view only when its opacity steps, at most 60 times a
-second however many there are. Put what seldom changes in a view of its own and embed it with
-`Entity::cached`, as the gallery does its sidebar; but not while
+second however many there are. Put what seldom changes in a view of its own and
+embed it with `Entity::cached`, as the gallery does its sidebar; but not while
 `Window::is_a11y_active`, since GPUI leaves a cached view out of what it tells
 a screen reader. `cargo run` is a debug build; its dependencies are optimized,
 so its frames take only a little longer, but judge smoothness with
@@ -234,7 +236,7 @@ timed run shows.
 | `Pagination` | controlled; pages (with ellipses and sibling count), count, compact, dots (a radio group the arrow keys move), input (a page box that commits on Enter or blur) and arrows-only variants; total items with page size, total pages, or `has_more` for cursor pagination; first and last buttons; multi-page step, named for screen readers; page-size selector that goes back to page 1; sm, md; disabled; landmark label |
 | `List`, `ListItem` | compact, balanced, spacious density; dividers; edge (flush rows); text or element header; disc, decimal and custom markers with a start number; rows with descriptions, start and end content, center, start and first-line alignment; links, clickable, selected and disabled rows; reorderable rows (`Reorderable`) with a handle that a mouse drags, showing an insertion line, or that Enter, Space or a click puts in reorder mode, where the arrow keys move the row and a hint offers the same moves; rows that stay put; long lists that build only the rows in view (`virtual_items`) |
 | `TreeList`, `TreeListItem` | nested rows that expand and collapse, by their data at first and then by the user; compact, balanced, spacious density; guide lines from parents to children, or none; text or element header; rows with descriptions, start and end content; links, clickable, selected and disabled rows, whose chevron alone expands them when a click does something else; one tab stop, starting on the selected row, with arrow keys, Home, End and typed letters between rows, Right and Left to expand and collapse, Enter and Space to run a row's action; focus moves to a row whose collapse hides it |
-| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); tree rows (`TableRow::sub_rows`) with sm, md, lg indents, a chosen tree column, an expand-all header toggle and row-click expansion; a "Load more" button for incremental loading, with its busy state; column resizing (`column_widths`, `on_column_resize_end`, `resize_min_width`, `resize_max_width`, `TableColumn::resizable`) by dragging a boundary or with the arrow keys (10px, 50px with Shift), Home and End, a proportional column trading width with the next one, the last column taking the rest and the last proportional column flexing without a handle, the header revealing every boundary on hover; sticky columns (`sticky_start_columns`, `sticky_end_columns`) pinned to the scroll area's edges over an opaque base that replays the row's stripe, selection and hover, with edge shadows that fade in while columns hide behind them (at once under reduced motion); pagination (`TablePagination`, with `paginate` to slice a page's rows) above, below or on both sides, each side named apart, start, center or end aligned, hidden on a single page; filtering (`TableColumn::filter`, `filters`, `on_filter_change`) of text, number, choice and multi-choice columns, behind a funnel that opens the control in a popover with Reset and Apply, or inline under the labels (`TableFilterVariant::Inline`, `InlineCompact`) applying as it changes; full bleed inside a `Card` |
+| `Table`, `TableHeader`, `TableBody`, `TableFooter`, `TableRow`, `TableCell`, `TableHeaderCell` | data-driven (`columns` + `rows`) and children modes; compact, balanced, spacious density; rows, columns, grid, none dividers; zebra striping; row hover; pixel and proportional column widths with `min_width`; start, center, end alignment; middle, top, bottom vertical alignment; wrap and truncate overflow; default, custom and hidden empty states; sortable headers with single and Shift multi-sort; row selection checkboxes with select-all indeterminate; expandable detail panels; row status indicators; grouped rows with collapsible group headings; column settings (show, hide and reorder columns through `TableColumnSettings`); tree rows (`TableRow::sub_rows`) with sm, md, lg indents, a chosen tree column, an expand-all header toggle and row-click expansion; a "Load more" button for incremental loading, with its busy state; column resizing (`column_widths`, `on_column_resize_end`, `resize_min_width`, `resize_max_width`, `TableColumn::resizable`) by dragging a boundary or with the arrow keys (10px, 50px with Shift), Home and End, a proportional column trading width with the next one, the last column taking the rest and the last proportional column flexing without a handle, the header revealing every boundary on hover; sticky columns (`sticky_start_columns`, `sticky_end_columns`) pinned to the scroll area's edges over an opaque base that replays the row's stripe, selection and hover, with edge shadows that fade in while columns hide behind them (at once under reduced motion); pagination (`TablePagination`, with `paginate` to slice a page's rows) above, below or on both sides, each side named apart, start, center or end aligned, hidden on a single page; filtering (`TableColumn::filter`, `filters`, `on_filter_change`) of text, number, choice and multi-choice columns, behind a funnel that opens the control in a popover with Reset and Apply, or inline under the labels (`TableFilterVariant::Inline`, `InlineCompact`) applying as it changes; long tables that build only the rows in view (`virtual_rows`); full bleed inside a `Card` |
 | `TableSelectionToolbar` | a muted sm `Toolbar` for a table's selected rows: the caller's actions in the start (and center) lanes, the translated selected count (or the caller's own label) and an "Unselect All" ghost button that calls `on_clear`; sm, md, lg; section, transparent, muted; dividers; renders nothing with no row selected |
 
 Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
@@ -996,8 +998,16 @@ the pinned packages.
   the popover drafts like the inline one: it reports a parsed number
   while typing and the number from before the edit when the draft cannot
   commit (Astryx's `useLiveNumberFilter`).
-  Windowed virtualization (`useTableRowsVirtualization`,
-  `useTableColumnsVirtualization`)
+  Windowed rows (`useTableRowsVirtualization`) are `virtual_rows`: the
+  table measures its first row rather than taking a `rowHeight`, and
+  scrolls in the container around it rather than one of its own. It allows
+  cells holding elements and a status column, for which Astryx builds
+  every row, but trusts the caller to keep the rows as tall as the first.
+  The caller says whether all or some rows are selected (`all_selected`,
+  `some_selected`) and whether there is a `status_column`. Tables whose
+  rows expand, nest or are grouped build every row, as in Astryx. Parity
+  does not cover `virtual_rows`; headless tests compare them with `rows`.
+  Windowed columns (`useTableColumnsVirtualization`)
   and cell `contextMenuActions` are not ported. `TableSelectionToolbar` takes the selected count and an `on_clear` handler rather than Astryx's
   `TableSelectionState`, as the caller owns the selected keys either way.
   A column divider is drawn as the right border of the column before it;

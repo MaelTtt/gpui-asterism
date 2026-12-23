@@ -37,13 +37,13 @@ use gpui_astryx::{
     SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
     StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Step, Stepper,
     Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
-    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableFilter,
-    TableFilterValue, TableFilterVariant, TablePagination, TablePaginationPosition, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TestAppContext, Text, TextArea,
-    TextInput, TextRole, Theme, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp,
-    TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, ToggleButton,
-    ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar, Tooltip, TreeList, TreeListItem,
-    VStack, VisualTestContext, Window,
+    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TablePagination,
+    TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Thumbnail,
+    ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry,
+    TimestampTooltipFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar,
+    Tooltip, TreeList, TreeListItem, VStack, VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -6962,8 +6962,8 @@ fn shown(cx: &mut VisualTestContext) -> Vec<String> {
     })
 }
 
-/// A list in a view 300 wide and 200 tall that `handle` scrolls.
-fn scrolled(handle: &ScrollHandle, list: List) -> AnyElement {
+/// `rows` in a view 300 wide and 200 tall that `handle` scrolls.
+fn scrolled(handle: &ScrollHandle, rows: impl IntoElement) -> AnyElement {
     div()
         .id("view")
         .w(px(300.0))
@@ -6971,8 +6971,35 @@ fn scrolled(handle: &ScrollHandle, list: List) -> AnyElement {
         .overflow_y_scroll()
         .track_scroll(handle)
         .contain_scroll(handle)
-        .child(list)
+        .child(rows)
         .into_any_element()
+}
+
+/// What `rows` shows with ordinary rows and then with virtual ones must
+/// match, wherever it is scrolled.
+fn assert_virtual_rows_match(
+    name: &str,
+    cx: &mut VisualTestContext,
+    handle: &ScrollHandle,
+    is_virtual: &Cell<bool>,
+) {
+    let [eager, seen] = [false, true].map(|now| {
+        is_virtual.set(now);
+        handle.set_offset(point(px(0.0), px(0.0)));
+        // A frame to measure the rows, and one that knows their height.
+        shown(cx);
+        let end = handle.max_offset().y;
+        let looks = [px(0.0), px(37.0), px(1234.5), end].map(|y| {
+            handle.set_offset(point(px(0.0), -y));
+            shown(cx)
+        });
+        (end, looks)
+    });
+    assert_eq!(eager.0, seen.0, "{name} is as tall");
+    for (at, (eager, seen)) in eager.1.iter().zip(&seen.1).enumerate() {
+        assert!(eager.len() >= 5, "it shows rows: {eager:#?}");
+        assert_eq!(eager, seen, "{name}, scroll {at}");
+    }
 }
 
 #[gpui::test]
@@ -6991,41 +7018,23 @@ fn virtual_list_rows_look_like_the_others(cx: &mut TestAppContext) {
             .selected(i % 5 == 3)
             .on_click(|_, _, _| {})
     };
-    let (handle, which) = (ScrollHandle::new(), Rc::new(Cell::new((0, false))));
+    let handle = ScrollHandle::new();
+    let (style, is_virtual) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(false)));
     let cx = mount(cx, {
-        let (handle, which) = (handle.clone(), which.clone());
+        let (handle, style, is_virtual) = (handle.clone(), style.clone(), is_virtual.clone());
         move || {
-            let (style, is_virtual) = which.get();
             let list = List::new("rows");
-            let list = if is_virtual {
+            let list = if is_virtual.get() {
                 list.virtual_items(120, move |i, _, _| row(i))
             } else {
                 list.items((0..120).map(row))
             };
-            scrolled(&handle, build[style](list))
+            scrolled(&handle, build[style.get()](list))
         }
     });
-    for style in 0..build.len() {
-        let mut looks = [false, true].map(|is_virtual| {
-            which.set((style, is_virtual));
-            handle.set_offset(point(px(0.0), px(0.0)));
-            // A frame to measure the list, and one that knows its height.
-            shown(cx);
-            let end = handle.max_offset().y;
-            let looks = [px(0.0), px(37.0), px(1234.5), end]
-                .map(|y| {
-                    handle.set_offset(point(px(0.0), -y));
-                    shown(cx)
-                })
-                .to_vec();
-            (end, looks)
-        });
-        let (end, looks_virtual) = std::mem::take(&mut looks[1]);
-        assert_eq!(end, looks[0].0, "style {style} is as tall");
-        for (at, (eager, seen)) in looks[0].1.iter().zip(&looks_virtual).enumerate() {
-            assert!(eager.len() >= 5, "it shows rows: {eager:#?}");
-            assert_eq!(eager, seen, "style {style}, scroll {at}");
-        }
+    for i in 0..build.len() {
+        style.set(i);
+        assert_virtual_rows_match(&format!("style {i}"), cx, &handle, &is_virtual);
     }
 }
 
@@ -8483,6 +8492,255 @@ fn table_selection_checkboxes_report_row_and_select_all_changes(cx: &mut TestApp
     // Clicking select-all again when all rows are selected clears selection.
     click(cx, 18.0, 18.0);
     assert!(selected.borrow().is_empty());
+}
+
+#[gpui::test]
+fn virtual_table_rows_look_like_the_others(cx: &mut TestAppContext) {
+    let columns = || ["a", "b", "c"].map(|key| TableColumn::new(key, key));
+    let row = |i: usize| {
+        let row = TableRow::new(format!("row-{i}"))
+            // Tests paint no text: a box of its own width tells a row.
+            .cell(TableCell::new(
+                div().w(px(i as f32 / 2.0)).h(px(8.0)).bg(gpui::red()),
+            ))
+            .cell(format!("Row {i}"))
+            .cell(TableCell::new(div().size(px(6.0)).bg(gpui::blue())))
+            .selected(i % 5 == 3)
+            .label(format!("Row {i}"));
+        if i % 7 == 2 {
+            row.status(TableRowStatus::Success)
+        } else {
+            row
+        }
+    };
+    let styles: [(&str, Rc<dyn Fn(Table) -> AnyElement>); 6] = [
+        (
+            "plain",
+            Rc::new(move |table| table.columns(columns()).into_any_element()),
+        ),
+        (
+            "striped, no dividers",
+            Rc::new(move |table| {
+                table
+                    .columns(columns())
+                    .dividers(TableDividers::None)
+                    .striped(true)
+                    .into_any_element()
+            }),
+        ),
+        (
+            "grid, no header",
+            Rc::new(|table| table.dividers(TableDividers::Grid).into_any_element()),
+        ),
+        (
+            "in a card",
+            Rc::new(move |table| {
+                let table = table
+                    .columns(columns())
+                    .density(TableDensity::Compact)
+                    .selectable(true)
+                    .active_columns(["c", "a"]);
+                Card::new().child(table).into_any_element()
+            }),
+        ),
+        (
+            "in a card, no header",
+            Rc::new(|table| Card::new().child(table).into_any_element()),
+        ),
+        (
+            "sticky",
+            Rc::new(move |table| {
+                table
+                    .columns(columns().map(|column| column.width(ColumnWidth::pixel(180.0))))
+                    .striped(true)
+                    .sticky_start_columns(["a"])
+                    .sticky_end_columns(["c"])
+                    .into_any_element()
+            }),
+        ),
+    ];
+    let handle = ScrollHandle::new();
+    let (style, is_virtual) = (
+        Rc::new(RefCell::new(styles[0].1.clone())),
+        Rc::new(Cell::new(false)),
+    );
+    let cx = mount(cx, {
+        let (handle, style, is_virtual) = (handle.clone(), style.clone(), is_virtual.clone());
+        move || {
+            let table = Table::new("rows")
+                .text_overflow(TableTextOverflow::Truncate)
+                .status_column(true);
+            let table = if is_virtual.get() {
+                table
+                    .virtual_rows(120, move |i, _, _| row(i))
+                    .some_selected(true)
+            } else {
+                table.rows((0..120).map(row))
+            };
+            scrolled(&handle, style.borrow()(table))
+        }
+    });
+    for (name, build) in styles {
+        *style.borrow_mut() = build;
+        assert_virtual_rows_match(name, cx, &handle, &is_virtual);
+    }
+}
+
+#[gpui::test]
+fn a_virtual_table_builds_the_rows_in_view_and_the_focused_one(cx: &mut TestAppContext) {
+    let (handle, built) = (ScrollHandle::new(), Rc::new(RefCell::new(BTreeSet::new())));
+    let picks = Rc::new(RefCell::new(Vec::<String>::new()));
+    let all = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let (handle, built) = (handle.clone(), built.clone());
+        let (picks, all) = (picks.clone(), all.clone());
+        move || {
+            let (built, picks) = (built.clone(), picks.clone());
+            let (is_all, all) = (all.get(), all.clone());
+            let table = Table::new("rows")
+                .columns([TableColumn::new("name", "Name")])
+                .all_selected(is_all)
+                .on_select_all(move |next, _, _| all.set(*next))
+                .on_select_row(move |(key, _), _, _| picks.borrow_mut().push(key.to_string()))
+                .virtual_rows(10_000, move |i, _, _| {
+                    built.borrow_mut().insert(i);
+                    TableRow::new(i.to_string()).cell(format!("Row {i}"))
+                });
+            scrolled(&handle, table)
+        }
+    });
+    let frame = |cx: &mut VisualTestContext| {
+        built.borrow_mut().clear();
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        built.borrow().iter().copied().collect::<Vec<_>>()
+    };
+    let rows = frame(cx);
+    assert_eq!(rows[0], 0);
+    assert!(rows.len() < 12, "{rows:?}");
+
+    // The select-all box shows the state it is given.
+    click(cx, 18.0, 18.0);
+    assert!(all.get());
+    frame(cx);
+    click(cx, 18.0, 18.0);
+    assert!(!all.get());
+
+    // Tab goes on to the rows' own boxes, past the view, which follows.
+    for _ in 0..30 {
+        press(cx, "tab");
+    }
+    press(cx, "space");
+    assert_eq!(*picks.borrow(), ["29"]);
+    assert!(handle.offset().y < px(0.0), "the view followed the focus");
+
+    // The focused row stays, and works, however far it is scrolled.
+    handle.set_offset(point(px(0.0), px(-100_000.0)));
+    let rows = frame(cx);
+    // The first row is built to measure the others by.
+    assert_eq!(rows[..2], [0, 29]);
+    assert!(rows[2] > 1000 && rows.len() < 20, "{rows:?}");
+    press(cx, "space");
+    assert_eq!(*picks.borrow(), ["29", "29"]);
+
+    // A click reaches the row under the pointer.
+    handle.set_offset(point(px(0.0), px(-100_000.0)));
+    let rows = frame(cx);
+    let height = f32::from(handle.max_offset().y + px(200.0)) / 10_000.0;
+    let row = |y: f32| ((100_000.0 + y) / height) as usize;
+    assert!(rows.contains(&row(100.0)));
+    click(cx, 18.0, 100.0);
+    let clicked: usize = picks.borrow().last().unwrap().parse().unwrap();
+    assert!(
+        clicked.abs_diff(row(100.0)) <= 1,
+        "{clicked}, {}",
+        row(100.0)
+    );
+}
+
+#[gpui::test]
+fn a_table_of_uneven_rows_builds_all_its_virtual_rows(cx: &mut TestAppContext) {
+    fn row(i: usize) -> TableRow {
+        let marker = div().w(px(i as f32)).h(px(8.0)).bg(gpui::red());
+        TableRow::new(i.to_string()).cell(TableCell::new(marker))
+    }
+    type Kind = (&'static str, fn(Table) -> Table, fn(usize) -> TableRow);
+    let kinds: [Kind; 3] = [
+        (
+            "expandable",
+            |table| table.expandable(true),
+            |i| {
+                let detail = div().w(px(50.0)).h(px(50.0)).bg(gpui::blue());
+                // The first row alone does not tell it is one.
+                if i == 1 {
+                    row(i).expanded(true).detail(detail)
+                } else {
+                    row(i)
+                }
+            },
+        ),
+        (
+            "grouped",
+            |table| table,
+            |i| row(i).group(if i.is_multiple_of(2) { "even" } else { "odd" }),
+        ),
+        (
+            "nested",
+            |table| {
+                table
+                    .on_toggle_tree_row(|_, _, _| {})
+                    .expanded_tree_rows(["1"])
+            },
+            |i| {
+                if i == 1 {
+                    row(i).sub_rows([row(200)])
+                } else {
+                    row(i)
+                }
+            },
+        ),
+    ];
+    let handle = ScrollHandle::new();
+    let (kind, is_virtual) = (Rc::new(Cell::new(kinds[0])), Rc::new(Cell::new(false)));
+    let cx = mount(cx, {
+        let (handle, kind, is_virtual) = (handle.clone(), kind.clone(), is_virtual.clone());
+        move || {
+            let (_, build, row) = kind.get();
+            let table = Table::new("rows").columns([TableColumn::new("name", "Name")]);
+            let table = if is_virtual.get() {
+                table.virtual_rows(60, move |i, _, _| row(i))
+            } else {
+                table.rows((0..60).map(row))
+            };
+            scrolled(&handle, build(table))
+        }
+    });
+    for now in kinds {
+        kind.set(now);
+        assert_virtual_rows_match(now.0, cx, &handle, &is_virtual);
+    }
+}
+
+#[gpui::test]
+fn a_virtual_table_with_no_rows_shows_its_empty_state(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    mount(cx, {
+        let painted = painted.clone();
+        move || {
+            let painted = painted.clone();
+            Table::new("rows")
+                .columns([TableColumn::new("name", "Name")])
+                .virtual_rows(0, |_, _, _| unreachable!())
+                .empty_state(gpui_astryx::canvas(
+                    move |_, _, _| painted.set(true),
+                    |_, _, _, _| {},
+                ))
+                .into_any_element()
+        }
+    });
+    assert!(painted.get());
 }
 
 #[gpui::test]

@@ -18,13 +18,16 @@ const OVERSCAN: usize = 4;
 /// Builds the row at an index.
 type BuildRow = Box<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 
-/// `count` rows, each as tall as the first, `gap` apart. It takes the height
-/// of them all, so it scrolls in whatever scrolls around it, and builds the
-/// rows its clip shows and the one holding focus.
+/// `count` rows, each as tall as the first (but for what its edges add or
+/// take), `gap` apart. It takes the height of them all, so it scrolls in
+/// whatever scrolls around it, and builds the rows its clip shows and the one
+/// holding focus.
 pub(super) struct VirtualRows {
     id: ElementId,
     count: usize,
     gap: f32,
+    /// How much taller the first of several rows is than the others.
+    first_extra: f32,
     /// How much less tall the last of several rows is than the others.
     last_trim: f32,
     build: BuildRow,
@@ -52,6 +55,7 @@ impl VirtualRows {
             id: id.into(),
             count,
             gap: 0.0,
+            first_extra: 0.0,
             last_trim: 0.0,
             build: Box::new(build),
             inherited: Inherited::current(cx),
@@ -61,6 +65,11 @@ impl VirtualRows {
 
     pub(super) fn gap(mut self, gap: f32) -> Self {
         self.gap = gap;
+        self
+    }
+
+    pub(super) fn first_extra(mut self, extra: f32) -> Self {
+        self.first_extra = extra;
         self
     }
 
@@ -155,9 +164,10 @@ impl Element for VirtualRows {
                 .map_or(AvailableSpace::MaxContent, AvailableSpace::Definite);
             self.lay_out(0, width, window, cx).1
         };
-        let trim = if self.count > 1 { self.last_trim } else { 0.0 };
-        let height = row.height * self.count + px(self.gap) * self.count.saturating_sub(1);
-        let height = (height - px(trim)).max(px(0.0));
+        let after_first = self.count.saturating_sub(1);
+        let trim = if after_first > 0 { self.last_trim } else { 0.0 };
+        let step = row.height - px(self.first_extra) + px(self.gap);
+        let height = (row.height + step * after_first - px(trim)).max(px(0.0));
         let style = Style {
             flex_shrink: 0.0,
             ..Style::default()
@@ -192,9 +202,10 @@ impl Element for VirtualRows {
             window.request_animation_frame();
         }
 
-        let step = f64::from(f32::from(row.height) + self.gap);
+        let extra = f64::from(self.first_extra);
+        let step = f64::from(f32::from(row.height) + self.gap) - extra;
         let clip = window.content_mask().bounds.intersect(&bounds);
-        let from_top = |y: Pixels| f64::from(f32::from(y - bounds.top()));
+        let from_top = |y: Pixels| f64::from(f32::from(y - bounds.top())) - extra;
         let shown = if clip.size.width > px(0.0) && clip.size.height > px(0.0) {
             rows_shown(
                 self.count,
@@ -209,7 +220,8 @@ impl Element for VirtualRows {
         self.built = rows_built(shown, kept.focused.get(), self.count)
             .map(|index| {
                 let (mut element, _) = self.lay_out(index, width, window, cx);
-                let top = px((step * index as f64) as f32);
+                let before = if index == 0 { 0.0 } else { extra };
+                let top = px((step * index as f64 + before) as f32);
                 let origin = bounds.origin + point(px(0.0), top);
                 if element.prepaint_at(origin, window, cx).is_some() {
                     focused = Some(index);

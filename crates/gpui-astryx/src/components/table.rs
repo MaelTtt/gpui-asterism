@@ -29,6 +29,7 @@ use super::{
     table_sticky::{Sticky, StickyCells, StickyShadows},
     text::plain_text,
     truncate::truncated_line,
+    virtual_rows::VirtualRows,
 };
 use crate::{
     AstryxStyled as _, container, i18n,
@@ -855,6 +856,14 @@ impl TableRow {
         self
     }
 
+    /// Whether the row neither unfolds, nests nor belongs to a group.
+    fn is_flat(&self) -> bool {
+        self.group.is_none()
+            && self.detail.is_none()
+            && self.has_sub_rows.is_none()
+            && self.sub_rows.is_empty()
+    }
+
     fn is_tree_expandable(&self) -> bool {
         self.has_sub_rows.unwrap_or(!self.sub_rows.is_empty())
     }
@@ -976,6 +985,7 @@ type GroupToggleHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type GroupHeaderRenderer = Rc<dyn Fn(&SharedString, usize, bool) -> AnyElement>;
 type TreeExpandAllHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
 type LoadMoreHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type BuildRow = Box<dyn Fn(usize, &mut Window, &mut App) -> TableRow>;
 type ColumnResizeHandler = Rc<dyn Fn(&[(SharedString, f32)], &mut Window, &mut App)>;
 
 /// Astryx data table: supports both data-driven (`columns` + `rows`) and
@@ -987,7 +997,9 @@ pub struct Table {
     id: ElementId,
     columns: Vec<TableColumn>,
     rows: Vec<TableRow>,
+    virtual_rows: Option<(usize, BuildRow)>,
     has_data_rows: bool,
+    status_column: bool,
     header: Option<TableHeader>,
     body: Option<TableBody>,
     footer: Option<TableFooter>,
@@ -1009,6 +1021,8 @@ pub struct Table {
     // Selection
     selectable: bool,
     selection_highlight: bool,
+    all_selected: Option<bool>,
+    some_selected: Option<bool>,
     on_select_row: Option<RowToggleHandler>,
     on_select_all: Option<SelectAllHandler>,
     // Row expansion
@@ -1059,7 +1073,9 @@ impl Table {
             id: id.into(),
             columns: Vec::new(),
             rows: Vec::new(),
+            virtual_rows: None,
             has_data_rows: false,
+            status_column: false,
             header: None,
             body: None,
             footer: None,
@@ -1079,6 +1095,8 @@ impl Table {
             multi_sort: false,
             selectable: false,
             selection_highlight: true,
+            all_selected: None,
+            some_selected: None,
             on_select_row: None,
             on_select_all: None,
             expandable: false,
@@ -1139,6 +1157,64 @@ impl Table {
     pub fn row(mut self, row: TableRow) -> Self {
         self.rows.push(row);
         self.has_data_rows = true;
+        self
+    }
+
+    /// `count` body rows for a long table, in place of [`row`](Self::row)
+    /// and [`rows`](Self::rows): `row` builds the row at an index, and is
+    /// asked only for the rows in view, a few past them, the one holding
+    /// focus and the first (`useTableRowsVirtualization`). The table is as
+    /// tall as all its rows, so place it in a container that scrolls; its
+    /// header scrolls with them.
+    ///
+    /// Every row takes the height of the first, so cell text stays on one
+    /// line, whatever [`text_overflow`](Self::text_overflow) says, and cells
+    /// holding elements should all be as tall. A table that has not seen
+    /// every row also needs to be told whether they are
+    /// [`all_selected`](Self::all_selected) and whether it has a
+    /// [`status_column`](Self::status_column).
+    ///
+    /// A table whose rows expand, nest or are grouped still builds every
+    /// row. It counts as one when it is [`expandable`](Self::expandable),
+    /// takes an [`on_toggle_group`](Self::on_toggle_group) or
+    /// [`on_toggle_tree_row`](Self::on_toggle_tree_row) handler, or has a
+    /// first row with a detail, a group or sub-rows.
+    ///
+    /// ```no_run
+    /// # use gpui_astryx::*;
+    /// # let handle = ScrollHandle::new();
+    /// div()
+    ///     .id("orders")
+    ///     .size_full()
+    ///     .overflow_y_scroll()
+    ///     .track_scroll(&handle)
+    ///     .contain_scroll(&handle)
+    ///     .child(
+    ///         Table::new("table")
+    ///             .columns([TableColumn::new("order", "Order")])
+    ///             .virtual_rows(10_000, |index, _, _| {
+    ///                 TableRow::new(index.to_string()).cell(format!("Order {index}"))
+    ///             }),
+    ///     );
+    /// ```
+    #[must_use]
+    pub fn virtual_rows(
+        mut self,
+        count: usize,
+        row: impl Fn(usize, &mut Window, &mut App) -> TableRow + 'static,
+    ) -> Self {
+        self.virtual_rows = Some((count, Box::new(row)));
+        self.has_data_rows = true;
+        self
+    }
+
+    /// Keeps the leading status column when no row is known to have a
+    /// [`status`](TableRow::status): one with
+    /// [`virtual_rows`](Self::virtual_rows), or whose statuses come and go.
+    /// Otherwise it shows when a row has one.
+    #[must_use]
+    pub fn status_column(mut self, status_column: bool) -> Self {
+        self.status_column = status_column;
         self
     }
 
@@ -1278,6 +1354,23 @@ impl Table {
     #[must_use]
     pub fn selection_highlight(mut self, highlight: bool) -> Self {
         self.selection_highlight = highlight;
+        self
+    }
+
+    /// Whether every selectable row is selected (`getIsAllSelected`), which
+    /// the select-all checkbox shows. Without it the table looks at its
+    /// rows, which it cannot with [`virtual_rows`](Self::virtual_rows).
+    #[must_use]
+    pub fn all_selected(mut self, all_selected: bool) -> Self {
+        self.all_selected = Some(all_selected);
+        self
+    }
+
+    /// Whether some rows are selected but not all (`getIsIndeterminate`),
+    /// like [`all_selected`](Self::all_selected).
+    #[must_use]
+    pub fn some_selected(mut self, some_selected: bool) -> Self {
+        self.some_selected = Some(some_selected);
         self
     }
 
@@ -1716,9 +1809,28 @@ impl TablePaintCtx {
         (start, end)
     }
 
+    /// A body cell's padding above and below its content. Under
+    /// `border-collapse`, it shares each divider with the row across it.
+    fn cell_pad_block(
+        &self,
+        above_has_border: bool,
+        has_bottom_border: bool,
+        trim_top: bool,
+        trim_bottom: bool,
+    ) -> [f32; 2] {
+        let when = |condition: bool, length: f32| if condition { length } else { 0.0 };
+        let half = self.border_width * 0.5;
+        [
+            self.pad_block + when(above_has_border, half) - when(trim_top, self.clip_top),
+            self.pad_block - when(has_bottom_border, half) - when(trim_bottom, self.clip_bottom),
+        ]
+        .map(|pad| pad.max(0.0))
+    }
+
     fn apply_track<E: Styled>(&self, el: E, col_start: usize, col_span: usize) -> E {
         let total = self.tracks.len();
-        if total == 0 {
+        // Cells past the declared columns, as in a table that has none.
+        if col_start >= total {
             return el.flex_1().min_w_0();
         }
         let span = col_span.max(1);
@@ -2977,14 +3089,8 @@ fn render_data_cell(
     let end = (col_idx + col_span.max(1)).min(total_cols);
     let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
     let right_border = ctx.dividers.has_columns() && end < total_cols;
-    let half = ctx.border_width * 0.5;
-    let pad_t = (ctx.pad_block + if above_has_border { half } else { 0.0 }
-        - if trim_top { ctx.clip_top } else { 0.0 })
-    .max(0.0);
-    let pad_b = (ctx.pad_block
-        - if has_bottom_border { half } else { 0.0 }
-        - if trim_bottom { ctx.clip_bottom } else { 0.0 })
-    .max(0.0);
+    let [pad_t, pad_b] =
+        ctx.cell_pad_block(above_has_border, has_bottom_border, trim_top, trim_bottom);
 
     let padded = div()
         .w_full()
@@ -3045,21 +3151,17 @@ fn render_utility_cell(
     ctx: &TablePaintCtx,
 ) -> AnyElement {
     let right_border = ctx.dividers.has_columns() && col_idx + 1 < total_cols;
-    let half = ctx.border_width * 0.5;
-    let pad_t = (ctx.pad_block + if above_has_border { half } else { 0.0 }
-        - if trim_top { ctx.clip_top } else { 0.0 })
-    .max(0.0);
-    let pad_b = if is_header {
-        (ctx.pad_block
-            - if below_has_row { half } else { 0.0 }
-            - if trim_bottom { ctx.clip_bottom } else { 0.0 })
-        .max(0.0)
+    let shares_bottom_border = if is_header {
+        below_has_row
     } else {
-        (ctx.pad_block
-            - if has_bottom_border { half } else { 0.0 }
-            - if trim_bottom { ctx.clip_bottom } else { 0.0 })
-        .max(0.0)
+        has_bottom_border
     };
+    let [pad_t, pad_b] = ctx.cell_pad_block(
+        above_has_border,
+        shares_bottom_border,
+        trim_top,
+        trim_bottom,
+    );
     let body = div()
         .w_full()
         .flex()
@@ -3479,8 +3581,9 @@ fn render_tree_cell(
 
 impl Table {
     /// Applies the tree, the column settings and the grouping to a
-    /// data-driven table's columns and rows.
-    fn arrange(&mut self) {
+    /// data-driven table's columns and rows. Returns the column settings, for
+    /// rows built later.
+    fn arrange(&mut self) -> Option<ActiveColumns> {
         if self
             .rows
             .iter()
@@ -3503,28 +3606,20 @@ impl Table {
                 });
             }
         }
-        if let Some(active) = self.active_columns.take() {
-            let count = self.columns.len();
-            let picks: Vec<usize> = active
-                .iter()
-                .filter_map(|key| self.columns.iter().position(|c| &c.key == key))
-                .collect();
-            let mut columns: Vec<Option<TableColumn>> = std::mem::take(&mut self.columns)
-                .into_iter()
-                .map(Some)
-                .collect();
-            self.columns = picks.iter().filter_map(|&i| columns[i].take()).collect();
+        let active = self.active_columns.take().map(|active| {
+            let active = ActiveColumns {
+                count: self.columns.len(),
+                picks: active
+                    .iter()
+                    .filter_map(|key| self.columns.iter().position(|c| &c.key == key))
+                    .collect(),
+            };
+            active.pick(&mut self.columns);
             for row in &mut self.rows {
-                // A row whose cells span columns keeps its own layout.
-                if row.cells.len() == count && row.cells.iter().all(|c| c.col_span <= 1) {
-                    let mut cells: Vec<Option<TableCell>> = std::mem::take(&mut row.cells)
-                        .into_iter()
-                        .map(Some)
-                        .collect();
-                    row.cells = picks.iter().filter_map(|&i| cells[i].take()).collect();
-                }
+                active.arrange(row);
             }
-        }
+            active
+        });
         if self.rows.iter().any(|r| r.group.is_some()) {
             let mut groups: Vec<(SharedString, Vec<TableRow>)> = Vec::new();
             for row in std::mem::take(&mut self.rows) {
@@ -3557,8 +3652,149 @@ impl Table {
                 }
             }
         }
+        active
     }
 }
+
+/// The columns a table's settings leave, as positions among all `count`.
+struct ActiveColumns {
+    count: usize,
+    picks: Vec<usize>,
+}
+
+impl ActiveColumns {
+    fn pick<T>(&self, items: &mut Vec<T>) {
+        let mut all: Vec<Option<T>> = std::mem::take(items).into_iter().map(Some).collect();
+        items.extend(self.picks.iter().filter_map(|&i| all[i].take()));
+    }
+
+    fn arrange(&self, row: &mut TableRow) {
+        // A row whose cells span columns keeps its own layout.
+        if row.cells.len() == self.count && row.cells.iter().all(|c| c.col_span <= 1) {
+            self.pick(&mut row.cells);
+        }
+    }
+}
+
+/// What the body rows of a data-driven table share.
+struct BodyRows {
+    count: usize,
+    has_header: bool,
+    /// The first row's ARIA index.
+    first_aria: usize,
+    /// The container corners a bleeding table takes.
+    corners: [f32; 4],
+    has_selection_col: bool,
+    has_expansion_col: bool,
+    has_status_col: bool,
+    on_select_row: Option<RowToggleHandler>,
+    on_toggle_expand: Option<RowToggleHandler>,
+    ctx: Rc<TablePaintCtx>,
+}
+
+impl BodyRows {
+    fn render(
+        &self,
+        index: usize,
+        row: TableRow,
+        above_has_border: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        let is_last = index + 1 == self.count;
+        let is_top = !self.has_header && index == 0;
+        let [tl, tr, br, bl] = self.corners;
+        let corner = |at_edge: bool, corner: f32| if at_edge { corner } else { 0.0 };
+        render_row(
+            row,
+            index,
+            self.first_aria + index,
+            above_has_border,
+            is_top,
+            is_last,
+            is_last,
+            !is_last,
+            [
+                corner(is_top, tl),
+                corner(is_top, tr),
+                corner(is_last, br),
+                corner(is_last, bl),
+            ],
+            self.has_selection_col,
+            self.has_expansion_col,
+            self.has_status_col,
+            self.on_select_row.as_ref(),
+            self.on_toggle_expand.as_ref(),
+            &self.ctx,
+            &cx.tokens(),
+            window,
+            cx,
+        )
+    }
+
+    /// Whether a divider runs above row `index` when every row is flat.
+    fn flat_row_has_border_above(&self, index: usize) -> bool {
+        if index == 0 {
+            self.has_header
+        } else {
+            self.ctx.dividers.has_rows()
+        }
+    }
+
+    /// The height flat row `index` has besides its content.
+    fn flat_row_edges(&self, index: usize) -> f32 {
+        let is_last = index + 1 == self.count;
+        let bottom_border = self.ctx.dividers.has_rows() && !is_last;
+        let [top, bottom] = self.ctx.cell_pad_block(
+            self.flat_row_has_border_above(index),
+            bottom_border,
+            !self.has_header && index == 0,
+            is_last,
+        );
+        let border = if bottom_border {
+            self.ctx.border_width
+        } else {
+            0.0
+        };
+        top + bottom + border
+    }
+
+    /// The rows `build` makes, built as they come into view.
+    fn into_virtual(
+        self,
+        id: ElementId,
+        build: BuildRow,
+        active_columns: Option<ActiveColumns>,
+        cx: &App,
+    ) -> VirtualRows {
+        let count = self.count;
+        // A row between two others, as every row but the first and last is.
+        let middle = if count > 2 {
+            self.flat_row_edges(1)
+        } else {
+            self.flat_row_edges(0)
+        };
+        let first_extra = self.flat_row_edges(0) - middle;
+        let last_trim = middle - self.flat_row_edges(count - 1);
+        VirtualRows::new(
+            id,
+            count,
+            move |index, window, cx| {
+                let mut row = build(index, window, cx);
+                row.detail = None;
+                if let Some(active) = &active_columns {
+                    active.arrange(&mut row);
+                }
+                let above = self.flat_row_has_border_above(index);
+                self.render(index, row, above, window, cx).remove(0)
+            },
+            cx,
+        )
+        .first_extra(first_extra)
+        .last_trim(last_trim)
+    }
+}
+
 /// Renders one row (header, body, or footer) plus its optional expanded detail panel.
 #[allow(clippy::too_many_arguments)]
 fn render_row(
@@ -4009,15 +4245,23 @@ impl RenderOnce for Table {
         read_table_theme_targets(&t, self.density, self.striped);
         let children_mode = self.columns.is_empty()
             && (self.header.is_some() || self.body.is_some() || self.footer.is_some());
+        let mut virtual_rows = None;
+        if let Some((count, build)) = self.virtual_rows.take().filter(|_| !children_mode) {
+            let same_height = count > 0
+                && !self.expandable
+                && self.on_toggle_group.is_none()
+                && self.on_toggle_tree_row.is_none()
+                && build(0, window, cx).is_flat();
+            if same_height {
+                self.rows.clear();
+                self.text_overflow = TableTextOverflow::Truncate;
+                virtual_rows = Some((count, build));
+            } else {
+                self.rows = (0..count).map(|i| build(i, window, cx)).collect();
+            }
+        }
         // Astryx admits loading only for flat rows (`rowModel: 'flat'`).
-        let flat = !children_mode
-            && !self.expandable
-            && !self.rows.iter().any(|r| {
-                r.group.is_some()
-                    || r.detail.is_some()
-                    || r.has_sub_rows.is_some()
-                    || !r.sub_rows.is_empty()
-            });
+        let flat = !children_mode && !self.expandable && self.rows.iter().all(TableRow::is_flat);
         let load_more = self.on_load_more.take().filter(|_| flat && self.has_more);
         // The default "No data" would be wrong while the first rows load.
         let loading_rows = load_more.is_some() && self.loading_more;
@@ -4030,9 +4274,15 @@ impl RenderOnce for Table {
                 }
             }
         }
-        if self.header.is_none() && self.body.is_none() && self.footer.is_none() {
-            self.arrange();
-        }
+        let active_columns =
+            if self.header.is_none() && self.body.is_none() && self.footer.is_none() {
+                self.arrange()
+            } else {
+                None
+            };
+        let row_count = virtual_rows
+            .as_ref()
+            .map_or(self.rows.len(), |(count, _)| *count);
 
         let (pagination_above, pagination_below) = self
             .pagination
@@ -4085,7 +4335,8 @@ impl RenderOnce for Table {
         let has_selection_col = !children_mode && self.selectable;
         let has_expansion_col =
             !children_mode && (self.expandable || self.rows.iter().any(|r| r.detail.is_some()));
-        let has_status_col = !children_mode && self.rows.iter().any(|r| r.status.is_some());
+        let has_status_col =
+            !children_mode && (self.status_column || self.rows.iter().any(|r| r.status.is_some()));
         let utility_tracks = usize::from(has_selection_col)
             + usize::from(has_expansion_col)
             + usize::from(has_status_col);
@@ -4330,7 +4581,7 @@ impl RenderOnce for Table {
                 .unwrap_or(0);
             utility + column
         });
-        let ctx = TablePaintCtx {
+        let ctx = Rc::new(TablePaintCtx {
             table_id: self.id.clone(),
             dividers: self.dividers,
             striped: self.striped,
@@ -4364,7 +4615,7 @@ impl RenderOnce for Table {
             on_toggle_tree_row: self.on_toggle_tree_row.clone(),
             tree_row_click: self.tree_row_click,
             sticky,
-        };
+        });
 
         let a11y_label = self
             .accessibility_label
@@ -4542,14 +4793,14 @@ impl RenderOnce for Table {
         } else {
             // Data-driven mode
             let has_header = !self.columns.is_empty();
-            let has_empty_row = self.rows.is_empty()
+            let has_empty_row = row_count == 0
                 && self.has_data_rows
                 && match self.empty_state {
                     EmptyStateMode::Hidden => false,
                     EmptyStateMode::Default => !loading_rows,
                     EmptyStateMode::Custom(_) => true,
                 };
-            let header_has_below = !self.rows.is_empty() || has_empty_row;
+            let header_has_below = row_count > 0 || has_empty_row;
             let mut resize_tracks: Vec<(usize, SharedString, bool)> = Vec::new();
             if has_header {
                 let header_row_id: ElementId =
@@ -4561,9 +4812,11 @@ impl RenderOnce for Table {
                     let selectable_rows: Vec<&TableRow> =
                         self.rows.iter().filter(|r| r.selectable).collect();
                     let selected_count = selectable_rows.iter().filter(|r| r.selected).count();
-                    let all_selected =
-                        !selectable_rows.is_empty() && selected_count == selectable_rows.len();
-                    let indeterminate = !all_selected && selected_count > 0;
+                    let all_selected = self.all_selected.unwrap_or(
+                        !selectable_rows.is_empty() && selected_count == selectable_rows.len(),
+                    );
+                    let indeterminate =
+                        !all_selected && self.some_selected.unwrap_or(selected_count > 0);
                     let cb_id: ElementId =
                         (self.id.clone(), SharedString::from("select-all")).into();
                     let label = i18n::translate(cx, "@astryx.table.selection.selectAllRows", &[]);
@@ -4797,49 +5050,39 @@ impl RenderOnce for Table {
             }
 
             let body_id: ElementId = (self.id.clone(), SharedString::from("tbody")).into();
-            if !self.rows.is_empty() {
-                let first_aria = self
-                    .row_index_start
-                    .unwrap_or(if has_header { 2 } else { 1 });
-                let count = self.rows.len();
-                let mut rows_out = Vec::with_capacity(count);
-                let mut prev_had_border = has_header;
-                for (i, row) in self.rows.into_iter().enumerate() {
-                    let is_last = i + 1 == count;
-                    let row_will_have_border = row.is_header_row
-                        || row.group_header.is_some()
-                        || (ctx.dividers.has_rows()
-                            && (!is_last || (row.expanded && row.detail.is_some())));
-                    let is_top = !has_header && i == 0;
-                    let row_corners = [
-                        if is_top { inner_tl } else { 0.0 },
-                        if is_top { inner_tr } else { 0.0 },
-                        if is_last { inner_br } else { 0.0 },
-                        if is_last { inner_bl } else { 0.0 },
-                    ];
-                    rows_out.extend(render_row(
-                        row,
-                        i,
-                        first_aria + i,
-                        prev_had_border,
-                        is_top,
-                        is_last,
-                        is_last,
-                        !is_last,
-                        row_corners,
-                        has_selection_col,
-                        has_expansion_col,
-                        has_status_col,
-                        self.on_select_row.as_ref(),
-                        self.on_toggle_expand.as_ref(),
-                        &ctx,
-                        &t,
-                        window,
-                        cx,
-                    ));
-                    prev_had_border = row_will_have_border;
-                }
-                total_aria_rows = (if has_header { 1 } else { 0 }) + count;
+            if row_count > 0 {
+                let body_rows = BodyRows {
+                    count: row_count,
+                    has_header,
+                    first_aria: self
+                        .row_index_start
+                        .unwrap_or(if has_header { 2 } else { 1 }),
+                    corners: [inner_tl, inner_tr, inner_br, inner_bl],
+                    has_selection_col,
+                    has_expansion_col,
+                    has_status_col,
+                    on_select_row: self.on_select_row,
+                    on_toggle_expand: self.on_toggle_expand,
+                    ctx: ctx.clone(),
+                };
+                let rows_out = if let Some((_, build)) = virtual_rows {
+                    let rows_id = (self.id.clone(), SharedString::from("virtual-rows")).into();
+                    let rows = body_rows.into_virtual(rows_id, build, active_columns, cx);
+                    vec![rows.into_any_element()]
+                } else {
+                    let mut rows_out = Vec::with_capacity(row_count);
+                    let mut prev_had_border = has_header;
+                    for (i, row) in self.rows.into_iter().enumerate() {
+                        let row_will_have_border = row.is_header_row
+                            || row.group_header.is_some()
+                            || (ctx.dividers.has_rows()
+                                && (i + 1 < row_count || (row.expanded && row.detail.is_some())));
+                        rows_out.extend(body_rows.render(i, row, prev_had_border, window, cx));
+                        prev_had_border = row_will_have_border;
+                    }
+                    rows_out
+                };
+                total_aria_rows = usize::from(has_header) + row_count;
                 table_sections.push(
                     base_table::TableBody::new(body_id)
                         .flex()
