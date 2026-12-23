@@ -221,37 +221,28 @@ impl Page {
     }
 }
 
-/// The project's logo, drawn for light or dark surroundings.
-fn logo(mode: Mode) -> Arc<Image> {
-    static LIGHT: LazyLock<Arc<Image>> =
-        LazyLock::new(|| logo_image(include_str!("../../../docs/logo-light.svg")));
-    static DARK: LazyLock<Arc<Image>> =
-        LazyLock::new(|| logo_image(include_str!("../../../docs/logo-dark.svg")));
-    match mode {
-        Mode::Light => LIGHT.clone(),
-        Mode::Dark => DARK.clone(),
-    }
-}
-
-/// GPUI rasterizes an SVG at the size it declares, then scales that without
-/// mipmaps, so the logo declares the size it is shown at.
-fn logo_image(svg: &str) -> Arc<Image> {
-    let svg = svg.replacen(
-        r#"width="128" height="128""#,
-        &format!(r#"width="{LOGO_SIZE}" height="{LOGO_SIZE}""#),
-        1,
-    );
-    Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))
+/// The project's logo. GPUI rasterizes an SVG at the size it declares, then
+/// scales that without mipmaps, so it declares the size it is shown at.
+fn logo() -> Arc<Image> {
+    static LOGO: LazyLock<Arc<Image>> = LazyLock::new(|| {
+        let svg = include_str!("../../../docs/logo.svg").replacen(
+            r#" width="128" height="128""#,
+            &format!(r#" width="{LOGO_SIZE}" height="{LOGO_SIZE}""#),
+            1,
+        );
+        Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes()))
+    });
+    LOGO.clone()
 }
 
 const LOGO_SIZE: f32 = 28.0;
 
-fn wordmark(t: &Tokens, mode: Mode) -> Div {
+fn wordmark(t: &Tokens) -> Div {
     div()
         .flex()
         .items_center()
         .gap(px(t.space.s2))
-        .child(img(logo(mode)).size(px(LOGO_SIZE)))
+        .child(img(logo()).size(px(LOGO_SIZE)))
         .child(Text::new("gpui-asterism").weight(TextWeight::Semibold))
 }
 
@@ -505,7 +496,7 @@ impl Gallery {
                         .id("top-home")
                         .cursor_pointer()
                         .on_click(home)
-                        .child(wordmark(&t, cx.theme().mode())),
+                        .child(wordmark(&t)),
                 ),
             )
             .child(

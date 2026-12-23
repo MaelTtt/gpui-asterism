@@ -1,7 +1,4 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/logo-dark.svg">
-  <img src="https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/logo-light.svg" width="112" height="112" alt="Three asterisks at the corners of a triangle">
-</picture>
+<img src="https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/logo.svg" width="112" height="112" alt="Three white asterisks at the corners of a triangle">
 
 # gpui-asterism
 
