@@ -160,7 +160,7 @@ impl TextArea {
 field_setters!(TextArea);
 /// gpui-base's `RIGHT_MARGIN`: the room its multi-line layout leaves after
 /// the longest wrapped line.
-const ENGINE_WRAP_MARGIN: f32 = 10.0;
+pub(super) const ENGINE_WRAP_MARGIN: f32 = 10.0;
 
 /// The corner Chrome draws a textarea's resizer in. Astryx leaves its
 /// `resize: vertical` grip to the browser, so the grip here is Chromium's
@@ -247,7 +247,7 @@ fn paint_grip(bounds: Bounds<Pixels>, strength: f32, window: &mut Window) {
 
 /// Move focus as Tab and Shift-Tab do: through gpui-base's window root,
 /// which keeps focus inside an open dialog, or straight on without one.
-fn tab_away(forward: bool, window: &mut Window, cx: &mut App) {
+pub(super) fn tab_away(forward: bool, window: &mut Window, cx: &mut App) {
     let name = if forward {
         "root::Tab"
     } else {

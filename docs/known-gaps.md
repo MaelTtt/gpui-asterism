@@ -130,6 +130,18 @@
 - `ChatComposerDrawer` cuts the focus outline of its handle with the same
   rectangular clip, so the ends of the outline's top line show past the
   drawer's rounded corners.
+- `ChatComposerInput` cuts a chip to its line, because GPUI Kit clips an
+  inline token there. In a theme whose `Badge` is taller than a line
+  (butter, matcha, y2k), Astryx's chip reaches over the lines beside it once
+  the text has several; parity covers chips on one line, where the two match,
+  and has no case for chips in wrapping text.
+  A word that fills a line up to the space after it wraps, as in `TextArea`.
+  Screen readers are not told which item of a menu is highlighted, as in
+  `CommandPalette`. The value given is shown at each frame: a caller that
+  stores `on_change`'s value later than the next frame loses what was typed
+  in between, where Astryx waits for it. `on_key_down` returns whether it
+  dealt with the key, for `preventDefault`; `paste_limit` and `paste_token`
+  stand for `pasteAsToken`.
 - `ChatMessageList` has no `isStreaming`: GPUI has neither a busy state nor
   a live region, so new messages are not announced. `on_scroll_to_top` is
   Astryx's `scrollToTopAction`, without a parity case. The list does not

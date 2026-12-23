@@ -416,7 +416,7 @@ function treeListProps({items, ...rest}) {
 // A CommandPalette's `searchSource` is written as the items it finds
 // (`group` names an item's heading), or as one that never answers, and
 // `renderItem` as what it draws for each item, by id.
-function commandPaletteProps({searchSource, renderItem, ...rest}) {
+function searchProps({searchSource, renderItem, ...rest}) {
   const never = () => new Promise(() => {});
   const items = searchSource.items.map(({group, ...item}) => ({
     ...item,
@@ -430,6 +430,22 @@ function commandPaletteProps({searchSource, renderItem, ...rest}) {
     ...(renderItem == null
       ? {}
       : {renderItem: item => children(renderItem[item.id]) ?? item.label}),
+  };
+}
+
+// A trigger of a ChatComposerInput writes as `deserialize` the tokens it
+// knows. Choosing an item inserts the one whose value is the trigger's
+// character and the item's id, or that text.
+function triggerProps({deserialize = [], ...rest}) {
+  const tokens = deserialize.map(props);
+  const token = value => tokens.find(token => token.value === value);
+  return {
+    ...searchProps(rest),
+    deserialize: word => token(word) ?? null,
+    onSelect: item => {
+      const value = `${rest.character}${item.id}`;
+      return token(value) ?? `${value} `;
+    },
   };
 }
 
@@ -455,7 +471,10 @@ function caseProps(component, raw) {
   // It calls the `onChange` it requires as keys enter a date or time.
   if (component === 'DateTimeInput') return {...dateProps(raw), onChange: () => {}};
   if (DATE_COMPONENTS.has(component)) return dateProps(raw);
-  if (component === 'CommandPalette') return commandPaletteProps(raw);
+  if (component === 'CommandPalette') return searchProps(raw);
+  if (component === 'ChatComposerInput') {
+    return {...raw, triggers: raw.triggers?.map(triggerProps)};
+  }
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);
   if (component === 'MultiSelector') return multiSelectorProps(raw);
@@ -467,6 +486,7 @@ function caseProps(component, raw) {
 }
 
 const CHAT_BLOCKS = new Set([
+  'ChatComposerInput',
   'ChatMessage',
   'ChatMessageBubble',
   'ChatMessageMetadata',

@@ -3,7 +3,7 @@
 //! dropping what Astryx draws, and its fields are the props gpui-asterism
 //! supports (`supported_props`, listed in `docs/coverage.md`).
 
-use std::{cell::Cell, collections::BTreeMap};
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 
 use serde::{
     Deserialize, Deserializer,
@@ -17,19 +17,19 @@ use gpui_asterism::{
     AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
     ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, ChatBubbleGroup,
-    ChatComposerDrawer, ChatComposerToken, ChatDensity, ChatMessage, ChatMessageBubble,
-    ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata, ChatMessageSender,
-    ChatMessageStatus, ChatSendButton, ChatSystemMessage, ChatSystemMessageVariant,
-    ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls, Checkbox, CheckboxList,
-    CheckboxListItem, Citation, CitationVariant, ClickableCard, Code, CodeBlock,
-    CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
-    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
-    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
-    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
-    CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange,
-    DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader, DialogPosition,
-    DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide,
-    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    ChatComposerDrawer, ChatComposerInput, ChatComposerInsert, ChatComposerToken,
+    ChatComposerTrigger, ChatDensity, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
+    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSendButton,
+    ChatSystemMessage, ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall,
+    ChatToolCallStatus, ChatToolCalls, Checkbox, CheckboxList, CheckboxListItem, Citation,
+    CitationVariant, ClickableCard, Code, CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor,
+    CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType, ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter,
+    CommandPaletteGroup, CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin,
+    CommentUser, CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat,
+    DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
+    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
@@ -107,6 +107,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<AvatarGroupOverflowProps>("AvatarGroupOverflow", true, avatar_group_overflow),
     mapping::<CommentPinProps>("CommentPin", false, comment_pin),
     mapping::<ChatComposerDrawerProps>("ChatComposerDrawer", true, chat_composer_drawer),
+    mapping::<ChatComposerInputProps>("ChatComposerInput", false, chat_composer_input),
     mapping::<ChatSendButtonProps>("ChatSendButton", false, chat_send_button),
     mapping::<ChatMessageProps>("ChatMessage", true, chat_message),
     mapping::<ChatMessageBubbleProps>("ChatMessageBubble", true, chat_message_bubble),
@@ -325,7 +326,7 @@ pub(crate) fn build(
     Ok(match component {
         // The block the harness gives the parts of a conversation; the others
         // fill the case's row by themselves.
-        "ChatToolCalls" => div().w_full().child(element).into_any_element(),
+        "ChatComposerInput" | "ChatToolCalls" => div().w_full().child(element).into_any_element(),
         // With room for the edge it tucks under the composer.
         "ChatComposerDrawer" => div()
             .w_full()
@@ -1156,6 +1157,101 @@ impl ChatComposerTokenProp {
                 .unwrap_or_else(IntoElement::into_any_element)
         }))
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatComposerInputProps {
+    value: Option<String>,
+    placeholder: Option<String>,
+    max_rows: Option<usize>,
+    #[serde(default)]
+    triggers: Vec<ChatComposerTriggerProp>,
+    label: Option<String>,
+    is_disabled: Option<bool>,
+    enter_key_hint: Option<Astryx<EnterKeyHint>>,
+}
+
+/// Astryx's `ChatComposerTrigger`. Choosing an item inserts the token of
+/// `deserialize` whose value is the character and the item's id, or that
+/// text.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatComposerTriggerProp {
+    character: char,
+    search_source: SearchSourceProp,
+    render_item: Option<Map<String, Value>>,
+    #[serde(default)]
+    deserialize: Vec<ChatComposerTokenProp>,
+    empty_search_text: Option<String>,
+    loading_text: Option<String>,
+    menu_label: Option<String>,
+    #[serde(default)]
+    has_multi_word_query: bool,
+}
+
+impl ChatComposerTriggerProp {
+    fn build(self, id: &ElementId) -> Result<ChatComposerTrigger, String> {
+        let tokens = self
+            .deserialize
+            .into_iter()
+            .map(|token| token.build(id))
+            .collect::<Result<Vec<_>, _>>()?;
+        let token = Rc::new(move |value: &str| {
+            let token = tokens.iter().find(|token| token.value().as_ref() == value);
+            token.cloned()
+        });
+        let rows = self
+            .render_item
+            .map(|rows| search_rows(rows, id))
+            .transpose()?;
+        let (character, chosen, parent) = (self.character, token.clone(), id.clone());
+        let source = self.search_source.build();
+        let mut trigger = ChatComposerTrigger::new(character, source, move |item| {
+            let value = format!("{character}{}", item.id());
+            match chosen(&value) {
+                Some(token) => ChatComposerInsert::from(token),
+                None => format!("{value} ").into(),
+            }
+        })
+        .deserialize(move |word| token(word))
+        .multi_word_query(self.has_multi_word_query);
+        if let Some(rows) = rows {
+            trigger = trigger.render_item(move |item, _, _| search_row(&rows, item, &parent));
+        }
+        if let Some(text) = self.empty_search_text {
+            trigger = trigger.empty_search_text(move |_, _| text.clone());
+        }
+        if let Some(text) = self.loading_text {
+            trigger = trigger.loading_text(text);
+        }
+        if let Some(label) = self.menu_label {
+            trigger = trigger.menu_label(label);
+        }
+        Ok(trigger)
+    }
+}
+
+fn chat_composer_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatComposerInputProps = parse(props)?;
+    let triggers = p
+        .triggers
+        .into_iter()
+        .map(|trigger| trigger.build(&id))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(ChatComposerInput::new(id)
+        .triggers(triggers)
+        .when_some(p.value, ChatComposerInput::value)
+        .when_some(p.placeholder, ChatComposerInput::placeholder)
+        .when_some(p.max_rows, ChatComposerInput::max_rows)
+        .when_some(p.label, ChatComposerInput::label)
+        .when_some(p.is_disabled, ChatComposerInput::disabled)
+        .when_some(p.enter_key_hint, |input, hint| input.enter_key_hint(hint.0))
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -4873,6 +4969,43 @@ struct SearchSourceProp {
     is_pending: bool,
 }
 
+impl SearchSourceProp {
+    fn build(self) -> SearchSource {
+        if self.is_pending {
+            return SearchSource::search(|_, _, cx| {
+                gpui_asterism::AppContext::background_spawn(cx, std::future::pending())
+            });
+        }
+        SearchSource::new(self.items.into_iter().map(|item| {
+            let found = SearchableItem::new(item.id, item.label).keywords(item.keywords);
+            match item.group {
+                Some(group) => found.group(group),
+                None => found,
+            }
+        }))
+    }
+}
+
+/// What a `renderItem` draws for each item, by its id.
+type SearchRows = std::collections::HashMap<String, ElementProp>;
+
+fn search_rows(rows: Map<String, Value>, id: &ElementId) -> Result<SearchRows, String> {
+    rows.into_iter()
+        .map(|(item, row)| {
+            let row = ElementProp::deserialize(row).map_err(|e| e.to_string())?;
+            // Built once here to report a mistake in the case.
+            row.build(id, &item)?;
+            Ok((item, row))
+        })
+        .collect()
+}
+
+fn search_row(rows: &SearchRows, item: &SearchableItem, id: &ElementId) -> AnyElement {
+    rows.get(item.id().as_ref())
+        .and_then(|row| row.build(id, item.id()).ok())
+        .unwrap_or_else(|| item.label().clone().into_any_element())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SearchItemProp {
@@ -4889,19 +5022,7 @@ fn command_palette(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: CommandPaletteProps = parse(props)?;
-    let source = if p.search_source.is_pending {
-        SearchSource::search(|_, _, cx| {
-            gpui_asterism::AppContext::background_spawn(cx, std::future::pending())
-        })
-    } else {
-        SearchSource::new(p.search_source.items.into_iter().map(|item| {
-            let found = SearchableItem::new(item.id, item.label).keywords(item.keywords);
-            match item.group {
-                Some(group) => found.group(group),
-                None => found,
-            }
-        }))
-    };
+    let source = p.search_source.build();
     let input = p
         .input
         .map(|input| match input.component.as_str() {
@@ -4927,16 +5048,7 @@ fn command_palette(
         .transpose()?;
     let rows = p
         .render_item
-        .map(|rows| {
-            rows.into_iter()
-                .map(|(item, row)| {
-                    let row = ElementProp::deserialize(row).map_err(|e| e.to_string())?;
-                    // Built once here to report a mistake in the case.
-                    row.build(&id, &item)?;
-                    Ok((item, row))
-                })
-                .collect::<Result<std::collections::HashMap<_, _>, String>>()
-        })
+        .map(|rows| search_rows(rows, &id))
         .transpose()?;
     let parent = id.clone();
     Ok(CommandPalette::new(id, source)
@@ -4948,11 +5060,7 @@ fn command_palette(
         .when_some(input, CommandPalette::input)
         .when_some(footer, CommandPalette::footer)
         .when_some(rows, |palette, rows| {
-            palette.render_item(move |item, _, _, _| {
-                rows.get(item.id().as_ref())
-                    .and_then(|row| row.build(&parent, item.id()).ok())
-                    .unwrap_or_else(|| item.label().clone().into_any_element())
-            })
+            palette.render_item(move |item, _, _, _| search_row(&rows, item, &parent))
         })
         .when_some(p.empty_search_text, CommandPalette::empty_search_text)
         .when_some(p.empty_bootstrap_text, CommandPalette::empty_bootstrap_text)
@@ -8516,6 +8624,7 @@ mod tests {
             ("TextInput", "enterKeyHint", names::<EnterKeyHint>()),
             ("TextInput", "autoCapitalize", names::<AutoCapitalize>()),
             ("TextArea", "enterKeyHint", names::<EnterKeyHint>()),
+            ("ChatComposerInput", "enterKeyHint", names::<EnterKeyHint>()),
             ("TextArea", "autoCapitalize", names::<AutoCapitalize>()),
             ("Popover", "placement", names::<PopoverPlacement>()),
             ("Dialog", "variant", names::<DialogVariant>()),

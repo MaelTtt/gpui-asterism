@@ -129,10 +129,12 @@ pub use calendar::{Calendar, CalendarHandle, CalendarValue};
 pub use card::{Card, CardVariant};
 pub use center::{Center, CenterAxis};
 pub use chat::{
-    ChatBubbleGroup, ChatComposerDrawer, ChatComposerToken, ChatDensity, ChatMessage,
-    ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata,
-    ChatMessageSender, ChatMessageStatus, ChatSendButton, ChatSystemMessage,
-    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
+    ChatBubbleGroup, ChatComposerDrawer, ChatComposerFile, ChatComposerInput,
+    ChatComposerInputHandle, ChatComposerInsert, ChatComposerToken, ChatComposerTrigger,
+    ChatDensity, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList,
+    ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatPastedTextToken, ChatSendButton,
+    ChatSystemMessage, ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall,
+    ChatToolCallStatus, ChatToolCalls,
 };
 pub use checkbox::Checkbox;
 pub use checkbox_list::{CheckboxList, CheckboxListItem};

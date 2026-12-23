@@ -38,6 +38,15 @@ pub fn hide_carets(cx: &mut App) {
     cx.set_global(HiddenCaret);
 }
 
+/// The caret's color, `color` unless carets are hidden.
+pub(super) fn caret(color: Color, cx: &App) -> Hsla {
+    if cx.has_global::<HiddenCaret>() {
+        ink(Color::rgba(0))
+    } else {
+        ink(color)
+    }
+}
+
 pub(super) type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 pub(super) type EnterHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 pub(super) type FocusChangeHandler = Rc<dyn Fn(&mut Window, &mut App)>;

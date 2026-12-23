@@ -4,7 +4,8 @@ use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, Bounds, Context, ElementId, FocusHandle, Hsla, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, Refineable as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Task, Window,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Task, TextStyle,
+    Window,
     base::{
         Align, LayoutDirection, POPUP_PRIORITY, Placement, Positioner, TOP_PRIORITY,
         TestSupportExt as _, layer_priority,
@@ -861,7 +862,15 @@ pub(super) fn chrome_baseline(line_height: f32, ascent: f32, descent: f32) -> f3
 /// (its outline, a layer's anchor): its text's content area, the font's
 /// ascent and descent as Chrome rounds them, about the baseline.
 pub(super) fn content_area(bounds: Bounds<Pixels>, window: &Window) -> Bounds<Pixels> {
-    let style = window.text_style();
+    content_area_in(bounds, &window.text_style(), window)
+}
+
+/// [`content_area`] for text of `style`.
+pub(super) fn content_area_in(
+    bounds: Bounds<Pixels>,
+    style: &TextStyle,
+    window: &Window,
+) -> Bounds<Pixels> {
     let rem = window.rem_size();
     let font_size = style.font_size.to_pixels(rem);
     let text_system = window.text_system();

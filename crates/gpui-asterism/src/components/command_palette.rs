@@ -412,7 +412,9 @@ fn update_results(
 
 /// `items` in the order they are listed: by group, the groups in the order
 /// they first appear, then the items without one.
-fn grouped(items: Vec<SearchableItem>) -> Vec<(Option<SharedString>, Vec<SearchableItem>)> {
+pub(super) fn grouped(
+    items: Vec<SearchableItem>,
+) -> Vec<(Option<SharedString>, Vec<SearchableItem>)> {
     let mut groups: Vec<(Option<SharedString>, Vec<SearchableItem>)> = Vec::new();
     let mut ungrouped = Vec::new();
     for item in items {

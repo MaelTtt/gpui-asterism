@@ -1,0 +1,29 @@
+{
+  "component": "ChatComposerInput",
+  "cases": [
+    {"name": "empty", "width": 320, "props": {}},
+    {"name": "placeholder", "width": 320, "props": {"placeholder": "Ask anything", "label": "Question", "enterKeyHint": "enter"}},
+    {"name": "text", "width": 320, "props": {"value": "Could you look at the build?"}},
+    {"name": "wraps", "width": 220, "props": {"value": "Could you look at the build and tell me why the last step takes so long?"}},
+    {"name": "lines", "width": 320, "props": {"value": "First line\nSecond line\n\nFourth line"}},
+    {"name": "max-rows", "width": 320, "props": {"value": "One\nTwo\nThree", "maxRows": 3}},
+    {"name": "disabled", "width": 320, "props": {"value": "Could you look at the build?", "isDisabled": true}},
+    {"name": "disabled-empty", "width": 320, "props": {"isDisabled": true}},
+    {"name": "focus", "width": 320, "props": {"value": "Could you look at the build?"}, "state": "focus"},
+    {"name": "tokens", "width": 320, "props": {"value": "Ask @ada about it", "triggers": [{"character": "@", "searchSource": {"items": []}, "deserialize": [{"value": "@ada", "label": "Ada Lovelace", "variant": "blue"}]}]}},
+    {"name": "token-icon", "width": 320, "props": {"value": "@ada look", "triggers": [{"character": "@", "searchSource": {"items": []}, "deserialize": [{"value": "@ada", "label": "Ada", "variant": "success", "icon": {"component": "StatusDot", "props": {"variant": "neutral", "label": "Online"}}}]}]}},
+    {"name": "tokens-disabled", "width": 320, "props": {"value": "Ask @ada about it", "isDisabled": true, "triggers": [{"character": "@", "searchSource": {"items": []}, "deserialize": [{"value": "@ada", "label": "Ada Lovelace", "variant": "blue"}]}]}},
+    {"name": "pasted-text", "width": 320, "props": {"value": "See aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "triggers": [{"character": "a", "searchSource": {"items": []}, "deserialize": [{"value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "label": "Long"}]}]}},
+    {"name": "menu", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["@"], "props": {"triggers": [{"character": "@", "menuLabel": "People", "searchSource": {"items": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}, {"id": "grace", "label": "Grace Hopper"}]}}]}},
+    {"name": "menu-second", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["h", "i", " ", "@", "a", "ArrowDown"], "props": {"triggers": [{"character": "@", "searchSource": {"items": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}, {"id": "grace", "label": "Grace Hopper"}]}}]}},
+    {"name": "menu-groups", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["/"], "props": {"triggers": [{"character": "/", "searchSource": {"items": [{"id": "help", "label": "Help"}, {"id": "fix", "label": "Fix the build", "group": "Code"}, {"id": "test", "label": "Run the tests", "group": "Code"}]}}]}},
+    {"name": "menu-items", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["@"], "props": {"triggers": [{"character": "@", "searchSource": {"items": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}]}, "renderItem": {"ada": {"component": "Badge", "props": {"label": "Ada", "variant": "blue"}}}}]}},
+    {"name": "menu-wide", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["@"], "props": {"triggers": [{"character": "@", "searchSource": {"items": [{"id": "ada", "label": "Ada Lovelace, Countess of Lovelace"}, {"id": "alan", "label": "Alan Turing"}]}}]}},
+    {"name": "menu-wide-text", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["@"], "props": {"triggers": [{"character": "@", "loadingText": "Looking for people in your workspace", "searchSource": {"items": [], "isPending": true}}]}},
+    {"name": "menu-empty", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["@", "z"], "props": {"triggers": [{"character": "@", "searchSource": {"items": [{"id": "ada", "label": "Ada Lovelace"}]}}]}},
+    {"name": "menu-empty-text", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["@", "a", " ", "z"], "props": {"triggers": [{"character": "@", "hasMultiWordQuery": true, "emptySearchText": "Nobody by that name", "searchSource": {"items": [{"id": "ada", "label": "Ada Lovelace"}]}}]}},
+    {"name": "menu-loading", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["@"], "props": {"triggers": [{"character": "@", "searchSource": {"items": [], "isPending": true}}]}},
+    {"name": "menu-loading-text", "width": 320, "overlay": true, "at": [24, 260], "state": "focus", "keys": ["@"], "props": {"triggers": [{"character": "@", "loadingText": "Looking for people", "searchSource": {"items": [], "isPending": true}}]}},
+    {"name": "menu-chosen", "width": 320, "state": "focus", "keys": ["@", "Enter", "h", "i"], "props": {"triggers": [{"character": "@", "searchSource": {"items": [{"id": "ada", "label": "Ada Lovelace"}]}, "deserialize": [{"value": "@ada", "label": "Ada Lovelace", "variant": "blue"}]}]}}
+  ]
+}

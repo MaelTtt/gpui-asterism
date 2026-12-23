@@ -2485,6 +2485,331 @@ fn a_controlled_composer_drawer_waits_and_one_without_a_count_stays_open(cx: &mu
     assert!(names.contains("Shown"), "{names:?}");
 }
 
+/// What a mounted composer input reports, and the value it is given: none
+/// leaves it to itself.
+#[derive(Clone, Default)]
+struct ComposerLog {
+    value: Rc<RefCell<Option<SharedString>>>,
+    changes: Rc<RefCell<Vec<String>>>,
+    sent: Rc<RefCell<Vec<String>>>,
+    handle: gpui_asterism::ChatComposerInputHandle,
+}
+
+impl ComposerLog {
+    fn last(&self) -> String {
+        self.changes.borrow().last().cloned().unwrap_or_default()
+    }
+}
+
+/// A composer input under room for its menu, focused.
+fn mount_composer<'a>(
+    cx: &'a mut TestAppContext,
+    log: &ComposerLog,
+    configure: impl Fn(gpui_asterism::ChatComposerInput) -> gpui_asterism::ChatComposerInput + 'static,
+) -> &'a mut VisualTestContext {
+    let shared = log.clone();
+    let cx = mount_in_root(cx, move || {
+        let (changes, sent) = (shared.changes.clone(), shared.sent.clone());
+        let input = gpui_asterism::ChatComposerInput::new("message")
+            .handle(&shared.handle)
+            .on_change(move |value, _, _| changes.borrow_mut().push(value.to_string()))
+            .on_submit(move |value, _, _| sent.borrow_mut().push(value.to_string()))
+            .when_some(shared.value.borrow().clone(), |input, value| {
+                input.value(value)
+            });
+        div()
+            .pt(px(200.0))
+            .child(configure(input))
+            .into_any_element()
+    });
+    activate(cx);
+    let handle = log.handle.clone();
+    cx.update(|window, cx| handle.focus(window, cx));
+    settle(cx);
+    cx
+}
+
+fn write(cx: &mut VisualTestContext, text: &str) {
+    cx.simulate_input(text);
+    settle(cx);
+}
+
+fn paste_text(cx: &mut VisualTestContext, text: &str) {
+    let item = ClipboardItem::new_string(text.to_owned());
+    cx.update(|_, cx| cx.write_to_clipboard(item));
+    press_settled(
+        cx,
+        if cfg!(target_os = "macos") {
+            "cmd-v"
+        } else {
+            "ctrl-v"
+        },
+    );
+}
+
+fn listed(cx: &mut VisualTestContext, name: &str) -> bool {
+    accessibility_nodes(cx).iter().any(|(node, _)| node == name)
+}
+
+fn people() -> gpui_asterism::ChatComposerTrigger {
+    use gpui_asterism::{ChatComposerToken, ChatComposerTrigger};
+    let people = [
+        SearchableItem::new("ada", "Ada Lovelace"),
+        SearchableItem::new("alan", "Alan Turing"),
+        SearchableItem::new("grace", "Grace Hopper"),
+    ];
+    ChatComposerTrigger::new('@', people, |person| {
+        ChatComposerToken::new(format!("@{}", person.id()), person.label().clone())
+    })
+    .menu_label("People")
+    .deserialize(|word| {
+        (word == "@ada").then(|| ChatComposerToken::new(word.to_owned(), "Ada Lovelace"))
+    })
+}
+
+#[gpui::test]
+fn a_composer_input_sends_on_enter_and_recalls_what_it_sent(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_composer(cx, &log, |input| input);
+    press_settled(cx, "enter");
+    write(cx, "  ");
+    press_settled(cx, "enter");
+    assert!(log.sent.borrow().is_empty(), "nothing but space to send");
+
+    write(cx, "one");
+    press_settled(cx, "shift-enter");
+    write(cx, "two ");
+    assert_eq!(log.last(), "  one\ntwo ");
+    press_settled(cx, "enter");
+    assert_eq!(*log.sent.borrow(), ["one\ntwo"]);
+    assert_eq!(log.last(), "", "it empties");
+
+    write(cx, "three");
+    press_settled(cx, "enter");
+    write(cx, "draft");
+    press_settled(cx, "up");
+    assert_eq!(log.last(), "draft", "the caret is not at the start");
+    press_settled(cx, "home");
+    press_settled(cx, "up");
+    assert_eq!(log.last(), "three");
+    press_settled(cx, "up");
+    assert_eq!(log.last(), "one\ntwo", "selected whole, so it goes on");
+    press_settled(cx, "up");
+    assert_eq!(log.last(), "one\ntwo", "the first stays");
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    assert_eq!(log.last(), "draft", "and back to the draft");
+    write(cx, "x");
+    assert_eq!(log.last(), "x", "a recalled text is selected");
+}
+
+#[gpui::test]
+fn a_composer_input_shows_the_value_it_is_given(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    *log.value.borrow_mut() = Some("Hi @ada there".into());
+    let cx = mount_composer(cx, &log, |input| input.trigger(people()));
+    assert!(log.changes.borrow().is_empty(), "showing it is no edit");
+    let value = |cx: &mut VisualTestContext| cx.update(|_, cx| log.handle.value(cx));
+    assert_eq!(value(cx), "Hi @ada there");
+    write(cx, "!");
+    assert_eq!(*log.changes.borrow(), ["Hi @ada there!"]);
+    assert_eq!(value(cx), "Hi @ada there", "the edit was refused");
+
+    *log.value.borrow_mut() = Some("@ada".into());
+    settle(cx);
+    assert_eq!(value(cx), "@ada");
+    press_settled(cx, "backspace");
+    assert_eq!(log.last(), "", "a chip goes in one piece");
+
+    *log.value.borrow_mut() = Some("  ".into());
+    settle(cx);
+    write(cx, "a");
+    assert_eq!(log.last(), "  a");
+}
+
+#[gpui::test]
+fn a_composer_menu_filters_and_inserts_a_chip(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_composer(cx, &log, |input| input.trigger(people()));
+    write(cx, "me@");
+    assert!(!listed(cx, "People"), "a trigger starts a word");
+    write(cx, " @");
+    assert!(listed(cx, "People") && listed(cx, "Grace Hopper"));
+    write(cx, "a");
+    press_settled(cx, "down");
+    write(cx, "l");
+    assert!(listed(cx, "Alan Turing") && !listed(cx, "Grace Hopper"));
+    press_settled(cx, "enter");
+    assert!(!listed(cx, "People"));
+    assert!(log.sent.borrow().is_empty(), "Enter chose and did not send");
+    assert_eq!(log.last(), "me@ @alan\u{a0}");
+    press_settled(cx, "backspace");
+    assert_eq!(log.last(), "me@ ", "the chip and its space go together");
+
+    write(cx, "@");
+    press_settled(cx, "up");
+    press_settled(cx, "tab");
+    assert_eq!(log.last(), "me@ @grace\u{a0}", "the highlight goes around");
+}
+
+#[gpui::test]
+fn a_composer_menu_closes_on_escape_and_chooses_by_pointer(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_composer(cx, &log, |input| input.trigger(people()));
+    write(cx, "@");
+    press_settled(cx, "escape");
+    assert!(!listed(cx, "People"));
+    write(cx, "a");
+    assert!(!listed(cx, "People"), "closed while the word goes on");
+    write(cx, " @");
+    assert!(listed(cx, "People"));
+    write(cx, "zzz");
+    assert!(listed(cx, "People"), "it says that nothing matches");
+    press_settled(cx, "backspace");
+    press_settled(cx, "backspace");
+    press_settled(cx, "backspace");
+    assert_eq!(log.last(), "@a @");
+    assert!(listed(cx, "Grace Hopper"));
+
+    let grace = center_of_label(cx, "Grace Hopper");
+    click(cx, grace.0, grace.1);
+    settle(cx);
+    assert_eq!(log.last(), "@a @grace\u{a0}");
+    write(cx, "hi");
+    assert_eq!(log.last(), "@a @grace\u{a0}hi", "the text kept the focus");
+
+    write(cx, " @");
+    assert!(listed(cx, "People"));
+    click(cx, 280.0, 290.0);
+    settle(cx);
+    assert!(!listed(cx, "People"), "a press outside closes it");
+}
+
+#[gpui::test]
+fn a_composer_search_waits_and_drops_older_answers(cx: &mut TestAppContext) {
+    use gpui_asterism::ChatComposerTrigger;
+    let log = ComposerLog::default();
+    let cx = mount_composer(cx, &log, |input| {
+        input.trigger(ChatComposerTrigger::new('/', slow_search(600), |item| {
+            format!("/{} ", item.id())
+        }))
+    });
+    write(cx, "/");
+    assert!(listed(cx, "Searching\u{2026}"));
+    press_settled(cx, "enter");
+    assert_eq!(*log.sent.borrow(), ["/"], "nothing to choose yet");
+
+    write(cx, "/b");
+    wait(cx, 150);
+    write(cx, "e");
+    wait(cx, 150);
+    wait(cx, 300);
+    settle(cx);
+    assert!(listed(cx, "Found be") && !listed(cx, "Searching\u{2026}"));
+    wait(cx, 1000);
+    settle(cx);
+    assert!(!listed(cx, "Found b"), "the older answer is dropped");
+    press_settled(cx, "enter");
+    assert_eq!(log.last(), "/be ");
+}
+
+#[gpui::test]
+fn a_composer_input_turns_a_long_paste_into_a_chip(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let ids = Rc::new(RefCell::new(None));
+    let cx = mount_composer(cx, &log, |input| {
+        input.on_paste(|text, _, _| text.as_ref() == "mine")
+    });
+    paste_text(cx, "mine");
+    assert_eq!(log.last(), "", "the caller dealt with it");
+    paste_text(cx, "a\r\nb");
+    assert_eq!(log.last(), "a\nb");
+
+    let long = "line\n".repeat(41);
+    paste_text(cx, &long);
+    assert_eq!(log.last(), format!("a\nb{long}\u{a0}"));
+    press_settled(cx, "backspace");
+    assert_eq!(log.last(), "a\nb", "it is one chip");
+
+    let token = gpui_asterism::ChatComposerToken::new(long.clone(), "Notes");
+    let handle = log.handle.clone();
+    cx.update(|window, cx| *ids.borrow_mut() = handle.insert_token(token, window, cx));
+    settle(cx);
+    let id = ids.borrow().clone().expect("a chip");
+    cx.update(|window, cx| handle.expand_token(&id, window, cx));
+    settle(cx);
+    assert_eq!(
+        log.last(),
+        format!("a\nb{long}"),
+        "as text, without its space"
+    );
+    press_settled(cx, "backspace");
+    assert_eq!(log.last(), format!("a\nb{}", long.trim_end()));
+}
+
+#[gpui::test]
+fn a_disabled_composer_input_takes_no_edits(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_composer(cx, &log, |input| input.disabled(true).trigger(people()));
+    write(cx, "@a");
+    press_settled(cx, "enter");
+    paste_text(cx, "text");
+    let handle = log.handle.clone();
+    cx.update(|window, cx| handle.insert_text("text", window, cx));
+    settle(cx);
+    assert!(log.changes.borrow().is_empty() && log.sent.borrow().is_empty());
+    assert!(!listed(cx, "People"));
+}
+
+#[gpui::test]
+fn a_composer_input_reports_keys_and_files(cx: &mut TestAppContext) {
+    use gpui_asterism::ChatComposerFile;
+    let log = ComposerLog::default();
+    let files = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_composer(cx, &log, {
+        let files = files.clone();
+        move |input| {
+            let files = files.clone();
+            input
+                .on_key_down(|key, _, _| key.key == "enter" && !key.modifiers.control)
+                .on_files(move |dropped, _, _| {
+                    files
+                        .borrow_mut()
+                        .extend(dropped.iter().map(|file| match file {
+                            ChatComposerFile::Path(path) => path.display().to_string(),
+                            ChatComposerFile::Image(_) => "image".to_owned(),
+                        }));
+                })
+        }
+    });
+    write(cx, "hello");
+    press_settled(cx, "enter");
+    assert!(log.sent.borrow().is_empty(), "the caller took the key");
+    press_settled(cx, "ctrl-enter");
+    assert_eq!(*log.sent.borrow(), ["hello"]);
+
+    let at = point(px(40.0), px(212.0));
+    let paths = gpui::ExternalPaths(vec![std::path::PathBuf::from("notes.txt")].into());
+    cx.simulate_event(gpui::FileDropEvent::Entered {
+        position: at,
+        paths,
+    });
+    cx.simulate_event(gpui::FileDropEvent::Submit { position: at });
+    settle(cx);
+    let image = gpui::Image::from_bytes(gpui::ImageFormat::Png, vec![1]);
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_image(&image)));
+    press_settled(
+        cx,
+        if cfg!(target_os = "macos") {
+            "cmd-v"
+        } else {
+            "ctrl-v"
+        },
+    );
+    assert_eq!(*files.borrow(), ["notes.txt", "image"]);
+    assert_eq!(log.last(), "", "files leave the text as it is");
+}
+
 #[gpui::test]
 fn a_send_button_sends_once_enabled_and_stops_an_answer(cx: &mut TestAppContext) {
     use gpui_asterism::ChatSendButton;

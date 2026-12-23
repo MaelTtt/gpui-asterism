@@ -1,10 +1,17 @@
 use std::{ops::Range, rc::Rc};
 
-use gpui::{AnyElement, App, ElementId, IntoElement, RenderOnce, SharedString, Window};
+use asterism_tokens::Color;
+use gpui::{
+    AnyElement, App, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString,
+    Styled as _, Window, div,
+};
 
-use crate::components::{
-    Badge, BadgeVariant,
-    markdown::chips::{ChipText, text_with_chips},
+use crate::{
+    components::{
+        Badge, BadgeVariant,
+        markdown::chips::{ChipText, text_with_chips},
+    },
+    fade::Fade,
 };
 
 type Render = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
@@ -95,21 +102,40 @@ impl ChatComposerToken {
         }
     }
 
-    pub(super) fn render(&self, window: &mut Window, cx: &mut App) -> AnyElement {
+    pub(super) fn is_badge(&self) -> bool {
+        matches!(self.content, TokenContent::Badge { .. })
+    }
+
+    /// Draws it, in the faded group `fade` if there is one.
+    pub(super) fn render(
+        &self,
+        fade: Option<Fade>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
+        let faded = |element: AnyElement| match fade {
+            Some(fade) => div()
+                .opacity(fade.opacity)
+                .child(element)
+                .into_any_element(),
+            None => element,
+        };
         match &self.content {
             TokenContent::Badge {
                 label,
                 variant,
                 icon,
             } => {
-                let badge = Badge::new(label.clone()).variant(*variant);
+                let badge = Badge::new(label.clone())
+                    .variant(*variant)
+                    .faded(fade.map(|fade| (fade, Color::rgba(0))));
                 match icon {
-                    Some(icon) => badge.icon(icon(window, cx)),
+                    Some(icon) => badge.icon(faded(icon(window, cx))),
                     None => badge,
                 }
                 .into_any_element()
             }
-            TokenContent::Custom(render) => render(window, cx),
+            TokenContent::Custom(render) => faded(render(window, cx)),
         }
     }
 }
@@ -177,7 +203,7 @@ impl RenderOnce for ChatTokenizedText {
             }
             let token = &self.tokens[ix];
             parts.push(ChipText::Chip(
-                token.render(window, cx),
+                token.render(None, window, cx),
                 token.text().clone(),
             ));
             at = range.end;
