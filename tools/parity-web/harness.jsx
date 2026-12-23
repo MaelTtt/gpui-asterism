@@ -462,6 +462,7 @@ function caseProps(component, raw) {
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'List') return listProps(raw);
   if (component === 'TreeList') return treeListProps(raw);
+  if (component === 'ChatTokenizedText') return {...raw, tokens: raw.tokens?.map(props)};
   return props(raw);
 }
 

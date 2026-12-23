@@ -2001,7 +2001,14 @@ impl Render for Gallery {
                                     ChatMessageMetadata::new("chat-reply-meta")
                                         .status(ChatMessageStatus::Sending),
                                 )
-                                .child("Let us do both."),
+                                .child(
+                                    ChatTokenizedText::new(
+                                        "chat-reply-text",
+                                        "Let us do both. @grace can review.",
+                                    )
+                                    .tokens([ChatComposerToken::new("@grace", "Grace Hopper")
+                                        .variant(BadgeVariant::Blue)]),
+                                ),
                         ),
                     ),
             )

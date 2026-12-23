@@ -13068,6 +13068,31 @@ fn a_selected_citation_copies_as_its_title(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn text_with_tokens_reads_and_copies_as_what_it_shows(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatComposerToken, ChatTokenizedText};
+    let cx = mount_in_root(cx, || {
+        ChatTokenizedText::new("text", "Ask @ada to /run it")
+            .tokens([
+                ChatComposerToken::new("@ada", "Ada Lovelace"),
+                ChatComposerToken::custom("/run", |_, _| div().size(px(12.0))),
+            ])
+            .into_any_element()
+    });
+    let shown = "Ask Ada Lovelace to /run it";
+    let nodes = accessibility_tree(cx);
+    assert!(
+        nodes
+            .as_object()
+            .unwrap()
+            .values()
+            .any(|node| node["aria"]["value"] == shown),
+        "{nodes}"
+    );
+    drag(cx, (1.0, 10.0), (290.0, 10.0));
+    assert_eq!(selected(cx), shown);
+}
+
+#[gpui::test]
 fn a_markdown_link_opens_from_each_of_its_rows_and_by_key(cx: &mut TestAppContext) {
     let clicks = Rc::new(RefCell::new(Vec::new()));
     let opens = Rc::new(Cell::new(false));

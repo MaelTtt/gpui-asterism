@@ -2,7 +2,7 @@
 
 # Coverage
 
-141 of 209 Astryx components are ported. For each, the Astryx props its
+142 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -32,6 +32,7 @@ yet:
 | `ChatMessageList` | `children`, `emptyState`, `density`, `gap`, `align` | `scrollToTopAction`, `isStreaming` |
 | `ChatMessageMetadata` | `timestamp`, `footer`, `status` | none |
 | `ChatSystemMessage` | `children`, `variant`, `icon` | `xstyle` |
+| `ChatTokenizedText` | `children`, `tokens` | `xstyle` |
 | `ChatToolCalls` | `calls`, `label`, `isExpanded`, `defaultIsExpanded` | `onExpandedChange`, `xstyle` |
 | `Banner` | `status`, `title`, `description`, `icon`, `isDismissable`, `dismissLabel`, `endContent`, `container`, `elevation`, `children`, `collapsible` | `onDismiss`, `xstyle` |
 | `Toast` | `body`, `type`, `isAutoHide`, `autoHideDuration`, `endContent`, `onDismiss` | `isExiting`, `renderContent` |

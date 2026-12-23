@@ -80,6 +80,9 @@ pub(super) enum BoxAlign {
     Baseline,
     /// Its center half an x-height above the baseline.
     Middle,
+    /// At the top of a line of the block's own font, for a box as tall as
+    /// one (`top`, which would also follow a taller line).
+    Line,
     /// Raised as a footnote mark. Its own baseline is that of the one line
     /// of text centered in it, in this font.
     Super(FlowFont),
@@ -258,6 +261,8 @@ enum BoxAlignment {
     Baseline,
     /// How far its center is above the baseline.
     Middle(f32),
+    /// How far its top is above the baseline.
+    Line(f32),
     /// How far its text's baseline is above the line's, and what of its
     /// height is below its text's line box's center.
     Super {
@@ -316,6 +321,7 @@ impl Item {
                 let above = match *align {
                     BoxAlignment::Baseline => height,
                     BoxAlignment::Middle(center) => height / 2.0 + center,
+                    BoxAlignment::Line(above) => above,
                     BoxAlignment::Super { raised, line } => {
                         (height - line.above - line.below) / 2.0 + line.above + raised
                     }
@@ -809,6 +815,7 @@ impl Flow {
                             let x_height = f32::from(text_system.x_height(id, px(self.font.size)));
                             BoxAlignment::Middle(x_height / 2.0)
                         }
+                        BoxAlign::Line => BoxAlignment::Line(strut.above),
                         BoxAlign::Super(font) => BoxAlignment::Super {
                             // `ComputeBaselineShift` in Blink.
                             raised: self.font.size / 3.0 + 1.0,

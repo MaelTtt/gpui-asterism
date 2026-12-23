@@ -16,6 +16,9 @@
     ]},
     {"name": "markdown", "width": 480, "props": {}, "children": [
       {"component": "Markdown", "children": "Some **bold** text and `code`.\n\n- One\n- Two"}
+    ]},
+    {"name": "tokens", "width": 480, "props": {}, "children": [
+      {"component": "ChatTokenizedText", "props": {"tokens": [{"value": "@ada", "label": "Ada Lovelace", "variant": "blue"}]}, "children": "Ask @ada about it"}
     ]}
   ]
 }

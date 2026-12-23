@@ -86,6 +86,8 @@ pub enum Component {
     Center,
     /// `chat-system-message`
     ChatSystemMessage,
+    /// `chat-tokenized-text`
+    ChatTokenizedText,
     /// `checkbox-indicator`
     CheckboxIndicator,
     /// `checkbox-input`
@@ -502,7 +504,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 240;
+    pub const COUNT: usize = 241;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -540,6 +542,7 @@ impl Component {
         Self::Card,
         Self::Center,
         Self::ChatSystemMessage,
+        Self::ChatTokenizedText,
         Self::CheckboxIndicator,
         Self::CheckboxInput,
         Self::CheckboxLabel,
@@ -786,6 +789,7 @@ impl Component {
             Self::Card => "card",
             Self::Center => "center",
             Self::ChatSystemMessage => "chat-system-message",
+            Self::ChatTokenizedText => "chat-tokenized-text",
             Self::CheckboxIndicator => "checkbox-indicator",
             Self::CheckboxInput => "checkbox-input",
             Self::CheckboxLabel => "checkbox-label",
@@ -4313,6 +4317,7 @@ const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
 ];
 const DEFAULT_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x0064E0FF),
@@ -7132,6 +7137,7 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     BUTTER_LIGHT_CITATION_RULES,
     BUTTER_LIGHT_CLICKABLE_CARD_RULES,
     BUTTER_LIGHT_AVATAR_RULES,
@@ -7368,6 +7374,7 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -9235,6 +9242,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -9409,6 +9417,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -11488,6 +11497,7 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     GOTHIC_CLICKABLE_CARD_RULES,
     GOTHIC_AVATAR_RULES,
     &[],
@@ -13102,6 +13112,7 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -13276,6 +13287,7 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -14973,6 +14985,7 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     NEUTRAL_LIGHT_CITATION_RULES,
     &[],
     &[],
@@ -15209,6 +15222,7 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -17312,6 +17326,7 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     STONE_LIGHT_DATE_INPUT_RULES,
     &[],
     &[],
@@ -17528,6 +17543,7 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -19366,6 +19382,7 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     Y2K_LIGHT_CITATION_RULES,
     Y2K_LIGHT_CLICKABLE_CARD_RULES,
     Y2K_LIGHT_AVATAR_RULES,
@@ -19602,6 +19619,7 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_CARD_RULES,
+    &[],
     &[],
     &[],
     &[],

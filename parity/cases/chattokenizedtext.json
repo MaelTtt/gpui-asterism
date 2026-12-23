@@ -1,0 +1,13 @@
+{
+  "component": "ChatTokenizedText",
+  "cases": [
+    {"name": "plain", "width": 320, "props": {}, "children": "No tokens in this one"},
+    {"name": "unmatched", "width": 320, "props": {"tokens": [{"value": "@ada", "label": "Ada"}, {"value": "", "label": "Nothing"}]}, "children": "Nobody is mentioned"},
+    {"name": "middle", "width": 320, "props": {"tokens": [{"value": "@ada", "label": "Ada Lovelace", "variant": "blue"}]}, "children": "Ask @ada about it"},
+    {"name": "ends", "width": 320, "props": {"tokens": [{"value": "/fix", "label": "Fix", "variant": "purple"}, {"value": "@ada", "label": "Ada", "variant": "blue"}]}, "children": "/fix the build with @ada"},
+    {"name": "alone", "width": 320, "props": {"tokens": [{"value": "@ada", "label": "Ada"}]}, "children": "@ada"},
+    {"name": "adjacent", "width": 320, "props": {"tokens": [{"value": "@ada", "label": "Ada", "variant": "blue"}, {"value": "@grace", "label": "Grace", "variant": "green"}]}, "children": "@ada@grace, look"},
+    {"name": "icon", "width": 320, "props": {"tokens": [{"value": "@ada", "label": "Ada", "variant": "success", "icon": {"component": "StatusDot", "props": {"variant": "neutral", "label": "Online"}}}]}, "children": "Ask @ada about it"},
+    {"name": "wraps", "width": 200, "props": {"tokens": [{"value": "@ada", "label": "Ada Lovelace", "variant": "blue"}, {"value": "@grace", "label": "Grace Hopper", "variant": "green"}]}, "children": "Please send the report to @ada and then to @grace before noon"}
+  ]
+}

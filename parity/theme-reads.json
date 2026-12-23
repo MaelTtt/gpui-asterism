@@ -192,6 +192,9 @@
         "--*"
       ]
     },
+    "chat-tokenized-text": {
+      "reads": []
+    },
     "checkbox-indicator": {
       "reads": []
     },

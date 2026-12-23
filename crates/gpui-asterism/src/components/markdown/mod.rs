@@ -3,6 +3,7 @@
 
 mod ast;
 mod autolink;
+pub(super) mod chips;
 mod flow;
 mod inline;
 mod parser;

@@ -5,6 +5,7 @@ mod message;
 mod message_list;
 mod metadata;
 mod system_message;
+mod tokenized_text;
 mod tool_calls;
 
 use std::{cell::Cell, rc::Rc};
@@ -16,6 +17,7 @@ pub use message::ChatMessage;
 pub use message_list::ChatMessageList;
 pub use metadata::{ChatMessageMetadata, ChatMessageStatus};
 pub use system_message::{ChatSystemMessage, ChatSystemMessageVariant};
+pub use tokenized_text::{ChatComposerToken, ChatTokenizedText};
 pub use tool_calls::{ChatToolCall, ChatToolCallStatus, ChatToolCalls};
 
 use super::astryx_values;

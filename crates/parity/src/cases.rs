@@ -17,11 +17,11 @@ use gpui_asterism::{
     AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
     ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, ChatBubbleGroup,
-    ChatDensity, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList,
-    ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSystemMessage,
-    ChatSystemMessageVariant, ChatToolCall, ChatToolCallStatus, ChatToolCalls, Checkbox,
-    CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code, CodeBlock,
-    CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
+    ChatComposerToken, ChatDensity, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
+    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSystemMessage,
+    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
+    Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code,
+    CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
     CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
@@ -110,6 +110,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ChatMessageListProps>("ChatMessageList", true, chat_message_list),
     mapping::<ChatMessageMetadataProps>("ChatMessageMetadata", false, chat_message_metadata),
     mapping::<ChatSystemMessageProps>("ChatSystemMessage", true, chat_system_message),
+    mapping::<ChatTokenizedTextProps>("ChatTokenizedText", true, chat_tokenized_text),
     mapping::<ChatToolCallsProps>("ChatToolCalls", false, chat_tool_calls),
     mapping::<BannerProps>("Banner", true, banner),
     mapping::<ToastProps>("Toast", false, toast),
@@ -1059,6 +1060,56 @@ fn chat_system_message(
     Ok(ChatSystemMessage::new(children.text()?)
         .variant(p.variant.0)
         .when_some(icon, ChatSystemMessage::icon)
+        .into_any_element())
+}
+
+/// Astryx's `ChatComposerToken` record, as a badge.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatComposerTokenProp {
+    value: String,
+    label: String,
+    #[serde(default)]
+    variant: Astryx<BadgeVariant>,
+    icon: Option<ElementProp>,
+}
+
+impl ChatComposerTokenProp {
+    fn build(self, id: &ElementId) -> Result<ChatComposerToken, String> {
+        let token = ChatComposerToken::new(self.value, self.label).variant(self.variant.0);
+        let Some(icon) = self.icon else {
+            return Ok(token);
+        };
+        // Checked here, as the token has nowhere to report an error later.
+        icon.build(id, "icon")?;
+        let id = id.clone();
+        Ok(token.icon(move |_, _| {
+            icon.build(&id, "icon")
+                .unwrap_or_else(IntoElement::into_any_element)
+        }))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChatTokenizedTextProps {
+    #[serde(default)]
+    tokens: Vec<ChatComposerTokenProp>,
+}
+
+fn chat_tokenized_text(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatTokenizedTextProps = parse(props)?;
+    let tokens = p
+        .tokens
+        .into_iter()
+        .map(|token| token.build(&id))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(ChatTokenizedText::new(id, children.text()?)
+        .tokens(tokens)
         .into_any_element())
 }
 

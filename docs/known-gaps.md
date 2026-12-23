@@ -135,6 +135,8 @@
 - `ChatSystemMessage` takes plain text, and one that wraps draws its
   centered lines about 2px left of Chrome's, for the reason given for
   `EmptyState`.
+- `ChatTokenizedText` reads and copies a token drawn by the caller as its
+  value, not as the text drawn. Parity covers tokens shown as badges only.
 - `ChatToolCalls` shows an error's message in a `Tooltip`, where Astryx has
   the browser's own `title`. A call's place in the list tells it from the
   others unless it has a `key`; Astryx derives one from what the call says,
