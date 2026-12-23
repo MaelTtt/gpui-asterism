@@ -1,0 +1,52 @@
+{
+  "component": "ChatLayout",
+  "cases": [
+    {"name": "short", "width": 480, "props": {"style": {"height": 440}, "composer": {"component": "ChatComposer"}}, "children": [
+      {"component": "ChatMessageList", "children": [
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "children": "Why did the build fail?"}]},
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "One test timed out."}]}
+      ]}
+    ]},
+    {"name": "compact", "width": 480, "props": {"density": "compact", "style": {"height": 320}, "composer": {"component": "ChatComposer", "props": {"density": "compact"}}}, "children": [
+      {"component": "ChatMessageList", "props": {"density": "compact"}, "children": [
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "children": "One"}]},
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "Two"}]}
+      ]}
+    ]},
+    {"name": "spacious", "width": 900, "props": {"density": "spacious", "style": {"height": 360}, "composer": {"component": "ChatComposer"}}, "children": [
+      {"component": "ChatMessageList", "props": {"density": "spacious"}, "children": [
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "children": "Kept to 800px"}]},
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "In the middle"}]}
+      ]}
+    ]},
+    {"name": "spacious-narrow", "width": 420, "props": {"density": "spacious", "style": {"height": 320}, "composer": {"component": "ChatComposer"}}, "children": [
+      {"component": "ChatMessageList", "children": [
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "children": "Hello"}]}
+      ]}
+    ]},
+    {"name": "scrolled", "width": 480, "props": {"style": {"height": 320}, "composer": {"component": "ChatComposer"}}, "children": [
+      {"component": "ChatMessageList", "children": [
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "props": {"width": 200}, "children": "First"}]},
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "props": {"width": 200}, "children": "Second"}]},
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "props": {"width": 200}, "children": "Third"}]},
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "props": {"width": 200}, "children": "Fourth"}]},
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "props": {"width": 200}, "children": "Fifth"}]},
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "The last, at the bottom"}]}
+      ]}
+    ]},
+    {"name": "no-scroll-button", "width": 480, "props": {"style": {"height": 240}, "scrollButton": null, "composer": {"component": "ChatComposer"}}, "children": [
+      {"component": "ChatMessageList", "children": [
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "props": {"width": 200}, "children": "First"}]},
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "props": {"width": 200}, "children": "Second"}]},
+        {"component": "ChatMessage", "props": {"sender": "user"}, "children": [{"component": "ChatMessageBubble", "props": {"width": 200}, "children": "Third"}]},
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "Close to the composer"}]}
+      ]}
+    ]},
+    {"name": "empty", "width": 480, "props": {"style": {"height": 400}, "composer": {"component": "ChatComposer"}, "emptyState": {"component": "EmptyState", "props": {"title": "No messages yet", "description": "Say hello."}}}},
+    {"name": "scroll-button", "width": 480, "props": {"style": {"height": 320}, "composer": {"component": "ChatComposer"}, "scrollButton": {"component": "ChatLayoutScrollButton", "props": {"isVisible": true, "label": "New messages"}}}, "children": [
+      {"component": "ChatMessageList", "children": [
+        {"component": "ChatMessage", "props": {"sender": "assistant"}, "children": [{"component": "ChatMessageBubble", "children": "Hello"}]}
+      ]}
+    ]}
+  ]
+}

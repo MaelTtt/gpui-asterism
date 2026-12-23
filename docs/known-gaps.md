@@ -150,11 +150,17 @@
   in between, where Astryx waits for it. `on_key_down` returns whether it
   dealt with the key, for `preventDefault`; `paste_limit` and `paste_token`
   stand for `pasteAsToken`.
+- `ChatLayout` does not blur the messages that pass behind its composer, as
+  GPUI has no backdrop filter: they show sharp around it. It always scrolls
+  by itself (`scrollRef` is not ported), and does not make room for a
+  software keyboard. GPUI does not say when a scroll ends, so it follows
+  again 150ms after the last move to the bottom. It tells a new message by
+  the id of the last `ChatMessage` drawn. The focus outline of
+  `ChatLayoutScrollButton` does not show, as in Astryx, whose pill clips it.
 - `ChatMessageList` has no `isStreaming`: GPUI has neither a busy state nor
   a live region, so new messages are not announced. `on_scroll_to_top` is
   Astryx's `scrollToTopAction`, without a parity case. The list does not
-  follow new messages by itself, as Astryx's leaves that to `ChatLayout`,
-  which is not ported yet.
+  follow new messages by itself, as Astryx's leaves that to `ChatLayout`.
 - `ChatSystemMessage` takes plain text, and one that wraps draws its
   centered lines about 2px left of Chrome's, for the reason given for
   `EmptyState`.

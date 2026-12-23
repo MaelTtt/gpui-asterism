@@ -263,7 +263,7 @@ fn scrolls(handle: &ScrollHandle, axis: ScrollAxis) -> bool {
 
 /// Where a key moves a viewport's scroll offset, GPUI's offsets running
 /// from zero down to minus the most it scrolls; `None` for other keys.
-fn key_scroll(
+pub(super) fn key_scroll(
     key: &str,
     shift: bool,
     offset: Point<Pixels>,

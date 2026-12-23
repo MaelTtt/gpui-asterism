@@ -18,19 +18,19 @@ use gpui_asterism::{
     Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
     ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, ChatBubbleGroup,
     ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatComposerInsert, ChatComposerStatus,
-    ChatComposerStatusPosition, ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatMessage,
-    ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata,
-    ChatMessageSender, ChatMessageStatus, ChatSendButton, ChatSystemMessage,
-    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
-    Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code,
-    CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
-    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
-    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
-    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
-    CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange,
-    DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader, DialogPosition,
-    DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide,
-    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    ChatComposerStatusPosition, ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatLayout,
+    ChatLayoutScrollButton, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
+    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSendButton,
+    ChatSystemMessage, ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall,
+    ChatToolCallStatus, ChatToolCalls, Checkbox, CheckboxList, CheckboxListItem, Citation,
+    CitationVariant, ClickableCard, Code, CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor,
+    CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType, ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter,
+    CommandPaletteGroup, CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin,
+    CommentUser, CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat,
+    DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
+    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
@@ -111,6 +111,12 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<ChatComposerDrawerProps>("ChatComposerDrawer", true, chat_composer_drawer),
     mapping::<ChatComposerInputProps>("ChatComposerInput", false, chat_composer_input),
     mapping::<ChatSendButtonProps>("ChatSendButton", false, chat_send_button),
+    mapping::<ChatLayoutProps>("ChatLayout", true, chat_layout),
+    mapping::<ChatLayoutScrollButtonProps>(
+        "ChatLayoutScrollButton",
+        false,
+        chat_layout_scroll_button,
+    ),
     mapping::<ChatMessageProps>("ChatMessage", true, chat_message),
     mapping::<ChatMessageBubbleProps>("ChatMessageBubble", true, chat_message_bubble),
     mapping::<ChatMessageListProps>("ChatMessageList", true, chat_message_list),
@@ -328,7 +334,7 @@ pub(crate) fn build(
     Ok(match component {
         // The block the harness gives the parts of a conversation; the others
         // fill the case's row by themselves.
-        "ChatComposer" | "ChatComposerInput" | "ChatToolCalls" => {
+        "ChatComposer" | "ChatComposerInput" | "ChatLayoutScrollButton" | "ChatToolCalls" => {
             div().w_full().child(element).into_any_element()
         }
         // With room for the edge it tucks under the composer.
@@ -1029,6 +1035,75 @@ fn chat_message_list(
         .align_top(matches!(p.align, ChatAlignProp::Top))
         .when_some(empty, ChatMessageList::empty_state)
         .children(messages)
+        .into_any_element())
+}
+
+/// The height a page gives a layout that scrolls.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HeightStyle {
+    height: f32,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatLayoutProps {
+    composer: NodeProp,
+    empty_state: Option<ElementProp>,
+    /// `null` hides the layout's own button, which shows without the prop.
+    #[serde(default, deserialize_with = "given")]
+    scroll_button: Option<Option<ElementProp>>,
+    #[serde(default)]
+    density: Astryx<ChatDensity>,
+    style: HeightStyle,
+}
+
+/// Tells a prop given as `null` from one left out.
+fn given<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<T>>, D::Error> {
+    Option::deserialize(deserializer).map(Some)
+}
+
+fn chat_layout(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatLayoutProps = parse(props)?;
+    let composer = p.composer.build(&id, "composer")?;
+    let empty = p.empty_state.map(|e| e.build(&id, "empty")).transpose()?;
+    let button = p
+        .scroll_button
+        .map(|button| button.map(|b| b.build(&id, "scroll-button")).transpose())
+        .transpose()?;
+    let messages = children.elements(&id)?;
+    Ok(ChatLayout::new(id, composer)
+        .density(p.density.0)
+        .when_some(empty, ChatLayout::empty_state)
+        .when_some(button, ChatLayout::scroll_button)
+        .h(px(p.style.height))
+        .children(messages)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ChatLayoutScrollButtonProps {
+    is_visible: bool,
+    label: Option<String>,
+}
+
+fn chat_layout_scroll_button(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ChatLayoutScrollButtonProps = parse(props)?;
+    Ok(ChatLayoutScrollButton::new(id)
+        .visible(p.is_visible)
+        .when_some(p.label, ChatLayoutScrollButton::label)
+        .on_click(|_, _| {})
         .into_any_element())
 }
 
@@ -8569,6 +8644,7 @@ mod tests {
                 names::<ChatComposerStatusPosition>(),
             ),
             ("ChatMessage", "density", names::<ChatDensity>()),
+            ("ChatLayout", "density", names::<ChatDensity>()),
             ("ChatMessageList", "density", names::<ChatDensity>()),
             (
                 "ChatMessageBubble",

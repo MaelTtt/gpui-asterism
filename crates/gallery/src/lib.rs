@@ -5,7 +5,7 @@ mod site;
 mod templates;
 mod themes;
 
-use std::path::PathBuf;
+use std::{path::PathBuf, time::Duration};
 
 use gpui_asterism::{prelude::FluentBuilder as _, tokens::custom::ThemeFile, *};
 
@@ -90,6 +90,10 @@ pub struct Gallery {
     composer_files: Vec<&'static str>,
     composer_sent: SharedString,
     composer_answering: bool,
+    /// The ChatLayout example: who wrote each message, and what, and the
+    /// answer under way.
+    conversation: Vec<(ChatMessageSender, SharedString)>,
+    conversation_answer: Option<Task<()>>,
     compact: bool,
     backups: bool,
     terms: bool,
@@ -250,6 +254,11 @@ impl Gallery {
             composer_files: COMPOSER_FILES.to_vec(),
             composer_sent: SharedString::default(),
             composer_answering: false,
+            conversation: CONVERSATION
+                .iter()
+                .map(|&(sender, text)| (sender, text.into()))
+                .collect(),
+            conversation_answer: None,
             compact: false,
             backups: false,
             terms: true,
@@ -2105,6 +2114,58 @@ impl Render for Gallery {
                             ChatComposerStatus::Warning,
                             "You are offline. Messages go out once you are back.",
                         ),
+                )
+        });
+
+        let chat_layout = shown.has("ChatLayout").then(|| {
+            let gallery = cx.entity();
+            Card::new()
+                .w(px(480.0))
+                .max_w_full()
+                .h(px(420.0))
+                .padding(0.0)
+                .child(
+                    ChatLayout::new(
+                        "chat-layout",
+                        ChatComposer::new("chat-layout-composer")
+                            .placeholder("Ask Navi")
+                            .stop_shown(self.conversation_answer.is_some())
+                            .on_submit(cx.listener(|this, message: &SharedString, _, cx| {
+                                this.conversation
+                                    .push((ChatMessageSender::User, message.clone()));
+                                this.conversation_answer = Some(cx.spawn(async |this, cx| {
+                                    cx.background_executor()
+                                        .timer(Duration::from_millis(1500))
+                                        .await;
+                                    let _ = this.update(cx, |this, cx| {
+                                        this.conversation.push((
+                                            ChatMessageSender::Assistant,
+                                            CONVERSATION_ANSWER.into(),
+                                        ));
+                                        this.conversation_answer = None;
+                                        cx.notify();
+                                    });
+                                }));
+                                cx.notify();
+                            }))
+                            .on_stop(move |_, cx| {
+                                gallery.update(cx, |this, cx| {
+                                    this.conversation_answer = None;
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
+                        ChatMessageList::new("chat-layout-messages").children(
+                            self.conversation
+                                .iter()
+                                .enumerate()
+                                .map(|(ix, (sender, text))| {
+                                    ChatMessage::new(("chat-layout-message", ix), *sender)
+                                        .child(ChatMessageBubble::new().child(text.clone()))
+                                }),
+                        ),
+                    ),
                 )
         });
 
@@ -5285,6 +5346,11 @@ impl Render for Gallery {
                 composer,
             ),
             Demo::new(
+                "ChatLayout",
+                "A whole conversation over its composer: it follows new messages until you scroll up, and a button then leads back and tells of new ones.",
+                chat_layout,
+            ),
+            Demo::new(
                 "CommentPin",
                 "The avatar-first anchor of a comment thread or a group; click the first to highlight it.",
                 comment_pins,
@@ -5563,6 +5629,27 @@ impl Render for Gallery {
 
 /// The files the ChatComposer example attaches.
 const COMPOSER_FILES: [&str; 2] = ["nightly.log", "retry.rs"];
+
+/// The ChatLayout example's first messages, and what answers the next ones.
+const CONVERSATION: [(ChatMessageSender, &str); 6] = [
+    (ChatMessageSender::User, "Why did the nightly build fail?"),
+    (
+        ChatMessageSender::Assistant,
+        "One test timed out. It waits on the real network, and the runner was slow.",
+    ),
+    (ChatMessageSender::User, "Has that happened before?"),
+    (
+        ChatMessageSender::Assistant,
+        "Three times this month, each time on the same runner.",
+    ),
+    (ChatMessageSender::User, "What do you suggest?"),
+    (
+        ChatMessageSender::Assistant,
+        "Give the test a fake clock, so that it never waits for real time.",
+    ),
+];
+const CONVERSATION_ANSWER: &str =
+    "This is an example, so every answer is the same. Scroll up before the next one comes.";
 
 /// The Thumbnail example's pictures: a name, what each shows, and SVG.
 /// The Drawer example's hosts: name, region, status and uptime.

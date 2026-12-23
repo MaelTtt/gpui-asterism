@@ -2622,6 +2622,149 @@ fn a_disabled_composer_can_still_be_stopped(cx: &mut TestAppContext) {
     assert!(log.changes.borrow().is_empty());
 }
 
+/// A conversation 300px high of 50px messages, as many as `count` says, each
+/// painted in a color of its own.
+fn mount_conversation<'a>(
+    cx: &'a mut TestAppContext,
+    count: &Rc<Cell<u32>>,
+) -> &'a mut VisualTestContext {
+    use gpui_asterism::{ChatLayout, ChatMessage, ChatMessageSender};
+    let count = count.clone();
+    mount(cx, move || {
+        ChatLayout::new("chat", div().h(px(40.0)))
+            .children((0..count.get()).map(|k| {
+                ChatMessage::new(("message", k as usize), ChatMessageSender::Assistant)
+                    .child(div().w(px(100.0)).h(px(50.0)).bg(message_color(k)))
+            }))
+            .into_any_element()
+    })
+}
+
+fn message_color(k: u32) -> gpui::Rgba {
+    gpui::rgb(0x00FF_0000 + k)
+}
+
+/// How far down the window message `k` starts.
+fn message_top(cx: &mut VisualTestContext, k: u32) -> f32 {
+    cx.update(|window, _| {
+        let color = gpui::Background::from(gpui::Hsla::from(message_color(k)));
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|quad| quad.background == color)
+            .map(|quad| quad.bounds.origin.y.0 / scale)
+            .unwrap_or_else(|| panic!("message {k} is out of view"))
+    })
+}
+
+fn chat_frame(cx: &mut VisualTestContext) {
+    wait(cx, 16);
+    cx.update(|window, cx| {
+        window.simulate_next_frame(cx);
+        window.draw(cx).clear(cx);
+    });
+}
+
+/// Frames enough for the conversation to come to rest.
+fn chat_rests(cx: &mut VisualTestContext) {
+    for _ in 0..150 {
+        chat_frame(cx);
+    }
+}
+
+fn add_message(cx: &mut VisualTestContext, count: &Cell<u32>) {
+    count.set(count.get() + 1);
+    cx.update(|window, _| window.refresh());
+    chat_frame(cx);
+}
+
+fn scroll_chat(cx: &mut VisualTestContext, dy: f32) {
+    cx.simulate_event(ScrollEvent {
+        position: point(px(50.0), px(50.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(dy))),
+        ..Default::default()
+    });
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn a_conversation_opens_at_its_newest_message_and_follows(cx: &mut TestAppContext) {
+    let count = Rc::new(Cell::new(10));
+    let cx = mount_conversation(cx, &count);
+    let rest = message_top(cx, 9);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 9), rest, "the first frame shows the end");
+
+    add_message(cx, &count);
+    assert!(
+        message_top(cx, 9) > rest - 40.0,
+        "it glides rather than jumps"
+    );
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 10), rest);
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    count.set(12);
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    assert_eq!(message_top(cx, 11), rest, "at once under reduced motion");
+    assert!(!listed(cx, "Scroll to bottom"));
+}
+
+#[gpui::test]
+fn scrolling_up_leaves_a_conversation_where_it_is_until_its_button_is_pressed(
+    cx: &mut TestAppContext,
+) {
+    let count = Rc::new(Cell::new(10));
+    let cx = mount_conversation(cx, &count);
+    chat_rests(cx);
+    let rest = message_top(cx, 9);
+    assert!(
+        !listed(cx, "Scroll to bottom"),
+        "hidden, it is out of reach"
+    );
+
+    scroll_chat(cx, 150.0);
+    chat_rests(cx);
+    assert!(listed(cx, "Scroll to bottom"));
+    let held = message_top(cx, 5);
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 5), held, "the reader keeps their place");
+    assert!(listed(cx, "New messages") && !listed(cx, "Scroll to bottom"));
+
+    let (x, y) = center_of_label(cx, "New messages");
+    click(cx, x, y);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 10), rest);
+    assert!(!listed(cx, "New messages") && !listed(cx, "Scroll to bottom"));
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 11), rest, "it follows again");
+}
+
+#[gpui::test]
+fn scrolling_back_to_the_end_follows_a_conversation_again(cx: &mut TestAppContext) {
+    let count = Rc::new(Cell::new(10));
+    let cx = mount_conversation(cx, &count);
+    chat_rests(cx);
+    let rest = message_top(cx, 9);
+
+    scroll_chat(cx, 60.0);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 9), rest + 60.0);
+    assert!(!listed(cx, "Scroll to bottom"), "the end is still close");
+    scroll_chat(cx, -60.0);
+    chat_rests(cx);
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 10), rest);
+}
+
 fn write(cx: &mut VisualTestContext, text: &str) {
     cx.simulate_input(text);
     settle(cx);

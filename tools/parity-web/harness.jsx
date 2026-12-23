@@ -488,6 +488,7 @@ function caseProps(component, raw) {
 const CHAT_BLOCKS = new Set([
   'ChatComposer',
   'ChatComposerInput',
+  'ChatLayoutScrollButton',
   'ChatMessage',
   'ChatMessageBubble',
   'ChatMessageMetadata',

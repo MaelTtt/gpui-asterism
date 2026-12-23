@@ -1,0 +1,13 @@
+{
+  "component": "ChatLayoutScrollButton",
+  "cases": [
+    {"name": "visible", "width": 240, "props": {"isVisible": true}},
+    {"name": "label", "width": 240, "props": {"isVisible": true, "label": "New messages"}},
+    {"name": "long-label", "width": 320, "props": {"isVisible": true, "label": "Several new messages have arrived"}},
+    {"name": "hidden", "width": 240, "props": {"isVisible": false}},
+    {"name": "hidden-label", "width": 240, "props": {"isVisible": false, "label": "New messages"}},
+    {"name": "hover", "width": 240, "state": "hover", "pointer": [120, 14], "props": {"isVisible": true}},
+    {"name": "pressed", "width": 240, "state": "pressed", "reducedMotion": true, "pointer": [120, 14], "props": {"isVisible": true, "label": "New messages"}},
+    {"name": "focus", "width": 240, "state": "focus", "props": {"isVisible": true}}
+  ]
+}

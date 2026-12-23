@@ -9,7 +9,7 @@ use gpui::{
     prelude::FluentBuilder as _, px, relative, size,
 };
 
-use super::{ChatDensity, ChatMessageSender, ListContext, MessageContext};
+use super::{ChatDensity, ChatMessageSender, ListContext, MessageContext, layout::LastMessage};
 use crate::{
     AsterismStyled as _,
     components::AstryxValue as _,
@@ -112,6 +112,9 @@ impl Styled for ChatMessage {
 
 impl RenderOnce for ChatMessage {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        if let Some(last) = current_scoped::<LastMessage>(cx) {
+            last.note(&self.id);
+        }
         let t = cx.tokens();
         let sender = self.sender;
         let system = sender == ChatMessageSender::System;

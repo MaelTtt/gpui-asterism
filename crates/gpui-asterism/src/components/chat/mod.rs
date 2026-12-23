@@ -6,6 +6,8 @@ mod composer_draft;
 mod composer_drawer;
 mod composer_input;
 mod composer_trigger;
+mod follow;
+mod layout;
 mod message;
 mod message_list;
 mod metadata;
@@ -25,6 +27,7 @@ pub use composer::{ChatComposer, ChatComposerStatus, ChatComposerStatusPosition}
 pub use composer_drawer::ChatComposerDrawer;
 pub use composer_input::{ChatComposerFile, ChatComposerInput, ChatComposerInputHandle};
 pub use composer_trigger::{ChatComposerInsert, ChatComposerTrigger};
+pub use layout::{ChatLayout, ChatLayoutScrollButton};
 pub use message::ChatMessage;
 pub use message_list::ChatMessageList;
 pub use metadata::{ChatMessageMetadata, ChatMessageStatus};

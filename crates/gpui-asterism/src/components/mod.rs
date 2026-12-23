@@ -131,9 +131,9 @@ pub use center::{Center, CenterAxis};
 pub use chat::{
     ChatBubbleGroup, ChatComposer, ChatComposerDrawer, ChatComposerFile, ChatComposerInput,
     ChatComposerInputHandle, ChatComposerInsert, ChatComposerStatus, ChatComposerStatusPosition,
-    ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatMessage, ChatMessageBubble,
-    ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata, ChatMessageSender,
-    ChatMessageStatus, ChatPastedTextToken, ChatSendButton, ChatSystemMessage,
+    ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatLayout, ChatLayoutScrollButton,
+    ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata,
+    ChatMessageSender, ChatMessageStatus, ChatPastedTextToken, ChatSendButton, ChatSystemMessage,
     ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
 };
 pub use checkbox::Checkbox;

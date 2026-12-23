@@ -88,6 +88,8 @@ pub struct Button {
     style: StyleRefinement,
     focus_handle: Option<FocusHandle>,
     radius: Option<f32>,
+    padding_inline: Option<[f32; 2]>,
+    outline_hidden: bool,
     inert: bool,
 }
 
@@ -118,6 +120,8 @@ impl Button {
             style: StyleRefinement::default(),
             focus_handle: None,
             radius: None,
+            padding_inline: None,
+            outline_hidden: false,
             inert: false,
         }
     }
@@ -252,6 +256,23 @@ impl Button {
     #[must_use]
     pub(crate) fn radius(mut self, radius: f32) -> Self {
         self.radius = Some(radius);
+        self
+    }
+
+    /// The start and end padding around a shown label when the theme sets
+    /// none.
+    #[must_use]
+    pub(crate) fn padding_inline(mut self, padding: [f32; 2]) -> Self {
+        self.padding_inline = Some(padding);
+        self
+    }
+
+    /// Draws no focus outline, for a button that fills a rounded container
+    /// Astryx clips: nothing of the outline shows there, and GPUI, which
+    /// clips to a rectangle, would leave its corners.
+    #[must_use]
+    pub(crate) fn outline_hidden(mut self) -> Self {
+        self.outline_hidden = true;
         self
     }
 
@@ -397,7 +418,9 @@ impl RenderOnce for Button {
             .unwrap_or(t.radius.element);
         let frame = ThemedBox::new(&themed, radius, on_fill);
         let themed_pad = themed_padding_inline(&themed);
-        let [pad_start, pad_end] = themed_pad.unwrap_or([t.space.s3; 2]);
+        let [pad_start, pad_end] = themed_pad
+            .or(self.padding_inline)
+            .unwrap_or([t.space.s3; 2]);
         let height = px(size.element(&t));
         let label_style = TypeStyle {
             weight: t.font.weight.medium,
@@ -727,15 +750,17 @@ impl RenderOnce for Button {
                         ),
                 )
             })
-            .children(focus.ring_edges(
-                &t,
-                // An inert button takes focus, and its outline fades with it.
-                fade.map_or(ring_color, |fade| {
-                    ring_color.with_alpha_factor(fade.opacity)
-                }),
-                frame.corners,
-                borders,
-            ))
+            .when(!self.outline_hidden, |this| {
+                this.children(focus.ring_edges(
+                    &t,
+                    // An inert button takes focus, and its outline fades with it.
+                    fade.map_or(ring_color, |fade| {
+                        ring_color.with_alpha_factor(fade.opacity)
+                    }),
+                    frame.corners,
+                    borders,
+                ))
+            })
             .children(focus.locator(window))
             .map(|mut this| {
                 this.style().refine(&style);
