@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {Browser, computeExecutablePath, install} from '@puppeteer/browsers';
+import {Browser, computeExecutablePath, install, uninstall} from '@puppeteer/browsers';
 import puppeteer from 'puppeteer-core';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -31,6 +31,9 @@ export async function chrome() {
   const executablePath = computeExecutablePath(options);
   if (!fs.existsSync(executablePath)) {
     console.error(`parity-web: downloading Chrome ${CHROME_BUILD} into ${options.cacheDir}`);
+    // An interrupted download, or CI's Rust cache, which keeps target's
+    // directories without their files, leaves a folder `install` refuses.
+    await uninstall(options);
     await install(options);
   }
   return {executablePath, headless: true};
