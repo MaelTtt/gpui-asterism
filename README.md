@@ -1,8 +1,14 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/logo-dark.svg">
+  <img src="https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/logo-light.svg" width="112" height="112" alt="Three asterisks at the corners of a triangle">
+</picture>
+
 # gpui-asterism
 
 A Rust UI component library for native desktop apps, built on
 [GPUI](https://gpui.rs). It ports [Astryx](https://github.com/meta/astryx),
-Meta's open source design system, with no webview and no HTML.
+Meta's open source design system, with no webview and no HTML. An asterism is
+a pattern of stars, and the typographic mark ⁂.
 
 > Unofficial. Not affiliated with, sponsored by or endorsed by Meta. Astryx is
 > MIT licensed by Meta Platforms, Inc.; see

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="gpui-asterism">
+  <defs>
+    <linearGradient id="green" gradientUnits="userSpaceOnUse" x1="52.25" y1="65.88" x2="87.5" y2="86.23">
+      <stop stop-color="#1FD67A" stop-opacity="0"/>
+      <stop offset="1" stop-color="#1FD67A"/>
+    </linearGradient>
+    <linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="75.75" y1="65.88" x2="40.5" y2="86.23">
+      <stop stop-color="#4C6BFF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#4C6BFF"/>
+    </linearGradient>
+  </defs>
+  <path fill="#FF4D4D" d="M64 38.02 94 89.98H34Z"/>
+  <path fill="url(#green)" d="M64 38.02 94 89.98H34Z"/>
+  <path fill="url(#blue)" d="M64 38.02 94 89.98H34Z"/>
+  <path fill="none" stroke="#14151C" stroke-width="7.5" d="M4 89.98H124M19 115.96 79 12.04M109 115.96 49 12.04M34 38.02H94M19 64 49 115.96M79 115.96 109 64"/>
+</svg>
