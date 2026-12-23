@@ -110,7 +110,7 @@ async function bundle(dir) {
   fs.writeFileSync(cssPath, css);
   // A caret blinks, so a screenshot catches it or not; neither side draws one.
   const html = `<!doctype html>
-<html><head><meta charset="utf-8">
+<html spellcheck="false"><head><meta charset="utf-8">
 <link rel="stylesheet" href="bundle.css">
 <style>*,*::before,*::after,*::backdrop{transition:none!important;animation:none!important;caret-color:transparent!important}html,body{margin:0}</style>
 </head><body><div id="root"></div><script src="bundle.js"></script></body></html>`;
@@ -337,6 +337,12 @@ async function capture(page, url, spec, out, combos) {
       }
       if (c.clicks && !c.state) throw new Error(`case ${c.name}: \`clicks\` come before a \`state\``);
       if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys, c.pointer, c.clicks);
+      // Typing can grow a case past its fixed slot (a rejection's message),
+      // over the case after it; GPUI draws the case alone.
+      const alone =
+        c.keys?.length && !c.overlay
+          ? await page.addStyleTag({content: `[data-parity-slot]:not([data-parity-slot="${i}"]) {visibility: hidden}`})
+          : null;
       const box = await page.evaluate(pageBox, i);
       const shared = shots.get(i);
       const shot = shared?.shot ?? `web-${i}.png`;
@@ -363,6 +369,7 @@ async function capture(page, url, spec, out, combos) {
           x >= rect.x - 0.01 && y >= rect.y - 0.01 && x + w <= right + 0.01 && y + h <= bottom + 0.01);
       }
       const fonts = await caseFonts(client, root, page, i);
+      await alone?.evaluate(style => style.remove());
       await resetState(page, c.state);
       if (c.reducedMotion) await page.emulateMediaFeatures([]);
       cases[i] = {name: c.name, ...paint, ...fonts, shot, ...(shared && {shotRect: shared.shotRect}), ...(c.overlay ? {shotOrigin: [rect.x, rect.y]} : {})};

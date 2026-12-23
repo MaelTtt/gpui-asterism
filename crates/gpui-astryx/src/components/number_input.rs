@@ -29,7 +29,7 @@ use super::{
     },
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, ink, shows_focus, status_icon,
+        editor_style, shows_focus, status_icon,
     },
 };
 use crate::{
@@ -821,10 +821,11 @@ impl RenderOnce for NumberInput {
         let slot = window.use_keyed_state(id.clone(), cx, move |window, cx| {
             EditorSlot::<InputState>::new(traits, window, cx)
         });
-        let mut style = editor_style(t);
-        if shown_error.is_some() {
-            style.foreground = ink(t.color.text_secondary);
-        }
+        let text_color = if shown_error.is_some() {
+            t.color.text_secondary
+        } else {
+            t.color.text_primary
+        };
         let handlers = Handlers {
             change: Some(Rc::new({
                 let control = control.clone();
@@ -873,7 +874,7 @@ impl RenderOnce for NumberInput {
         };
         let sync = Sync {
             config: f.engine_config(false, 1),
-            style,
+            style: editor_style(t),
             paddings: Default::default(),
             value: text,
             handlers,
@@ -1061,7 +1062,13 @@ impl RenderOnce for NumberInput {
                         .child(start_icon),
                 )
             })
-            .child(div().flex_1().min_w_0().child(Input::new(&editor)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_color(text_color.hsla())
+                    .child(Input::new(&editor)),
+            )
             .when_some(self.units, |this, units| {
                 this.child(
                     div()

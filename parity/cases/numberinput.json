@@ -8,6 +8,7 @@
     {"name": "integer-only", "props": {"label": "Rooms", "value": 7, "min": 0.5, "max": 9.5, "isIntegerOnly": true, "hasNumberSteppers": true, "width": 240}},
     {"name": "wheel-disabled", "props": {"label": "Quantity", "value": 3, "isWheelEnabled": false, "width": 240}},
     {"name": "entry-error-behavior", "props": {"label": "Quantity", "value": 3, "entryErrorBehavior": "blur-or-enter", "width": 240}},
+    {"name": "typed-unreadable", "state": "focus", "keys": ["x", "y", "Enter"], "props": {"label": "Quantity", "value": null, "width": 240}},
     {"name": "empty", "props": {"label": "Quantity", "value": null, "placeholder": "0", "width": 240}},
     {"name": "description", "props": {"label": "Seats", "value": 4, "description": "Up to 12 per room.", "width": 240}},
     {"name": "optional", "props": {"label": "Guests", "value": null, "isOptional": true, "width": 240}},
