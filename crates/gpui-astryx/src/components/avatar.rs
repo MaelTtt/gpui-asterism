@@ -37,7 +37,8 @@ const DEFAULT_ICON_RATIO: f32 = 0.6;
 /// (`BORDER_WIDTH` in Astryx's Avatar.tsx and AvatarGroupOverflow.tsx).
 pub(crate) const GROUP_RING_WIDTH: f32 = 2.0;
 
-/// Astryx's `DefaultIcon`: its path data with the smooth curves (`s`)
+/// Astryx's `DefaultIcon`, which is Material Icons' `person` (Apache-2.0, see
+/// NOTICE): its path data with the smooth curves (`s`)
 /// written out as the cubic curves they stand for.
 static PERSON: Icon = Icon {
     view_box: 24.0,

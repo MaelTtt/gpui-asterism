@@ -5,12 +5,17 @@ readme = "README.md"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# This crate's own code is MIT OR Apache-2.0; its data also holds Astryx's
+# (MIT), Lucide's (ISC) and Unicode CLDR's (see NOTICE).
+license = "(MIT OR Apache-2.0) AND MIT AND ISC AND Unicode-3.0"
 repository.workspace = true
 authors.workspace = true
 categories = ["gui", "no-std"]
 keywords.workspace = true
 include = ["src/**", "README.md", "LICENSE-*", "NOTICE"]
+
+[package.metadata.docs.rs]
+all-features = true
 
 [features]
 # Records which theme rule properties components ask for (`audit::take`),

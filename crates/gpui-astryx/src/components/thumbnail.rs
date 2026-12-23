@@ -51,7 +51,8 @@ const PLACEHOLDER_SIDE: f32 = 24.0;
 const DISABLED_OPACITY: f32 = 0.5;
 
 /// The image silhouette Astryx draws when there is no image to show
-/// (`ImagePlaceholder` in `Thumbnail.tsx`).
+/// (`ImagePlaceholder` in `Thumbnail.tsx`), a redrawing of Material Icons'
+/// `image` (Apache-2.0, see NOTICE).
 static PLACEHOLDER: Icon = Icon {
     view_box: 24.0,
     paint: IconPaint::Fill { even_odd: false },

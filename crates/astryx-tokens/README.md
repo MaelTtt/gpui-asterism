@@ -23,4 +23,5 @@ Astryx core's own math. The `file` feature adds `custom::ThemeFile`, the same
 as JSON (with `serde`). Both use `std`.
 
 Licensed under MIT or Apache-2.0. Token values are derived from Astryx, MIT,
-© Meta Platforms, Inc.; see NOTICE.
+© Meta Platforms, Inc.; icons and date formats also come from Lucide (ISC),
+other MIT icon sets and Unicode CLDR (Unicode-3.0). See NOTICE.
