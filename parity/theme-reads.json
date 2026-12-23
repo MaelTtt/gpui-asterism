@@ -137,6 +137,43 @@
     "button-group": {
       "reads": []
     },
+    "calendar": {
+      "reads": [
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "box-shadow",
+        "padding"
+      ]
+    },
+    "calendar-day": {
+      "reads": [
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "box-shadow",
+        "color",
+        "font-weight"
+      ]
+    },
+    "calendar-nav": {
+      "reads": [
+        "background-color",
+        "border-radius",
+        "color"
+      ]
+    },
+    "calendar-range": {
+      "reads": [
+        "background-color",
+        "border-radius"
+      ]
+    },
+    "calendar-range-preview": {
+      "reads": []
+    },
     "card": {
       "reads": [
         "--*",

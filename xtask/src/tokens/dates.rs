@@ -12,6 +12,8 @@ const PATTERNS: &[&str] = &[
     "date",
     "date_long",
     "date_weekday",
+    "date_full",
+    "month_year",
     "date_time",
     "date_time_zone",
     "time",
@@ -100,11 +102,20 @@ pub(super) fn render(json: &Value, out: &mut String) -> Result<()> {
             write!(relative, "relative_{style}: RelativeUnits {{ {units} }}, ")
                 .map_err(|e| e.to_string())?;
         }
+        let weekdays = (0..7)
+            .map(|day| text(&data["weekdays"][day], "weekday header name"))
+            .collect::<Result<Vec<_>>>()?;
+        let month_capitalized = data["monthCapitalized"]
+            .as_bool()
+            .ok_or_else(|| format!("dates.{tag}: no monthCapitalized"))?;
         writeln!(
             out,
             "    DateLocale {{ locale: {tag:?}, patterns: DatePatterns {{ {patterns} }}, \
+             month_capitalized: {month_capitalized}, weekdays: [{}], week: {}, \
              zone_offsets: ZoneOffsets {{ {offsets} }}, zone_names: &[{}], \
              {relative}now_long: {}, now_narrow: {}, yesterday: {} }},",
+            weekdays.join(", "),
+            text(&data["week"], "week name")?,
             zones.join(", "),
             text(&data["now"]["long"], "long now")?,
             text(&data["now"]["narrow"], "narrow now")?,

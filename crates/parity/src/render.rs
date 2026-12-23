@@ -664,6 +664,17 @@ fn capture(
     // first tab stop.
     page.show.set(Show::One(k));
     page.settle(cx)?;
+    for [dx, dy] in &case.clicks {
+        let origin = laid_out(&page.bounds, k)?.origin;
+        let target = point(origin.x + px(*dx), origin.y + px(*dy));
+        cx.update_window(handle, |_, window, cx| {
+            window.pointer_move(target, None, cx);
+            window.pointer_down(target, MouseButton::Left, cx);
+            window.pointer_up(target, MouseButton::Left, cx);
+            window.render_frame(cx);
+        })
+        .map_err(|e| e.to_string())?;
+    }
     if case.state == Some(State::Focus) {
         tab_once(cx, handle, &page.bounds, k, case.overlay)?;
     } else {
@@ -812,7 +823,10 @@ fn gpui_key(web: &str) -> Result<&'static str, String> {
         "ArrowDown" => Ok("down"),
         "Home" => Ok("home"),
         "End" => Ok("end"),
+        "PageUp" => Ok("pageup"),
+        "PageDown" => Ok("pagedown"),
         "Enter" => Ok("enter"),
+        "Tab" => Ok("tab"),
         _ => Err(format!(
             "keys: no GPUI name for `{web}` in crates/parity/src/render.rs"
         )),

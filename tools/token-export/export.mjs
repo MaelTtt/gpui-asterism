@@ -688,13 +688,13 @@ async function main(argv) {
   const json = `${JSON.stringify({astryx: coreVersion, properties, themes, messages, dates, warnings}, null, 2)}\n`;
   // One sample per line, so a Chrome update's changes read in a diff.
   const sampleLines = rows => rows.map(row => `  ${JSON.stringify(row)}`).join(',\n');
-  const samplesJson = `{"formats": [\n${sampleLines(samples.formats)}\n], "relative": [\n${sampleLines(samples.relative)}\n]}\n`;
+  const samplesJson = `{"formats": [\n${sampleLines(samples.formats)}\n], "relative": [\n${sampleLines(samples.relative)}\n], "months": [\n${sampleLines(samples.months)}\n]}\n`;
   const components = await contracts(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
   const contractsJson = `${JSON.stringify({astryx: coreVersion, components}, null, 1)}\n`;
   const outputs = [
     [out, json, `${themes.length} themes, ${Object.keys(themes[0].light).length} tokens each, ${warnings.length} warnings`],
     [CONTRACTS_OUT, contractsJson, `${Object.keys(components).length} component contracts`],
-    [DATE_SAMPLES_OUT, samplesJson, `${samples.formats.length + samples.relative.length} Intl date samples`],
+    [DATE_SAMPLES_OUT, samplesJson, `${samples.formats.length + samples.relative.length + samples.months.length} Intl date samples`],
     [SCALES_OUT, `[\n${sampleLines(scales)}\n]\n`, `${scales.length} derived themes`],
   ];
   printWarnings(warnings);

@@ -2,8 +2,10 @@
 //! `custom_theme` example's `acmeTheme.ts`.
 
 use gpui_astryx::{
-    ActiveTheme as _, AstryxStyled as _, Button, ButtonVariant, ColorExt as _, Context,
-    IntoElement, ParentElement as _, Render, Styled as _, TestAppContext, Theme, Window, div, px,
+    ActiveTheme as _, AstryxStyled as _, Button, ButtonVariant, Calendar, ColorExt as _, Context,
+    DateRange, IntoElement, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext,
+    Theme, Window, div, px,
+    test::TestQueryExt as _,
     tokens::{Color, Component, Mode, Property, themes},
 };
 
@@ -76,6 +78,62 @@ impl Render for Save {
             .p(px(50.0))
             .child(Button::new("save", "Save").variant(ButtonVariant::Primary))
     }
+}
+
+/// Today is the 15th; the 20th is the first day picked of a range and the
+/// pointer is on the 22nd.
+struct Stay;
+
+impl Render for Stay {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .size(px(400.0))
+            .astryx_page(cx)
+            .child(Calendar::new("stay").value(None::<DateRange>))
+    }
+}
+
+#[gpui_kit::test]
+fn a_calendar_draws_every_part_a_custom_theme_restyles(cx: &mut TestAppContext) {
+    let noon = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_768_478_400);
+    cx.update(gpui_astryx::init);
+    cx.update(|cx| {
+        gpui_astryx::clock::set_now(cx, Some(noon));
+        Theme::set_theme(&ACME, cx);
+    });
+    let (_, cx) = cx.add_window_view(|_, _| Stay);
+    let mut at = |label: &str| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            window.find_by_label(label).bounds().center()
+        })
+    };
+    let (first, second) = (
+        at("Tuesday, January 20, 2026"),
+        at("Thursday, January 22, 2026"),
+    );
+    cx.simulate_click(first, Modifiers::default());
+    cx.simulate_mouse_move(second, None, Modifiers::default());
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let painted = |color: u32| {
+            let color = gpui_astryx::Background::from(Color::rgba(color).hsla());
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|quad| quad.background == color)
+                .map(|quad| quad.corner_radii.top_left.0 / window.scale_factor())
+                // GPUI may paint a rounded box in strips, some of them square.
+                .reduce(f32::max)
+        };
+        assert!(painted(0x0102_03ff).is_some(), "the calendar");
+        assert_eq!(painted(0x0405_06ff), Some(3.0), "today");
+        assert_eq!(painted(0x0708_09ff), Some(3.0), "the first day picked");
+        assert!(painted(0x0a0b_0cff).is_some(), "the next month button");
+        assert!(painted(0x0d0e_0fff).is_some(), "the range's start");
+        assert!(painted(0x1011_12ff).is_some(), "the preview's end");
+    });
 }
 
 #[gpui_kit::test]

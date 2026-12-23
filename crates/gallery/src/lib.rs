@@ -82,6 +82,9 @@ pub struct Gallery {
     card_opens: usize,
     /// The Stepper examples' active step.
     checkout_step: usize,
+    /// The Calendar examples' due date and stay.
+    due: Option<Date>,
+    stay: Option<DateRange>,
     /// The file open in the TreeList example.
     open_file: SharedString,
     /// The gallery's selected selectable cards, by id.
@@ -224,6 +227,11 @@ impl Gallery {
             build_started: std::time::SystemTime::now() - std::time::Duration::from_secs(3725),
             card_opens: 0,
             checkout_step: 1,
+            due: None,
+            stay: Some(DateRange::new(
+                Date::constant(2026, 6, 24),
+                Date::constant(2026, 7, 7),
+            )),
             open_file: "button.rs".into(),
             selected_cards: ["selectable-pro"].into_iter().collect(),
             plan: vec!["pro".into()],
@@ -2839,6 +2847,55 @@ impl Render for Gallery {
                 Step::new("Review").optional(true),
             ]
         };
+        let calendars = shown.has("Calendar").then(|| {
+            let due = self
+                .due
+                .map_or_else(|| "Pick a weekday".to_owned(), |date| format!("Due {date}"));
+            let stay = self.stay.map_or_else(
+                || "Pick 2 to 21 nights".to_owned(),
+                |stay| format!("{} to {}", stay.start, stay.end),
+            );
+            row()
+                .items_start()
+                .gap_6()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .child(
+                            Calendar::new("calendar-due")
+                                .value(self.due)
+                                .week_numbers(true)
+                                .date_constraint(|date| {
+                                    !matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday)
+                                })
+                                .on_change(cx.listener(|this, value: &CalendarValue, _, cx| {
+                                    this.due = value.date();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(Text::new(due).role(TextRole::Supporting)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_2()
+                        .child(
+                            Calendar::new("calendar-stay")
+                                .value(self.stay)
+                                .months(2)
+                                .min_range_span(3)
+                                .max_range_span(22)
+                                .on_change(cx.listener(|this, value: &CalendarValue, _, cx| {
+                                    this.stay = value.range();
+                                    cx.notify();
+                                })),
+                        )
+                        .child(Text::new(stay).role(TextRole::Supporting)),
+                )
+        });
         let steppers = shown.has("Stepper").then(|| {
             div()
                 .w_full()
@@ -4932,6 +4989,11 @@ impl Render for Gallery {
                 "NumberInput",
                 "Controlled; commits on Enter or blur, steppers, units, clear and statuses.",
                 numbers,
+            ),
+            Demo::new(
+                "Calendar",
+                "Controlled; a weekday with week numbers, and a stay across two months within a shortest and longest range.",
+                calendars,
             ),
             Demo::new(
                 "Pagination",

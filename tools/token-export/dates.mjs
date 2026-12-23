@@ -14,12 +14,19 @@
  * - `relative`: `Intl.RelativeTimeFormat`'s pattern per style, unit,
  *   direction and plural category, with `{0}` for the number, and `now` and
  *   `yesterday`, its words with `numeric: 'auto'`.
+ * - `week`: the name of the "week of year" field, and, from Astryx's own CLDR
+ *   tables, `weekdays` (Calendar's header names, Sunday first) and
+ *   `monthCapitalized` (whether a month standing alone starts with a capital).
  *
  * `samples` are `Intl`'s own output for a few instants, zones and counts,
- * which the Rust tests compare their formatting with.
+ * which the Rust tests compare their formatting with, and Astryx's own month
+ * labels and day names for the first of each month.
  */
 
 import {evaluateInChrome} from '../parity-web/chrome.mjs';
+
+// Astryx's `exports` map hides these modules, so they are read from its files.
+const astryx = module => import(new URL(`node_modules/@astryxdesign/core/dist/${module}.js`, import.meta.url));
 
 // Evaluated in Chrome: self-contained.
 function extract(locales) {
@@ -30,6 +37,8 @@ function extract(locales) {
     date: {month: 'short', day: 'numeric', year: 'numeric'},
     date_long: {year: 'numeric', month: 'long', day: 'numeric'},
     date_weekday: {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'},
+    date_full: {weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'},
+    month_year: {year: 'numeric', month: 'long'},
     date_time: {year: 'numeric', month: 'short', day: 'numeric', ...TIME},
     date_time_zone: {year: 'numeric', month: 'short', day: 'numeric', ...TIME, timeZoneName: 'short'},
     time: TIME,
@@ -42,8 +51,16 @@ function extract(locales) {
     new Intl.DateTimeFormat(locale, {...bag, timeZone, calendar: 'gregory'});
   const quote = s => `'${s.replaceAll("'", "''")}'`;
 
+  const MONTHS = Array.from({length: 12}, (_, month) => Date.UTC(2026, month, 1));
+  const monthNames = (locale, bag) =>
+    MONTHS.map(instant => format(locale, bag).formatToParts(instant).find(p => p.type === 'month').value);
+
   function pattern(locale, bag) {
     const f = format(locale, bag);
+    // Without a day, some locales take a month's stand-alone name.
+    const standalone =
+      bag.month === 'long' && !bag.day &&
+      monthNames(locale, bag).join() !== monthNames(locale, BAGS.date_long).join();
     const cycle = f.resolvedOptions().hourCycle;
     // 5 January 2025, 06:07:08: a one-digit day, month, hour, minute and
     // second show how far each is padded.
@@ -58,7 +75,7 @@ function extract(locales) {
         switch (type) {
           case 'literal': return quote(value);
           case 'year': return n === 2 ? 'yy' : 'y';
-          case 'month': return n ? 'M'.repeat(n) : bag.month === 'long' ? 'MMMM' : 'MMM';
+          case 'month': return n ? 'M'.repeat(n) : standalone ? 'LLLL' : bag.month === 'long' ? 'MMMM' : 'MMM';
           case 'day': return 'd'.repeat(n);
           case 'weekday': return bag.weekday === 'long' ? 'EEEE' : 'EEE';
           case 'hour': return {h12: 'h', h23: 'H', h11: 'K', h24: 'k'}[cycle].repeat(n);
@@ -194,13 +211,18 @@ function extract(locales) {
   const ZONES = ['UTC', 'America/Los_Angeles', 'America/St_Johns', 'Asia/Kolkata', 'Europe/London', 'Europe/Paris'];
   const COUNTS = [-1, -2, -3, -5, -11, -21, -101, 1, 2, 3, 5, 21];
   const dates = {};
-  const samples = {formats: [], relative: []};
+  const samples = {formats: [], relative: [], months: []};
   for (const locale of locales) {
     dates[locale] = {
       patterns: Object.fromEntries(Object.entries(BAGS).map(([name, bag]) => [name, pattern(locale, bag)])),
       ...zones(locale),
       ...relative(locale),
+      week: new Intl.DisplayNames(locale, {type: 'dateTimeField'}).of('weekOfYear'),
     };
+    for (const instant of MONTHS) {
+      const [month, day] = [BAGS.month_year, BAGS.date_full].map(bag => format(locale, bag).format(instant));
+      samples.months.push([locale, new Date(instant).toISOString().slice(0, 10), month, day]);
+    }
     for (const seconds of INSTANTS) {
       for (const zone of ZONES) {
         for (const [name, bag] of Object.entries(BAGS)) {
@@ -220,5 +242,25 @@ function extract(locales) {
 
 /** Chrome's date data and samples for `locales` (see the file comment). */
 export async function exportDates(locales) {
-  return evaluateInChrome(extract, locales);
+  const {dates, samples} = await evaluateInChrome(extract, locales);
+  const {weekdayHeaderNamesByLocale} = await astryx('Calendar/weekdayHeaderNames.generated');
+  const {getWeekdayHeaderNames} = await astryx('Calendar/getWeekdayHeaderNames');
+  const {standaloneMonthCapitalLanguages} = await astryx('utils/standaloneMonthCapitals.generated');
+  for (const locale of locales) {
+    const {language} = new Intl.Locale(locale);
+    // Without a row of its own, Astryx asks the browser, and this is Node.
+    if (!(locale in weekdayHeaderNamesByLocale) && !(language in weekdayHeaderNamesByLocale)) {
+      throw new Error(`${locale}: Astryx has no weekday header names`);
+    }
+    dates[locale].weekdays = getWeekdayHeaderNames(locale);
+    dates[locale].monthCapitalized = standaloneMonthCapitalLanguages.has(language);
+  }
+  // Astryx's `plainDateFormatStandaloneMonthYear`.
+  for (const row of samples.months) {
+    if (dates[row[0]].monthCapitalized) {
+      const [first] = row[2];
+      row[2] = first.toLocaleUpperCase(row[0]) + row[2].slice(first.length);
+    }
+  }
+  return {dates, samples};
 }

@@ -57,6 +57,7 @@ fn category(title: &str) -> &'static str {
         "Badge" | "Banner" | "ProgressBar" | "Skeleton" | "Spinner" | "StatusDot"
         | "FieldStatus" | "Toast" => "Feedback & Status",
         "Switch and Checkbox"
+        | "Calendar"
         | "CheckboxList"
         | "RadioList"
         | "Selector"
@@ -86,6 +87,7 @@ fn usage(title: &str) -> String {
         "Outline" => "Outline, OutlineItem".to_owned(),
         "ContextMenu" => "ContextMenu, ContextMenuItem".to_owned(),
         "Stepper" => "Step, Stepper".to_owned(),
+        "Calendar" => "Calendar, Date, DateRange".to_owned(),
         "TreeList" => "TreeList, TreeListItem".to_owned(),
         "CommandPalette" => "CommandPalette, SearchableItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),

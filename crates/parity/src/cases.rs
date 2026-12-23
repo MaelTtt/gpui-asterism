@@ -16,50 +16,50 @@ use gpui_astryx::{
     AvatarGroup, AvatarGroupOverflow, AvatarShape, AvatarSize, AvatarStatusDot,
     AvatarStatusDotVariant, Axis, Badge, BadgeVariant, Banner, BannerContainer, BannerStatus,
     Blockquote, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
-    ButtonVariant, Card, CardVariant, Center, CenterAxis, Checkbox, CheckboxList, CheckboxListItem,
-    Citation, CitationVariant, ClickableCard, Code, CodeBlock, CodeBlockContainer, CodeBlockSize,
-    CodeColor, CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity,
-    CollapsibleGroup, CollapsibleGroupType, ColumnWidth, CommandPalette, CommandPaletteEmpty,
-    CommandPaletteFooter, CommandPaletteGroup, CommandPaletteInput, CommandPaletteItem,
-    CommandPaletteList, CommentPin, CommentUser, CommentUserKind, ContextMenu, ControlSize, Dialog,
-    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
-    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
-    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
-    FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
-    GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
-    IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
-    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
-    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, MediaTheme,
-    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
-    MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline,
-    OutlineDensity, OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim,
-    OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
-    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ResizeHandlePosition, ScrollAxis, ScrollableArea, ScrollableAreaRole, SearchSource,
-    SearchableItem, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
-    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
-    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
-    StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
-    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
-    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
-    TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastType, ToggleButton,
-    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
-    TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack,
-    ViewElement, Window, div,
+    ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Center, CenterAxis, Checkbox,
+    CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code, CodeBlock,
+    CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
+    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
+    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
+    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
+    CommentUserKind, ContextMenu, ControlSize, Date, DateRange, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
+    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
+    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
+    FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
+    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
+    HeadingType, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText,
+    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
+    ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
+    MetadataListColumns, MetadataListItem, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay,
+    NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
+    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
+    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
+    ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider, SectionVariant,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus, Stepper,
+    StepperCollapsedVariant, StepperDensity, Styled as _, Switch, SwitchLabelPosition,
+    SwitchLabelSpacing, Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu,
+    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
+    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
+    TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, Toast,
+    ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar,
+    Tooltip, TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack,
+    ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -109,6 +109,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TextProps>("Text", true, text),
     mapping::<TimerProps>("Timer", false, timer),
     mapping::<TimestampProps>("Timestamp", false, timestamp),
+    mapping::<CalendarProps>("Calendar", false, calendar),
     mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
     mapping::<SelectableCardProps>("SelectableCard", true, selectable_card),
     mapping::<SelectableCardGroupProps>("SelectableCardGroup", true, selectable_card_group),
@@ -1602,7 +1603,7 @@ fn text(
         .into_any_element())
 }
 
-/// The time the web harness's clock reads while it draws Timer and
+/// The time the web harness's clock reads while it draws Calendar, Timer and
 /// Timestamp cases (`PARITY_NOW` in `tools/parity-web/harness.jsx`), which
 /// the GPUI side pins with `gpui_astryx::clock::set_now`.
 pub(crate) const PARITY_NOW: i64 = 1_767_225_600_000;
@@ -1747,6 +1748,132 @@ fn timestamp(
         .when_some(p.href, Timestamp::href)
         .into_any_element())
 }
+
+/// An Astryx `ISODateString`.
+struct IsoDate(Date);
+
+impl<'de> Deserialize<'de> for IsoDate {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map(Self).map_err(D::Error::custom)
+    }
+}
+
+/// An Astryx `DateRange`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DateRangeProps {
+    start: IsoDate,
+    end: IsoDate,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum CalendarSelection {
+    Date(IsoDate),
+    Range(DateRangeProps),
+}
+
+/// Astryx's `weekStartsOn`: days after Sunday, or a day's name.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum WeekStart {
+    Number(i8),
+    Name(String),
+}
+
+impl WeekStart {
+    fn weekday(&self) -> Result<Weekday, String> {
+        let days = match self {
+            Self::Number(days) => *days,
+            Self::Name(name) => ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+                .iter()
+                .position(|day| day.eq_ignore_ascii_case(name))
+                .map_or(-1, |days| days as i8),
+        };
+        Weekday::from_sunday_zero_offset(days).map_err(|e| format!("weekStartsOn: {e}"))
+    }
+}
+
+/// The rules a case names in `dateConstraints`, as `DATE_CONSTRAINTS` in
+/// `tools/parity-web/harness.jsx`.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum DateConstraint {
+    Weekdays,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum CalendarMode {
+    Single,
+    Range,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CalendarProps {
+    mode: Option<CalendarMode>,
+    value: Option<CalendarSelection>,
+    number_of_months: Option<u8>,
+    min: Option<IsoDate>,
+    max: Option<IsoDate>,
+    #[serde(default)]
+    date_constraints: Vec<DateConstraint>,
+    max_range_span: Option<u32>,
+    min_range_span: Option<u32>,
+    focus_date: Option<IsoDate>,
+    has_outside_days: Option<bool>,
+    #[serde(default)]
+    has_week_numbers: bool,
+    #[serde(default)]
+    has_variable_row_count: bool,
+    week_starts_on: Option<WeekStart>,
+    style: Option<WidthStyle>,
+}
+
+fn calendar(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CalendarProps = parse(props)?;
+    let value = match (p.mode, p.value) {
+        (None | Some(CalendarMode::Single), None) => CalendarValue::Single(None),
+        (None | Some(CalendarMode::Single), Some(CalendarSelection::Date(date))) => date.0.into(),
+        (Some(CalendarMode::Range), None) => CalendarValue::Range(None),
+        (Some(CalendarMode::Range), Some(CalendarSelection::Range(range))) => {
+            DateRange::new(range.start.0, range.end.0).into()
+        }
+        _ => return Err("value: a date in single mode, a range in range mode".into()),
+    };
+    let week_start = p.week_starts_on.map(|start| start.weekday()).transpose()?;
+    let calendar =
+        p.date_constraints
+            .iter()
+            .fold(
+                Calendar::new(id).value(value),
+                |calendar, constraint| match constraint {
+                    DateConstraint::Weekdays => calendar.date_constraint(|date| {
+                        !matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday)
+                    }),
+                },
+            );
+    Ok(calendar
+        .week_numbers(p.has_week_numbers)
+        .variable_rows(p.has_variable_row_count)
+        .when_some(p.number_of_months, Calendar::months)
+        .when_some(p.min, |calendar, min| calendar.min(min.0))
+        .when_some(p.max, |calendar, max| calendar.max(max.0))
+        .when_some(p.max_range_span, Calendar::max_range_span)
+        .when_some(p.min_range_span, Calendar::min_range_span)
+        .when_some(p.focus_date, |calendar, date| calendar.focus_date(date.0))
+        .when_some(p.has_outside_days, Calendar::outside_days)
+        .when_some(week_start, Calendar::week_starts_on)
+        .when_some(p.style, |calendar, style| calendar.w(px(style.width)))
+        .into_any_element())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct LinkProps {

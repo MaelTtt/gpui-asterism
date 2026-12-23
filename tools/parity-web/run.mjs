@@ -151,18 +151,24 @@ async function caseFonts(client, root, page, i) {
   return {fonts, runFonts};
 }
 
-async function applyState(page, i, state, keys = [], pointer = null) {
+async function applyState(page, i, state, keys = [], pointer = null, clicks = []) {
   const target = `[data-parity-case="${i}"] > *`;
   if (!state && keys.length === 0) return;
-  const moveToPointer = async () => {
-    const pos = await page.evaluate((idx, pt) => {
+  const inCase = point =>
+    page.evaluate((idx, pt) => {
       const el = document.querySelector(`[data-parity-case="${idx}"]`);
       el.scrollIntoView({block: 'center', inline: 'nearest'});
       const r = el.getBoundingClientRect();
       return {x: r.left + pt[0], y: r.top + pt[1]};
-    }, i, pointer);
+    }, i, point);
+  const moveToPointer = async () => {
+    const pos = await inCase(pointer);
     await page.mouse.move(pos.x, pos.y);
   };
+  for (const click of clicks) {
+    const pos = await inCase(click);
+    await page.mouse.click(pos.x, pos.y);
+  }
   if (state === 'hover') {
     if (pointer) await moveToPointer();
     else await page.hover(target);
@@ -329,7 +335,8 @@ async function capture(page, url, spec, out, combos) {
         });
         await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
       }
-      if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys, c.pointer);
+      if (c.clicks && !c.state) throw new Error(`case ${c.name}: \`clicks\` come before a \`state\``);
+      if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys, c.pointer, c.clicks);
       const box = await page.evaluate(pageBox, i);
       const shared = shots.get(i);
       const shot = shared?.shot ?? `web-${i}.png`;

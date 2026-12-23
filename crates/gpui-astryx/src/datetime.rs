@@ -20,7 +20,7 @@ use icu_time::{
     DateTime, Time, TimeZone as IcuZone, ZonedDateTime,
     zone::{IanaParser, UtcOffset},
 };
-use jiff::{Timestamp, tz::TimeZone};
+use jiff::{Timestamp, civil, tz::TimeZone};
 use writeable::TryWriteable as _;
 
 use crate::i18n;
@@ -92,6 +92,41 @@ pub(crate) fn format_instant(
 /// The long name of `zone` at `instant` ("Pacific Daylight Time").
 pub(crate) fn zone_name(instant: Timestamp, locale: &str, zone: &TimeZone) -> String {
     format_pattern(instant, "zzzz", locale, zone)
+}
+
+/// `date` in full ("Friday, March 21, 2025"), as Calendar names a day.
+pub(crate) fn full_date(date: civil::Date, locale: &str) -> String {
+    format_date(date, date_locale(locale).patterns.date_full, locale)
+}
+
+/// The month of `date` as a label that stands alone ("March 2025"), which
+/// some languages start with a capital they do not write in a sentence.
+pub(crate) fn month_label(date: civil::Date, locale: &str) -> String {
+    let data = date_locale(locale);
+    let label = format_date(date, data.patterns.month_year, locale);
+    if !data.month_capitalized {
+        return label;
+    }
+    let mut chars = label.chars();
+    chars.next().map_or_else(String::new, |first| {
+        first.to_uppercase().chain(chars).collect()
+    })
+}
+
+/// The names over a calendar's columns, Sunday first.
+pub(crate) fn weekday_names(locale: &str) -> &'static [&'static str; 7] {
+    &date_locale(locale).weekdays
+}
+
+/// The name of a week number's field ("week").
+pub(crate) fn week_name(locale: &str) -> &'static str {
+    date_locale(locale).week
+}
+
+fn format_date(date: civil::Date, pattern: &'static str, locale: &str) -> String {
+    date.to_zoned_datetime(TimeZone::UTC)
+        .map(|midnight| format_pattern(midnight.timestamp(), pattern, locale, &TimeZone::UTC))
+        .unwrap_or_default()
 }
 
 /// The machine shapes, built from the wall clock rather than a locale.
@@ -409,6 +444,18 @@ mod tests {
             let instant = at(seconds.as_i64().unwrap());
             let tz = TimeZone::get(zone).unwrap();
             let (format, shown, long) = match name {
+                // `calendar_labels_follow_astryx` covers these by month.
+                "date_full" | "month_year" => {
+                    let patterns = &date_locale(locale).patterns;
+                    let pattern = if name == "date_full" {
+                        patterns.date_full
+                    } else {
+                        patterns.month_year
+                    };
+                    let got = format_pattern(instant, pattern, locale, &tz);
+                    miss(locale, name, zone, got, expected);
+                    continue;
+                }
                 "date" => (InstantFormat::Date, false, false),
                 "date_long" => (InstantFormat::DateLong, false, false),
                 "date_weekday" => (InstantFormat::DateWeekday, false, false),
@@ -445,6 +492,43 @@ mod tests {
             gaps, LONG_ZONE_NAME_GAPS,
             "update the known long zone name gaps"
         );
+    }
+
+    #[test]
+    fn calendar_labels_follow_astryx() {
+        let samples = samples();
+        let mut misses = Vec::new();
+        let mut persian_gaps = 0;
+        let rows = samples["months"].as_array().unwrap();
+        for row in rows {
+            let [locale, date, month, day] = [0, 1, 2, 3].map(|i| row[i].as_str().unwrap());
+            let date: civil::Date = date.parse().unwrap();
+            for (got, expected) in [
+                (month_label(date, locale), month),
+                (full_date(date, locale), day),
+            ] {
+                if got == expected {
+                    continue;
+                }
+                // Chrome's CLDR ends four Persian month names in a hamza
+                // that ICU4X's does not have (README, Known gaps).
+                if locale == "fa-IR" && got == expected.replace('\u{654}', "") {
+                    persian_gaps += 1;
+                } else {
+                    misses.push(format!("{locale} {date}: {got:?} != {expected:?}"));
+                }
+            }
+        }
+        assert_eq!(persian_gaps, 8, "update the known Persian month name gap");
+        assert_eq!(rows.len(), 12 * DATE_LOCALES.len());
+        assert!(
+            misses.is_empty(),
+            "{} differ from Astryx:\n{}",
+            misses.len(),
+            misses.join("\n")
+        );
+        assert_eq!(weekday_names("de")[1], "Mo");
+        assert_eq!(week_name("de"), "Woche");
     }
 
     #[test]

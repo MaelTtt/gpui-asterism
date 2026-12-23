@@ -1,5 +1,5 @@
-//! The current time as [`Timer`](crate::Timer) and
-//! [`Timestamp`](crate::Timestamp) read it: the system's, or a time pinned
+//! The current time as [`Calendar`](crate::Calendar), [`Timer`](crate::Timer)
+//! and [`Timestamp`](crate::Timestamp) read it: the system's, or a time pinned
 //! with [`set_now`] for screenshots and tests that must show the same text
 //! on every run.
 

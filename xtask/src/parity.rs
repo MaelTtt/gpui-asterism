@@ -10,6 +10,10 @@ use lexopt::{Arg, Parser, ValueExt as _};
 
 use crate::util::{self, Combos, Result, install_node_tools, list, repo_root};
 
+/// The time zone both sides run in: the pinned clock reads midnight UTC,
+/// which is the day before in zones behind it.
+const ZONE: &str = "UTC";
+
 /// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh]`
 pub(crate) struct Args {
     component: String,
@@ -104,6 +108,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
         gpui.arg(root.join("target/parity"))
             .arg(combos.join(","))
             .arg(captured.join(","))
+            .env("TZ", ZONE)
             .current_dir(&root);
         if let Some(list) = &args.cases {
             gpui.args(["--case", list]);
@@ -158,7 +163,8 @@ fn capture_web(
         .arg("--out")
         .arg(&parity)
         .arg("--browsers")
-        .arg(browsers().to_string());
+        .arg(browsers().to_string())
+        .env("TZ", ZONE);
     let components: Vec<_> = stale.chunk_by(|a, b| a.0 == b.0).collect();
     println!(
         "parity: capturing Astryx web for {} of {} components",
@@ -236,6 +242,7 @@ fn web_key(root: &Path, cases: &Path, combo: &str) -> Result<String> {
     ] {
         feed(&fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?);
     }
+    feed(ZONE.as_bytes());
     feed(std::env::var("CHROME").unwrap_or_default().as_bytes());
     feed(combo.as_bytes());
     Ok(format!("{hash:016x}\n"))

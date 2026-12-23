@@ -30,10 +30,15 @@ pub(crate) struct Case {
     /// A fixed width for the case, for components that fill their container.
     #[serde(default)]
     pub width: Option<f32>,
+    /// Clicks before the state is applied, each `[x, y]` CSS pixels from the
+    /// case's top-left corner: the first day picked of a Calendar's range,
+    /// which a hover then previews.
+    #[serde(default)]
+    pub clicks: Vec<[f32; 2]>,
     #[serde(default)]
     pub state: Option<State>,
-    /// Keys pressed after the state is applied, by their web names (only
-    /// `Escape` for now), such as to dismiss a hint focus opens.
+    /// Keys pressed after the state is applied, by their web names, such as
+    /// `Escape` to dismiss a hint focus opens.
     #[serde(default)]
     pub keys: Vec<String>,
     /// Captured with `prefers-reduced-motion: reduce` (GPUI: Base's reduced

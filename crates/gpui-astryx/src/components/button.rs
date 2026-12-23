@@ -719,7 +719,15 @@ impl RenderOnce for Button {
                         ),
                 )
             })
-            .children(focus.ring_edges(&t, ring_color, frame.corners, borders))
+            .children(focus.ring_edges(
+                &t,
+                // An inert button takes focus, and its outline fades with it.
+                fade.map_or(ring_color, |fade| {
+                    ring_color.with_alpha_factor(fade.opacity)
+                }),
+                frame.corners,
+                borders,
+            ))
             .children(focus.locator(window))
             .map(|mut this| {
                 this.style().refine(&style);
@@ -780,6 +788,27 @@ impl IconButton {
     #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.button = self.button.disabled(disabled);
+        self
+    }
+
+    /// See [`Button::fill`].
+    #[must_use]
+    pub(crate) fn fill(mut self, color: Color) -> Self {
+        self.button = self.button.fill(color);
+        self
+    }
+
+    /// See [`Button::radius`].
+    #[must_use]
+    pub(crate) fn radius(mut self, radius: f32) -> Self {
+        self.button = self.button.radius(radius);
+        self
+    }
+
+    /// See [`Button::inert`].
+    #[must_use]
+    pub(crate) fn inert(mut self, inert: bool) -> Self {
+        self.button = self.button.inert(inert);
         self
     }
 

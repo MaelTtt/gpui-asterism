@@ -27,5 +27,22 @@ export const acmeTheme = defineTheme({
     card: {
       'variant:muted': {'--color-text-primary': 'var(--color-text-accent)'},
     },
+    calendar: {
+      'mode:range': {backgroundColor: '#010203'},
+    },
+    'calendar-day': {
+      base: {borderRadius: '3px'},
+      'marker:today-only': {backgroundColor: '#040506'},
+      selected: {backgroundColor: '#070809'},
+    },
+    'calendar-nav': {
+      'nav:next': {backgroundColor: '#0A0B0C'},
+    },
+    'calendar-range': {
+      start: {backgroundColor: '#0D0E0F'},
+    },
+    'calendar-range-preview': {
+      end: {backgroundColor: '#101112'},
+    },
   },
 });

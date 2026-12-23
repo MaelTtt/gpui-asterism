@@ -46,7 +46,10 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
 
 1. `parity/cases/<component>.json` lists cases: Astryx props, an optional
    `state` (`hover`, `pressed`, `focus`, `contextmenu`), `keys` pressed after the state
-   (by web name; `Escape` dismisses a hint that focus opens),
+   (by web name; `Escape` dismisses a hint that focus opens, `Tab` moves on
+   to a control past the first), `clicks` (a list of `[x, y]` like `pointer`)
+   made one after the other before a state, for what only shows part-way
+   through (the preview of a Calendar's range after its first day),
    `"reducedMotion": true` to capture it with reduced motion (both sides
    allow motion otherwise), and optional `children`: text, a nested component
    (`{"component", "props", "children"}`), or a list of them.
@@ -68,6 +71,9 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    README's coverage table (`readme_coverage_is_current`).
 4. The two captures are compared within the tolerances in
    `crates/parity/src/compare.rs`, and so are the two screenshots (below).
+
+Both sides run in UTC, whatever the machine's zone, so a component that
+shows today's date shows the same one.
 
 Both sides record the same things in CSS pixels, relative to the case's
 top-left corner:

@@ -11,6 +11,7 @@ mod blockquote;
 mod breadcrumbs;
 mod button;
 mod button_group;
+mod calendar;
 mod card;
 mod center;
 mod checkbox;
@@ -25,6 +26,7 @@ mod command_palette;
 mod comment_pin;
 mod context_menu;
 mod copied;
+mod date_grid;
 mod dialog;
 mod divider;
 mod drawer;
@@ -110,6 +112,7 @@ pub use blockquote::Blockquote;
 pub use breadcrumbs::{BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant};
 pub use button::{Button, ButtonVariant, IconButton};
 pub use button_group::ButtonGroup;
+pub use calendar::{Calendar, CalendarHandle, CalendarValue};
 pub use card::{Card, CardVariant};
 pub use center::{Center, CenterAxis};
 pub use checkbox::Checkbox;
@@ -131,6 +134,7 @@ pub use context_menu::{
     ContextMenu, ContextMenuCheckboxItem, ContextMenuDivider, ContextMenuGroup, ContextMenuItem,
     ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSubMenu, OpenContextMenu,
 };
+pub use date_grid::DateRange;
 pub use dialog::{
     Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, EdgeCompensation,
 };
@@ -228,6 +232,7 @@ pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
 
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {
+    calendar::init(cx);
     command_palette::init(cx);
     context_menu::init(cx);
     drawer::init(cx);

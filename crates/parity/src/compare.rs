@@ -883,13 +883,12 @@ impl Backdrop<'_> {
             .and_then(|b| b.background.as_deref())
     }
 
-    /// The opaque color behind `rect`: the last unfaded opaque box among the
-    /// first `before` web boxes that holds it, else the page.
+    /// The opaque color behind `rect`: the unfaded boxes among the first
+    /// `before` web boxes that hold it, blended in order over the page.
     fn behind(&self, rect: [f32; 4], before: usize) -> [u8; 4] {
         let [x, y, w, h] = rect;
         self.boxes[..before.min(self.boxes.len())]
             .iter()
-            .rev()
             .filter(|b| b.opacity.is_none())
             .filter_map(|b| {
                 let [bx, by, bw, bh] = b.rect;
@@ -898,10 +897,13 @@ impl Backdrop<'_> {
                     && bx + bw >= x + w - 0.5
                     && by + bh >= y + h - 0.5;
                 let c = parse_hex(b.background.as_deref()?)?;
-                (holds && c[3] == 255).then_some(c)
+                holds.then_some(c)
             })
-            .next()
-            .unwrap_or(self.page)
+            .fold(self.page, |under, c| {
+                composited(c, f32::from(c[3]) / 255.0, under)
+                    .and_then(|shown| parse_hex(&shown))
+                    .unwrap_or(under)
+            })
     }
 }
 
@@ -3936,6 +3938,18 @@ mod tests {
         let layer = [12.0, 12.0, 4.0, 4.0];
         assert_eq!(backdrop.faded_under(layer, 2), Some("#0000FF80"));
         assert_eq!(backdrop.faded_under(layer, 1), None);
+        // A translucent box that is not faded tints what is behind.
+        let band = PaintBox {
+            background: Some("#FF000080".into()),
+            ..boxes[0].clone()
+        };
+        let banded = [boxes[0].clone(), band];
+        let backdrop = Backdrop {
+            page: [255; 4],
+            boxes: &banded,
+        };
+        assert_eq!(backdrop.behind(layer, 2), [0x90, 0x10, 0x10, 255]);
+        assert_eq!(backdrop.behind(layer, 1), [0x20, 0x20, 0x20, 255]);
 
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
         let what = "glyph 'S' color";

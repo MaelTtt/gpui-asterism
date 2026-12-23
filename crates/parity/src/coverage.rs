@@ -36,6 +36,11 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case widens the empty state as a page would; Astryx passes it to the root",
     ),
     (
+        "Calendar",
+        "style",
+        "a case sets the calendar's width as a page would; Astryx passes it to the root",
+    ),
+    (
         "CommandPaletteInput",
         "style",
         "a case sets the field's width as its column would; Astryx passes it to the root",

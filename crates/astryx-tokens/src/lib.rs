@@ -750,6 +750,13 @@ pub struct DateLocale {
     /// The BCP 47 tag, such as `"fr-FR"`.
     pub locale: &'static str,
     pub patterns: DatePatterns,
+    /// Whether a month name that stands alone ([`DatePatterns::month_year`])
+    /// starts with a capital, though `Intl` writes it as in running text.
+    pub month_capitalized: bool,
+    /// The names over Calendar's columns, Sunday first ("Sun").
+    pub weekdays: [&'static str; 7],
+    /// The name of a week number's field ("week").
+    pub week: &'static str,
     /// How a zone's short name reads when it has none of its own.
     pub zone_offsets: ZoneOffsets,
     /// Every short zone name that is not its offset ("PDT", "CET"), as
@@ -777,6 +784,10 @@ pub struct DatePatterns {
     pub date_long: &'static str,
     /// "Fri, Mar 21, 2025".
     pub date_weekday: &'static str,
+    /// "Friday, March 21, 2025".
+    pub date_full: &'static str,
+    /// "March 2025".
+    pub month_year: &'static str,
     /// "Mar 21, 2025, 2:51 PM".
     pub date_time: &'static str,
     /// `date_time` with the zone's short name.

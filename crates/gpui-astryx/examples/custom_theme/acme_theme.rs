@@ -15,25 +15,34 @@ use gpui_astryx::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-astryx; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 211, "{}", OUTDATED);
+    assert!(Component::COUNT == 216, "{}", OUTDATED);
     assert!(Component::Badge as usize == 10, "{}", OUTDATED);
     assert!(Component::Button as usize == 24, "{}", OUTDATED);
-    assert!(Component::Card as usize == 26, "{}", OUTDATED);
-    assert!(Component::Citation as usize == 32, "{}", OUTDATED);
-    assert!(Component::Heading as usize == 81, "{}", OUTDATED);
-    assert!(Component::Item as usize == 88, "{}", OUTDATED);
-    assert!(Component::ProgressBar as usize == 125, "{}", OUTDATED);
-    assert!(Component::ProgressBarFill as usize == 126, "{}", OUTDATED);
-    assert!(Component::Section as usize == 134, "{}", OUTDATED);
-    assert!(Component::SegmentedControl as usize == 135, "{}", OUTDATED);
+    assert!(Component::Calendar as usize == 26, "{}", OUTDATED);
+    assert!(Component::CalendarDay as usize == 27, "{}", OUTDATED);
+    assert!(Component::CalendarNav as usize == 28, "{}", OUTDATED);
+    assert!(Component::CalendarRange as usize == 29, "{}", OUTDATED);
     assert!(
-        Component::SegmentedControlItem as usize == 136,
+        Component::CalendarRangePreview as usize == 30,
         "{}",
         OUTDATED
     );
-    assert!(Component::Switch as usize == 170, "{}", OUTDATED);
-    assert!(Component::Text as usize == 190, "{}", OUTDATED);
-    assert!(Component::TreeListItem as usize == 209, "{}", OUTDATED);
+    assert!(Component::Card as usize == 31, "{}", OUTDATED);
+    assert!(Component::Citation as usize == 37, "{}", OUTDATED);
+    assert!(Component::Heading as usize == 86, "{}", OUTDATED);
+    assert!(Component::Item as usize == 93, "{}", OUTDATED);
+    assert!(Component::ProgressBar as usize == 130, "{}", OUTDATED);
+    assert!(Component::ProgressBarFill as usize == 131, "{}", OUTDATED);
+    assert!(Component::Section as usize == 139, "{}", OUTDATED);
+    assert!(Component::SegmentedControl as usize == 140, "{}", OUTDATED);
+    assert!(
+        Component::SegmentedControlItem as usize == 141,
+        "{}",
+        OUTDATED
+    );
+    assert!(Component::Switch as usize == 175, "{}", OUTDATED);
+    assert!(Component::Text as usize == 195, "{}", OUTDATED);
+    assert!(Component::TreeListItem as usize == 214, "{}", OUTDATED);
 };
 
 const ACME_ICONS: &Icons = &Icons {
@@ -451,6 +460,71 @@ const ACME_BUTTON_RULES: &[ComponentRule] = &[
         declarations: BUTTON_2,
     },
 ];
+const CALENDAR_0: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x010203FF)),
+}];
+const ACME_CALENDAR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("mode", "range")],
+    state: None,
+    declarations: CALENDAR_0,
+}];
+const CALENDAR_DAY_0: &[Declaration] = &[Declaration {
+    property: Property::BorderRadius,
+    value: StyleValue::Lengths(&[3.0]),
+}];
+const CALENDAR_DAY_1: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x040506FF)),
+}];
+const CALENDAR_DAY_2: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x070809FF)),
+}];
+const ACME_CALENDAR_DAY_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: CALENDAR_DAY_0,
+    },
+    ComponentRule {
+        when: &[("marker", "today-only")],
+        state: None,
+        declarations: CALENDAR_DAY_1,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: None,
+        declarations: CALENDAR_DAY_2,
+    },
+];
+const CALENDAR_NAV_0: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x0A0B0CFF)),
+}];
+const ACME_CALENDAR_NAV_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("nav", "next")],
+    state: None,
+    declarations: CALENDAR_NAV_0,
+}];
+const CALENDAR_RANGE_0: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x0D0E0FFF)),
+}];
+const ACME_CALENDAR_RANGE_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("start", "start")],
+    state: None,
+    declarations: CALENDAR_RANGE_0,
+}];
+const CALENDAR_RANGE_PREVIEW_0: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x101112FF)),
+}];
+const ACME_CALENDAR_RANGE_PREVIEW_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("end", "end")],
+    state: None,
+    declarations: CALENDAR_RANGE_PREVIEW_0,
+}];
 const CARD_0: &[Declaration] = &[Declaration {
     property: Property::Padding,
     value: StyleValue::Token(Token::Spacing3, 1.0),
@@ -1075,6 +1149,11 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     ACME_BUTTON_RULES,
     &[],
+    ACME_CALENDAR_RULES,
+    ACME_CALENDAR_DAY_RULES,
+    ACME_CALENDAR_NAV_RULES,
+    ACME_CALENDAR_RANGE_RULES,
+    ACME_CALENDAR_RANGE_PREVIEW_RULES,
     ACME_LIGHT_CARD_RULES,
     &[],
     &[],
@@ -1288,6 +1367,11 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     ACME_BUTTON_RULES,
     &[],
+    ACME_CALENDAR_RULES,
+    ACME_CALENDAR_DAY_RULES,
+    ACME_CALENDAR_NAV_RULES,
+    ACME_CALENDAR_RANGE_RULES,
+    ACME_CALENDAR_RANGE_PREVIEW_RULES,
     ACME_DARK_CARD_RULES,
     &[],
     &[],
