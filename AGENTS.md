@@ -13,6 +13,7 @@ descriptions, docs and README.
 ```sh
 cargo run                                  # gallery (default member)
 cargo run -- --theme <name> --mode <light|dark>
+cargo run -- --theme-file <file.json>      # draw with a JSON theme, again at each save
 cargo fmt --all
 cargo clippy --workspace --all-targets -- --deny warnings
 cargo test --workspace                     # unit, headless UI (tests/ui.rs), doc

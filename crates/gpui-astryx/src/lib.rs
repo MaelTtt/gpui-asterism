@@ -50,6 +50,7 @@ pub mod i18n;
 mod scope;
 mod styled;
 pub mod theme;
+mod theme_file;
 
 pub use gpui_kit::*;
 

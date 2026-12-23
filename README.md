@@ -288,6 +288,43 @@ Building a theme takes well under a millisecond, so a color picker can apply
 one at each step of a drag. A theme is freed once another replaces it; only
 lists of font families stay, each distinct one once.
 
+The same can come from a JSON file, with the fields of `defineTheme`:
+
+```json
+{
+  "name": "acme",
+  "extends": "neutral",
+  "color": {"accent": ["#7C3AED", "#A78BFA"], "neutralStyle": "warm", "contrast": "high"},
+  "radius": {"base": 4, "multiplier": 1.5},
+  "typography": {
+    "scale": {"base": 14, "ratio": 1.2},
+    "body": {"family": "Inter", "fallbacks": "sans-serif"}
+  },
+  "motion": {"fast": 100, "medium": 250, "ratio": 0.75},
+  "tokens": {
+    "--color-background-body": ["#FAFAF9", "#0C0A09"],
+    "--color-text-accent": "var(--color-text-primary)"
+  }
+}
+```
+
+```rust,ignore
+Theme::watch_file("theme.json", cx, |loaded, _| {
+    if let Err(error) = loaded {
+        eprintln!("theme.json: {error}");
+    }
+})
+.detach();
+```
+
+`watch_file` draws with the file at once and again each time it is saved. A
+file with a mistake leaves the theme in use and says what is wrong
+(`color.accent: "red" is no hex color`). `Theme::load_file` reads it once, and
+`ThemeFile` reads and writes the JSON itself. Only `name` is required, a
+`[light, dark]` pair can stand for any color or token, and `extends` names a
+bundled theme. Try one on the gallery with `cargo run -- --theme-file
+theme.json`.
+
 Two things differ from `defineTheme`: component styles of your own
 (`components`) need the generator below, and with a `type_scale`, Butter,
 Gothic and Y2K keep the typeface they give display text.

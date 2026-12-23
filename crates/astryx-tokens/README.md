@@ -19,7 +19,8 @@ pixels at a 16px root. For GPUI components built on these tokens, see
 
 The `custom` feature adds `custom::ThemeBuilder`, which makes a theme at
 runtime from an accent, radius, type and motion scales, or single tokens, with
-Astryx core's own math. It uses `std`.
+Astryx core's own math. The `file` feature adds `custom::ThemeFile`, the same
+as JSON (with `serde`). Both use `std`.
 
 Licensed under MIT or Apache-2.0. Token values are derived from Astryx, MIT,
 © Meta Platforms, Inc.; see NOTICE.

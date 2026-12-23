@@ -312,6 +312,40 @@ impl Color {
         Self { r, g, b, a }
     }
 
+    /// A color from CSS hex notation: `#RGB`, `#RGBA`, `#RRGGBB` or
+    /// `#RRGGBBAA`.
+    #[must_use]
+    pub fn from_hex(text: &str) -> Option<Self> {
+        let digits = text.strip_prefix('#')?;
+        if !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return None;
+        }
+        let n = u32::from_str_radix(digits, 16).ok()?;
+        let spread = |n: u32| {
+            [12, 8, 4, 0]
+                .into_iter()
+                .fold(0, |out, shift| (out << 8) | (((n >> shift) & 0xF) * 0x11))
+        };
+        Some(Self::rgba(match digits.len() {
+            3 => spread(n << 4 | 0xF),
+            4 => spread(n),
+            6 => n << 8 | 0xFF,
+            8 => n,
+            _ => return None,
+        }))
+    }
+
+    /// The color in CSS hex notation, without an alpha when it is opaque.
+    #[must_use]
+    pub fn to_hex(self) -> alloc::string::String {
+        let n = self.to_rgba();
+        if self.a == 0xFF {
+            alloc::format!("#{:06X}", n >> 8)
+        } else {
+            alloc::format!("#{n:08X}")
+        }
+    }
+
     /// The color as `0xRRGGBBAA`.
     #[must_use]
     pub const fn to_rgba(self) -> u32 {

@@ -17,7 +17,15 @@
 //! core makes of a range of inputs, and a test compares.
 
 mod color;
+#[cfg(feature = "file")]
+mod file;
 mod status;
+
+#[cfg(feature = "file")]
+pub use file::{
+    ColorScale, CssValue, FontRole, Modes, RadiusScale, ThemeFile, ThemeFileError, TypeScale,
+    Typography,
+};
 
 use alloc::{borrow::Cow, string::String, vec::Vec};
 use core::time::Duration;
@@ -27,6 +35,11 @@ use crate::{Color, Link, Links, Mode, Theme, Token, TokenValue, Tokens};
 
 /// How much of the accent's hue the neutral colors take.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "file",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub enum NeutralStyle {
     Warm,
     #[default]
@@ -36,6 +49,11 @@ pub enum NeutralStyle {
 
 /// How far text, icons and borders stand out from the surfaces.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(
+    feature = "file",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(rename_all = "camelCase")
+)]
 pub enum Contrast {
     #[default]
     Standard,
@@ -45,12 +63,21 @@ pub enum Contrast {
 /// How long animations take, in milliseconds. The shorter and longer
 /// variants of each are its duration times and over `ratio`.
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "file",
+    derive(serde::Serialize, serde::Deserialize),
+    serde(deny_unknown_fields)
+)]
 pub struct MotionScale {
     /// Hovers, toggles.
     pub fast: f32,
     /// Dialogs, panels.
     pub medium: f32,
     /// Spinners, progress; `None` keeps the base theme's.
+    #[cfg_attr(
+        feature = "file",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
     pub slow: Option<f32>,
     /// Usually 0.65 to 0.85.
     pub ratio: f32,

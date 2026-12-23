@@ -2,7 +2,8 @@
 //!
 //! `cargo run` (the gallery is the default member), optionally with
 //! `-- --theme <name> --mode <light|dark> --locale <tag> --page <page>` (`components`,
-//! `components/<title>`, `templates` or `templates/<name>`). `cargo xtask shot` saves
+//! `components/<title>`, `templates` or `templates/<name>`). `--theme-file <path>`
+//! draws it with a JSON theme, again at each save. `cargo xtask shot` saves
 //! screenshots of it without a display.
 
 use gallery::{Gallery, Page};
@@ -17,6 +18,7 @@ mod smoothness;
 fn main() {
     let mut args = std::env::args().skip(1);
     let mut theme = None;
+    let mut theme_file = None;
     let mut mode = None;
     let mut locale = None;
     let mut page = Page::default();
@@ -24,6 +26,7 @@ fn main() {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--theme" => theme = args.next(),
+            "--theme-file" => theme_file = args.next(),
             "--mode" => mode = args.next(),
             "--locale" => locale = args.next(),
             "--page" => match args.next().as_deref().map(Page::parse) {
@@ -46,6 +49,13 @@ fn main() {
                 Some(theme) => Theme::set_theme(theme, cx),
                 None => eprintln!("unknown theme {name:?}; bundled themes: {}", theme_names()),
             }
+        }
+        if let Some(path) = theme_file {
+            Theme::watch_file(path.clone(), cx, move |loaded, _| match loaded {
+                Ok(()) => eprintln!("{path}: loaded"),
+                Err(error) => eprintln!("{path}: {error}"),
+            })
+            .detach();
         }
         if let Some(tag) = locale {
             if !i18n::locales().any(|bundled| bundled.eq_ignore_ascii_case(&tag)) {

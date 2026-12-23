@@ -5,7 +5,7 @@ use std::{collections::BTreeSet, time::Duration};
 
 use astryx_tokens::{
     Color, Component, CubicBezier, Property, StyleValue, Theme, Token, TokenValue, Tokens,
-    custom::{Contrast, MotionScale, NeutralStyle, ThemeBuilder},
+    custom::{ThemeBuilder, ThemeFile},
     themes,
 };
 use serde_json::Value;
@@ -25,77 +25,18 @@ fn color(v: &Value) -> Color {
     Color::rgba(if hex.len() == 6 { n << 8 | 0xFF } else { n })
 }
 
-/// Both halves of a value that may be a light and dark pair.
-fn pair(v: &Value) -> [&Value; 2] {
-    v.as_array().map_or([v, v], |pair| [&pair[0], &pair[1]])
-}
-
-fn families(font: &Value) -> Vec<String> {
-    let fallbacks = font["fallbacks"].as_str().into_iter();
-    std::iter::once(text(&font["family"]))
-        .chain(fallbacks.flat_map(|list| list.split(", ")))
-        .map(str::to_owned)
-        .collect()
-}
-
-/// The theme a sample's input describes, made in Rust.
-fn build(input: &Value, base: &Theme) -> Theme {
-    let mut theme = ThemeBuilder::new("sample", base);
-    let given = |v: &Value| !v.is_null();
-    let scale = &input["color"];
-    if given(&scale["accent"]) {
-        let [light, dark] = pair(&scale["accent"]).map(color);
-        theme = theme.accents(light, dark);
-    }
-    if given(&scale["neutralStyle"]) {
-        theme = theme.neutral_style(match text(&scale["neutralStyle"]) {
-            "warm" => NeutralStyle::Warm,
-            "cool" => NeutralStyle::Cool,
-            _ => NeutralStyle::Neutral,
-        });
-    }
-    if given(&scale["contrast"]) {
-        theme = theme.contrast(match text(&scale["contrast"]) {
-            "high" => Contrast::High,
-            _ => Contrast::Standard,
-        });
-    }
-    let radius = &input["radius"];
-    if given(radius) {
-        theme = theme.radius(number(&radius["base"]), number(&radius["multiplier"]));
-    }
-    let typography = &input["typography"];
-    if given(&typography["scale"]) {
-        let scale = &typography["scale"];
-        theme = theme.type_scale(number(&scale["base"]), number(&scale["ratio"]));
-    }
-    if given(&typography["body"]) {
-        theme = theme.body_font(families(&typography["body"]));
-    }
-    if given(&typography["heading"]) {
-        theme = theme.heading_font(families(&typography["heading"]));
-    }
-    if given(&typography["code"]) {
-        theme = theme.code_font(families(&typography["code"]));
-    }
-    let motion = &input["motion"];
-    if given(motion) {
-        theme = theme.motion(MotionScale {
-            fast: number(&motion["fast"]),
-            medium: number(&motion["medium"]),
-            slow: motion["slow"].as_f64().map(|ms| ms as f32),
-            ratio: number(&motion["ratio"]),
-        });
-    }
-    for (name, value) in input["tokens"].as_object().into_iter().flatten() {
-        let token = Token::from_name(name).expect("a token");
-        let [light, dark] = pair(value).map(|v| match base.light.get(token) {
-            TokenValue::Color(_) => TokenValue::Color(color(v)),
-            _ => TokenValue::Length(text(v).trim_end_matches("px").parse().expect("pixels")),
-        });
-        theme = theme.set_modes(token, light, dark);
-    }
-    theme.build()
+/// The theme a sample's input describes, made in Rust. The input is a theme
+/// file, but for its base's name.
+fn build(input: &Value) -> Theme {
+    let mut file = input.clone();
+    let fields = file.as_object_mut().unwrap();
+    let base = fields.remove("base").unwrap();
+    fields.insert("extends".to_owned(), base);
+    fields.insert("name".to_owned(), "sample".into());
+    file.to_string()
+        .parse::<ThemeFile>()
+        .and_then(|file| file.build())
+        .unwrap_or_else(|error| panic!("{input}: {error}"))
 }
 
 /// Whether a token has the exported value.
@@ -126,7 +67,7 @@ fn runtime_themes_match_astryx() {
     for sample in samples {
         let input = &sample["input"];
         let base = themes::by_name(text(&input["base"])).expect("a bundled theme");
-        let theme = build(input, base);
+        let theme = build(input);
         for (surface, base, actual) in [
             ("light", &base.light, &theme.light),
             ("dark", &base.dark, &theme.dark),

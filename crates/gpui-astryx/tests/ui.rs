@@ -7490,6 +7490,63 @@ fn components_paint_a_theme_made_at_runtime(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_theme_file_is_followed_as_it_changes(cx: &mut TestAppContext) {
+    let cx = mount(cx, || div().into_any_element());
+    let path = std::env::temp_dir().join(format!("gpui-astryx-{}.json", std::process::id()));
+    let write = |json: &str| std::fs::write(&path, json).unwrap();
+    let loads = Rc::new(RefCell::new(Vec::new()));
+    // What was reported since the last call, once the file is noticed.
+    let settle = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            cx.executor().advance_clock(Duration::from_millis(200));
+            cx.run_until_parked();
+        }
+        loads.borrow_mut().drain(..).collect::<Vec<String>>()
+    };
+    let radius = |cx: &mut VisualTestContext| cx.update(|_, cx| cx.tokens().radius.inner);
+    let ok = vec!["loaded".to_owned()];
+
+    write(r#"{"name": "a", "radius": {"base": 1, "multiplier": 1}}"#);
+    let task = cx.update(|_, cx| {
+        let loads = loads.clone();
+        let task = Theme::watch_file(&path, cx, move |loaded, _| {
+            loads
+                .borrow_mut()
+                .push(loaded.map_or_else(|error| error.to_string(), |()| "loaded".to_owned()));
+        });
+        assert_eq!(cx.tokens().radius.inner, 1.0, "the first frame has it");
+        task
+    });
+    assert_eq!(settle(cx), ok, "and nothing is read again");
+
+    write(r#"{"name": "ab", "radius": {"base": 22, "multiplier": 1}}"#);
+    assert_eq!(settle(cx), ok);
+    assert_eq!(radius(cx), 22.0);
+
+    // A broken file is reported once, and leaves the theme.
+    write(r#"{"name": "abc", "radius":"#);
+    assert!(matches!(&settle(cx)[..], [error] if error.contains("line 1")));
+    assert_eq!(radius(cx), 22.0);
+    std::fs::remove_file(&path).unwrap();
+    assert!(matches!(&settle(cx)[..], [error] if error.contains("cannot read")));
+    assert_eq!(radius(cx), 22.0);
+
+    // One caught half written is not reported at all.
+    write(r#"{"name": "abcd", "#);
+    cx.executor().advance_clock(Duration::from_millis(200));
+    cx.run_until_parked();
+    write(r#"{"name": "abcd", "radius": {"base": 3, "multiplier": 1}}"#);
+    assert_eq!(settle(cx), ok);
+    assert_eq!(radius(cx), 3.0);
+
+    drop(task);
+    write(r#"{"name": "abcde", "radius": {"base": 44, "multiplier": 1}}"#);
+    assert_eq!(settle(cx), Vec::<String>::new());
+    assert_eq!(radius(cx), 3.0);
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[gpui::test]
 fn a_replaced_theme_is_freed(cx: &mut TestAppContext) {
     let cx = mount(cx, many_components);
     let mut themes_made = Vec::new();
