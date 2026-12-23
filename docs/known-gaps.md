@@ -154,7 +154,8 @@
   controller). It has no `target`, and Ctrl or Cmd-click is an ordinary
   click: GPUI opens every link in the system browser.
 - `CodeBlock` colors JSON and Rust only; code in another language is drawn
-  in one color. Diffs (`isDiff`), collapsing, custom tokenizers and
+  in one color. A collapsed block's code opens and closes by its height
+  alone. Diffs (`isDiff`), custom tokenizers and
   per-block syntax themes are not ported, and a theme's own rules for the
   header, title or copy button (no bundled theme has any) are not read. A Rust raw string opened with more
   than four `#` is not read as one string. A copy cannot fail in GPUI, so
@@ -337,6 +338,19 @@
   A cut label keeps the spaces and punctuation before its ellipsis, as
   Chrome does; GPUI's own truncation drops them, so List and
   SegmentedControl draw their own.
+- `Markdown` has no plugins (`plugins`, `inlinePlugins`), no elements of your
+  own in place of its (`components`), no languages of your own for its code
+  (`codeLanguages`) and no renderer for math, whose source shows as text. Its
+  headings have no ids to link to. A link without a scheme (`/docs`,
+  `#usage`) opens nothing unless `on_link_click` handles it. A fence's
+  language is its first word, so `diff-rust` is not drawn as a diff. Text
+  that reads right to left is not laid out from the right. A double click
+  selects a run of letters, digits and underscores, where Chrome knows the
+  words of languages written without spaces. While streaming, all of the
+  text shown so far is read again for each new part, where Astryx keeps the
+  blocks that are complete (see [Performance](performance.md)). A theme's
+  own rules for its parts (no bundled theme has any) are not read. As with
+  `Avatar`, parity does not compare image pixels.
 - `MediaTheme`'s `auto` mode takes its `fallback` side: Astryx measures
   the surface painted behind it, which GPUI cannot read. `fallback` has
   no parity case for that reason.

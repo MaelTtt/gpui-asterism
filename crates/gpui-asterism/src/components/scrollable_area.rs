@@ -92,6 +92,9 @@ pub struct ScrollableArea {
     padding_block_start: Option<SpacingStep>,
     padding_block_end: Option<SpacingStep>,
     full_bleed: bool,
+    /// Whether content of an inline-scrolling area takes the viewport's
+    /// width, and overflows it only by what cannot wrap.
+    wraps: bool,
     children: Vec<AnyElement>,
 }
 
@@ -117,8 +120,15 @@ impl ScrollableArea {
             padding_block_start: None,
             padding_block_end: None,
             full_bleed: false,
+            wraps: false,
             children: Vec::new(),
         }
+    }
+
+    #[must_use]
+    pub(crate) fn wraps(mut self) -> Self {
+        self.wraps = true;
+        self
     }
 
     #[must_use]
@@ -341,13 +351,18 @@ impl RenderOnce for ScrollableArea {
         let content = div()
             .flex()
             .flex_col()
-            .flex_none()
-            .min_w(relative(1.0))
+            // A flex item is at least as wide as its min-content.
+            .map(|this| match self.wraps {
+                true => this.flex_1(),
+                false => this.flex_none().min_w(relative(1.0)),
+            })
             .min_h(relative(1.0))
             // Astryx sizes the content to its max-content width along the
             // inline axis; GPUI lays a scroll container's children out in
             // its width, so its text keeps to one line instead.
-            .when(axis.inline(), |this| this.whitespace_nowrap())
+            .when(axis.inline() && !self.wraps, |this| {
+                this.whitespace_nowrap()
+            })
             .pt(px(top))
             .pr(px(right))
             .pb(px(bottom))

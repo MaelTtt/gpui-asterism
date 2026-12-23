@@ -79,6 +79,83 @@ pub enum ListStyle {
 
 astryx_values!(ListStyle { None => "none", Disc => "disc", Decimal => "decimal", Circle => "circle" });
 
+/// The marker a list draws, Astryx's `ListMarker`: a [`ListStyle`]'s, or one
+/// that Markdown gives a nested list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ListMarker {
+    Disc,
+    Circle,
+    Square,
+    Decimal,
+    LowerAlpha,
+    LowerRoman,
+}
+
+impl ListMarker {
+    fn of(style: ListStyle) -> Option<Self> {
+        match style {
+            ListStyle::None => None,
+            ListStyle::Disc => Some(Self::Disc),
+            ListStyle::Decimal => Some(Self::Decimal),
+            ListStyle::Circle => Some(Self::Circle),
+        }
+    }
+
+    /// `number` as this marker counts, or nothing for a dot. A number out of
+    /// a style's range is written in decimal, as CSS counters fall back.
+    fn number(self, number: i64) -> Option<String> {
+        let counted = match self {
+            Self::Disc | Self::Circle | Self::Square => return None,
+            Self::Decimal => None,
+            Self::LowerAlpha => lower_alpha(number),
+            Self::LowerRoman => lower_roman(number),
+        };
+        Some(counted.unwrap_or_else(|| number.to_string()))
+    }
+}
+
+/// a, b, ... z, aa, ab, ...
+fn lower_alpha(number: i64) -> Option<String> {
+    let mut rest = u64::try_from(number).ok().filter(|&n| n > 0)?;
+    let mut letters = Vec::new();
+    while rest > 0 {
+        rest -= 1;
+        letters.push(char::from(b'a' + (rest % 26) as u8));
+        rest /= 26;
+    }
+    Some(letters.iter().rev().collect())
+}
+
+fn lower_roman(number: i64) -> Option<String> {
+    const DIGITS: [(i64, &str); 13] = [
+        (1000, "m"),
+        (900, "cm"),
+        (500, "d"),
+        (400, "cd"),
+        (100, "c"),
+        (90, "xc"),
+        (50, "l"),
+        (40, "xl"),
+        (10, "x"),
+        (9, "ix"),
+        (5, "v"),
+        (4, "iv"),
+        (1, "i"),
+    ];
+    if !(1..=3999).contains(&number) {
+        return None;
+    }
+    let mut rest = number;
+    let mut out = String::new();
+    for (value, digits) in DIGITS {
+        while rest >= value {
+            out.push_str(digits);
+            rest -= value;
+        }
+    }
+    Some(out)
+}
+
 /// How a [`ListItem`]'s start and end content line up with its text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum ItemAlign {
@@ -118,6 +195,11 @@ pub struct List {
     /// The header's words, which name the list.
     header_text: Option<SharedString>,
     list_style: ListStyle,
+    /// Markdown's marker, over `list_style`'s.
+    marker: Option<ListMarker>,
+    /// Whether nothing is cut at the list's sides, for a list whose rows
+    /// never move aside (Astryx's `ListStaticContext`).
+    unclipped: bool,
     start: i64,
     reorderable: Option<Reorderable>,
     style: StyleRefinement,
@@ -135,6 +217,8 @@ impl List {
             header: None,
             header_text: None,
             list_style: ListStyle::default(),
+            marker: None,
+            unclipped: false,
             start: 1,
             reorderable: None,
             style: StyleRefinement::default(),
@@ -223,6 +307,20 @@ impl List {
         self
     }
 
+    /// A marker of Markdown's: a number too wide for its column hangs out of
+    /// the list.
+    #[must_use]
+    pub(crate) fn marker(mut self, marker: ListMarker) -> Self {
+        self.marker = Some(marker);
+        self.unclipped()
+    }
+
+    #[must_use]
+    pub(crate) fn unclipped(mut self) -> Self {
+        self.unclipped = true;
+        self
+    }
+
     /// The first row's number with [`ListStyle::Decimal`]; 1 by default.
     #[must_use]
     pub fn start(mut self, start: i64) -> Self {
@@ -300,7 +398,7 @@ impl RenderOnce for List {
             density: self.density,
             dividers: self.dividers,
             edge,
-            list_style: self.list_style,
+            marker: self.marker.or(ListMarker::of(self.list_style)),
             start: self.start,
             column: t.space.s4,
             corners,
@@ -308,13 +406,14 @@ impl RenderOnce for List {
         };
         // Numbered rows share one marker column, as wide as the widest
         // number less the row inset it hangs into, and at least spacing-4.
-        if self.list_style == ListStyle::Decimal && count > 0 {
+        if self.marker.is_none() && self.list_style == ListStyle::Decimal && count > 0 {
             let mut widen = |i: usize, item: &ListItem| {
                 let props = item.theme_props(self.density);
                 let themed = t.component(Component::Item, &props);
                 let [inset, _] = insets(&t, &themed, self.density, edge);
-                let (_, advance) = rows.number(i, &t, window, cx);
-                rows.column = rows.column.max(advance - inset);
+                if let Some(Marker::Number(number)) = rows.marker(i, &t, window, cx) {
+                    rows.column = rows.column.max(number.advance - inset);
+                }
             };
             if virtual_items.is_some() {
                 // Digits are all as wide, so the first or the last is widest.
@@ -387,8 +486,13 @@ impl RenderOnce for List {
             })
             // A row's focus ring would show past the list's sides, where
             // Astryx's list clips it (`overflow-inline: clip`).
-            .child(InlineClip {
-                child: list.into_any_element(),
+            .child(if self.unclipped {
+                list.into_any_element()
+            } else {
+                InlineClip {
+                    child: list.into_any_element(),
+                }
+                .into_any_element()
             })
             .map(|mut this| {
                 this.style().refine(&style);
@@ -404,7 +508,7 @@ struct Rows {
     density: ListDensity,
     dividers: bool,
     edge: ListEdge,
-    list_style: ListStyle,
+    marker: Option<ListMarker>,
     start: i64,
     /// The width of the numbers' column.
     column: f32,
@@ -414,11 +518,19 @@ struct Rows {
 }
 
 impl Rows {
-    /// Row `index`'s number and its width in tabular figures.
-    fn number(&self, index: usize, t: &Tokens, window: &Window, cx: &App) -> (SharedString, f32) {
-        let text: SharedString = format!("{}.", self.start + index as i64).into();
+    /// Row `index`'s marker, a number with its width in tabular figures.
+    fn marker(&self, index: usize, t: &Tokens, window: &Window, cx: &App) -> Option<Marker> {
+        let marker = self.marker?;
+        let Some(number) = marker.number(self.start + index as i64) else {
+            return Some(Marker::Dot(marker));
+        };
+        let text: SharedString = format!("{number}.").into();
         let advance = number_advance(&text, cx.theme().body_font(), &t.text.body, t, window);
-        (text, advance)
+        Some(Marker::Number(Number {
+            text,
+            advance,
+            column: self.column,
+        }))
     }
 
     fn context(&self, index: usize, window: &Window, cx: &App) -> RowContext {
@@ -429,19 +541,7 @@ impl Rows {
             density: self.density,
             dividers: self.dividers,
             edge: self.edge,
-            marker: match self.list_style {
-                ListStyle::None => None,
-                ListStyle::Disc => Some(Marker::Disc),
-                ListStyle::Circle => Some(Marker::Circle),
-                ListStyle::Decimal => {
-                    let (text, advance) = self.number(index, &cx.tokens(), window, cx);
-                    Some(Marker::Number(Number {
-                        text,
-                        advance,
-                        column: self.column,
-                    }))
-                }
-            },
+            marker: self.marker(index, &cx.tokens(), window, cx),
             first,
             last,
             corners: [
@@ -465,6 +565,9 @@ impl Rows {
 pub struct ListItem {
     id: ElementId,
     label: SharedString,
+    /// What is drawn in place of the label's text.
+    content: Option<AnyElement>,
+    task: Option<AnyElement>,
     description: Option<SharedString>,
     start_content: Option<AnyElement>,
     end_content: Option<AnyElement>,
@@ -497,6 +600,8 @@ impl ListItem {
         Self {
             id: id.into(),
             label: label.into(),
+            content: None,
+            task: None,
             description: None,
             start_content: None,
             end_content: None,
@@ -509,6 +614,21 @@ impl ListItem {
             control: None,
             row: RowContext::default(),
         }
+    }
+
+    /// Draws `content`, of any height, in place of the label, which still
+    /// names the row's controls.
+    #[must_use]
+    pub(crate) fn content(mut self, content: impl IntoElement) -> Self {
+        self.content = Some(content.into_any_element());
+        self
+    }
+
+    /// Draws `checkbox` in place of the list's marker.
+    #[must_use]
+    pub(crate) fn task(mut self, checkbox: impl IntoElement) -> Self {
+        self.task = Some(checkbox.into_any_element());
+        self
     }
 
     /// Supporting text under the label, truncated to one line.
@@ -620,9 +740,11 @@ struct RowContext {
 }
 
 enum Marker {
-    Disc,
-    Circle,
+    /// A disc, circle or square.
+    Dot(ListMarker),
     Number(Number),
+    /// A Markdown task's checkbox, in the marker's place.
+    Task(AnyElement),
 }
 
 struct Number {
@@ -699,8 +821,12 @@ impl RenderOnce for ListItem {
                 div()
                     .type_style(&t.text.body)
                     .text_color(c.text_primary.hsla())
-                    .overflow_hidden()
-                    .child(truncated_line(self.label.clone())),
+                    .map(|this| match self.content {
+                        Some(content) => this.child(scope(scoped.clone(), content)),
+                        None => this
+                            .overflow_hidden()
+                            .child(truncated_line(self.label.clone())),
+                    }),
             )
             .when_some(self.description, |this, description| {
                 this.child(
@@ -723,7 +849,11 @@ impl RenderOnce for ListItem {
         let mut children: Vec<AnyElement> = Vec::new();
         let baseline =
             first_line.then(|| body_baseline(cx.theme().body_font(), &t.text.body, &t, window));
-        children.extend(row.marker.map(|m| marker(m, &t, line, baseline, cx)));
+        let task = self.task.map(Marker::Task);
+        children.extend(
+            row.marker
+                .map(|m| marker(task.unwrap_or(m), &t, line, baseline, cx)),
+        );
         children.extend(
             self.start_content
                 .map(|e| slot(scope(scoped.clone(), e)).into_any_element()),
@@ -991,7 +1121,15 @@ fn marker(marker: Marker, t: &Tokens, line: f32, baseline: Option<f32>, cx: &App
         }
     };
     match marker {
-        Marker::Disc | Marker::Circle => div()
+        Marker::Task(checkbox) => div()
+            .flex()
+            .flex_none()
+            .self_start()
+            .items_center()
+            .h(px(line))
+            .child(checkbox)
+            .into_any_element(),
+        Marker::Dot(shape) => div()
             .flex()
             .flex_none()
             .map(place)
@@ -1007,10 +1145,12 @@ fn marker(marker: Marker, t: &Tokens, line: f32, baseline: Option<f32>, cx: &App
                     // A box of no text sits on the baseline by its bottom
                     // edge, as the dot's does on Astryx web.
                     .when_some(baseline, |dot, baseline| dot.mt(px(baseline - MARKER_DOT)))
-                    .rounded(px(MARKER_DOT / 2.0))
-                    .map(|dot| match marker {
-                        Marker::Disc => dot.bg(color),
-                        _ => dot.border_1().border_color(color),
+                    .when(shape != ListMarker::Square, |dot| {
+                        dot.rounded(px(MARKER_DOT / 2.0))
+                    })
+                    .map(|dot| match shape {
+                        ListMarker::Circle => dot.border_1().border_color(color),
+                        _ => dot.bg(color),
                     }),
             )
             .into_any_element(),
@@ -1218,6 +1358,25 @@ impl Element for InlineClip {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn markers_count_as_css_counters_do() {
+        let count = |marker: ListMarker, numbers: &[i64]| {
+            numbers
+                .iter()
+                .filter_map(|&n| marker.number(n))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            count(ListMarker::LowerAlpha, &[1, 26, 27, 52, 703, 0, -3]),
+            ["a", "z", "aa", "az", "aaa", "0", "-3"]
+        );
+        assert_eq!(
+            count(ListMarker::LowerRoman, &[1, 4, 9, 14, 1994, 3999, 4000, 0]),
+            ["i", "iv", "ix", "xiv", "mcmxciv", "mmmcmxcix", "4000", "0"]
+        );
+        assert_eq!(ListMarker::Square.number(1), None);
+    }
 
     #[test]
     fn list_builder() {

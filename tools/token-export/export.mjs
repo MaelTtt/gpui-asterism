@@ -9,7 +9,9 @@
  * registry. Date formats come from the pinned Chrome's `Intl`
  * (`dates.mjs`), and what its date and time fields read from Astryx's own
  * parsers there (`typed-dates.mjs`, `typed-times.mjs`), samples going to
- * `parity/intl-dates.json`. The Rust
+ * `parity/intl-dates.json`. What its Markdown parser makes of a range of
+ * sources goes to `parity/markdown.json` (`markdown.mjs`), and where Chrome
+ * breaks lines to `parity/line-breaks.json` (`line-breaks.mjs`). The Rust
  * side (`cargo xtask tokens`) turns the JSON into typed, `const`-built
  * Rust. Component contracts (`contracts.mjs`) go to `parity/contracts.json`.
  *
@@ -38,6 +40,8 @@ import {
 import {contracts} from './contracts.mjs';
 import {loadTheme} from './custom.mjs';
 import {exportDates} from './dates.mjs';
+import {lineBreaks} from './line-breaks.mjs';
+import {characterReferences, markdownSamples} from './markdown.mjs';
 import {scaleSamples} from './scales.mjs';
 import {exportTypedDates} from './typed-dates.mjs';
 import {exportTypedTimes} from './typed-times.mjs';
@@ -48,6 +52,9 @@ const DEFAULT_OUT = path.join(REPO, 'crates', 'asterism-tokens', 'data', 'tokens
 const CONTRACTS_OUT = path.join(REPO, 'parity', 'contracts.json');
 const DATE_SAMPLES_OUT = path.join(REPO, 'parity', 'intl-dates.json');
 const SCALES_OUT = path.join(REPO, 'parity', 'scales.json');
+const MARKDOWN_OUT = path.join(REPO, 'parity', 'markdown.json');
+const LINE_BREAKS_OUT = path.join(REPO, 'parity', 'line-breaks.json');
+const REFERENCES_OUT = path.join(REPO, 'crates', 'gpui-asterism', 'src', 'components', 'markdown', 'references.txt');
 
 // Core's defaults first, then every theme package this exporter depends
 // on, sorted: the workspace catalog (tools/pnpm-workspace.yaml) is the one
@@ -701,13 +708,20 @@ async function main(argv) {
   // One sample per line, so a Chrome update's changes read in a diff.
   const sampleLines = rows => rows.map(row => `  ${JSON.stringify(row)}`).join(',\n');
   const samplesJson = `{${Object.entries(samples).map(([name, rows]) => `"${name}": [\n${sampleLines(rows)}\n]`).join(', ')}}\n`;
-  const components = await contracts(path.join(HERE, 'node_modules', '@astryxdesign', 'core'));
+  const corePath = path.join(HERE, 'node_modules', '@astryxdesign', 'core');
+  const components = await contracts(corePath);
+  const markdown = markdownSamples();
+  const references = characterReferences(corePath);
+  const breaks = await lineBreaks();
   const contractsJson = `${JSON.stringify({astryx: coreVersion, components}, null, 1)}\n`;
   const outputs = [
     [out, json, `${themes.length} themes, ${Object.keys(themes[0].light).length} tokens each, ${warnings.length} warnings`],
     [CONTRACTS_OUT, contractsJson, `${Object.keys(components).length} component contracts`],
     [DATE_SAMPLES_OUT, samplesJson, `${Object.values(samples).flat().length} Intl date samples`],
     [SCALES_OUT, `[\n${sampleLines(scales)}\n]\n`, `${scales.length} derived themes`],
+    [MARKDOWN_OUT, `[\n${sampleLines(markdown)}\n]\n`, `${markdown.length} Markdown samples`],
+    [LINE_BREAKS_OUT, `${JSON.stringify(breaks, null, 1)}\n`, `line breaks after ${Object.keys(breaks.a).length} characters`],
+    [REFERENCES_OUT, `${references.join('\n')}\n`, `${references.length} character references`],
   ];
   printWarnings(warnings);
   for (const [file, content, summary] of outputs) {

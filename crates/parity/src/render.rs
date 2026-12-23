@@ -507,8 +507,17 @@ pub(crate) fn render(
         let height = (chunk.len() as f32 * 160.0 + 100.0).min(MAX_PAGE_HEIGHT);
         let mut page = Win::open(cx, &file.component, page_cases(chunk), height)?;
         let mut fonts = Vec::new();
-        for k in 0..chunk.len() {
+        for (k, &i) in chunk.iter().enumerate() {
+            // From its first frame, so that a streamed text is all there
+            // when its fonts are recorded and its place is measured.
+            let reduced_motion = file.cases[i].reduced_motion;
+            if reduced_motion {
+                cx.update(|cx| set_motion(true, cx));
+            }
             fonts.push(page.record_fonts(cx, text_system, k, 1)?);
+            if reduced_motion {
+                cx.update(|cx| set_motion(false, cx));
+            }
         }
         let mut slots = page.lay_out(cx)?;
         // The first guess at the page's height can fall short in a theme

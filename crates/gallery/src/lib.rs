@@ -14,6 +14,30 @@ pub use site::Page;
 pub use templates::Template;
 use themes::ThemeEditor;
 
+/// The Markdown example's source.
+const MARKDOWN: &str = "\
+## Releasing a version
+
+Run the checks first, then **tag** the commit; the _pipeline_ does the rest [guide].
+
+- [x] Update the changelog
+- [ ] Run `cargo test --workspace`
+- [ ] Tag the commit
+
+```rust
+fn main() {
+    println!(\"released {}\", env!(\"CARGO_PKG_VERSION\"));
+}
+```
+
+| Step | Where | Minutes |
+| :--- | :--- | ---: |
+| Build | CI | 6 |
+| Publish | crates.io | 1 |
+
+> A release that is hard to undo deserves a second reader.
+";
+
 /// Every component, with the state its controlled ones need.
 pub struct Gallery {
     /// The page shown.
@@ -56,6 +80,8 @@ pub struct Gallery {
     login_remember: bool,
     login_signed_in: bool,
     clicks: usize,
+    /// How often the Markdown example was streamed.
+    markdown_replays: usize,
     notifications: bool,
     /// Whether the CommentPin example's thread is open.
     pin_open: bool,
@@ -213,6 +239,7 @@ impl Gallery {
             login_remember: true,
             login_signed_in: false,
             clicks: 0,
+            markdown_replays: 0,
             notifications: true,
             pin_open: false,
             compact: false,
@@ -792,6 +819,33 @@ impl Render for Gallery {
                     .language("json"),
                 )
                 .child(CodeBlock::new("code-plain", "cargo run -- --theme matcha"))
+        });
+
+        let markdown = shown.has("Markdown").then(|| {
+            let replays = self.markdown_replays;
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_3()
+                .child(
+                    // Another document each time, which streams from its
+                    // start.
+                    Markdown::new(("markdown", replays), MARKDOWN)
+                        .streaming(replays > 0)
+                        .sources([(
+                            "guide",
+                            MarkdownSource::new("Release guide").url("https://github.com"),
+                        )]),
+                )
+                .child(
+                    Button::new("markdown-replay", "Stream it").on_click(cx.listener(
+                        |this, _, _, cx| {
+                            this.markdown_replays += 1;
+                            cx.notify();
+                        },
+                    )),
+                )
         });
 
         let centers = shown.has("Center").then(|| {
@@ -5006,6 +5060,11 @@ impl Render for Gallery {
                 "CodeBlock",
                 "Read-only JSON or Rust in syntax colors, to select or copy; a title, line numbers and marked lines.",
                 code_blocks,
+            ),
+            Demo::new(
+                "Markdown",
+                "A Markdown source in the theme's type and components: lists, tasks, tables, code and citations, whole or as it streams in.",
+                markdown,
             ),
             Demo::new(
                 "EmptyState",

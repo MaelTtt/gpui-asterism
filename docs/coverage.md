@@ -2,7 +2,7 @@
 
 # Coverage
 
-134 of 209 Astryx components are ported. For each, the Astryx props its
+135 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -19,7 +19,7 @@ yet:
 | `Kbd` | `keys` | `xstyle`, `className`, `style`, `ref` |
 | `Blockquote` | `children`, `cite` | `xstyle` |
 | `Code` | `children`, `color`, `size` | `ref`, `xstyle`, `className`, `style`, `data-testid` |
-| `CodeBlock` | `code`, `language`, `title`, `hasLanguageLabel`, `hasLineNumbers`, `startLineNumber`, `highlightLines`, `hasCopyButton`, `endContent`, `isWrapped`, `maxHeight`, `size`, `width`, `container` | `isDiff`, `onCopy`, `onCopyError`, `tokenizer`, `syntaxTheme`, `highlightMode`, `isCollapsible`, `collapsibleThreshold`, `ref`, `xstyle`, `className`, `style`, `data-testid` |
+| `CodeBlock` | `code`, `language`, `title`, `hasLanguageLabel`, `hasLineNumbers`, `startLineNumber`, `highlightLines`, `hasCopyButton`, `endContent`, `isWrapped`, `maxHeight`, `size`, `width`, `container`, `isCollapsible`, `collapsibleThreshold` | `isDiff`, `onCopy`, `onCopyError`, `tokenizer`, `syntaxTheme`, `highlightMode`, `ref`, `xstyle`, `className`, `style`, `data-testid` |
 | `AspectRatio` | `ratio`, `fit`, `children` | `shape`, `xstyle` |
 | `Center` | `axis`, `width`, `height`, `maxWidth`, `minHeight`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd`, `children` | `isInline`, `xstyle` |
 | `EmptyState` | `title`, `description`, `icon`, `actions`, `isCompact` | `headingLevel`, `xstyle` |
@@ -60,6 +60,7 @@ yet:
 | `NavIcon` | `icon` | none |
 | `Breadcrumbs` | `children`, `separator`, `variant`, `label` | `xstyle` |
 | `Citation` | `source`, `number`, `variant` | none |
+| `Markdown` | `children`, `display`, `density`, `headingLevelStart`, `isStreaming`, `sources`, `citationStyle`, `contentWidth`, `contentAlign`, `autolink` | `onLinkClick`, `plugins`, `inlinePlugins`, `codeLanguages`, `components`, `xstyle`, `className`, `style`, `data-testid` |
 | `Stack` | `direction`, `gap`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd`, `isScrollable`, `width`, `height`, `maxWidth`, `minHeight`, `hAlign`, `vAlign`, `justify`, `align`, `wrap`, `children` | `as`, `xstyle`, `className`, `style`, `ref` |
 | `Collapsible` | `trigger`, `children`, `defaultIsOpen`, `isOpen`, `isDisabled`, `chevronPosition`, `value`, `style` | `onOpenChange`, `animatedLayout`, `ref`, `xstyle`, `className`, `data-testid` |
 | `CollapsibleGroup` | `type`, `defaultValue`, `value`, `hasDividers`, `density`, `chevronPosition`, `children`, `style` | `onChange`, `ref`, `xstyle`, `className`, `data-testid` |

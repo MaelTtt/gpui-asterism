@@ -20,10 +20,10 @@ use gpui::{
 };
 use gpui_asterism::{
     ActiveTheme as _, Button, ButtonVariant, Checkbox, ContainScroll as _, FormLayout, List,
-    ListItem, Spinner, Table, TableColumn, TableRow, TextArea, TextInput, Theme,
+    ListItem, Markdown, Spinner, Table, TableColumn, TableRow, TextArea, TextInput, Theme,
     tokens::{Mode, themes},
 };
-use gpui_kit::base::Root;
+use gpui_kit::base::{ReduceMotionPreference, Root, set_reduce_motion_preference};
 
 /// The gallery's window size.
 const WIDTH: f32 = 1280.0;
@@ -437,6 +437,53 @@ fn form_typing(cx: &mut BenchAppContext<'_, '_>) {
     assert!(edits > keys / 2, "{edits} edits for {keys} keys");
 }
 
+/// A long answer still being written.
+struct Answer {
+    source: String,
+}
+
+impl Render for Answer {
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .id("answer")
+            .size_full()
+            .overflow_y_scroll()
+            .child(Markdown::new("text", self.source.clone()).streaming(true))
+    }
+}
+
+/// A word added to, or taken from, the end of 10 KB of Markdown.
+#[gpui::bench]
+fn markdown_stream(cx: &mut BenchAppContext<'_, '_>) {
+    const SECTION: &str = "## A section\n\nSome **bold** text, a [link](https://example.com) and \
+        `code`, in a paragraph that is long enough to wrap in the window it is drawn in.\n\n\
+        - One item\n- Another one, with _emphasis_\n\n\
+        ```rust\nlet port = 8080;\n```\n\n\
+        | Name | Role |\n| --- | --- |\n| Ada | Writer |\n\n";
+    let source = SECTION.repeat(10_000 / SECTION.len()) + "The end";
+    let (mut window, answer) = open(cx, |cx| {
+        // All of the text at once, so that every frame draws as much.
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+        Answer { source }
+    });
+    let mut frames = 0_usize;
+    window.bench_window(|window| {
+        frames += 1;
+        let grows = frames % 2 == 1;
+        window.update(|_, cx| {
+            answer.update(cx, |answer, cx| {
+                if grows {
+                    answer.source.push_str(" word");
+                } else {
+                    let length = answer.source.len() - " word".len();
+                    answer.source.truncate(length);
+                }
+                cx.notify();
+            });
+        });
+    });
+}
+
 gpui::bench_group!(
     benches,
     overview_swipe,
@@ -451,5 +498,6 @@ gpui::bench_group!(
     table_10000_virtual_swipe,
     spinner_idle,
     form_typing,
+    markdown_stream,
 );
 gpui::bench_main!(benches);

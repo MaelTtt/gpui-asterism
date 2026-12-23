@@ -3,7 +3,7 @@
 //! dropping what Astryx draws, and its fields are the props gpui-asterism
 //! supports (`supported_props`, listed in `docs/coverage.md`).
 
-use std::cell::Cell;
+use std::{cell::Cell, collections::BTreeMap};
 
 use serde::{
     Deserialize, Deserializer,
@@ -34,16 +34,17 @@ use gpui_asterism::{
     HeadingType, HourFormat, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup,
     InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout,
     LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity,
-    ListEdge, ListItem, ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
-    MetadataListColumns, MetadataListItem, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay,
-    NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
-    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
-    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
-    ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
-    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
+    ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign, MarkdownDensity,
+    MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode, MetadataLabelPosition,
+    MetadataList, MetadataListColumns, MetadataListItem, MoreMenu, MultiSelector,
+    MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem,
+    Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination,
+    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
+    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
+    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
+    ScrollAxis, ScrollableArea, ScrollableAreaRole, SearchSource, SearchableItem, Section,
+    SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    SelectableCard, SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
     Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
@@ -134,6 +135,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<NavIconProps>("NavIcon", false, nav_icon),
     mapping::<BreadcrumbsProps>("Breadcrumbs", true, breadcrumbs),
     mapping::<CitationProps>("Citation", false, citation),
+    mapping::<MarkdownProps>("Markdown", true, markdown),
     mapping::<StackProps>("Stack", true, stack),
     mapping::<CollapsibleProps>("Collapsible", true, collapsible),
     mapping::<CollapsibleGroupProps>("CollapsibleGroup", true, collapsible_group),
@@ -963,6 +965,9 @@ struct CodeBlockProps {
     is_wrapped: bool,
     max_height: Option<CssLength>,
     #[serde(default)]
+    is_collapsible: bool,
+    collapsible_threshold: Option<usize>,
+    #[serde(default)]
     size: Astryx<CodeBlockSize>,
     width: Option<CssLength>,
     #[serde(default)]
@@ -990,6 +995,8 @@ fn code_block(
         .when_some(end, |block, end| block.end_content(end))
         .wrapped(p.is_wrapped)
         .when_some(max_height, |block, height| block.max_height(height))
+        .collapsible(p.is_collapsible)
+        .when_some(p.collapsible_threshold, CodeBlock::collapsible_threshold)
         .size(p.size.0)
         .when_some(width, |block, width| block.width(width))
         .container(p.container.0)
@@ -2571,6 +2578,63 @@ fn citation(
         .when_some(p.source.url, Citation::url)
         .when_some(icon, Citation::icon)
         .when_some(p.variant, |this, variant| this.variant(variant.0))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct MarkdownSourceProps {
+    title: String,
+    url: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct MarkdownProps {
+    #[serde(default)]
+    display: Astryx<MarkdownDisplay>,
+    #[serde(default)]
+    density: Astryx<MarkdownDensity>,
+    heading_level_start: Option<u8>,
+    #[serde(default)]
+    is_streaming: bool,
+    sources: Option<BTreeMap<String, MarkdownSourceProps>>,
+    #[serde(default)]
+    citation_style: Astryx<CitationVariant>,
+    content_width: Option<CssLength>,
+    #[serde(default)]
+    content_align: Astryx<MarkdownContentAlign>,
+    /// `"gfm"`, the one value Astryx has.
+    autolink: Option<String>,
+}
+
+fn markdown(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: MarkdownProps = parse(props)?;
+    let width = p.content_width.map(|l| l.length(16.0)).transpose()?;
+    let sources = p.sources.map(|sources| {
+        sources.into_iter().map(|(id, source)| {
+            let cited = MarkdownSource::new(source.title);
+            let cited = match source.url {
+                Some(url) => cited.url(url),
+                None => cited,
+            };
+            (id, cited)
+        })
+    });
+    Ok(Markdown::new(id, children.text()?)
+        .display(p.display.0)
+        .density(p.density.0)
+        .when_some(p.heading_level_start, Markdown::heading_level_start)
+        .streaming(p.is_streaming)
+        .when_some(sources, |this, sources| this.sources(sources))
+        .citation_style(p.citation_style.0)
+        .when_some(width, |this, width| this.content_width(width))
+        .content_align(p.content_align.0)
+        .autolink(p.autolink.as_deref() == Some("gfm"))
         .into_any_element())
 }
 
@@ -7683,21 +7747,21 @@ mod tests {
         DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
         EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
         FormOptionality, GridAlign, HeadingType, HourFormat, InfoTipSize, InputStatusType,
-        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode,
-        MetadataLabelPosition, MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity,
-        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
-        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
-        SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
-        StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
-        StepStatus, StepperCollapsedVariant, StepperDensity, SwitchLabelPosition,
-        SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow, TableDensity,
-        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
-        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
-        ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity,
-        TreeListVariant,
+        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MarkdownContentAlign,
+        MarkdownDensity, MarkdownDisplay, MediaThemeMode, MetadataLabelPosition,
+        MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity, OverlayAlign,
+        OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant,
+        PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant, ScrollAxis,
+        ScrollableAreaRole, SectionVariant, SegmentedControlLayout, SelectableCardGroupType,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
+        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
+        StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus,
+        StepperCollapsedVariant, StepperDensity, SwitchLabelPosition, SwitchLabelSpacing,
+        TabListEdge, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
+        TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat, ToastType,
+        ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity, TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -8011,6 +8075,10 @@ mod tests {
             ("TreeList", "variant", names::<TreeListVariant>()),
             ("Code", "color", names::<CodeColor>()),
             ("Citation", "variant", names::<CitationVariant>()),
+            ("Markdown", "display", names::<MarkdownDisplay>()),
+            ("Markdown", "density", names::<MarkdownDensity>()),
+            ("Markdown", "citationStyle", names::<CitationVariant>()),
+            ("Markdown", "contentAlign", names::<MarkdownContentAlign>()),
             ("Breadcrumbs", "variant", names::<BreadcrumbsVariant>()),
             ("BreadcrumbItem", "menuSize", names::<ElementSize>()),
             ("Center", "axis", names::<CenterAxis>()),

@@ -1313,8 +1313,9 @@ fn reading_order(ink: &[Ink]) -> Vec<&Ink> {
 /// order: each web run of glyphs pairs with the nearest GPUI run of as many
 /// glyphs, and its glyphs with that run's, left to right. Runs form the
 /// same way in both renderers; how runs join lines does not always. When a
-/// run finds no partner (a ligature, a missing glyph), GPUI's ink takes its
-/// own reading order.
+/// run finds no partner within its own height (a ligature, a missing glyph,
+/// words a hair closer together in one renderer), GPUI's ink takes its own
+/// reading order.
 fn reading_orders<'a>(web: &'a [Ink], gpui: &'a [Ink]) -> (Vec<&'a Ink>, Vec<&'a Ink>) {
     let order = reading_order(web);
     let followed = follow(&order, web, gpui);
@@ -1339,21 +1340,22 @@ fn follow<'a>(order: &[&Ink], web: &[Ink], gpui: &'a [Ink]) -> Option<Vec<&'a In
             right = right.max(g.rect[0] + g.rect[2]);
             bottom = bottom.max(g.rect[1] + g.rect[3]);
         }
-        [(left + right) / 2.0, (top + bottom) / 2.0]
+        ([(left + right) / 2.0, (top + bottom) / 2.0], bottom - top)
     };
     // Each web glyph's partner, keyed by where the web glyph lives.
     let mut partner: BTreeMap<*const Ink, &'a Ink> = BTreeMap::new();
     for (_, run) in &web_runs {
-        let [x, y] = center(run);
+        let ([x, y], height) = center(run);
         let nearest = gpui_runs
             .iter()
             .enumerate()
             .filter_map(|(k, r)| r.as_ref().map(|r| (k, r)))
             .filter(|(_, r)| r.1.len() == run.len())
             .map(|(k, r)| {
-                let [gx, gy] = center(&r.1);
+                let ([gx, gy], _) = center(&r.1);
                 (k, (gx - x).hypot(gy - y))
             })
+            .filter(|&(_, distance)| distance <= height)
             .min_by(|a, b| a.1.total_cmp(&b.1))?
             .0;
         let (_, matched) = gpui_runs[nearest].take()?;
@@ -1683,8 +1685,11 @@ fn compare_ink(
                 off_grid |= shifts.len() > 1;
                 let at = |shift: f32| [b.rect[1] + shift, b.rect[1] + b.rect[3] + shift];
                 let miss = |v: [f32; 2]| (v[0] - ea[1]).abs().max((v[1] - ea[3]).abs());
+                // Text a component places itself (Markdown's) is already
+                // on Chrome's baseline.
                 shifts
                     .into_iter()
+                    .chain([0.0])
                     .map(at)
                     .min_by(|p, q| miss(*p).total_cmp(&miss(*q)))
                     .unwrap_or([eb[1], eb[3]])
@@ -1843,14 +1848,17 @@ fn describe_shadow(s: &PaintShadow) -> String {
     )
 }
 
-/// Writes a vertical rule drawn as the one side border of an empty box as the
-/// filled rectangle it paints, which is how GPUI's scene holds it.
+/// Writes a rule drawn as the one side border of an empty box as the filled
+/// rectangle it paints, which is how GPUI's scene holds it.
 fn fill_side_rule(rule: &mut PaintBox) {
     let [top, right, bottom, left] = rule.border;
-    let all_border = (left > 0.0) != (right > 0.0)
-        && top == 0.0
-        && bottom == 0.0
-        && rule.rect[2] == left + right
+    let one_side = [top, right, bottom, left]
+        .iter()
+        .filter(|&&width| width > 0.0)
+        .count()
+        == 1;
+    let all_border = one_side
+        && (rule.rect[2] == left + right || rule.rect[3] == top + bottom)
         && rule.radii == [0.0; 4]
         && rule.gradient.is_none();
     if all_border {
@@ -2299,6 +2307,22 @@ fn text_ink(
         } else {
             &mut *findings
         };
+        let at_clip =
+            [1, 3].map(|k| mask.clip[k / 2].is_some_and(|edge| (ea[k] - edge).abs() <= tolerance));
+        // Moved onto Chrome's baseline, or already there, as `compare_ink`
+        // has it: both edges by the same.
+        let miss = |shift: f32| {
+            [1, 3]
+                .into_iter()
+                .filter(|k| !at_clip[k / 2])
+                .map(|k| (eb[k] + shift - ea[k]).abs())
+                .fold(0.0, f32::max)
+        };
+        let shift = if miss(0.0) < miss(mask.shift) {
+            0.0
+        } else {
+            mask.shift
+        };
         for (k, edge) in ["left", "top", "right", "bottom"].iter().enumerate() {
             let what = format!("{what} {edge}");
             if k % 2 == 0 {
@@ -2313,9 +2337,7 @@ fn text_ink(
                     Some(mask.bounds),
                 );
             } else {
-                let at_clip =
-                    mask.clip[k / 2].is_some_and(|edge| (ea[k] - edge).abs() <= tolerance);
-                let shift = if at_clip { 0.0 } else { mask.shift };
+                let shift = if at_clip[k / 2] { 0.0 } else { shift };
                 num(edge_findings, &what, ea[k], eb[k] + shift, tolerance);
             }
         }

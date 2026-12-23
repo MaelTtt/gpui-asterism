@@ -5,7 +5,7 @@ use std::{cell::RefCell, rc::Rc};
 use asterism_tokens::{Color, Component, Property};
 use gpui::{
     App, Bounds, ClickEvent, CursorStyle, ElementId, Hitbox, HitboxBehavior, Hsla,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, Role,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, RenderOnce, Role,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window, WrappedLine, base, canvas,
     point, prelude::FluentBuilder as _, px,
 };
@@ -412,13 +412,6 @@ pub(crate) fn paint_chrome_decoration(
     let ascent = f32::from(text_system.ascent(font_id, font_size));
     let descent = f32::from(text_system.descent(font_id, font_size)).abs();
     let baseline = chrome_baseline(line_height, ascent, descent);
-    let thickness = (f32::from(font_size) / 10.0).max(1.0);
-    let offset = match decoration {
-        Decoration::Underline => baseline + (thickness / 2.0).ceil().max(1.0),
-        Decoration::LineThrough => {
-            baseline - chrome_ascent_descent(ascent, descent).0 / 3.0 - thickness / 2.0
-        }
-    };
     let Ok(lines) = text_system.shape_text(
         text.clone(),
         font_size,
@@ -428,27 +421,62 @@ pub(crate) fn paint_chrome_decoration(
     ) else {
         return;
     };
-    // gpui_renderer_wgpu's shader applies a straight underline's alpha twice
-    // (`fs_underline`), so it gets the square root.
-    let color = Hsla {
-        a: style.color.a.sqrt(),
-        ..style.color
-    };
-    let underline = gpui::UnderlineStyle {
-        thickness: px(thickness.floor()),
-        color: Some(color),
-        wavy: false,
-    };
     let mut row = 0.0;
     for line in &lines {
         for width in line_widths(line) {
-            let top = (f32::from(bounds.top()) + row * line_height + offset + 0.5).floor();
-            if width > 0.0 {
-                let width = width.min(f32::from(bounds.size.width));
-                window.paint_underline(point(bounds.left(), px(top)), px(width), &underline);
-            }
+            decoration.paint(
+                point(
+                    bounds.left(),
+                    px(f32::from(bounds.top()) + row * line_height + baseline),
+                ),
+                width.min(f32::from(bounds.size.width)),
+                f32::from(font_size),
+                chrome_ascent_descent(ascent, descent).0,
+                style.color,
+                window,
+            );
             row += 1.0;
         }
+    }
+}
+
+impl Decoration {
+    /// Paints the line `width` pixels along the baseline from `origin`, for
+    /// a font `font_size` tall with this rounded `ascent`, as
+    /// [`paint_chrome_decoration`] describes.
+    pub(crate) fn paint(
+        self,
+        origin: Point<Pixels>,
+        width: f32,
+        font_size: f32,
+        ascent: f32,
+        color: Hsla,
+        window: &mut Window,
+    ) {
+        if width <= 0.0 {
+            return;
+        }
+        let thickness = (font_size / 10.0).max(1.0);
+        let offset = match self {
+            Self::Underline => (thickness / 2.0).ceil().max(1.0),
+            Self::LineThrough => -ascent / 3.0 - thickness / 2.0,
+        };
+        let top = (f32::from(origin.y) + offset + 0.5).floor();
+        // gpui_renderer_wgpu's shader applies a straight underline's alpha
+        // twice (`fs_underline`), so it gets the square root.
+        let color = Hsla {
+            a: color.a.sqrt(),
+            ..color
+        };
+        window.paint_underline(
+            point(origin.x, px(top)),
+            px(width),
+            &gpui::UnderlineStyle {
+                thickness: px(thickness.floor()),
+                color: Some(color),
+                wavy: false,
+            },
+        );
     }
 }
 

@@ -300,6 +300,18 @@ function radii(cs, w, h) {
   return r.map(v => round(v * f));
 }
 
+// The styles of one line's part of an inline box that wraps: under
+// `box-decoration-break: slice`, only its first part has the start side's
+// border and corners, and only its last the end side's.
+function sliced(cs, first, last) {
+  if (cs.boxDecorationBreak === 'clone' || cs.webkitBoxDecorationBreak === 'clone') return cs;
+  const cut = {
+    ...(first ? {} : {borderLeftWidth: '0px', borderTopLeftRadius: '0px', borderBottomLeftRadius: '0px'}),
+    ...(last ? {} : {borderRightWidth: '0px', borderTopRightRadius: '0px', borderBottomRightRadius: '0px'}),
+  };
+  return new Proxy(cs, {get: (target, key) => cut[key] ?? target[key]});
+}
+
 // Splits a computed box-shadow list into layers.
 function shadowLayers(value) {
   if (!value || value === 'none') return [];
@@ -410,7 +422,7 @@ let materializedStyle = null;
 
 // The text a computed `content` value draws, or null when it uses what the
 // walk cannot resolve (an image, `attr()`, `counters()`, a counter style
-// other than decimal). Alternative text after a top-level `/` is not drawn.
+// `counterText` does not know). Alternative text after a top-level `/` is not drawn.
 function pseudoText(el, content) {
   let text = '';
   let i = 0;
@@ -438,14 +450,36 @@ function pseudoText(el, content) {
       i = j + 1;
     } else {
       const m = /^counter\(\s*([\w-]+)\s*(?:,\s*([\w-]+)\s*)?\)/.exec(content.slice(i));
-      if (!m || (m[2] && m[2] !== 'decimal')) return null;
+      if (!m) return null;
       const value = counterValue(el, m[1]);
-      if (value == null) return null;
-      text += String(value);
+      const counted = value == null ? null : counterText(value, m[2] ?? 'decimal');
+      if (counted == null) return null;
+      text += counted;
       i += m[0].length;
     }
   }
   return text;
+}
+
+// `value` in a CSS counter style, or null for one not read here. A value
+// out of a style's range is decimal.
+function counterText(value, style) {
+  if (style === 'decimal') return String(value);
+  if (style === 'lower-alpha') {
+    let letters = '';
+    for (let n = value; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(97 + ((n - 1) % 26)) + letters;
+    return letters || String(value);
+  }
+  if (style === 'lower-roman') {
+    if (value < 1 || value > 3999) return String(value);
+    const digits = [[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']];
+    let text = '';
+    for (const [worth, digit] of digits) {
+      for (; value >= worth; value -= worth) text += digit;
+    }
+    return text;
+  }
+  return null;
 }
 
 // `counter-reset`, `counter-set` or `counter-increment` as [name, value]
@@ -850,6 +884,23 @@ export function extractCase(root) {
       return cut ? Math.max(own, cut.r) : own;
     });
   }
+  // Where a cell of a table with a collapsed border of its own paints, or
+  // null for any other element. Chrome centers each line on the edge
+  // between two layout boxes, so the end and bottom borders a cell draws are
+  // half their width past its box, as is the start of what it encloses. The
+  // table's border alone is painted along the table's edges.
+  function collapsedCell(el, cs, r, clip) {
+    if (cs.display !== 'table-cell' || cs.borderCollapse !== 'collapse') return null;
+    const table = el.closest('table');
+    if (!table) return null;
+    const ts = getComputedStyle(table);
+    const width = side => (ts[`border${side}Style`] === 'none' ? 0 : px(ts[`border${side}Width`]));
+    if (!['Top', 'Right', 'Bottom', 'Left'].every(side => width(side) > 0)) return null;
+    const t = table.getBoundingClientRect();
+    const inside = {left: t.left + width('Left'), top: t.top + width('Top'), right: t.right - width('Right'), bottom: t.bottom - width('Bottom')};
+    const rect = new DOMRect(r.left + width('Left') / 2, r.top + width('Top') / 2, r.width, r.height);
+    return {rect, clip: {...clip, ...intersect(inside, clip)}};
+  }
   // A box's background, border, shadows and outline. `r` is its border box
   // on the page.
   function paintBox(cs, r, opacity, clip, what) {
@@ -1107,7 +1158,14 @@ export function extractCase(root) {
           }
         }
       }
-      const own = paintBox(cs, r, opacity, clip, what);
+      const parts = cs.display === 'inline' ? [...el.getClientRects()].filter(p => p.width > 0 && p.height > 0) : [];
+      let own = null;
+      if (parts.length > 1) {
+        parts.forEach((part, i) => paintBox(sliced(cs, i === 0, i === parts.length - 1), part, opacity, clip, what));
+      } else {
+        const cell = collapsedCell(el, cs, r, clip);
+        own = paintBox(cs, cell?.rect ?? r, opacity, cell?.clip ?? clip, what);
+      }
       // Chrome draws a decoration inside its element, under the text in it.
       const lines = cs.textDecorationLine;
       const decorationColor = color(cs.textDecorationColor, opacity);

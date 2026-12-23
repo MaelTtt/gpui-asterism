@@ -57,7 +57,7 @@ fn category(title: &str) -> &'static str {
         "Card" | "ClickableCard" | "SelectableCard" | "SelectableCardGroup" | "Collapsible" => {
             "Container"
         }
-        "Avatar" | "Blockquote" | "Citation" | "Code" | "CodeBlock" | "EmptyState"
+        "Avatar" | "Blockquote" | "Citation" | "Code" | "CodeBlock" | "EmptyState" | "Markdown"
         | "Typography" | "Kbd" | "Thumbnail" | "Timer" | "Timestamp" | "Token" => "Content",
         "Badge" | "Banner" | "ProgressBar" | "Skeleton" | "Spinner" | "StatusDot"
         | "FieldStatus" | "Toast" => "Feedback & Status",

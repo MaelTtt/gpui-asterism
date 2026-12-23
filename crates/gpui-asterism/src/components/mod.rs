@@ -51,9 +51,11 @@ mod input_group;
 mod kbd;
 mod keyboard_hint;
 mod layout;
+mod line_break;
 mod link;
 mod list;
 mod list_reorder;
+mod markdown;
 mod media_theme;
 mod metadata_list;
 mod more_menu;
@@ -173,6 +175,9 @@ pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight
 pub use link::Link;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use list_reorder::{ReorderMove, Reorderable};
+pub use markdown::{
+    Markdown, MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MarkdownSource,
+};
 pub use media_theme::{MediaTheme, MediaThemeMode};
 pub use metadata_list::{
     MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,

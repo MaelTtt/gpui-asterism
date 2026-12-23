@@ -548,6 +548,16 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
   // A component may render again once it has mounted, at another height: a
   // CommandPalette asks its source for the first list in an effect.
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // A streamed text grows by the frame, so its slot is measured once it is
+  // all there.
+  if (shown.some(([c]) => c.props?.isStreaming)) {
+    const page = document.getElementById('parity-page');
+    for (let still = 0, length = -1; still < 5; still++) {
+      await new Promise(r => requestAnimationFrame(r));
+      if (page.textContent.length !== length) still = 0;
+      length = page.textContent.length;
+    }
+  }
   for (const slot of document.querySelectorAll('[data-parity-slot]')) {
     slot.style.height = `${Math.ceil(slot.firstElementChild.getBoundingClientRect().height)}px`;
   }

@@ -38,6 +38,7 @@ icu_normalizer.workspace = true
 icu_time.workspace = true
 jiff.workspace = true
 regex.workspace = true
+unicode-linebreak.workspace = true
 unicode-segmentation.workspace = true
 writeable.workspace = true
 

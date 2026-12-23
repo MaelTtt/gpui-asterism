@@ -2,7 +2,7 @@
 
 `cargo xtask bench` times the frames of `crates/bench`: scrolling, hovering
 and switching the theme of the gallery, scrolling a list and a table of 500
-rows, and typing in a form. Each frame sends one input the way the platform
+rows, typing in a form and streaming Markdown. Each frame sends one input the way the platform
 does and draws what it asks for, in a release build and without a window, so
 it measures the work in a frame, not when the frame reaches the screen.
 
@@ -29,6 +29,7 @@ Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
 | `table_10000_virtual_swipe` | scrolls a `Table` of 10,000 `virtual_rows` | 1.6 ms |
 | `spinner_idle` | turns a `Spinner` above a `List` of 40 items | 0.05 ms |
 | `form_typing` | types or deletes a character | 0.5 ms |
+| `markdown_stream` | adds a word to 10 KB of streamed `Markdown`, or takes it away | 5.6 ms |
 
 A frame rebuilds everything in its view, whatever changed, so most animations
 cost as much as scrolling, and `List` and `Table` build every row, on screen

@@ -1,14 +1,17 @@
 //! Astryx's `CodeBlock`: read-only code in syntax colors, with a header,
 //! line numbers and a copy button.
 
-use std::{ops::Range, rc::Rc, sync::Arc};
+use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc};
 
 use asterism_tokens::{Color, Component, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, ElementId, Font, FontStyle, FontWeight, HighlightStyle,
-    InteractiveElement as _, IntoElement, Length, ParentElement as _, Pixels, RenderOnce,
-    SharedString, Styled as _, Window, canvas, div, fill, point, prelude::FluentBuilder as _, px,
-    size,
+    AnyElement, App, Bounds, CursorStyle, Div, ElementId, Font, FontStyle, FontWeight,
+    HighlightStyle, InteractiveElement as _, IntoElement, Length, ParentElement as _, Pixels,
+    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, base,
+    base::motion::{self, Transition},
+    canvas, div, fill, point,
+    prelude::FluentBuilder as _,
+    px, size,
 };
 use gpui_kit::base::SelectableText;
 
@@ -17,6 +20,7 @@ use super::{
     astryx_values,
     code_tokens::{TokenKind, tokenize},
     copied::{Copied, announcement},
+    focus::ControlFocus,
     icon::{Glyph, current_color_icon},
 };
 use crate::{
@@ -28,6 +32,12 @@ use crate::{
 
 /// The least a block shrinks to around short code (`min(100%, 400px)`).
 const MIN_WIDTH: f32 = 400.0;
+/// The fewest lines a collapsible block collapses (`collapsibleThreshold`).
+const COLLAPSIBLE_THRESHOLD: usize = 10;
+/// The side of the chevron's box (`styles.collapseChevron`), and of the
+/// "xsm" icon in it.
+const CHEVRON_BOX: f32 = 14.0;
+const CHEVRON: f32 = 12.0;
 /// The language of code that has none.
 const PLAIN: &str = "plaintext";
 
@@ -76,8 +86,11 @@ pub struct CodeBlock {
     end_content: Option<AnyElement>,
     wrapped: bool,
     max_height: Option<Length>,
+    collapsible: bool,
+    collapsible_threshold: usize,
     size: CodeBlockSize,
     width: Option<Length>,
+    min_width: Pixels,
     container: CodeBlockContainer,
 }
 
@@ -97,8 +110,11 @@ impl CodeBlock {
             end_content: None,
             wrapped: false,
             max_height: None,
+            collapsible: false,
+            collapsible_threshold: COLLAPSIBLE_THRESHOLD,
             size: CodeBlockSize::default(),
             width: None,
+            min_width: px(MIN_WIDTH),
             container: CodeBlockContainer::default(),
         }
     }
@@ -183,6 +199,31 @@ impl CodeBlock {
         self
     }
 
+    /// Makes the header a button that hides and shows the code, for code of
+    /// [`collapsible_threshold`](Self::collapsible_threshold) lines or more.
+    /// A block without a header does not collapse.
+    #[must_use]
+    pub fn collapsible(mut self, collapsible: bool) -> Self {
+        self.collapsible = collapsible;
+        self
+    }
+
+    /// The fewest lines a [`collapsible`](Self::collapsible) block
+    /// collapses; 10 by default.
+    #[must_use]
+    pub fn collapsible_threshold(mut self, lines: usize) -> Self {
+        self.collapsible_threshold = lines;
+        self
+    }
+
+    /// The least a block without a [`width`](Self::width) shrinks to around
+    /// short code, room allowing.
+    #[must_use]
+    pub(crate) fn min_width(mut self, width: Pixels) -> Self {
+        self.min_width = width;
+        self
+    }
+
     #[must_use]
     pub fn size(mut self, size: CodeBlockSize) -> Self {
         self.size = size;
@@ -206,6 +247,61 @@ impl CodeBlock {
     /// The language the header names, unless it is plain text.
     fn named_language(&self) -> Option<SharedString> {
         (self.language_label && self.language != PLAIN).then(|| self.language.clone())
+    }
+
+    fn collapses(&self) -> bool {
+        let has_header = self.title.is_some() || self.named_language().is_some();
+        let lines = shown(&self.code).split('\n').count();
+        has_header && self.collapsible && lines >= self.collapsible_threshold
+    }
+}
+
+/// What a block that collapses keeps across frames.
+#[derive(Default)]
+struct CollapseState {
+    is_collapsed: bool,
+    /// The code's height while all of it shows.
+    height: Rc<Cell<Option<Pixels>>>,
+}
+
+/// A block that collapses, in this frame.
+struct Collapse {
+    is_collapsed: bool,
+    /// How much of the code's height shows, from 0 to 1.
+    shown: f32,
+    height: Rc<Cell<Option<Pixels>>>,
+}
+
+impl Collapse {
+    /// `viewport` cut to what shows of it. Hidden, it takes no focus and
+    /// assistive technology skips it.
+    fn body(&self, viewport: Div) -> Div {
+        let whole = self.shown >= 1.0;
+        let height = self.height.clone();
+        let measure = canvas(
+            move |bounds, _, _| {
+                if whole {
+                    height.set(Some(bounds.size.height));
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .inset_0();
+        let viewport = viewport.relative().child(measure);
+        if whole {
+            return viewport;
+        }
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .overflow_hidden()
+            .when_some(self.height.get(), |this, height| {
+                this.h(height * self.shown)
+            })
+            .when(self.shown <= 0.0, |this| this.hidden())
+            .child(viewport.flex_none())
     }
 }
 
@@ -360,6 +456,30 @@ impl RenderOnce for CodeBlock {
         };
         let language = self.named_language();
         let has_header = self.title.is_some() || language.is_some();
+        let collapses = self.collapses();
+        let collapse_state =
+            window.use_keyed_state(child("collapse"), cx, |_, _| CollapseState::default());
+        let collapse = collapse_state.update(cx, |state, _| {
+            // Code that grows back to the threshold starts open.
+            state.is_collapsed &= collapses;
+            (state.is_collapsed, state.height.clone())
+        });
+        let collapse = collapses.then(|| {
+            let (is_collapsed, height) = collapse;
+            let (duration, ease) = (t.motion.duration.medium, t.motion.ease.standard);
+            let shown = motion::transition(
+                child("shown"),
+                if is_collapsed { 0.0 } else { 1.0 },
+                Transition::new(duration).ease(move |p| ease.ease(p)),
+                window,
+                cx,
+            );
+            Collapse {
+                is_collapsed,
+                shown,
+                height,
+            }
+        });
         let border = t.size.border_width;
         let code_font = cx.theme().code_font().clone();
         let weight = t.font.weight.normal;
@@ -472,6 +592,10 @@ impl RenderOnce for CodeBlock {
                     .when_some(self.max_height, ScrollableArea::max_height)
                     .child(content),
             );
+        let viewport = match &collapse {
+            Some(collapse) => collapse.body(viewport),
+            None => viewport,
+        };
 
         let copy = self.copy_button.then(|| {
             let id = child("copy");
@@ -536,9 +660,72 @@ impl RenderOnce for CodeBlock {
             })
             .map(|this| {
                 if has_header {
-                    let title = match (self.title, language) {
+                    let title: SharedString = match (self.title, language) {
                         (Some(title), Some(language)) => format!("{title} — {language}").into(),
                         (title, language) => title.or(language).unwrap_or_default(),
+                    };
+                    let name = if title.trim().is_empty() {
+                        translate(cx, "@astryx.codeBlock.code", &[])
+                    } else {
+                        title.clone()
+                    };
+                    let is_closed = collapse
+                        .as_ref()
+                        .is_some_and(|collapse| collapse.shown <= 0.0);
+                    let title = div()
+                        .flex_1()
+                        .min_w_0()
+                        .font_stack(&code_font)
+                        .type_style(&t.text.supporting)
+                        .font_weight(FontWeight(t.font.weight.medium))
+                        .text_color(t.color.syntax_comment.hsla())
+                        .child(title);
+                    let title = match &collapse {
+                        None => title.into_any_element(),
+                        Some(collapse) => {
+                            let is_collapsed = collapse.is_collapsed;
+                            let id = child("header");
+                            let focus = ControlFocus::new(&id, false, window, cx);
+                            let (duration, ease) = (t.motion.duration.fast, t.motion.ease.standard);
+                            let turn = motion::transition(
+                                child("chevron"),
+                                if is_collapsed { 0.0 } else { 90.0 },
+                                Transition::new(duration).ease(move |p| ease.ease(p)),
+                                window,
+                                cx,
+                            );
+                            let chevron = Glyph::ChevronRight.of(cx.theme().astryx().icons);
+                            base::Button::new(id)
+                                .track_focus(&focus.handle)
+                                .relative()
+                                .flex()
+                                .flex_1()
+                                .items_center()
+                                .min_w_0()
+                                .cursor(CursorStyle::PointingHand)
+                                .aria_expanded(!is_collapsed)
+                                .accessibility_label(name)
+                                .on_click(move |_, _, cx| {
+                                    collapse_state.update(cx, |state, cx| {
+                                        state.is_collapsed = !is_collapsed;
+                                        cx.notify();
+                                    });
+                                })
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_none()
+                                        .items_center()
+                                        .justify_center()
+                                        .size(px(CHEVRON_BOX))
+                                        .mr(px(t.space.s1))
+                                        .text_color(t.color.syntax_comment.hsla())
+                                        .child(current_color_icon(chevron, CHEVRON, turn)),
+                                )
+                                .child(title)
+                                .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
+                                .into_any_element()
+                        }
                     };
                     let header = div()
                         .flex()
@@ -551,22 +738,14 @@ impl RenderOnce for CodeBlock {
                         // shows where a theme's is translucent.
                         .when(self.container == CodeBlockContainer::Card, |this| {
                             this.rounded_t(px(corner))
+                                .when(is_closed, |this| this.rounded_b(px(corner)))
                                 .bg(t.color.syntax_background.hsla())
                         })
                         .when(self.line_numbers, |this| {
                             this.border_b(px(border))
                                 .border_color(t.color.border.hsla())
                         })
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                .font_stack(&code_font)
-                                .type_style(&t.text.supporting)
-                                .font_weight(FontWeight(t.font.weight.medium))
-                                .text_color(t.color.syntax_comment.hsla())
-                                .child(title),
-                        )
+                        .child(title)
                         .children(controls);
                     this.child(header).child(viewport)
                 } else {
@@ -594,7 +773,7 @@ impl RenderOnce for CodeBlock {
                         .flex_initial()
                         .min_w_0()
                         // Asks for the least width without refusing to shrink.
-                        .child(div().w(px(MIN_WIDTH - 2.0 * frame)).h_0()),
+                        .child(div().w(self.min_width - px(2.0 * frame)).h_0()),
                 )
                 .into_any_element(),
         };
@@ -626,6 +805,23 @@ mod tests {
         assert_eq!(block.container, CodeBlockContainer::Section);
         assert_eq!(block.language_label(false).named_language(), None);
         assert_eq!(CodeBlock::new("plain", "a").named_language(), None);
+    }
+
+    #[test]
+    fn long_code_under_a_header_collapses() {
+        let block = |lines: usize| {
+            CodeBlock::new("code", "a\n".repeat(lines))
+                .language("rust")
+                .collapsible(true)
+        };
+        assert!(!block(9).collapses());
+        assert!(block(10).collapses(), "ten lines by default");
+        assert!(block(2).collapsible_threshold(2).collapses());
+        assert!(!block(10).collapsible(false).collapses());
+        assert!(
+            !block(10).language_label(false).collapses(),
+            "nothing would open it again"
+        );
     }
 
     #[test]

@@ -9,7 +9,7 @@ use gpui::{
 };
 
 use super::{
-    ControlSize, InputStatus, ItemAlign, List, ListDensity, ListItem, Tooltip,
+    ControlSize, InputStatus, ItemAlign, List, ListDensity, ListEdge, ListItem, Tooltip,
     checkbox::indicator_pressed_by,
     field::{Field, FieldStatusBox, Optionality, described_by},
     focus::{ControlFocus, hover_group},
@@ -26,6 +26,7 @@ type CheckHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 pub struct CheckboxListItem {
     value: SharedString,
     label: SharedString,
+    content: Option<gpui::AnyElement>,
     description: Option<SharedString>,
     end_content: Option<gpui::AnyElement>,
     disabled: bool,
@@ -43,6 +44,7 @@ impl CheckboxListItem {
         Self {
             value: value.into(),
             label: label.into(),
+            content: None,
             description: None,
             end_content: None,
             disabled: false,
@@ -52,6 +54,14 @@ impl CheckboxListItem {
             on_check: None,
             align: ItemAlign::Center,
         }
+    }
+
+    /// Draws `content`, of any height, in place of the label, which still
+    /// names the checkbox.
+    #[must_use]
+    pub(crate) fn content(mut self, content: impl IntoElement) -> Self {
+        self.content = Some(content.into_any_element());
+        self
     }
 
     /// Supporting text under the label, which also describes the checkbox.
@@ -138,6 +148,9 @@ pub struct CheckboxList {
     required: bool,
     status: Option<InputStatus>,
     width: Option<Pixels>,
+    /// Whether its rows have no side padding and nothing is cut at its
+    /// sides, as in Markdown.
+    flush: bool,
 }
 
 impl CheckboxList {
@@ -160,7 +173,14 @@ impl CheckboxList {
             required: false,
             status: None,
             width: None,
+            flush: false,
         }
+    }
+
+    #[must_use]
+    pub(crate) fn flush(mut self) -> Self {
+        self.flush = true;
+        self
     }
 
     /// The checked values; the items' own state is ignored then.
@@ -284,7 +304,8 @@ impl RenderOnce for CheckboxList {
         let values = self.value.clone();
         let mut list = List::new(self.id.clone())
             .density(self.density)
-            .dividers(self.dividers);
+            .dividers(self.dividers)
+            .when(self.flush, |list| list.edge(ListEdge::Flush).unclipped());
         for item in self.items {
             let disabled = self.disabled || item.disabled;
             let state = match &values {
@@ -359,6 +380,7 @@ impl RenderOnce for CheckboxList {
                 .disabled(disabled)
                 .selected(checked && !disabled && !self.read_only)
                 .start_content(checkbox)
+                .when_some(item.content, ListItem::content)
                 .when_some(item.description, ListItem::description)
                 .when_some(item.end_content, ListItem::end_content)
                 .when(interactive, |row| {

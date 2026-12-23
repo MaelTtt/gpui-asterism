@@ -24,6 +24,9 @@
     {"name": "wrapped", "props": {"language": "json", "width": "260px", "isWrapped": true, "code": "{\n  \"a long name\": \"a long value that runs past the block\",\n  \"b\": 2\n}"}},
     {"name": "wrapped-numbers", "props": {"language": "json", "width": "320px", "isWrapped": true, "hasLineNumbers": true, "highlightLines": [2], "code": "{\n  \"a long name\": \"a long value that runs past the block\",\n  \"b\": 2\n}"}},
     {"name": "max-height", "props": {"language": "json", "width": "300px", "maxHeight": 95, "hasLineNumbers": true, "code": "[\n  1,\n  2,\n  3,\n  4,\n  5,\n  6,\n  7\n]"}},
+    {"name": "collapsible", "width": 480, "props": {"language": "json", "isCollapsible": true, "code": "[\n  1,\n  2,\n  3,\n  4,\n  5,\n  6,\n  7,\n  8\n]"}},
+    {"name": "collapsible-short", "width": 480, "props": {"language": "json", "isCollapsible": true, "code": "[\n  1,\n  2,\n  3,\n  4,\n  5,\n  6,\n  7\n]"}},
+    {"name": "collapsible-focus", "state": "focus", "width": 480, "props": {"title": "list.json", "language": "json", "isCollapsible": true, "collapsibleThreshold": 3, "hasLineNumbers": true, "code": "[\n  1\n]"}},
     {"name": "copy-hover", "state": "hover", "width": 480, "pointer": [376, 22], "props": {"code": "cargo run"}},
     {"name": "focus", "state": "focus", "fuzzy": {"pixels": 130, "maxDelta": 234, "rect": [0, 110, 300, 26], "reason": "Chrome cuts the square inset ring along the block's rounded corners; GPUI clips to rectangles, so the ring is rounded itself and keeps its width around the corner. Only matcha's 12px corners differ by more pixels than the default budget."}, "props": {"language": "json", "width": "300px", "maxHeight": 90, "hasCopyButton": false, "code": "[\n  1\n\n\n\n\n\n\n]"}}
   ]

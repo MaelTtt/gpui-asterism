@@ -552,6 +552,33 @@
     "list-item": {
       "reads": []
     },
+    "markdown": {
+      "reads": []
+    },
+    "markdown-blockquote": {
+      "reads": []
+    },
+    "markdown-codeblock": {
+      "reads": []
+    },
+    "markdown-heading": {
+      "reads": []
+    },
+    "markdown-hr": {
+      "reads": []
+    },
+    "markdown-image": {
+      "reads": []
+    },
+    "markdown-list": {
+      "reads": []
+    },
+    "markdown-paragraph": {
+      "reads": []
+    },
+    "markdown-table": {
+      "reads": []
+    },
     "metadata-list": {
       "reads": [
         "--*"

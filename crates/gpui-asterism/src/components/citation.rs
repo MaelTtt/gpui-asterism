@@ -142,6 +142,7 @@ impl RenderOnce for Citation {
         let focus = linked.then(|| ControlFocus::new(&self.id, false, window, cx));
         let theme = cx.theme();
         let hover_bg = c.overlay_hover.hsla();
+        let line_height = t.text.supporting.line_height();
         let shell = base::Button::new(self.id.clone())
             .when_some(focus.as_ref(), |this, focus| {
                 this.track_focus(&focus.handle)
@@ -164,7 +165,10 @@ impl RenderOnce for Citation {
             CitationVariant::Number => shell
                 .justify_center()
                 .min_w(px(t.space.s5))
-                .h(px(t.space.s5))
+                .h(px(t
+                    .space
+                    .s5
+                    .max(line_height.min(1.5 * t.text.supporting.size))))
                 .px(px(t.space.s1))
                 .rounded(px(t.radius.full))
                 .font_weight(FontWeight(t.font.weight.semibold))
@@ -193,7 +197,7 @@ impl RenderOnce for Citation {
                 let radius = t.radius.element;
                 shell
                     .gap(px(t.space.s1))
-                    .h(px(t.space.s5))
+                    .h(px(t.space.s5.max(line_height)))
                     .max_w(px(15.0 * t.text.supporting.size))
                     .overflow_hidden()
                     .ml(px(t.space.s0_5))

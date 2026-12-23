@@ -2389,6 +2389,7 @@ dependencies = [
  "jiff 1.1.1",
  "regex",
  "serde_json",
+ "unicode-linebreak",
  "unicode-segmentation",
  "writeable",
 ]
