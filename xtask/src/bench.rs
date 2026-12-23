@@ -17,8 +17,12 @@ use crate::util::{self, Result, read_json, repo_root};
 const RECORDED: &str = "crates/bench/allocations.json";
 
 /// How far a frame's allocations may exceed the recorded ones. Runs differ by
-/// about 1%, and CI's renderer adds as much.
+/// about 1%.
 const TOLERANCE: f64 = 0.10;
+
+/// Allocations allowed on top for the renderer. CI's makes about 75 more a
+/// frame than a desktop GPU's, however little the frame draws.
+const RENDERER_ALLOWANCE: f64 = 100.0;
 
 /// `bench [name...] [--check | --save]`
 pub(crate) struct Args {
@@ -179,7 +183,7 @@ fn check(
             "{name:<26}{before:>10.0}{now:>10.0}{:>+8.1}%",
             change * 100.0
         );
-        if change > TOLERANCE {
+        if now > before * (1.0 + TOLERANCE) + RENDERER_ALLOWANCE {
             failures.push(format!("{name} allocates {:.0}% more", change * 100.0));
         }
     }
