@@ -44,6 +44,8 @@ icu_calendar = "2.4"
 icu_datetime = "2.4"
 icu_locale_core = "2.4"
 icu_time = "2.4"
+# Reads a typed date whatever Unicode form it is typed or pasted in.
+icu_normalizer = "2.4"
 jiff = "1.1"
 writeable = "0.6"
 

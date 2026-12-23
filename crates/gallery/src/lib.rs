@@ -82,8 +82,9 @@ pub struct Gallery {
     card_opens: usize,
     /// The Stepper examples' active step.
     checkout_step: usize,
-    /// The Calendar examples' due date and stay.
+    /// The Calendar and DateInput examples' dates.
     due: Option<Date>,
+    launch: Option<Date>,
     stay: Option<DateRange>,
     /// The file open in the TreeList example.
     open_file: SharedString,
@@ -228,6 +229,7 @@ impl Gallery {
             card_opens: 0,
             checkout_step: 1,
             due: None,
+            launch: Some(Date::constant(2026, 6, 24)),
             stay: Some(DateRange::new(
                 Date::constant(2026, 6, 24),
                 Date::constant(2026, 7, 7),
@@ -2896,6 +2898,52 @@ impl Render for Gallery {
                         .child(Text::new(stay).role(TextRole::Supporting)),
                 )
         });
+        let date_inputs = shown.has("DateInput").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    DateInput::new("date-due", "Due date")
+                        .description("A weekday; type it or pick it.")
+                        .has_clear(true)
+                        .date_constraint(|date| {
+                            !matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday)
+                        })
+                        .value(self.due)
+                        .on_change(cx.listener(|this, value: &Option<Date>, _, cx| {
+                            this.due = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    DateInput::new("date-launch", "Launch (June or July)")
+                        .optional(true)
+                        .format(DateInputFormat::DateWeekday)
+                        .months(2)
+                        .min(Date::constant(2026, 6, 1))
+                        .max(Date::constant(2026, 7, 31))
+                        .value(self.launch)
+                        .on_change(cx.listener(|this, value: &Option<Date>, _, cx| {
+                            this.launch = *value;
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    DateInput::new("date-review", "Review (small, warning)")
+                        .size(ElementSize::Sm)
+                        .format(DateInputFormat::Date)
+                        .value(Date::constant(2026, 6, 19))
+                        .status(InputStatus::warning("The office is closed that day")),
+                )
+                .child(
+                    DateInput::new("date-signed", "Signed")
+                        .value(Date::constant(2026, 6, 24))
+                        .disabled(true)
+                        .disabled_message("Set when both sides sign"),
+                )
+        });
         let steppers = shown.has("Stepper").then(|| {
             div()
                 .w_full()
@@ -4994,6 +5042,11 @@ impl Render for Gallery {
                 "Calendar",
                 "Controlled; a weekday with week numbers, and a stay across two months within a shortest and longest range.",
                 calendars,
+            ),
+            Demo::new(
+                "DateInput",
+                "Controlled; reads typed dates the locale's way, with a calendar in a popover, bounds, constraints, formats and statuses.",
+                date_inputs,
             ),
             Demo::new(
                 "Pagination",

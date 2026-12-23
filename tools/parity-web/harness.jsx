@@ -26,7 +26,7 @@ const root = createRoot(document.getElementById('root'));
 // span in the same color.
 delete CSS.highlights;
 
-// Calendar, Timer and Timestamp cases read the time from Date.now() and new
+// Calendar, DateInput, Timer and Timestamp cases read the time from Date.now() and new
 // Date(), pinned for them to this instant so each shows the same on every run
 // (`PARITY_NOW` in crates/parity/src/cases.rs places their times on the GPUI
 // side).
@@ -40,7 +40,7 @@ class ParityDate extends RealDate {
     return PARITY_NOW;
   }
 }
-const PINNED_CLOCK = new Set(['Calendar', 'Timer', 'Timestamp']);
+const PINNED_CLOCK = new Set(['Calendar', 'DateInput', 'Timer', 'Timestamp']);
 
 // MediaTheme is exported from core's theme entry point.
 function coreComponent(component) {
@@ -396,9 +396,10 @@ function commandPaletteProps({searchSource, renderItem, ...rest}) {
   };
 }
 
-// A Calendar's `dateConstraints` are written by the names of the rules here.
+// A date component's `dateConstraints` are written by the names of the rules
+// here.
 const DATE_CONSTRAINTS = {weekdays: date => date.getDay() % 6 !== 0};
-function calendarProps({dateConstraints, ...rest}) {
+function dateProps({dateConstraints, ...rest}) {
   return {
     ...props(rest),
     ...(dateConstraints == null
@@ -408,7 +409,7 @@ function calendarProps({dateConstraints, ...rest}) {
 }
 
 function caseProps(component, raw) {
-  if (component === 'Calendar') return calendarProps(raw);
+  if (component === 'Calendar' || component === 'DateInput') return dateProps(raw);
   if (component === 'CommandPalette') return commandPaletteProps(raw);
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);

@@ -3,8 +3,8 @@
 
 use gpui_astryx::{
     ActiveTheme as _, AstryxStyled as _, Button, ButtonVariant, Calendar, ColorExt as _, Context,
-    DateRange, IntoElement, Modifiers, ParentElement as _, Render, Styled as _, TestAppContext,
-    Theme, Window, div, px,
+    DateInput, DateRange, IntoElement, Modifiers, ParentElement as _, Render, Styled as _,
+    TestAppContext, Theme, Window, div, px,
     test::TestQueryExt as _,
     tokens::{Color, Component, Mode, Property, themes},
 };
@@ -133,6 +133,44 @@ fn a_calendar_draws_every_part_a_custom_theme_restyles(cx: &mut TestAppContext) 
         assert!(painted(0x0a0b_0cff).is_some(), "the next month button");
         assert!(painted(0x0d0e_0fff).is_some(), "the range's start");
         assert!(painted(0x1011_12ff).is_some(), "the preview's end");
+    });
+}
+
+struct Due;
+
+impl Render for Due {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .size(px(300.0))
+            .astryx_page(cx)
+            // Away from the pointer, which starts in the corner.
+            .p(px(50.0))
+            .child(DateInput::new("due", "Due date"))
+    }
+}
+
+#[gpui_kit::test]
+fn a_date_input_draws_every_part_a_custom_theme_restyles(cx: &mut TestAppContext) {
+    cx.update(gpui_astryx::init);
+    cx.update(|cx| Theme::set_theme(&ACME, cx));
+    let (_, cx) = cx.add_window_view(|_, _| Due);
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scene = window.rendered_scene();
+        let border = Color::rgba(0x1314_15ff).hsla();
+        assert!(
+            scene.quads.iter().any(|quad| quad.border_color == border),
+            "the field's border"
+        );
+        let icon = gpui_astryx::Background::from(Color::rgba(0x1617_18ff).hsla());
+        assert!(
+            scene.paths.iter().any(|path| {
+                let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+                path.append_to(&mut paints, &mut curves, &mut tiles);
+                paints.iter().any(|paint| paint.color == icon)
+            }),
+            "the calendar icon"
+        );
     });
 }
 

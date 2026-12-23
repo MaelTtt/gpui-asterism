@@ -18,10 +18,7 @@ use gpui::{
     prelude::FluentBuilder as _,
     px,
 };
-use jiff::{
-    civil::{Date, Weekday},
-    tz::TimeZone,
-};
+use jiff::civil::{Date, Weekday};
 
 use super::{
     ButtonVariant, IconButton, ThemedBox,
@@ -284,6 +281,13 @@ impl Calendar {
     #[must_use]
     pub fn date_constraint(mut self, accepts: impl Fn(&Date) -> bool + 'static) -> Self {
         self.constraints.tests.push(Rc::new(accepts));
+        self
+    }
+
+    /// The bounds and constraints of the field the calendar picks for.
+    #[must_use]
+    pub(super) fn constraints(mut self, constraints: DateConstraints) -> Self {
+        self.constraints = constraints;
         self
     }
 
@@ -1067,10 +1071,7 @@ impl CalendarState {
 impl RenderOnce for Calendar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| CalendarState::default());
-        let today = jiff::Timestamp::try_from(clock::now(cx))
-            .unwrap_or_default()
-            .to_zoned_datetime(TimeZone::system())
-            .date();
+        let today = clock::today(cx);
         let panes = i32::from(self.months);
         let ranges = matches!(self.value, CalendarValue::Range(_));
         let selected = self.value.date();

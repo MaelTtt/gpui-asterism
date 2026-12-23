@@ -81,6 +81,7 @@ pub(crate) enum LabelPlacement {
 #[derive(Clone, Default)]
 pub(crate) struct FormContext {
     pub default_optionality: Option<FormOptionality>,
+    pub default_entry_error_behavior: Option<EntryErrorBehavior>,
     /// Set in a horizontal-labels layout: the field draws no box of its
     /// own, its label and its control taking the layout's columns.
     pub labels: Option<LabelPlacement>,
@@ -213,6 +214,7 @@ impl RenderOnce for FormLayout {
             .children(self.children);
         let context = FormContext {
             default_optionality: self.default_optionality,
+            default_entry_error_behavior: self.default_entry_error_behavior,
             labels,
         };
         scope(tokens, publish_scoped(context, layout))

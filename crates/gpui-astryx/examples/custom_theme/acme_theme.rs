@@ -15,7 +15,7 @@ use gpui_astryx::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-astryx; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 216, "{}", OUTDATED);
+    assert!(Component::COUNT == 218, "{}", OUTDATED);
     assert!(Component::Badge as usize == 10, "{}", OUTDATED);
     assert!(Component::Button as usize == 24, "{}", OUTDATED);
     assert!(Component::Calendar as usize == 26, "{}", OUTDATED);
@@ -29,20 +29,26 @@ const _: () = {
     );
     assert!(Component::Card as usize == 31, "{}", OUTDATED);
     assert!(Component::Citation as usize == 37, "{}", OUTDATED);
-    assert!(Component::Heading as usize == 86, "{}", OUTDATED);
-    assert!(Component::Item as usize == 93, "{}", OUTDATED);
-    assert!(Component::ProgressBar as usize == 130, "{}", OUTDATED);
-    assert!(Component::ProgressBarFill as usize == 131, "{}", OUTDATED);
-    assert!(Component::Section as usize == 139, "{}", OUTDATED);
-    assert!(Component::SegmentedControl as usize == 140, "{}", OUTDATED);
+    assert!(Component::DateInput as usize == 57, "{}", OUTDATED);
     assert!(
-        Component::SegmentedControlItem as usize == 141,
+        Component::DateInputToggleIcon as usize == 58,
         "{}",
         OUTDATED
     );
-    assert!(Component::Switch as usize == 175, "{}", OUTDATED);
-    assert!(Component::Text as usize == 195, "{}", OUTDATED);
-    assert!(Component::TreeListItem as usize == 214, "{}", OUTDATED);
+    assert!(Component::Heading as usize == 88, "{}", OUTDATED);
+    assert!(Component::Item as usize == 95, "{}", OUTDATED);
+    assert!(Component::ProgressBar as usize == 132, "{}", OUTDATED);
+    assert!(Component::ProgressBarFill as usize == 133, "{}", OUTDATED);
+    assert!(Component::Section as usize == 141, "{}", OUTDATED);
+    assert!(Component::SegmentedControl as usize == 142, "{}", OUTDATED);
+    assert!(
+        Component::SegmentedControlItem as usize == 143,
+        "{}",
+        OUTDATED
+    );
+    assert!(Component::Switch as usize == 177, "{}", OUTDATED);
+    assert!(Component::Text as usize == 197, "{}", OUTDATED);
+    assert!(Component::TreeListItem as usize == 216, "{}", OUTDATED);
 };
 
 const ACME_ICONS: &Icons = &Icons {
@@ -265,6 +271,20 @@ const ACME_ICONS: &Icons = &Icons {
         paths: &[
             "M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2z",
             "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2",
+        ],
+    },
+    calendar: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &[
+            "M8 2v3",
+            "M16 2v3",
+            "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z",
+            "M3 9h18",
         ],
     },
 };
@@ -668,6 +688,24 @@ const ACME_DARK_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("variant", "number")],
     state: None,
     declarations: CITATION_0,
+}];
+const DATE_INPUT_0: &[Declaration] = &[Declaration {
+    property: Property::BorderColor,
+    value: StyleValue::Color(Color::rgba(0x131415FF)),
+}];
+const ACME_DATE_INPUT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: DATE_INPUT_0,
+}];
+const DATE_INPUT_TOGGLE_ICON_0: &[Declaration] = &[Declaration {
+    property: Property::Color,
+    value: StyleValue::Color(Color::rgba(0x161718FF)),
+}];
+const ACME_DATE_INPUT_TOGGLE_ICON_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: DATE_INPUT_TOGGLE_ICON_0,
 }];
 const HEADING_0: &[Declaration] = &[
     Declaration {
@@ -1180,6 +1218,8 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    ACME_DATE_INPUT_RULES,
+    ACME_DATE_INPUT_TOGGLE_ICON_RULES,
     &[],
     &[],
     &[],
@@ -1398,6 +1438,8 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    ACME_DATE_INPUT_RULES,
+    ACME_DATE_INPUT_TOGGLE_ICON_RULES,
     &[],
     &[],
     &[],

@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc};
 
 use astryx_tokens::Component;
 use gpui::{
-    Anchor, AnyElement, App, Bounds, ElementId, Entity, FocusHandle, Focusable as _,
+    Anchor, AnyElement, App, Bounds, Div, ElementId, Entity, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
     Size, StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, div,
     point, prelude::FluentBuilder as _, px, relative,
@@ -379,13 +379,43 @@ type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
 /// The frames after opening that may move focus into the content: the
 /// content renders from the frame after the trigger is measured.
-const FOCUS_IN_FRAMES: u8 = 2;
+pub(super) const FOCUS_IN_FRAMES: u8 = 2;
+
+/// Astryx's visually hidden close button, which shows centered under a
+/// layer's surface once `wrapper` holds focus. Clipped to nothing until then
+/// rather than made invisible, which would take it out of the Tab order.
+pub(super) fn focused_close_button(
+    id: ElementId,
+    label: SharedString,
+    wrapper: &FocusHandle,
+    on_close: impl Fn(&mut Window, &mut App) + 'static,
+    window: &Window,
+    cx: &App,
+) -> Div {
+    let shown = wrapper.contains_focused(window, cx);
+    div()
+        .track_focus(wrapper)
+        .absolute()
+        .left_0()
+        .map(|this| {
+            if shown {
+                this.right_0().top(relative(1.0)).flex().justify_center()
+            } else {
+                this.top_0().size_0().overflow_hidden()
+            }
+        })
+        .child(
+            Button::new(id, label)
+                .variant(ButtonVariant::Secondary)
+                .on_click(move |_, window, cx| on_close(window, cx)),
+        )
+}
 
 /// Moves focus from the popover's surface to the content's first tab stop,
 /// as Astryx's popover does when it opens: never to the close button that
 /// shows only while focused, and with no tab stop in the content the
 /// surface keeps focus. A control that took focus itself keeps it.
-fn focus_first_tab_stop(
+pub(super) fn focus_first_tab_stop(
     surface: FocusHandle,
     close_wrapper: Option<FocusHandle>,
     tries: Rc<Cell<u8>>,
@@ -626,30 +656,17 @@ impl RenderOnce for Popover {
                     .zip(close_wrapper)
                     .map(|(label, wrapper)| {
                         let popover = cx.entity();
-                        let shown = wrapper.contains_focused(window, cx);
-                        // Astryx's visually hidden wrapper, which shows the
-                        // button centered under the surface once it holds focus.
-                        // Clipped to nothing rather than made invisible, which
-                        // would take the button out of the Tab order.
-                        div()
-                            .track_focus(&wrapper)
-                            .absolute()
-                            .left_0()
-                            .map(|this| {
-                                if shown {
-                                    this.right_0().top(relative(1.0)).flex().justify_center()
-                                } else {
-                                    this.top_0().size_0().overflow_hidden()
-                                }
-                            })
-                            .child(
-                                Button::new((close_id.clone(), "button"), label)
-                                    .variant(ButtonVariant::Secondary)
-                                    .on_click(move |_, window, cx| {
-                                        popover.update(cx, |state, cx| state.dismiss(window, cx));
-                                        window.refresh();
-                                    }),
-                            )
+                        focused_close_button(
+                            (close_id.clone(), "button").into(),
+                            label,
+                            &wrapper,
+                            move |window, cx| {
+                                popover.update(cx, |state, cx| state.dismiss(window, cx));
+                                window.refresh();
+                            },
+                            window,
+                            cx,
+                        )
                     });
                 let entering = entrance(entrance_id, true, gap, window, cx);
                 let t = cx.tokens();

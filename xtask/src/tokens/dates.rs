@@ -108,12 +108,14 @@ pub(super) fn render(json: &Value, out: &mut String) -> Result<()> {
         let month_capitalized = data["monthCapitalized"]
             .as_bool()
             .ok_or_else(|| format!("dates.{tag}: no monthCapitalized"))?;
+        let typed = lexicon(&data["typed"]).map_err(|e| format!("dates.{tag}.typed: {e}"))?;
         writeln!(
             out,
             "    DateLocale {{ locale: {tag:?}, patterns: DatePatterns {{ {patterns} }}, \
              month_capitalized: {month_capitalized}, weekdays: [{}], week: {}, \
              zone_offsets: ZoneOffsets {{ {offsets} }}, zone_names: &[{}], \
-             {relative}now_long: {}, now_narrow: {}, yesterday: {} }},",
+             {relative}now_long: {}, now_narrow: {}, yesterday: {}, \
+             typed: DateLexicon {{ {typed} }} }},",
             weekdays.join(", "),
             text(&data["week"], "week name")?,
             zones.join(", "),
@@ -125,4 +127,85 @@ pub(super) fn render(json: &Value, out: &mut String) -> Result<()> {
     }
     out.push_str("];\n");
     Ok(())
+}
+
+/// The fields of a `DateLexicon` (`tools/token-export/typed-dates.mjs`).
+fn lexicon(json: &Value) -> Result<String> {
+    let texts = |value: &Value, what: &str| -> Result<Vec<String>> {
+        value
+            .as_array()
+            .and_then(|texts| {
+                texts
+                    .iter()
+                    .map(|text| text.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .ok_or_else(|| format!("no {what}"))
+    };
+    let order = |key: &str| -> Result<String> {
+        let fields = texts(&json[key], key)?
+            .iter()
+            .map(|field| match field.as_str() {
+                "year" => Ok("DateField::Year"),
+                "month" => Ok("DateField::Month"),
+                "day" => Ok("DateField::Day"),
+                _ => Err(format!("{key}: an unknown field {field}")),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(format!("[{}]", fields.join(", ")))
+    };
+    let mut words: Vec<(&str, &str)> = json["words"]
+        .as_object()
+        .ok_or("no words")?
+        .iter()
+        .map(|(text, meaning)| Some((text.as_str(), meaning.as_str()?)))
+        .collect::<Option<_>>()
+        .ok_or("a word with no meaning")?;
+    // The parser takes the first word that fits.
+    words.sort_by_key(|(text, _)| (std::cmp::Reverse(text.chars().count()), *text));
+    let words = words
+        .into_iter()
+        .map(|(text, meaning)| {
+            let (kind, weekday) = match meaning.strip_suffix(" weekday") {
+                Some(kind) => (kind, true),
+                None => (meaning, false),
+            };
+            let kind = match kind {
+                "era ce" => "CommonEra".to_owned(),
+                "era bce" => "BeforeCommonEra".to_owned(),
+                "year marker" => "YearMarker".to_owned(),
+                "word" => "Filler".to_owned(),
+                _ => kind
+                    .strip_prefix("month ")
+                    .and_then(|month| month.parse::<u8>().ok())
+                    .filter(|month| (1..=12).contains(month))
+                    .map(|month| format!("Month({month})"))
+                    .ok_or_else(|| format!("{text}: an unknown meaning {meaning}"))?,
+            };
+            Ok(format!(
+                "DateWord::new({text:?}, DateWordMeaning::{kind}, {weekday})"
+            ))
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let templates = json["monthTemplates"]
+        .as_array()
+        .ok_or("no monthTemplates")?
+        .iter()
+        .map(
+            |template| match texts(template, "month template")?.as_slice() {
+                [before, after] => Ok(format!("({before:?}, {after:?})")),
+                _ => Err("a month template is not [before, after]".to_owned()),
+            },
+        )
+        .collect::<Result<Vec<_>>>()?;
+    Ok(format!(
+        "order: {}, name_order: {}, words: &[{}], month_templates: &[{}], \
+         trailers: &{:?}, separators: &{:?}",
+        order("order")?,
+        order("nameOrder")?,
+        words.join(", "),
+        templates.join(", "),
+        texts(&json["trailers"], "trailers")?,
+        texts(&json["separators"], "separators")?,
+    ))
 }

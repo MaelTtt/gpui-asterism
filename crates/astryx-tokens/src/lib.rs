@@ -241,6 +241,8 @@ pub struct Icons {
     pub drag: Icon,
     /// A copy-to-clipboard button's glyph.
     pub copy: Icon,
+    /// A date field's calendar toggle.
+    pub calendar: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current
@@ -772,6 +774,67 @@ pub struct DateLocale {
     pub now_narrow: &'static str,
     /// "yesterday", in the long style.
     pub yesterday: &'static str,
+    /// How a date typed in the locale reads.
+    pub typed: DateLexicon,
+}
+
+/// What a typed Gregorian date is made of in a locale, English included: the
+/// lexicon Astryx's own parser learns from the pinned Chrome's `Intl`
+/// (`tools/token-export/typed-dates.mjs`). Its texts are in the parser's
+/// normal form: lower case, ASCII digits, no Latin accents.
+#[derive(Debug, PartialEq)]
+pub struct DateLexicon {
+    /// The fields of a date written in numbers, in order.
+    pub order: [DateField; 3],
+    /// The fields of a date written with a month name, in order.
+    pub name_order: [DateField; 3],
+    /// Every word a date may hold, longest first.
+    pub words: &'static [DateWord],
+    /// The text before and after a month's number that marks it as one.
+    pub month_templates: &'static [(&'static str, &'static str)],
+    /// The punctuation a whole date may end with.
+    pub trailers: &'static [&'static str],
+    /// The punctuation the numbers of one date may mix.
+    pub separators: &'static [&'static str],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DateField {
+    Year,
+    Month,
+    Day,
+}
+
+/// A word of a [`DateLexicon`].
+#[derive(Debug, PartialEq)]
+pub struct DateWord {
+    pub text: &'static str,
+    pub meaning: DateWordMeaning,
+    /// Whether a month or an era is a weekday's name too: French "mar."
+    /// is March and Tuesday.
+    pub weekday: bool,
+}
+
+impl DateWord {
+    const fn new(text: &'static str, meaning: DateWordMeaning, weekday: bool) -> Self {
+        Self {
+            text,
+            meaning,
+            weekday,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DateWordMeaning {
+    /// A month, from 1.
+    Month(u8),
+    CommonEra,
+    BeforeCommonEra,
+    /// A word after a year, such as "г.".
+    YearMarker,
+    /// A word that says nothing, such as "de" or a weekday.
+    Filler,
 }
 
 /// CLDR date-time patterns (UTS #35 syntax), one per `Intl` option bag

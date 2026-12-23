@@ -9,7 +9,7 @@
 
 use std::{cell::RefCell, collections::HashMap};
 
-use astryx_tokens::{DATE_LOCALES, DateLocale, RelativeUnits};
+use astryx_tokens::{DATE_LOCALES, DateLexicon, DateLocale, RelativeUnits};
 use icu_calendar::{Date, Gregorian};
 use icu_datetime::{
     fieldsets::enums::CompositeFieldSet,
@@ -111,6 +111,28 @@ pub(crate) fn month_label(date: civil::Date, locale: &str) -> String {
     chars.next().map_or_else(String::new, |first| {
         first.to_uppercase().chain(chars).collect()
     })
+}
+
+/// `date` in one of the date formats Timestamp and the date fields share
+/// (Astryx's `formatSharedDate`).
+pub(crate) fn shared_date(date: civil::Date, format: InstantFormat, locale: &str) -> String {
+    date.to_zoned_datetime(TimeZone::UTC)
+        .map(|midnight| {
+            format_instant(
+                midnight.timestamp(),
+                format,
+                locale,
+                &TimeZone::UTC,
+                false,
+                false,
+            )
+        })
+        .unwrap_or_default()
+}
+
+/// How a date typed in `locale` reads.
+pub(crate) fn typed_lexicon(locale: &str) -> &'static DateLexicon {
+    &date_locale(locale).typed
 }
 
 /// The names over a calendar's columns, Sunday first.

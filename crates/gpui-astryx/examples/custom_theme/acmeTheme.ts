@@ -44,5 +44,11 @@ export const acmeTheme = defineTheme({
     'calendar-range-preview': {
       end: {backgroundColor: '#101112'},
     },
+    'date-input': {
+      base: {borderColor: '#131415'},
+    },
+    'date-input-toggle-icon': {
+      base: {color: '#161718'},
+    },
   },
 });

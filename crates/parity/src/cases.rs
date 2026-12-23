@@ -22,43 +22,44 @@ use gpui_astryx::{
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
     CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
-    CommentUserKind, ContextMenu, ControlSize, Date, DateRange, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
-    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
-    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
-    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
-    FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
-    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
-    HeadingType, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText,
-    InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
-    LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity, ListEdge, ListItem,
-    ListStyle, MediaTheme, MediaThemeMode, MetadataLabelPosition, MetadataList,
-    MetadataListColumns, MetadataListItem, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay,
-    NavIcon, NumberInput, Outline, OutlineDensity, OutlineItem, Overlay, OverlayAlign,
-    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
-    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
-    ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
-    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus, Stepper,
-    StepperCollapsedVariant, StepperDensity, Styled as _, Switch, SwitchLabelPosition,
-    SwitchLabelSpacing, Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
-    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
-    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
-    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer,
-    TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, Toast,
-    ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar,
-    Tooltip, TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack,
+    CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange, Dialog,
+    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
+    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
+    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality, Grid, GridAlign,
+    GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading, HeadingType, HoverCard,
+    IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
+    IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight,
+    LayoutPanel, Link, List, ListDensity, ListEdge, ListItem, ListStyle, MediaTheme,
+    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
+    MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline,
+    OutlineDensity, OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim,
+    OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ResizeHandlePosition, ScrollAxis, ScrollableArea, ScrollableAreaRole, SearchSource,
+    SearchableItem, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
+    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
+    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
+    StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
+    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
+    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
+    TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastType, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Toolbar, Tooltip,
+    TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack,
     ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
@@ -110,6 +111,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TimerProps>("Timer", false, timer),
     mapping::<TimestampProps>("Timestamp", false, timestamp),
     mapping::<CalendarProps>("Calendar", false, calendar),
+    mapping::<DateInputProps>("DateInput", false, date_input),
     mapping::<ClickableCardProps>("ClickableCard", true, clickable_card),
     mapping::<SelectableCardProps>("SelectableCard", true, selectable_card),
     mapping::<SelectableCardGroupProps>("SelectableCardGroup", true, selectable_card_group),
@@ -1803,6 +1805,14 @@ enum DateConstraint {
     Weekdays,
 }
 
+impl DateConstraint {
+    fn accepts(&self, date: Date) -> bool {
+        match self {
+            Self::Weekdays => !matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday),
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "lowercase")]
 enum CalendarMode {
@@ -1848,17 +1858,12 @@ fn calendar(
         _ => return Err("value: a date in single mode, a range in range mode".into()),
     };
     let week_start = p.week_starts_on.map(|start| start.weekday()).transpose()?;
-    let calendar =
-        p.date_constraints
-            .iter()
-            .fold(
-                Calendar::new(id).value(value),
-                |calendar, constraint| match constraint {
-                    DateConstraint::Weekdays => calendar.date_constraint(|date| {
-                        !matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday)
-                    }),
-                },
-            );
+    let calendar = p
+        .date_constraints
+        .into_iter()
+        .fold(Calendar::new(id).value(value), |calendar, constraint| {
+            calendar.date_constraint(move |date| constraint.accepts(*date))
+        });
     Ok(calendar
         .week_numbers(p.has_week_numbers)
         .variable_rows(p.has_variable_row_count)
@@ -1871,6 +1876,83 @@ fn calendar(
         .when_some(p.has_outside_days, Calendar::outside_days)
         .when_some(week_start, Calendar::week_starts_on)
         .when_some(p.style, |calendar, style| calendar.w(px(style.width)))
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct DateInputProps {
+    label: String,
+    value: Option<IsoDate>,
+    min: Option<IsoDate>,
+    max: Option<IsoDate>,
+    #[serde(default)]
+    date_constraints: Vec<DateConstraint>,
+    number_of_months: Option<u8>,
+    week_starts_on: Option<WeekStart>,
+    #[serde(default)]
+    format: Astryx<DateInputFormat>,
+    placeholder: Option<String>,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    entry_error_behavior: Option<Astryx<EntryErrorBehavior>>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    has_clear: bool,
+}
+
+fn date_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: DateInputProps = parse(props)?;
+    let week_start = p.week_starts_on.map(|start| start.weekday()).transpose()?;
+    let input = p
+        .date_constraints
+        .into_iter()
+        .fold(DateInput::new(id, p.label), |input, constraint| {
+            input.date_constraint(move |date| constraint.accepts(*date))
+        });
+    Ok(input
+        .value(p.value.map(|date| date.0))
+        .min(p.min.map(|date| date.0))
+        .max(p.max.map(|date| date.0))
+        .format(p.format.0)
+        .size(p.size.0)
+        .disabled(p.is_disabled)
+        .loading(p.is_loading)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .has_clear(p.has_clear)
+        .when_some(p.number_of_months, DateInput::months)
+        .when_some(week_start, DateInput::week_starts_on)
+        .when_some(p.placeholder, DateInput::placeholder)
+        .when_some(p.description, DateInput::description)
+        .when_some(p.label_tooltip, DateInput::label_tooltip)
+        .when_some(p.width, |input, width| input.width(px(width)))
+        .when_some(p.status, |input, status| input.status(status.status()))
+        .when_some(p.status_variant, |input, v| input.status_variant(v.0))
+        .when_some(p.entry_error_behavior, |input, b| {
+            input.entry_error_behavior(b.0)
+        })
+        .when_some(p.disabled_message, DateInput::disabled_message)
         .into_any_element())
 }
 
@@ -7325,25 +7407,25 @@ mod tests {
         AvatarStatusDotVariant, Axis, BadgeVariant, BannerContainer, BannerStatus,
         BreadcrumbsVariant, ButtonVariant, CardVariant, CenterAxis, CitationVariant,
         CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, CollapsibleChevronPosition,
-        CollapsibleDensity, CollapsibleGroupType, ControlSize, DialogPurpose, DialogVariant,
-        DividerVariant, DrawerSide, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation,
-        EdgeCompensation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
-        FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection, FormOptionality, GridAlign,
-        HeadingType, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge,
-        ListStyle, MediaThemeMode, MetadataLabelPosition, MetadataListColumns,
-        MultiSelectorTriggerDisplay, OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim,
-        OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
-        PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant,
-        SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
-        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
-        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
-        StepIndicator, StepIndicatorPosition, StepStatus, StepperCollapsedVariant, StepperDensity,
-        SwitchLabelPosition, SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow,
-        TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
-        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextJustify, TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat,
-        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
-        TreeListDensity, TreeListVariant,
+        CollapsibleDensity, CollapsibleGroupType, ControlSize, DateInputFormat, DialogPurpose,
+        DialogVariant, DividerVariant, DrawerSide, DropdownMenuItemVariant,
+        DropdownMenuSubMenuPresentation, EdgeCompensation, ElementSize, Elevation, EnterKeyHint,
+        EntryErrorBehavior, FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection,
+        FormOptionality, GridAlign, HeadingType, InfoTipSize, InputStatusType, ItemAlign,
+        LayoutHeight, ListDensity, ListEdge, ListStyle, MediaThemeMode, MetadataLabelPosition,
+        MetadataListColumns, MultiSelectorTriggerDisplay, OutlineDensity, OverlayAlign,
+        OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize, PaginationVariant,
+        PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant, ScrollAxis,
+        ScrollableAreaRole, SectionVariant, SegmentedControlLayout, SelectableCardGroupType,
+        SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant, SkeletonRadius,
+        SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign, StackItemSize,
+        StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus,
+        StepperCollapsedVariant, StepperDensity, SwitchLabelPosition, SwitchLabelSpacing,
+        TabListEdge, TabListLayout, TabListOverflow, TableDensity, TableDividers,
+        TableFilterVariant, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
+        TableTextOverflow, TableVerticalAlign, TextColor, TextJustify, TextRole, TextSize,
+        TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat, ToastType,
+        ToggleButtonGroupType, TokenColor, TooltipFocusTrigger, TreeListDensity, TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -7685,6 +7767,14 @@ mod tests {
             ),
             (
                 "NumberInput",
+                "entryErrorBehavior",
+                names::<EntryErrorBehavior>(),
+            ),
+            ("DateInput", "size", names::<ElementSize>()),
+            ("DateInput", "format", names::<DateInputFormat>()),
+            ("DateInput", "statusVariant", names::<FieldStatusVariant>()),
+            (
+                "DateInput",
                 "entryErrorBehavior",
                 names::<EntryErrorBehavior>(),
             ),

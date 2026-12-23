@@ -109,7 +109,7 @@ pub(super) struct DateConstraints {
 
 impl DateConstraints {
     /// Whether `date` is between the bounds.
-    fn in_bounds(&self, date: Date) -> bool {
+    pub(super) fn in_bounds(&self, date: Date) -> bool {
         self.min.is_none_or(|min| date >= min) && self.max.is_none_or(|max| date <= max)
     }
 

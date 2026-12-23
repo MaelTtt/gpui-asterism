@@ -99,7 +99,7 @@ fn fold(c: char) -> char {
 }
 
 /// Zero-width joiners, bidi marks and isolates, and the byte order mark.
-fn invisible(c: char) -> bool {
+pub(super) fn invisible(c: char) -> bool {
     matches!(c, '\u{200b}'..='\u{200f}' | '\u{61c}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
 }
 
@@ -115,7 +115,7 @@ const DIGIT_ZEROS: &[u32] = &[
 ];
 
 /// `c` as an ASCII digit if it is a decimal digit of any script.
-fn ascii_digit(c: char) -> Option<char> {
+pub(super) fn ascii_digit(c: char) -> Option<char> {
     let code = c as u32;
     if c.is_ascii_digit() {
         return Some(c);

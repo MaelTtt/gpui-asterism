@@ -749,6 +749,12 @@ impl FieldFrame {
         }
     }
 
+    /// The frame without its hover ring, as a busy field's.
+    pub(super) fn without_hover(mut self) -> Self {
+        self.hover_ring.clear();
+        self
+    }
+
     /// The frame, filling the field it is an absolute child of; `group` is
     /// the field's hover group. The frame is its own layer: the input engine
     /// already dims a disabled field's text by half, as Astryx's opacity

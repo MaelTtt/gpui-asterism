@@ -374,26 +374,52 @@ pub(super) fn trailing_icon(
     if read_only {
         return None;
     }
+    let degrees = if open { 180.0 } else { 0.0 };
+    let (chevron, color) = open_state_icon(
+        targets.indicator_icon,
+        Glyph::ChevronDown,
+        open,
+        degrees,
+        t,
+        window,
+        cx,
+    );
+    Some(Trailing::Chevron(chevron, color))
+}
+
+/// The icon of a control that opens a layer, turned by `degrees`, and its
+/// color: 1rem and the secondary color, unless the theme's rules for
+/// `target` say otherwise for an open or closed layer.
+pub(super) fn open_state_icon(
+    target: Component,
+    glyph: Glyph,
+    open: bool,
+    degrees: f32,
+    t: &Tokens,
+    window: &Window,
+    cx: &App,
+) -> (Div, Color) {
     let props = [("state", if open { "expanded" } else { "collapsed" })];
     let tokens = cx.tokens();
-    let style = tokens.component(targets.indicator_icon, &props);
+    let style = tokens.component(target, &props);
     let color = style
         .color(Property::Color, t.color.icon_secondary)
         .unwrap_or(t.color.icon_secondary);
-    let size = style.length(Property::FontSize).unwrap_or(rem);
-    let degrees = if open { 180.0 } else { 0.0 };
-    let chevron = div()
+    let size = style
+        .length(Property::FontSize)
+        .unwrap_or(f32::from(window.rem_size()));
+    let icon = div()
         .flex()
         .flex_none()
         .items_center()
         .justify_center()
         .size(px(size))
         .child(current_color_icon(
-            Glyph::ChevronDown.of(icons),
+            glyph.of(cx.theme().astryx().icons),
             size,
             degrees,
         ));
-    Some(Trailing::Chevron(chevron, color))
+    (icon, color)
 }
 
 /// Draws the trigger's value, given the group fade and the fill it lies on

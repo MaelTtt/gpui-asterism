@@ -26,7 +26,10 @@ mod command_palette;
 mod comment_pin;
 mod context_menu;
 mod copied;
+mod date_entry;
 mod date_grid;
+mod date_input;
+mod date_parse;
 mod dialog;
 mod divider;
 mod drawer;
@@ -135,6 +138,8 @@ pub use context_menu::{
     ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSubMenu, OpenContextMenu,
 };
 pub use date_grid::DateRange;
+pub use date_input::{DateInput, DateInputFormat};
+pub use date_parse::DateInputEntryError;
 pub use dialog::{
     Dialog, DialogHeader, DialogPosition, DialogPurpose, DialogVariant, EdgeCompensation,
 };
@@ -235,6 +240,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     calendar::init(cx);
     command_palette::init(cx);
     context_menu::init(cx);
+    date_input::init(cx);
     drawer::init(cx);
     dropdown_menu::init(cx);
     selection::init(cx);

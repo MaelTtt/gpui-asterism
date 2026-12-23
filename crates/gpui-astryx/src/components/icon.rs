@@ -36,6 +36,7 @@ pub(crate) enum Glyph {
     MoreHorizontal,
     Drag,
     Copy,
+    Calendar,
 }
 
 impl Glyph {
@@ -63,6 +64,7 @@ impl Glyph {
             "moreHorizontal" => Self::MoreHorizontal,
             "drag" => Self::Drag,
             "copy" => Self::Copy,
+            "calendar" => Self::Calendar,
             _ => return None,
         })
     }
@@ -91,6 +93,7 @@ impl Glyph {
             Self::MoreHorizontal => &icons.more_horizontal,
             Self::Drag => &icons.drag,
             Self::Copy => &icons.copy,
+            Self::Calendar => &icons.calendar,
         }
     }
 }
@@ -583,6 +586,7 @@ mod tests {
                 Glyph::MoreHorizontal,
                 Glyph::Drag,
                 Glyph::Copy,
+                Glyph::Calendar,
             ] {
                 for data in glyph.of(theme.icons).paths {
                     let commands = parse(data);
