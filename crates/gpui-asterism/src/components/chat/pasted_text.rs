@@ -104,7 +104,7 @@ impl RenderOnce for ChatPastedTextToken {
                         div()
                             .type_style(&t.text.supporting)
                             .text_color(t.color.text_secondary.hsla())
-                            .child(label.clone()),
+                            .child(wrapped_text(label.clone())),
                     )
                     .when_some(self.on_expand, |this, expand| {
                         this.child(

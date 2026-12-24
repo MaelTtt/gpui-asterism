@@ -14,6 +14,7 @@ use gpui::{
 use super::{
     AstryxValue as _, ElementSize, InputStatus,
     field::{Field, Optionality},
+    wrapped_text::wrapped_content,
 };
 use crate::{
     AsterismStyled as _,
@@ -395,7 +396,7 @@ impl RenderOnce for InputGroupText {
                 Some(member) => member.place(this, border_width, false),
                 None => this,
             })
-            .children(self.children);
+            .children(self.children.into_iter().map(wrapped_content));
         scope(scoped, cell)
     }
 }

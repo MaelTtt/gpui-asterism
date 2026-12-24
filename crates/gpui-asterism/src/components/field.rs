@@ -1,7 +1,7 @@
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
     AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, Length,
-    MouseButton, ParentElement as _, SharedString, Styled as _, StyledText, Window, div,
+    MouseButton, ParentElement as _, SharedString, Styled as _, Window, div,
     prelude::FluentBuilder as _, px,
 };
 
@@ -248,7 +248,7 @@ impl Field {
             let text: fn(SharedString) -> AnyElement = if beside {
                 |text| exact_text(text).into_any_element()
             } else {
-                |text| StyledText::new(text).into_any_element()
+                |text| wrapped_text(text).into_any_element()
             };
             let label = field_label(
                 self.label,
@@ -375,7 +375,7 @@ pub(crate) fn marked_field_label(
     icon: Option<AnyElement>,
     cx: &App,
 ) -> Div {
-    let text = |text| StyledText::new(text).into_any_element();
+    let text = |text| wrapped_text(text).into_any_element();
     field_label(label, disabled, optionality, icon, text, cx)
 }
 
@@ -469,7 +469,7 @@ pub(crate) fn attached_status(status: AttachedStatus, cx: &App) -> Div {
         .font_stack(cx.theme().body_font())
         .type_style(&t.text.supporting)
         .font_weight(FontWeight(t.font.weight.normal))
-        .child(status.message)
+        .child(wrapped_text(status.message))
 }
 
 /// Astryx's detached `FieldStatus`: a rounded box with the status icon,

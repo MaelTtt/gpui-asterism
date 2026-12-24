@@ -12,7 +12,7 @@ use gpui::{
 use super::{ChatDensity, ChatMessageSender, ListContext, MessageContext, layout::LastMessage};
 use crate::{
     AsterismStyled as _,
-    components::AstryxValue as _,
+    components::{AstryxValue as _, wrapped_text::wrapped_text},
     container::{current_scoped, publish_scoped},
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -159,7 +159,7 @@ impl RenderOnce for ChatMessage {
                         })
                         .text_color(t.color.text_secondary.hsla())
                         .mb(px(t.space.s1))
-                        .child(name),
+                        .child(wrapped_text(name)),
                 )
             })
             .child(parts)

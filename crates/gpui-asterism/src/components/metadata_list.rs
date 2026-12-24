@@ -11,7 +11,12 @@ use gpui::{
     base, div, prelude::FluentBuilder as _, px,
 };
 
-use super::{AstryxValue as _, astryx_values, chrome_line::ChromeLine, focus::ControlFocus};
+use super::{
+    AstryxValue as _, astryx_values,
+    chrome_line::ChromeLine,
+    focus::ControlFocus,
+    wrapped_text::{wrapped_content, wrapped_text},
+};
 use crate::{
     AsterismStyled as _,
     i18n::translate,
@@ -342,7 +347,7 @@ impl RenderOnce for MetadataList {
                             .child(icon),
                     )
                 })
-                .child(item_label)
+                .child(wrapped_text(item_label))
         };
         let stacked = |index: usize, item: MetadataListItem| {
             div()
@@ -356,7 +361,11 @@ impl RenderOnce for MetadataList {
                         .text_color(label_color)
                         .child(label_content(index, item.label, item.icon)),
                 )
-                .child(body(&t).text_color(value_color).children(item.value))
+                .child(
+                    body(&t)
+                        .text_color(value_color)
+                        .children(item.value.into_iter().map(wrapped_content)),
+                )
         };
         let side_label = |index: usize, item_label: SharedString, icon: Option<AnyElement>| {
             body(&t)
@@ -371,7 +380,7 @@ impl RenderOnce for MetadataList {
             body(&t)
                 .text_color(value_color)
                 .min_h(px(SIDE_MIN_HEIGHT))
-                .children(value)
+                .children(value.into_iter().map(wrapped_content))
         };
         // Rows of `per_row` equal cells, `gap` apart both ways; a short last
         // row keeps the others' cell width.

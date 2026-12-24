@@ -12,7 +12,9 @@ use gpui::{
 };
 
 use crate::{
-    components::{Badge, ThemedBox, focus::ControlFocus, unfold::Unfold},
+    components::{
+        Badge, ThemedBox, focus::ControlFocus, unfold::Unfold, wrapped_text::wrapped_text,
+    },
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -250,7 +252,7 @@ impl RenderOnce for ChatComposerDrawer {
                                         .text_size(px(t.text.body.size))
                                         .line_height(px(t.space.s5))
                                         .text_color(text.hsla())
-                                        .child(label),
+                                        .child(wrapped_text(label)),
                                 ),
                             }),
                     )

@@ -10,6 +10,14 @@
   the requested weight and never sets a variable font's weight axis, so
   stacks prefer families that ship static faces. With only a variable family
   installed, every weight draws as the face's default, usually regular.
+- On Linux, an installed font with the name of a bundled one is drawn in its
+  place at the weights it has, where a browser prefers the web font: GPUI
+  takes the first face of that name, and installed ones come first. It shows
+  where the two are different versions of the font.
+- GPUI rounds a border's width to the nearest device pixel, where a browser
+  rounds it down: at a display scale of 1.75, a 1px border is two device
+  pixels wide and a browser's one. `Card`, `Table`, the drawers and the
+  borders a theme's component rules set do round down.
 - GPUI has no group opacity: it fades each primitive on its own, where
   Astryx fades a disabled control as one group. Components paint what the
   faded group shows instead (a thumb, checkmark, dot or label over its fill
@@ -162,14 +170,9 @@
   with GPUI's rectangular clip, so content reaching into a rounded corner
   is not cut along the curve. A card with a fixed height clips its
   content where Astryx's scrolls (`overflow: auto`).
-- `ChatComposer` wraps its footer actions up to a pixel per label sooner than
-  Astryx's, because GPUI rounds each text element's width up to a whole
-  pixel. In y2k at 360px, "Attach", "Search" and "Dictate" need 323.9 of the
-  324px there are in Chrome and 325px in GPUI, so "Search" goes to a second
-  line. Parity's `actions` case is 380px wide to stay clear of that exact fit.
-  A disabled composer fades what its slots hold layer by layer, as GPUI has
-  no group opacity: in y2k's dark mode the Stop button's fill shows through
-  its border and icon.
+- A disabled `ChatComposer` fades what its slots hold layer by layer, as
+  GPUI has no group opacity: in y2k's dark mode the Stop button's fill shows
+  through its border and icon.
 - `ChatComposerDrawer` cuts the focus outline of its handle with the same
   rectangular clip, so the ends of the outline's top line show past the
   drawer's rounded corners.
@@ -434,10 +437,7 @@
   `AppShell`'s `MobileNavToggle` records; another opener counts as the
   pointer's position, and one used from the keyboard as the end edge.
 - `MoreMenu` takes `DropdownMenu` rows rather than Astryx's `items` data
-  array, and has no `presentation` (see `DropdownMenu`). Its focus
-  parity case presses Escape to close the tooltip, as `IconButton`'s does:
-  the tooltip's box is centered on a text width GPUI rounds up to a whole
-  pixel, which moves its glyphs by up to a pixel.
+  array, and has no `presentation` (see `DropdownMenu`).
 - `MultiSelector` has no bottom-sheet presentation (`presentation`), no
   trigger of your own (`renderTrigger`, `handleRef`) and no row actions
   (an option's `action`, which turns the list into a grid). `changeAction`,
@@ -727,10 +727,7 @@
   a wrapper cannot read, so focus on it and focus inside it look the same.
   It has no touch behavior (`touchTrigger`) or separate anchor
   (`anchorRef`). A text trigger's dashed underline follows Chrome's dash
-  pattern and antialiasing on Linux. In gothic, matcha and y2k, the text of
-  a tooltip can sit a pixel right of Chrome's for some strings: GPUI rounds
-  each text element's width up to a whole pixel, which moves centered text
-  by up to half of one, and the glyphs snap to the next device pixel.
+  pattern and antialiasing on Linux.
   Whether it fits on a side leaves out its gap to the trigger
   (`--spacing-1`), which gpui-base does not count: with room for the
   tooltip but not the gap, it stays closer to the trigger where Astryx's

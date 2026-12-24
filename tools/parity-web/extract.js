@@ -1117,7 +1117,11 @@ export function extractCase(root) {
   // Where a box and its borders paint.
   function paintedRect(el, cs, r) {
     if (cs.display !== 'table-cell' || cs.borderCollapse !== 'collapse') return r;
-    return withCollapsedBorders(cs, r, cs.backgroundClip === 'padding-box' ? cellPaddingBox(el, cs) : r);
+    // A fill goes on under half of the line a neighbor draws. A cell without
+    // one shows nothing there, and starts where the line ends.
+    const {color: fill, gradient} = flatBackground(cs);
+    const clear = cs.backgroundClip === 'padding-box' || !(gradient || withOpacity(fill, 1));
+    return withCollapsedBorders(cs, r, clear ? cellPaddingBox(el, cs) : r);
   }
   // Where a cell paints in a table that has collapsed borders of its own on
   // every side, or null for any other element. Each line lies on the edge

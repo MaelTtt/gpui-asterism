@@ -23,7 +23,7 @@
       "headerContext": "12k of 200k tokens"
     }},
     {"name": "header-context", "width": 360, "props": {"headerContext": "12k of 200k tokens"}},
-    {"name": "actions", "width": 380, "props": {
+    {"name": "actions", "width": 360, "props": {
       "value": "Hello",
       "footerActions": [
         {"component": "Button", "props": {"label": "Attach"}},

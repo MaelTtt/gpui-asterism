@@ -169,11 +169,13 @@ destructive neutral-light: box <button> background: web #FFC4BEFF, gpui #C9303AF
 Fix the component, not the tolerance. Notes record differences that are
 accepted because no port could remove them:
 
-- GPUI rounds each text element's width up to a whole pixel. The web side
-  numbers its text elements (`run` in each glyph's `text`) and records each
-  one's width, so the allowance is exactly what that rounding adds:
-  `ceil(w) - w` for a text element `w` pixels wide (with 0.02px for the
-  two shapers' differences inside the ceiling). A box can be wider by the
+- GPUI rounds the width a text element measures up to a device pixel. The web
+  side numbers its text elements (`run` in each glyph's `text`) and records
+  each one's width, so the allowance is exactly what that rounding adds:
+  `ceil(2w) / 2 - w` for a text element `w` pixels wide (with 0.02px for the
+  two shapers' differences inside the ceiling). GPUI's own text element
+  rounds up to a whole CSS pixel first, which is not allowed for: components
+  draw text with `wrapped_text` and its variants. A box can be wider by the
   sum over the text elements side by side inside it, and a box, glyph or
   shadow can sit further right by the sum over the text elements before it
   on its row. What a painted box holds can also move as far as that rounding

@@ -31,6 +31,7 @@ use super::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
         editor_style, input_box, shows_focus, status_icon,
     },
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -1069,7 +1070,7 @@ impl RenderOnce for NumberInput {
                         .flex_none()
                         .text_color(t.color.text_secondary.hsla())
                         .when(disabled, |this| this.opacity(0.5))
-                        .child(units),
+                        .child(wrapped_text(units)),
                 )
             })
             .children(clear)

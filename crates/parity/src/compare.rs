@@ -802,14 +802,14 @@ fn num(findings: &mut Vec<String>, what: &str, web: f32, gpui: f32, tolerance: f
     }
 }
 
-const TEXT_WIDTH_NOTE: &str = "GPUI rounds each text element's width up to a whole pixel";
+const TEXT_WIDTH_NOTE: &str = "GPUI rounds each text element's width up to a device pixel";
 
 /// Where the web side's text elements are and how far GPUI's text rounding
-/// can move what follows them. GPUI's text element rounds its width up to a
-/// whole pixel (`elements/text.rs` in gpui), so a text element `w` wide
-/// in the browser is `ceil(w)` wide in GPUI, and what follows it on its row
-/// moves right by the difference. Nothing in a port can change that; any
-/// move beyond it is a real difference.
+/// can move what follows them. GPUI rounds the width an element measures up
+/// to a device pixel, so what follows a text on its row moves right by the
+/// difference; any move beyond it is a real difference. GPUI's own text
+/// element rounds up to a whole CSS pixel first, which is no excuse: the
+/// components draw their text with elements that do not.
 struct TextRuns {
     /// Each text element's ink bounds (over the rows of a painted box it is
     /// alone in), with its run id and how much wider GPUI lays it out.
@@ -838,12 +838,12 @@ fn holds(outer: [f32; 4], inner: [f32; 4]) -> bool {
 }
 
 /// How much wider GPUI lays out a text element the browser makes `width`
-/// wide: `ceil(width) - width`. Chrome and GPUI shape the same text a few
-/// hundredths of a pixel apart, so a width just under a whole pixel can
+/// wide: up to the next device pixel. Chrome and GPUI shape the same text a
+/// few hundredths of a pixel apart, so a width just under a device pixel can
 /// round up past it in GPUI.
 fn rounding(width: Option<f32>) -> f32 {
     const SHAPING: f32 = 0.02;
-    width.map_or(1.0, |w| (w + SHAPING).ceil() - w)
+    width.map_or(1.0 / SCALE, |w| ((w + SHAPING) * SCALE).ceil() / SCALE - w)
 }
 
 impl TextRuns {
@@ -4075,13 +4075,13 @@ mod tests {
 
     #[test]
     fn what_a_box_holds_moves_as_far_as_text_rounding_moved_the_box() {
-        // A trigger with 9.4px of text, and a menu below it with 20px.
+        // A trigger with 9.05px of text, and a menu below it with 20px.
         let ink = [
             web_glyph([4.0, 0.0, 9.0, 10.0], 0),
             web_glyph([24.0, 30.0, 20.0, 10.0], 1),
         ];
-        let widths = [run_width(0, 9.4), run_width(1, 20.0)];
-        let trigger = [0.0, 0.0, 17.4, 10.0];
+        let widths = [run_width(0, 9.05), run_width(1, 20.0)];
+        let trigger = [0.0, 0.0, 17.05, 10.0];
         let menu = [20.0, 24.0, 30.0, 40.0];
         let label = [24.0, 30.0, 20.0, 10.0];
         let boxes = [trigger, menu].map(|rect| PaintBox {
@@ -4090,7 +4090,7 @@ mod tests {
         });
         let moves = |menu_now: [f32; 4]| {
             let runs = TextRuns::new(&ink, &widths, &boxes);
-            runs.carry(vec![[menu, menu_now], [trigger, [0.0, 0.0, 18.0, 10.0]]]);
+            runs.carry(vec![[menu, menu_now], [trigger, [0.0, 0.0, 17.5, 10.0]]]);
             runs.moves(label, Some(1))
         };
         // Nothing on the menu's rows can move it: its own offset is a
@@ -4109,10 +4109,10 @@ mod tests {
             runs.carry(vec![[beside, [20.0 + by, 5.0, 30.0, 59.0]]]);
             runs.moves(label, Some(1))
         };
-        assert!(close(moves(0.6)[1], 0.6));
+        assert!(close(moves(0.45)[1], 0.45));
         assert!(close(moves(0.3)[1], 0.3), "no further than the box moved");
         assert!(
-            close(moves(0.9)[1], 0.6),
+            close(moves(0.9)[1], 0.45),
             "no further than rounding moves it"
         );
         assert!(close(moves(3.0)[1], 0.0), "a real offset explains nothing");
@@ -4121,7 +4121,7 @@ mod tests {
     #[test]
     fn a_box_with_its_triggers_width_widens_with_it() {
         let ink = [web_glyph([4.0, 0.0, 9.0, 10.0], 0)];
-        let widths = [run_width(0, 9.4)];
+        let widths = [run_width(0, 9.05)];
         let stretch = |trigger: f32, menu: f32| {
             let boxes = [[0.0, 0.0, trigger, 10.0], [0.0, 14.0, menu, 40.0]].map(|rect| PaintBox {
                 rect,
@@ -4134,18 +4134,18 @@ mod tests {
                 runs.stretch([4.0, 18.0, menu - 8.0, 10.0]),
             ]
         };
-        let [menu, row] = stretch(17.4, 17.4);
-        assert!(close(menu, 0.6) && close(row, 0.6), "{menu} {row}");
-        assert_eq!(stretch(17.4, 17.6), [0.0; 2], "another width");
+        let [menu, row] = stretch(17.05, 17.05);
+        assert!(close(menu, 0.45) && close(row, 0.45), "{menu} {row}");
+        assert_eq!(stretch(17.05, 17.2), [0.0; 2], "another width");
         assert_eq!(stretch(17.0, 17.0), [0.0; 2], "a fixed width");
     }
 
     #[test]
     fn text_rounding_allowance_is_what_ceil_adds() {
-        assert!(close(rounding(None), 1.0));
-        assert!(close(rounding(Some(9.5)), 0.5));
-        // Just under a whole pixel, GPUI's shaping can round past it.
-        assert!(close(rounding(Some(9.99)), 1.01));
+        assert!(close(rounding(None), 0.5));
+        assert!(close(rounding(Some(9.2)), 0.3));
+        // Just under a device pixel, GPUI's shaping can round past it.
+        assert!(close(rounding(Some(9.99)), 0.51));
 
         let ink = [
             web_glyph([0.0, 0.0, 10.0, 10.0], 0),
@@ -4179,7 +4179,7 @@ mod tests {
             close(runs.before(12.0, 20.0, 30.0, None), 0.0),
             "another row"
         );
-        assert!(close(runs.across([0.0, 0.0, 30.0, 10.0]), 1.25));
+        assert!(close(runs.across([0.0, 0.0, 30.0, 10.0]), 0.75));
 
         // A box filling what a row leaves between two text cells narrows by
         // the push its start took, up to the first cell's rounding, plus the
@@ -4190,12 +4190,12 @@ mod tests {
         ];
         let row = TextRuns::new(&cells, &widths, &[]);
         let between = [12.0, 0.0, 26.0, 10.0];
-        assert!(close(row.narrows(between, 12.5), 1.25));
+        assert!(close(row.narrows(between, 12.5), 0.75));
         assert!(
-            close(row.narrows(between, 13.0), 1.25),
+            close(row.narrows(between, 13.0), 0.75),
             "at most the rounding"
         );
-        assert!(close(row.narrows(between, 12.0), 0.75), "not pushed");
+        assert!(close(row.narrows(between, 12.0), 0.25), "not pushed");
 
         // A divider filling a menu's width widens with the menu's text rows;
         // a box lined up with only one of its edges does not.
@@ -4204,7 +4204,7 @@ mod tests {
             ..paint_box()
         };
         let in_menu = TextRuns::new(&ink, &widths, &[menu]);
-        assert!(close(in_menu.stretch([0.0, 20.0, 30.0, 1.0]), 1.25));
+        assert!(close(in_menu.stretch([0.0, 20.0, 30.0, 1.0]), 0.75));
         assert!(close(in_menu.stretch([-4.0, 20.0, 30.0, 1.0]), 0.0));
 
         // Alone in a key's box, the first run moves what follows the box
@@ -4224,8 +4224,8 @@ mod tests {
         assert!(close(shared.before(12.0, 15.0, 20.0, None), 0.0));
         // What reaches past an edge can push it left: both runs from the
         // first's left edge, the second (its own) from inside it.
-        assert!(close(runs.after(0.0, 0.0, 10.0), 1.25));
-        assert!(close(runs.after(14.0, 0.0, 10.0), 0.75));
+        assert!(close(runs.after(0.0, 0.0, 10.0), 0.75));
+        assert!(close(runs.after(14.0, 0.0, 10.0), 0.25));
         assert!(close(runs.after(22.0, 0.0, 10.0), 0.0), "nothing after");
         assert!(close(runs.after(0.0, 20.0, 30.0), 0.0), "another row");
 
@@ -5007,10 +5007,13 @@ mod tests {
 
     #[test]
     fn a_slanted_letter_drawn_upright_is_found_beside_rounded_text() {
-        // The text before it can be up to 0.9px wider in GPUI.
+        // The two texts before it can be up to 0.9px wider in GPUI.
         let runs = TextRuns::new(
-            &[web_glyph([0.0, 5.0, 20.1, 12.0], 0)],
-            &[run_width(0, 20.1)],
+            &[
+                web_glyph([0.0, 5.0, 10.0, 12.0], 0),
+                web_glyph([12.0, 5.0, 10.0, 12.0], 2),
+            ],
+            &[run_width(0, 10.05), run_width(2, 10.05)],
             &[],
         );
         let faces = faces(&[]);

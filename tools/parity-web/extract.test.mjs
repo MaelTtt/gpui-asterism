@@ -132,6 +132,27 @@ test('a table with borders of its own records every line once, where it is', asy
   assert.deepEqual(apart.slice(0, 8), [], `${apart.length} pixels are recorded otherwise than painted`);
 });
 
+// The left edges of the boxes recorded for the middle row's cells.
+async function lefts(cells) {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(`<!doctype html><body style="margin:0"><div id="case">${table({row: '', cells})}</div></body>`);
+    await page.addScriptTag({content: script});
+    return await page.evaluate(() => {
+      const {boxes} = parity.extractCase(document.getElementById('case'));
+      return boxes.filter(({rect}) => rect[1] > 15 && rect[1] < 25).map(({rect}) => rect[0]);
+    });
+  } finally {
+    await page.close();
+  }
+}
+
+test("a cell starts where its neighbor's line ends, or under it with its fill", async () => {
+  assert.deepEqual(await lefts(['', '', 'border-bottom:1px solid #0000ff80']), [0, 50.5, 100.5]);
+  const filled = 'background:#ff000080';
+  assert.deepEqual(await lefts(['', filled, filled]), [0, 50, 100]);
+});
+
 // The last cell of the middle row kept at the right edge of a narrower
 // scroller, where it lies over the red cell before it.
 const pinned = style =>

@@ -13,6 +13,7 @@ use crate::{
     components::{
         astryx_values,
         icon::{Glyph, current_color_icon},
+        wrapped_text::{exact_line, wrapped_content, wrapped_text},
     },
     container::current_scoped,
     i18n::translate,
@@ -178,7 +179,7 @@ impl RenderOnce for ChatMessageMetadata {
                     ICON_SIZE,
                     0.0,
                 ))
-                .child(label)
+                .child(wrapped_text(label))
         });
         let after_timestamp =
             self.timestamp.is_some() && (self.footer.is_some() || status.is_some());
@@ -195,10 +196,10 @@ impl RenderOnce for ChatMessageMetadata {
                 ..t.text.supporting
             })
             .text_color(t.color.text_secondary.hsla())
-            .children(self.timestamp)
-            .when(after_timestamp, |this| this.child("·"))
-            .children(self.footer)
-            .when(after_footer, |this| this.child("·"))
+            .children(self.timestamp.map(wrapped_content))
+            .when(after_timestamp, |this| this.child(exact_line("·")))
+            .children(self.footer.map(wrapped_content))
+            .when(after_footer, |this| this.child(exact_line("·")))
             .children(status)
             .map(|mut this| {
                 this.style().refine(&style);

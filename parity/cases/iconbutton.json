@@ -14,6 +14,7 @@
     {"name": "hover", "state": "hover", "props": {"label": "Add", "icon": "+"}},
     {"name": "pressed", "state": "pressed", "reducedMotion": true, "props": {"label": "Add", "icon": "+", "variant": "primary"}},
     {"name": "focus", "state": "focus", "keys": ["Escape"], "props": {"label": "Add", "icon": "+", "tooltip": "Add an item"}},
+    {"name": "focus-tooltip", "state": "focus", "overlay": true, "props": {"label": "Add", "icon": "+", "tooltip": "Add an item"}},
     {"name": "link", "props": {"label": "Open", "icon": "↗", "href": "https://example.com"}},
     {"name": "interruptible-hover", "state": "hover", "props": {"label": "Stop", "icon": "×", "variant": "primary", "isInterruptible": true}},
     {"name": "width", "props": {"label": "Add", "icon": "+", "variant": "secondary", "width": 96}}

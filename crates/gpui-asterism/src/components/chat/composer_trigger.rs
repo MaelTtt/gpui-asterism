@@ -26,6 +26,7 @@ use crate::{
         scroll_chain::ContainScroll as _,
         search_source::{SearchSource, SearchableItem},
         tooltip::entrance,
+        wrapped_text::wrapped_content,
     },
     fade,
     i18n::translate,
@@ -341,7 +342,7 @@ impl MenuView {
             .text_center()
             .type_style(&t.text.supporting)
             .text_color(t.color.text_secondary.hsla())
-            .child(text)
+            .child(wrapped_content(text))
             .into_any_element()
     }
 

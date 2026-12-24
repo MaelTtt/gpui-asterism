@@ -4,6 +4,7 @@
     {"name": "default", "props": {"items": [{"label": "Edit"}, {"label": "Archive"}]}},
     {"name": "hover", "state": "hover", "props": {"items": [{"label": "Edit"}, {"label": "Archive"}]}},
     {"name": "focus", "state": "focus", "keys": ["Escape"], "props": {"items": [{"label": "Edit"}, {"label": "Archive"}]}},
+    {"name": "focus-tooltip", "state": "focus", "overlay": true, "props": {"items": [{"label": "Edit"}, {"label": "Archive"}]}},
     {"name": "small", "props": {"size": "sm", "items": [{"label": "Edit"}, {"label": "Archive"}]}},
     {"name": "large", "props": {"size": "lg", "items": [{"label": "Edit"}, {"label": "Archive"}]}},
     {"name": "secondary", "props": {"variant": "secondary", "items": [{"label": "Edit"}, {"label": "Archive"}]}},

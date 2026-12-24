@@ -21,6 +21,7 @@ use super::{
     InputStatus, PopoverPlacement, Tooltip, astryx_values,
     field::{Field, Optionality, described_by},
     focus::ControlFocus,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -768,7 +769,7 @@ impl RenderOnce for Slider {
                                         },
                                     )
                                 })
-                                .child(label_text.clone()),
+                                .child(wrapped_text(label_text.clone())),
                         );
                     out.push(label_el);
                 }
@@ -1136,7 +1137,7 @@ impl RenderOnce for Slider {
                 .type_style(&t.text.label)
                 .font_weight(weight)
                 .text_color(c.text_primary.hsla())
-                .child(formatted)
+                .child(wrapped_text(formatted))
         });
 
         let slider_row = div()

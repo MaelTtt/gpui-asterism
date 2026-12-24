@@ -9,7 +9,10 @@ use gpui::{
     StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
 };
 
-use super::{Button, ButtonVariant, ElementSize, SectionDivider, SectionVariant, Toolbar};
+use super::{
+    Button, ButtonVariant, ElementSize, SectionDivider, SectionVariant, Toolbar,
+    wrapped_text::wrapped_content,
+};
 use crate::i18n::{MessageArg, translate};
 
 type ClearHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -157,7 +160,7 @@ impl RenderOnce for TableSelectionToolbar {
         });
         self.toolbar
             .labelled(label)
-            .end(count)
+            .end(wrapped_content(count))
             .end(clear)
             .into_any_element()
     }

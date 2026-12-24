@@ -14,6 +14,7 @@ use super::{
     Avatar, AvatarShape, AvatarSize,
     avatar::{GROUP_RING_WIDTH, Side},
     focus::ControlFocus,
+    wrapped_text::wrapped_content,
 };
 use crate::{
     AsterismStyled as _,
@@ -311,6 +312,7 @@ impl RenderOnce for AvatarGroupOverflow {
             type_style,
             overlap: self.overlap,
         };
+        let content = wrapped_content(content);
         let style = self.style;
         let overflow = match self.on_click {
             Some(on_click) => {

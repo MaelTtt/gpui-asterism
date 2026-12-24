@@ -20,7 +20,7 @@ use crate::{
         focus::outline,
         icon::{Glyph, current_color_icon},
         padding_box,
-        wrapped_text::wrapped_text,
+        wrapped_text::{wrapped_content, wrapped_text},
     },
     container::{ButtonRadius, publish_scoped},
     fade,
@@ -454,7 +454,7 @@ impl RenderOnce for ChatComposer {
                             .text_size(px(t.text.supporting.size))
                             .line_height(px(t.text.supporting.line_height()))
                             .text_color(c.text_secondary.hsla())
-                            .children(self.header_context),
+                            .children(self.header_context.into_iter().map(wrapped_content)),
                     )
             });
         let area =
