@@ -2394,7 +2394,9 @@ fn match_by<T>(
 /// the screenshots, which compare what the fade shows.
 fn unmasked(masks: &[Mask], boxes: &[PaintBox], notes: &mut Vec<String>) -> Vec<PaintBox> {
     let inside = |inner: [f32; 4], outer: [f32; 4]| {
-        const SLACK: f32 = 0.01;
+        // GPUI rounds a box's edges to device pixels, the web side to
+        // hundredths.
+        const SLACK: f32 = 0.5 / SCALE + 0.01;
         inner[0] >= outer[0] - SLACK
             && inner[1] >= outer[1] - SLACK
             && inner[0] + inner[2] <= outer[0] + outer[2] + SLACK
@@ -2641,6 +2643,8 @@ struct TextMask {
     /// Where a clip cuts its glyphs, at the top and at the bottom: an edge
     /// there is the clip's, which no baseline moves.
     clip: [Option<f32>; 2],
+    /// Whether a web mask reaches it, which can fade its ink out gradually.
+    fades: bool,
 }
 
 /// Each text element's mask. Two text rasterizers never agree pixel for
@@ -2671,11 +2675,16 @@ fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
                         .filter(|shifts| !shifts.is_empty())
                         .unwrap_or_else(|| vec![baseline_shift(ink, faces).unwrap_or(0.0)]),
                     clip: [None, None],
+                    fades: false,
                 });
                 masks.len() - 1
             }
         };
         let mask = &mut masks[index];
+        mask.fades |= w.masks.iter().any(|m| {
+            let ([x, y, width, height], [mx, my, mw, mh]) = (ink.rect, m.rect);
+            x < mx + mw && mx < x + width && y < my + mh && my < y + height
+        });
         if let Some([_, top, _, height]) = ink.shown {
             let [_, y, _, h] = ink.rect;
             if top > y + 1e-3 {
@@ -2771,6 +2780,9 @@ struct ShotInk {
     /// edges. `None` when nothing is further than half of
     /// `TOLERANCE.pixel`, which is noise.
     bounds: Option<[u32; 4]>,
+    /// The same bounds, read `TOLERANCE.color` below and above that half:
+    /// where 8-bit rounding can put them.
+    range: [Option<[u32; 4]>; 2],
     /// The largest channel difference from the background: the text's
     /// contrast.
     strongest: u8,
@@ -2871,6 +2883,7 @@ fn ink_bounds(
     }
     let mut ink = ShotInk {
         bounds: None,
+        range: [None; 2],
         strongest: 0,
     };
     // Chrome dithers a gradient, so a background painted with one (Astryx's
@@ -2901,11 +2914,20 @@ fn ink_bounds(
         return ink;
     }
     let half = ink.strongest.div_ceil(2);
-    let bounds = &mut ink.bounds;
+    let [below, above] = &mut ink.range;
+    let by = TOLERANCE.color;
+    let mut levels = [
+        (half, &mut ink.bounds),
+        (half.saturating_sub(by).max(1), below),
+        (half.saturating_add(by).min(ink.strongest), above),
+    ];
     for (x, y) in pixels() {
-        if delta(&img.get_pixel(x, y).0) >= half {
-            let [l, t, r, b] = bounds.get_or_insert([x, y, x + 1, y + 1]);
-            (*l, *t, *r, *b) = ((*l).min(x), (*t).min(y), (*r).max(x + 1), (*b).max(y + 1));
+        let delta = delta(&img.get_pixel(x, y).0);
+        for (level, bounds) in &mut levels {
+            if delta >= *level {
+                let [l, t, r, b] = bounds.get_or_insert([x, y, x + 1, y + 1]);
+                (*l, *t, *r, *b) = ((*l).min(x), (*t).min(y), (*r).max(x + 1), (*b).max(y + 1));
+            }
         }
     }
     ink
@@ -3038,9 +3060,29 @@ fn text_ink(
             .map(|shift| [0, 1].map(|n| eb[2 * n + 1] + if at_clip[n] { 0.0 } else { *shift }))
             .min_by(|p, q| miss(*p).total_cmp(&miss(*q)))
             .unwrap_or([eb[1], eb[3]]);
+        // Under a mask's fade the ink runs out gradually, and a color step
+        // of 8-bit rounding moves the edge read at half its contrast. The
+        // edges agree when some reading within that rounding has them meet.
+        let meets = |k: usize| {
+            let reach = |ink: &ShotInk| {
+                let [below, above] = ink.range.map(|bounds| bounds.map(|b| b[k]));
+                below
+                    .zip(above)
+                    .map(|(p, q)| (p.min(q), p.max(q)))
+                    .unwrap_or_default()
+            };
+            let ((a_from, a_to), (b_from, b_to)) = (reach(&a), reach(&b));
+            mask.fades && a_from <= b_to + 1 && b_from <= a_to + 1
+        };
         for (k, edge) in ["left", "top", "right", "bottom"].iter().enumerate() {
             let what = format!("{what} {edge}");
-            if k % 2 == 0 {
+            let gpui = if k % 2 == 0 { eb[k] } else { vertical[k / 2] };
+            if (ea[k] - gpui).abs() > tolerance && meets(k) {
+                notes.push(format!(
+                    "{what}: web {}, gpui {gpui}, where a mask fades it out: the same within a color step of {}",
+                    ea[k], TOLERANCE.color
+                ));
+            } else if k % 2 == 0 {
                 runs.check(
                     edge_findings,
                     notes,
@@ -3504,7 +3546,36 @@ mod tests {
             covered: Vec::new(),
             partial: Vec::new(),
             shifts: vec![0.0],
+            fades: false,
         }
+    }
+
+    #[test]
+    fn text_ink_under_a_fade_may_end_a_color_step_apart() {
+        // A glyph 26 steps from the background whose right part fades to
+        // `tail` steps from it; half its contrast is 13.
+        let faded = |tail: u8| {
+            let mut img = shot(Some((GLYPH, 255 - 26)));
+            for y in 6..14 {
+                for x in 13..18 {
+                    img.put_pixel(x, y, Rgba([255 - tail, 255 - tail, 255 - tail, 255]));
+                }
+            }
+            img
+        };
+        let check = |fades: bool, web: u8, gpui: u8| {
+            let mask = TextMask {
+                fades,
+                ..glyph_mask([0.0, 0.0])
+            };
+            mask_check(mask, [0.0, 0.0], &faded(web), &faded(gpui), None)
+        };
+        let (findings, notes) = check(true, 13, 12);
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(notes[0].contains("where a mask fades it out"), "{notes:?}");
+        // Not without a mask, nor when that part is missing.
+        assert!(check(false, 13, 12).0[0].contains("ink right"));
+        assert!(check(true, 16, 0).0[0].contains("ink right"));
     }
 
     fn mask_check(
@@ -4881,6 +4952,27 @@ mod tests {
         assert_eq!(compare(&web, &wider).0.len(), 4);
         // Drawn by GPUI alone, it is a difference.
         assert!(!compare(&undrawn(&web), &web).0.is_empty());
+    }
+
+    #[test]
+    fn a_gradient_within_a_mask_to_the_device_pixel_is_its_paint() {
+        let masks = [Mask {
+            rect: [34.66, 0.0, 167.65, 30.0],
+            image: "linear-gradient".into(),
+            what: "<div>".into(),
+        }];
+        let left = |rect: [f32; 4], gradient: Option<&str>| {
+            let paint = PaintBox {
+                rect,
+                gradient: gradient.map(Into::into),
+                ..paint_box()
+            };
+            unmasked(&masks, &[paint], &mut Vec::new()).len()
+        };
+        // The mask ends at 202.31, which GPUI rounds to 202.5.
+        assert_eq!(left([175.5, 0.0, 27.0, 30.0], Some("fade")), 0);
+        assert_eq!(left([176.0, 0.0, 27.0, 30.0], Some("fade")), 1);
+        assert_eq!(left([175.5, 0.0, 27.0, 30.0], None), 1);
     }
 
     fn shadow() -> PaintShadow {

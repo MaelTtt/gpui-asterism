@@ -194,7 +194,8 @@ impl Element for Raised {
 /// Astryx's `InputGroup`: [`InputGroupText`] cells, [`Button`](crate::Button)
 /// addons and a field: a [`TextInput`](crate::TextInput),
 /// [`NumberInput`](crate::NumberInput), [`DateInput`](crate::DateInput),
-/// [`TimeInput`](crate::TimeInput) or [`Typeahead`](crate::Typeahead).
+/// [`TimeInput`](crate::TimeInput), [`Typeahead`](crate::Typeahead) or
+/// [`Tokenizer`](crate::Tokenizer).
 /// Members drop their own label,
 /// description and status icon: the group's label names the row, and its
 /// status message shows under it. The group's size and disabled state

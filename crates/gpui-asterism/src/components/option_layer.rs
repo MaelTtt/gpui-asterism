@@ -39,6 +39,8 @@ pub(super) struct OptionLayer {
     /// Where it waits, unseen, until it has been measured.
     pub(super) waits_at: Point<Pixels>,
     pub(super) min_width: Pixels,
+    /// How wide it is; as its rows without.
+    pub(super) width: Option<Pixels>,
     pub(super) max_height: Pixels,
     pub(super) scroll: ScrollHandle,
     pub(super) rows: Vec<AnyElement>,
@@ -72,6 +74,7 @@ impl OptionLayer {
             .flex_col()
             .p(px(t.space.s1))
             .min_w(self.min_width.min(room.width))
+            .when_some(self.width, |this, width| this.w(width.min(room.width)))
             .max_h(self.max_height.min(room.height))
             .overflow_y_scroll()
             .track_scroll(&self.scroll)

@@ -878,14 +878,27 @@ impl FieldFrame {
         self
     }
 
+    /// Takes the frame's rings, to paint over what the field paints on its
+    /// own background; they fill the padding box they are a child of.
+    pub(super) fn take_rings(&mut self, group: SharedString) -> Div {
+        let hover_ring = std::mem::take(&mut self.hover_ring);
+        let disabled = self.disabled;
+        let ring = self.ring.as_mut().map(std::mem::take);
+        super::padding_box(self.border_width, self.corners).map(|this| match ring {
+            Some(ring) => this.shadow(ring),
+            None if !disabled => this.group_hover(group, move |s| s.shadow(hover_ring)),
+            None => this,
+        })
+    }
+
     /// The frame, filling the field it is an absolute child of; `group` is
     /// the field's hover group. The frame is its own layer: the input engine
     /// already dims a disabled field's text by half, as Astryx's opacity
     /// does, so the opacity goes on the frame, its rings and the icons only.
-    pub(super) fn render(self, t: &Tokens, group: SharedString) -> Div {
+    pub(super) fn render(mut self, t: &Tokens, group: SharedString) -> Div {
+        let rings = self.take_rings(group);
         let [tl, tr, br, bl] = self.corners;
         let disabled = self.disabled;
-        let hover_ring = self.hover_ring;
         let width = self.border_width;
         let border = self.border.hsla();
         let outer = || {
@@ -911,13 +924,7 @@ impl FieldFrame {
             .inset_0()
             .when(raised.is_none(), |this| this.border_color(border))
             .bg(t.color.background_surface.hsla())
-            .child(super::padding_box(self.border_width, self.corners).map(
-                |this| match self.ring {
-                    Some(ring) => this.shadow(ring),
-                    None if !disabled => this.group_hover(group, move |s| s.shadow(hover_ring)),
-                    None => this,
-                },
-            ))
+            .child(rings)
             .children(raised)
     }
 }

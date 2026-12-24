@@ -166,6 +166,9 @@ pub struct Gallery {
     /// The Typeahead examples' values.
     on_watch: Option<SearchableItem>,
     berth: Option<SearchableItem>,
+    /// The Tokenizer examples' values.
+    boarding: Vec<SearchableItem>,
+    cargo: Vec<SearchableItem>,
     /// The Drawer example: the host shown, whether it is open, its edge
     /// and its scrim.
     drawer_host: usize,
@@ -329,6 +332,14 @@ impl Gallery {
             palette_ran: None,
             on_watch: Some(SearchableItem::new("grace", "Grace Hopper")),
             berth: None,
+            boarding: [
+                ("ada", "Ada Lovelace"),
+                ("grace", "Grace Hopper"),
+                ("katherine", "Katherine Johnson"),
+            ]
+            .map(|(id, name)| SearchableItem::new(id, name))
+            .into(),
+            cargo: vec![SearchableItem::new("Fragile", "Fragile")],
             drawer_host: 0,
             drawer_open: false,
             drawer_start: false,
@@ -1586,6 +1597,64 @@ impl Render for Gallery {
                     .value(SearchableItem::new("oslo", "Oslo"))
                     .disabled(true)
                     .disabled_message("Set by the ship's papers"),
+                )
+        });
+        let tokenizers = shown.has("Tokenizer").then(|| {
+            let people = [
+                ("ada", "Ada Lovelace"),
+                ("alan", "Alan Turing"),
+                ("barbara", "Barbara Liskov"),
+                ("grace", "Grace Hopper"),
+                ("katherine", "Katherine Johnson"),
+            ]
+            .map(|(id, name)| SearchableItem::new(id, name));
+            let boards = |field: Tokenizer, cx: &mut Context<'_, Self>| {
+                field.value(self.boarding.clone()).on_change(cx.listener(
+                    |this, change: &TokenizerChange, _, cx| {
+                        this.boarding.clone_from(&change.items);
+                        cx.notify();
+                    },
+                ))
+            };
+            let boarding = Tokenizer::new("boarding", "Boarding", people.clone())
+                .description("Backspace takes the last one off.")
+                .has_entries_on_focus(true)
+                .has_clear(true);
+            let one_line = Tokenizer::new("boarding-line", "On one line", people.clone())
+                .token_overflow_behavior(TokenizerOverflowBehavior::UnfocusedInline);
+            let grouped = Tokenizer::new("boarding-group", "Passengers", people);
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(boards(boarding, cx))
+                .child(boards(one_line, cx))
+                .child(
+                    Tokenizer::new(
+                        "cargo",
+                        "Cargo labels",
+                        ["Fragile", "Keep dry", "Refrigerated"]
+                            .map(|label| SearchableItem::new(label, label)),
+                    )
+                    .description("Type one of your own to create it.")
+                    .has_create(true)
+                    .max_entries(3)
+                    .end_content(
+                        Text::new(format!("{} of 3", self.cargo.len())).role(TextRole::Supporting),
+                    )
+                    .value(self.cargo.clone())
+                    .on_change(cx.listener(
+                        |this, change: &TokenizerChange, _, cx| {
+                            this.cargo.clone_from(&change.items);
+                            cx.notify();
+                        },
+                    )),
+                )
+                .child(
+                    InputGroup::new("boarding-row", "In a group")
+                        .child(boards(grouped, cx))
+                        .child(Button::new("boarding-send", "Notify")),
                 )
         });
         let input_groups = shown.has("InputGroup").then(|| {
@@ -5757,6 +5826,11 @@ impl Render for Gallery {
                 "Typeahead",
                 "Type to search, arrows to move, Enter to pick; the value shows as a token, which a press or Enter edits and Backspace clears.",
                 typeaheads,
+            ),
+            Demo::new(
+                "Tokenizer",
+                "Type to search and Enter to add; each item is a token, on as many lines as they take, on one until the field has focus, or on one that scrolls in a group.",
+                tokenizers,
             ),
             Demo::new(
                 "FormLayout",

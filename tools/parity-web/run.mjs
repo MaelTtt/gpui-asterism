@@ -280,11 +280,17 @@ async function applyState(page, i, state, keys = [], pointer = null, clicks = []
       const el = document.querySelector(sel);
       const selector = 'button,input,textarea,a,[tabindex]';
       // Tab's first stop, as GPUI focuses, before what only a press focuses.
+      // One that is hidden takes no focus, as the copies an OverflowList
+      // measures: Tab goes past it.
       const stop = `:is(${selector}):not([tabindex="-1"])`;
-      const focusable = el.matches(selector)
-        ? el
-        : (el.querySelector(stop) ?? el.querySelector(selector));
-      (focusable ?? el).focus();
+      const stops = el.matches(selector)
+        ? [el]
+        : [...el.querySelectorAll(stop), ...el.querySelectorAll(selector), el];
+      const before = document.activeElement;
+      for (const stop of stops) {
+        stop.focus();
+        if (document.activeElement !== before || stop === before) break;
+      }
     }, target);
   } else if (state) {
     throw new Error(`unknown state ${state}`);
@@ -421,8 +427,11 @@ async function capture(page, url, spec, out, combos) {
     fs.mkdirSync(dir, {recursive: true});
     const shots = await pageShots(page, spec.cases, dir);
     const cases = [];
+    // Cases at rest first, while the page is as their shared screenshots show
+    // it: a state's reset blurs the page, a `hasAutoFocus` field included.
     // Overlay cases last: each is drawn alone, in place of the page.
-    const order = [...spec.cases.entries()].sort(([, a], [, b]) => Boolean(a.overlay) - Boolean(b.overlay));
+    const turn = c => (atRest(c) ? 0 : c.overlay ? 2 : 1);
+    const order = [...spec.cases.entries()].sort(([, a], [, b]) => turn(a) - turn(b));
     for (const [i, c] of order) {
       if (c.at && !c.overlay) throw new Error(`case ${c.name}: only an overlay case is drawn \`at\` a place`);
       if (c.reducedMotion) await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: 'reduce'}]);
@@ -457,9 +466,10 @@ async function capture(page, url, spec, out, combos) {
       if (held) await page.evaluate(() => window.__parityHoldTimers());
       if (!(c.overlay && c.state)) await applyState(page, i, c.state, c.keys, c.pointer, c.clicks);
       // Typing can grow a case past its fixed slot (a rejection's message),
-      // over the case after it; GPUI draws the case alone.
+      // as can focus (a Tokenizer's hidden tokens), over the case after it;
+      // GPUI draws the case alone.
       const alone =
-        c.keys?.length && !c.overlay
+        (c.keys?.length || c.state === 'focus') && !c.overlay
           ? await page.addStyleTag({content: `[data-parity-slot]:not([data-parity-slot="${i}"]) {visibility: hidden}`})
           : null;
       const box = await page.evaluate(pageBox, i);

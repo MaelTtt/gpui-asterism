@@ -43,8 +43,9 @@
   is its space, as Fustat (Gothic) is; Outfit and Playwrite US Trad, and any
   text an app gives GPUI itself, go without. Kerning is lost in every font
   where a line may break inside a word, as after the hyphen of "us-east",
-  which moves what follows by under a pixel. A path cut short, as a
-  `ChatToolCalls` target, can lose one more character to it.
+  which moves what follows by under a pixel. A text cut short, as a
+  `ChatToolCalls` target or a `Token` label, can lose one more character to
+  it.
 - Italic text slants in the fonts themes set text in. In those of their
   headings, code and display text (Fraunces, Montserrat, JetBrains Mono and
   the like) it stays upright, where a browser slants it: they come without
@@ -378,8 +379,8 @@
   fractional pixel in Chrome, so its icon antialiases differently there
   (`NumberInput`'s case declares it).
 - `InputGroup` takes `TextInput`, `NumberInput`, `DateInput`, `TimeInput`, `Typeahead`,
-  `Button` and `InputGroupText` members; `Selector`, `MultiSelector` and the inputs not ported yet
-  (the tokenizer) do not join it, nor do `DateRangeInput` and
+  `Tokenizer`, `Button` and `InputGroupText` members; `Selector` and `MultiSelector`
+  do not join it, nor do `DateRangeInput` and
   `DateTimeInput`, as on Astryx web. A focused button's ring shows over the
   input after it, but that input still covers the last pixel of the button's
   fill: GPUI has no z-index in flow, and takes the Tab order from the order
@@ -779,3 +780,12 @@
   it, answers a search gives in parts (`context.update`) and `onKeyDown`
   are not ported. A search's task has no error to report, so one that fails
   answers with an empty list.
+- `Tokenizer` shares `Typeahead`'s gaps in what it announces, in searches and
+  in `menu`, `handleRef` and `onKeyDown`. It posts no form value (`htmlName`),
+  and its `presentation` in a bottom sheet, which Astryx has for touch
+  screens, is not ported. In an
+  `InputGroup` its line of tokens fades at the ends as Astryx's does, painted
+  over in the field's background color, which a background of your own under
+  a translucent one would not match. A disabled one that overflows there is
+  not a tab stop of its own, where Astryx lets the keyboard scroll it; the
+  pointer does.

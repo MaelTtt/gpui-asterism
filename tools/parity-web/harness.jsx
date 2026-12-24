@@ -97,13 +97,19 @@ function children(value) {
 
 function child(value, key) {
   if (typeof value === 'string') return value;
-  const read = {TopNavMenu: topNavMenuProps, Typeahead: searchProps}[value.component] ?? props;
+  const read = SEARCHES.has(value.component)
+    ? searchProps
+    : value.component === 'TopNavMenu'
+      ? topNavMenuProps
+      : props;
   return h(
     coreComponent(value.component),
     {...read(value.props), key},
     children(value.children),
   );
 }
+
+const SEARCHES = new Set(['CommandPalette', 'Tokenizer', 'Typeahead']);
 
 const isElement = value =>
   value != null &&
@@ -419,10 +425,10 @@ function topNavMenuProps({items, ...rest}) {
   return {...props(rest), items: items.map(props)};
 }
 
-// A CommandPalette's or a Typeahead's `searchSource` is written as the items it finds
-// (`group` names an item's heading), or as one that never answers, and
-// `renderItem` as what it draws for each item, by id.
-function searchProps({searchSource, renderItem, ...rest}) {
+// The `searchSource` of a component that searches is written as the items it
+// finds (`group` names an item's heading), or as one that never answers, and
+// `renderItem` and `renderToken` as what they draw for each item, by id.
+function searchProps({searchSource, renderItem, renderToken, ...rest}) {
   const never = () => new Promise(() => {});
   const items = searchSource.items.map(({group, ...item}) => ({
     ...item,
@@ -436,6 +442,7 @@ function searchProps({searchSource, renderItem, ...rest}) {
     ...(renderItem == null
       ? {}
       : {renderItem: item => children(renderItem[item.id]) ?? item.label}),
+    ...(renderToken == null ? {} : {renderToken: item => children(renderToken[item.id])}),
   };
 }
 
@@ -477,7 +484,7 @@ function caseProps(component, raw) {
   // It calls the `onChange` it requires as keys enter a date or time.
   if (component === 'DateTimeInput') return {...dateProps(raw), onChange: () => {}};
   if (DATE_COMPONENTS.has(component)) return dateProps(raw);
-  if (component === 'CommandPalette' || component === 'Typeahead') return searchProps(raw);
+  if (SEARCHES.has(component)) return searchProps(raw);
   if (component === 'ChatComposerInput') {
     return {...raw, triggers: raw.triggers?.map(triggerProps)};
   }

@@ -2,7 +2,7 @@
 
 # Coverage
 
-159 of 209 Astryx components are ported. For each, the Astryx props its
+160 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -115,6 +115,7 @@ yet:
 | `MultiSelector` | `label`, `options`, `value`, `onChange`, `placeholder`, `size`, `variant`, `triggerDisplay`, `formatValue`, `maxBadges`, `hasSelectAll`, `selectAllLabel`, `hasSearch`, `searchPlaceholder`, `emptyText`, `emptySearchText`, `hasCreate`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLabelHidden`, `description`, `labelTooltip`, `isOptional`, `isRequired`, `isLoading`, `status`, `statusVariant`, `indicatorPosition`, `width`, `startIcon`, `hasClear`, `isDefaultOpen` | `changeAction`, `htmlName`, `renderOption`, `presentation`, `renderTrigger`, `handleRef`, `onOpenChange`, `onClick`, `onFocus`, `onKeyDown`, `ref`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Typeahead` | `label`, `searchSource`, `value`, `placeholder`, `hasEntriesOnFocus`, `hasClear`, `isDisabled`, `disabledMessage`, `maxMenuItems`, `minQueryLength`, `status`, `statusVariant`, `renderItem`, `isLabelHidden`, `description`, `isRequired`, `isOptional`, `labelTooltip`, `emptySearchText`, `hasAutoFocus`, `size`, `debounceMs`, `width`, `startIcon` | `onChange`, `onChangeQuery`, `onOpenChange`, `onKeyDown`, `menu`, `handleRef`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `TypeaheadItem` | `item`, `icon`, `description`, `isDisabled` | `group` |
+| `Tokenizer` | `label`, `searchSource`, `value`, `placeholder`, `maxEntries`, `hasClear`, `renderToken`, `renderItem`, `isDisabled`, `disabledMessage`, `status`, `statusVariant`, `isLabelHidden`, `description`, `isRequired`, `isOptional`, `labelTooltip`, `hasEntriesOnFocus`, `maxMenuItems`, `menuWidth`, `minQueryLength`, `emptySearchText`, `hasAutoFocus`, `size`, `debounceMs`, `hasCreate`, `startIcon`, `endContent`, `width`, `tokenOverflowBehavior` | `onChange`, `htmlName`, `onChangeQuery`, `handleRef`, `menu`, `onOpenChange`, `onFocus`, `onBlur`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle`, `presentation` |
 | `CommandPalette` | `isOpen`, `onOpenChange`, `searchSource`, `input`, `footer`, `renderItem`, `emptySearchText`, `emptyBootstrapText`, `value`, `label`, `width`, `maxHeight`, `isInline` | `onValueChange` |
 | `CommandPaletteInput` | `placeholder`, `label`, `hasAutoFocus`, `endContent`, `value` | `onValueChange`, `onChange`, `xstyle` |
 | `CommandPaletteList` | `children`, `label` | `xstyle` |

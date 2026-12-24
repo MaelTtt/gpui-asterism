@@ -27,7 +27,7 @@ use super::{
     icon::{Glyph, icon},
     input_group::GroupMember,
     popover::place,
-    search_list::{OpenChange, Pick, RenderItem, SearchList, SearchPopup, SearchProps},
+    search_list::{OpenChange, Pick, RenderItem, SearchList, SearchPopup, SearchProps, plain_text},
     search_source::{SearchSource, SearchableItem},
     text_field::{
         ChangeHandler, EditorSlot, EngineConfig, FieldFrame, FieldProps, Handlers, Sync,
@@ -352,6 +352,7 @@ impl RenderOnce for Typeahead {
             max_items: self.max_menu_items,
             entries_on_focus: self.entries_on_focus,
             disabled,
+            choices: None,
             on_change_query: self.on_change_query,
             on_open_change: self.on_open_change,
         };
@@ -473,6 +474,7 @@ impl RenderOnce for Typeahead {
             empty: self.empty_search_text,
             placed,
             gap: t.space.s1,
+            width: None,
             on_pick: pick.clone(),
         }
         .render(&list, &t, window, cx);
@@ -670,16 +672,6 @@ impl RenderOnce for Typeahead {
                 .into_any_element(),
         }
     }
-}
-
-/// What `content` says, when it is a plain text.
-fn plain_text(content: &mut AnyElement) -> Option<SharedString> {
-    if let Some(text) = content.downcast_mut::<SharedString>() {
-        return Some(text.clone());
-    }
-    content
-        .downcast_mut::<&'static str>()
-        .map(|text| (*text).into())
 }
 
 /// What a [`Typeahead`]'s list shows of an item, as Astryx's

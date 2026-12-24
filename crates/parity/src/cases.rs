@@ -66,10 +66,10 @@ use gpui_asterism::{
     TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Time, TimeInput,
     Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat,
     Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
-    Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading, TopNavItem, TopNavMegaMenu,
-    TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem, TreeList,
-    TreeListDensity, TreeListItem, TreeListVariant, Typeahead, TypeaheadItem, VStack, ViewElement,
-    Weekday, Window, div,
+    Tokenizer, TokenizerOverflowBehavior, Toolbar, Tooltip, TooltipFocusTrigger, TopNav,
+    TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
+    TopNavMenu, TopNavMenuItem, TreeList, TreeListDensity, TreeListItem, TreeListVariant,
+    Typeahead, TypeaheadItem, VStack, ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -202,6 +202,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<MultiSelectorProps>("MultiSelector", false, multi_selector),
     mapping::<TypeaheadProps>("Typeahead", false, typeahead),
     mapping::<TypeaheadItemProps>("TypeaheadItem", false, typeahead_item),
+    mapping::<TokenizerProps>("Tokenizer", false, tokenizer),
     mapping::<CommandPaletteProps>("CommandPalette", false, command_palette),
     mapping::<CommandPaletteInputProps>("CommandPaletteInput", false, command_palette_input),
     mapping::<CommandPaletteListProps>("CommandPaletteList", true, command_palette_list),
@@ -5301,6 +5302,104 @@ fn typeahead_item(
         .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TokenizerProps {
+    label: String,
+    search_source: SearchSourceProp,
+    value: Vec<SearchItemProp>,
+    placeholder: Option<String>,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    size: Option<Astryx<ElementSize>>,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    has_auto_focus: bool,
+    start_icon: Option<String>,
+    end_content: Option<ElementProp>,
+    #[serde(default)]
+    has_clear: bool,
+    #[serde(default)]
+    has_create: bool,
+    #[serde(default)]
+    has_entries_on_focus: bool,
+    max_entries: Option<usize>,
+    max_menu_items: Option<usize>,
+    menu_width: Option<f32>,
+    min_query_length: Option<usize>,
+    debounce_ms: Option<u64>,
+    empty_search_text: Option<String>,
+    token_overflow_behavior: Option<Astryx<TokenizerOverflowBehavior>>,
+    /// What `renderItem` draws, by item id.
+    render_item: Option<Map<String, Value>>,
+    /// What `renderToken` draws, by item id.
+    render_token: Option<Map<String, Value>>,
+}
+
+fn tokenizer(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TokenizerProps = parse(props)?;
+    let drawn = |rows: Option<Map<String, Value>>| {
+        rows.map(|rows| search_rows(rows, &id))
+            .transpose()
+            .map(|rows| rows.map(|rows| (rows, id.clone())))
+    };
+    let (rows, tokens) = (drawn(p.render_item)?, drawn(p.render_token)?);
+    let end = p.end_content.map(|end| end.build(&id, "end")).transpose()?;
+    Ok(Tokenizer::new(id, p.label, p.search_source.build())
+        .value(p.value.into_iter().map(SearchItemProp::build))
+        .when_some(p.size, |field, size| field.size(size.0))
+        .disabled(p.is_disabled)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .autofocus(p.has_auto_focus)
+        .has_clear(p.has_clear)
+        .has_create(p.has_create)
+        .has_entries_on_focus(p.has_entries_on_focus)
+        .when_some(p.placeholder, Tokenizer::placeholder)
+        .when_some(p.description, Tokenizer::description)
+        .when_some(p.label_tooltip, Tokenizer::label_tooltip)
+        .when_some(p.width, |field, width| field.width(px(width)))
+        .when_some(p.status, |field, status| field.status(status.status()))
+        .when_some(p.status_variant, |field, v| field.status_variant(v.0))
+        .when_some(p.disabled_message, Tokenizer::disabled_message)
+        .when_some(p.start_icon, |field, name| field.start_icon_named(&name))
+        .when_some(end, Tokenizer::end_content)
+        .when_some(p.max_entries, Tokenizer::max_entries)
+        .when_some(p.max_menu_items, Tokenizer::max_menu_items)
+        .when_some(p.menu_width, |field, width| field.menu_width(px(width)))
+        .when_some(p.min_query_length, Tokenizer::min_query_length)
+        .when_some(p.debounce_ms, |field, ms| {
+            field.debounce(std::time::Duration::from_millis(ms))
+        })
+        .when_some(p.empty_search_text, Tokenizer::empty_search_text)
+        .when_some(p.token_overflow_behavior, |field, v| {
+            field.token_overflow_behavior(v.0)
+        })
+        .when_some(rows, |field, (rows, id)| {
+            field.render_item(move |item, _, _| search_row(&rows, item, &id))
+        })
+        .when_some(tokens, |field, (tokens, id)| {
+            field.render_token(move |item, _, _, _| search_row(&tokens, item, &id))
+        })
+        .into_any_element())
+}
+
 /// What a `renderItem` draws for each item, by its id.
 type SearchRows = std::collections::HashMap<String, ElementProp>;
 
@@ -8943,8 +9042,8 @@ mod tests {
         TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
         TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
         TextColor, TextJustify, TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat,
-        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TooltipFocusTrigger,
-        TreeListDensity, TreeListVariant,
+        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TokenizerOverflowBehavior,
+        TooltipFocusTrigger, TreeListDensity, TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -9309,6 +9408,13 @@ mod tests {
             ("CheckboxListItem", "align", names::<ItemAlign>()),
             ("FieldStatus", "variant", names::<FieldStatusPlacement>()),
             ("TextInput", "size", names::<ElementSize>()),
+            ("Tokenizer", "size", names::<ElementSize>()),
+            ("Tokenizer", "statusVariant", names::<FieldStatusVariant>()),
+            (
+                "Tokenizer",
+                "tokenOverflowBehavior",
+                names::<TokenizerOverflowBehavior>(),
+            ),
             ("Typeahead", "size", names::<ElementSize>()),
             ("Typeahead", "statusVariant", names::<FieldStatusVariant>()),
             ("TextArea", "size", names::<ElementSize>()),

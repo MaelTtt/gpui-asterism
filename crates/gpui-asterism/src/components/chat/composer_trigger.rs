@@ -443,6 +443,7 @@ impl MenuView {
             gap,
             waits_at: self.caret.origin,
             min_width: px(MIN_WIDTH),
+            width: None,
             max_height: px(MAX_HEIGHT),
             scroll: self.scroll,
             rows,

@@ -154,7 +154,8 @@ Output goes to `target/parity/<component>/`:
 - `summary.json`: the same, machine-readable.
 - `<theme>-<mode>/web.json`, `gpui.json`: the captures.
 - `<theme>-<mode>/gpui-<n>.png`, `web-<n>.png`: each case's screenshots; on
-  the web side, the cases at rest share `web-page-<n>.png` instead.
+  the web side, the cases at rest share `web-page-<n>.png` instead, and are
+  read before any case with a state, which would take their focus.
 - `<theme>-<mode>/diff-<n>.png`: web, GPUI and the pixel diff side by side,
   for a case that fails or has a differing pixel.
 
@@ -373,8 +374,12 @@ sliver of one. Each side marks a glyph under an opaque box from its own
 paint order (`covered`: the web capture's document order, GPUI's draw
 order), so a label painted on that box's own fill (a button over table
 text) is still compared. GPUI has no masks; the gradients gpui-asterism
-paints over a masked element's faded edge are compared in the screenshots
-alone. A GPUI quad whose color rounds to zero alpha in 8 bits paints
+paints over a masked element's faded edge, within its box to the nearest
+device pixel, are compared in the screenshots
+alone. Text a mask reaches can run out gradually, so an edge of its ink also
+matches where the two sides' edges meet when read two channel steps (the
+color tolerance) either side of half its contrast; a letter missing there
+still fails. A GPUI quad whose color rounds to zero alpha in 8 bits paints
 nothing and is not recorded (a hidden text caret is one). Chrome draws a
 text area's resize grip outside the DOM, where the web side cannot record
 it; GPUI's side leaves the grip's paths (in its ink, `is_grip_ink`) out of

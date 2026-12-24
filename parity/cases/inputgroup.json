@@ -50,6 +50,39 @@
       {"component": "Typeahead", "props": {"label": "Person", "value": null, "searchSource": {"items": []}}},
       {"component": "Button", "props": {"label": "Invite"}}
     ]},
+    {"name": "tokenizer", "props": {"label": "Reviewers", "style": {"width": 320}}, "children": [
+      {"component": "Tokenizer", "props": {"label": "People", "value": [], "placeholder": "Search people", "startIcon": "search", "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "tokenizer-tokens", "props": {"label": "Reviewers", "size": "lg", "style": {"width": 320}}, "children": [
+      {"component": "Tokenizer", "props": {"label": "People", "size": "sm", "value": [{"id": "ada", "label": "Ada"}], "hasClear": true, "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "tokenizer-scrolls", "props": {"label": "Reviewers", "style": {"width": 320}}, "children": [
+      {"component": "InputGroupText", "children": "To"},
+      {"component": "Tokenizer", "props": {"label": "People", "value": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}, {"id": "grace", "label": "Grace Hopper"}], "hasClear": true, "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "tokenizer-focus", "state": "focus", "props": {"label": "Reviewers", "style": {"width": 320}}, "children": [
+      {"component": "Tokenizer", "props": {"label": "People", "value": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}, {"id": "grace", "label": "Grace Hopper"}], "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "tokenizer-disabled", "props": {"label": "Reviewers", "isDisabled": true, "style": {"width": 320}}, "children": [
+      {"component": "Tokenizer", "props": {"label": "People", "value": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}, {"id": "grace", "label": "Grace Hopper"}], "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "tokenizer-inline", "props": {"label": "Reviewers", "style": {"width": 320}}, "children": [
+      {"component": "Tokenizer", "props": {"label": "People", "value": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}, {"id": "grace", "label": "Grace Hopper"}], "tokenOverflowBehavior": "unfocusedInline", "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "tokenizer-layer", "props": {"label": "Reviewers", "style": {"width": 320}}, "children": [
+      {"component": "Tokenizer", "props": {"label": "People", "value": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}, {"id": "grace", "label": "Grace Hopper"}], "tokenOverflowBehavior": "unfocusedLayer", "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "tokenizer-layer-focus", "width": 360, "overlay": true, "at": [24, 24], "state": "focus", "props": {"label": "Reviewers", "style": {"width": 320}}, "children": [
+      {"component": "Tokenizer", "props": {"label": "People", "value": [{"id": "ada", "label": "Ada Lovelace"}, {"id": "alan", "label": "Alan Turing"}, {"id": "grace", "label": "Grace Hopper"}], "tokenOverflowBehavior": "unfocusedLayer", "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
     {"name": "sm", "props": {"label": "Price", "size": "sm", "style": {"width": 320}}, "children": [
       {"component": "InputGroupText", "children": "$"},
       {"component": "TextInput", "props": {"label": "Amount", "value": "42"}},

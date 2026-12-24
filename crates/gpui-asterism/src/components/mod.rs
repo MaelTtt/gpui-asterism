@@ -116,6 +116,7 @@ mod timestamp;
 mod toast;
 mod toggle_button;
 mod token;
+mod tokenizer;
 mod toolbar;
 mod tooltip;
 mod top_nav;
@@ -271,6 +272,7 @@ pub use toast::{
 };
 pub use toggle_button::{ToggleButton, ToggleButtonGroup, ToggleButtonGroupType};
 pub use token::{Token, TokenColor};
+pub use tokenizer::{Tokenizer, TokenizerChange, TokenizerChangeKind, TokenizerOverflowBehavior};
 pub use toolbar::Toolbar;
 pub use tooltip::{Tooltip, TooltipFocusTrigger};
 pub use top_nav::{TopNav, TopNavHeading, TopNavItem};

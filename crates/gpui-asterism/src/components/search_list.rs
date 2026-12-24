@@ -10,8 +10,9 @@ use std::{
 
 use asterism_tokens::{Component, Tokens};
 use gpui::{
-    AnyElement, App, ElementId, Entity, InteractiveElement, IntoElement, ParentElement as _, Role,
-    ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window,
+    AnyElement, App, ElementId, Entity, InteractiveElement, IntoElement, ParentElement as _,
+    Pixels, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Task,
+    Window,
     base::{
         TestSupportExt as _,
         input::{
@@ -62,9 +63,62 @@ pub(super) struct SearchProps {
     /// Whether the list shows before anything is typed.
     pub(super) entries_on_focus: bool,
     pub(super) disabled: bool,
+    /// What a field that holds several items has picked.
+    pub(super) choices: Option<Choices>,
     pub(super) on_change_query: Option<ChangeHandler>,
     pub(super) on_open_change: Option<OpenChange>,
 }
+
+impl SearchProps {
+    /// Whether the field takes no more items.
+    fn is_full(&self) -> bool {
+        self.choices.as_ref().is_some_and(|choices| choices.full)
+    }
+
+    fn holds(&self, item: &SearchableItem) -> bool {
+        self.choices
+            .as_ref()
+            .is_some_and(|choices| choices.held.iter().any(|held| held.id == item.id))
+    }
+}
+
+/// The items a field holds, which its list leaves out.
+#[derive(Clone)]
+pub(super) struct Choices {
+    pub(super) held: Vec<SearchableItem>,
+    /// Whether it takes no more of them.
+    pub(super) full: bool,
+    /// Whether the text itself can be picked, from a row after the results.
+    pub(super) creates: bool,
+}
+
+impl Choices {
+    fn same_items(&self, other: &Self) -> bool {
+        let ids = |choices: &Self| -> Vec<SharedString> {
+            choices.held.iter().map(|item| item.id.clone()).collect()
+        };
+        ids(self) == ids(other)
+    }
+
+    /// What picking the text `query` adds, unless it is held or `found`
+    /// already.
+    fn created(&self, query: &str, found: &[SearchableItem]) -> Option<SharedString> {
+        let text = query.trim();
+        let named = |item: &SearchableItem| item.label.to_lowercase() == text.to_lowercase();
+        let offered = self.creates
+            && !self.full
+            && !text.is_empty()
+            && !self
+                .held
+                .iter()
+                .any(|item| *item.id == *text || named(item))
+            && !found.iter().any(named);
+        offered.then(|| text.to_owned().into())
+    }
+}
+
+/// The id of the row that picks the text typed, which no item of an app has.
+const CREATED: &str = "\0created";
 
 /// The search of one field, kept across frames.
 pub(super) struct SearchList {
@@ -74,6 +128,10 @@ pub(super) struct SearchList {
     answered: RefCell<Option<SharedString>>,
     /// In the order they are listed.
     rows: RefCell<Vec<SearchableItem>>,
+    /// The text the last row picks, if it is the one that picks the text.
+    created: RefCell<Option<SharedString>>,
+    /// The items picked since the list was kept open for more.
+    kept: RefCell<Vec<SharedString>>,
     /// The highlighted row, by id, so that it stays on its item when the
     /// list changes around it.
     highlighted: RefCell<Option<SharedString>>,
@@ -86,6 +144,8 @@ pub(super) struct SearchList {
     busy: Cell<bool>,
     /// The outcome of the last search, for assistive technology.
     said: RefCell<Option<SharedString>>,
+    /// What the field said of the change the list reloads for.
+    told: RefCell<Option<SharedString>>,
 }
 
 impl SearchList {
@@ -95,6 +155,8 @@ impl SearchList {
             query: RefCell::default(),
             answered: RefCell::default(),
             rows: RefCell::default(),
+            created: RefCell::default(),
+            kept: RefCell::default(),
             highlighted: RefCell::default(),
             reveal: Cell::default(),
             scroll: ScrollHandle::new(),
@@ -102,6 +164,7 @@ impl SearchList {
             pending: RefCell::default(),
             busy: Cell::default(),
             said: RefCell::default(),
+            told: RefCell::default(),
         }
     }
 
@@ -127,6 +190,7 @@ impl SearchList {
     }
 
     pub(super) fn say(&self, text: SharedString) {
+        *self.told.borrow_mut() = Some(text.clone());
         *self.said.borrow_mut() = Some(text);
     }
 
@@ -146,6 +210,17 @@ impl SearchList {
             }
             return;
         }
+        let same_choices = match (&last.choices, &next.choices) {
+            (Some(last), Some(next)) => last.full == next.full && last.same_items(next),
+            _ => true,
+        };
+        if !same_choices {
+            // Items taken away since would be missing from the answer.
+            let was_answered = self.answered.borrow().is_some();
+            self.rows.borrow_mut().retain(|item| !next.holds(item));
+            let this = self.clone();
+            window.defer(cx, move |window, cx| this.reload(was_answered, window, cx));
+        }
         match (&last.source.0, &next.source.0) {
             (Source::Search { version: last, .. }, Source::Search { version: next, .. })
                 if last == next => {}
@@ -157,7 +232,7 @@ impl SearchList {
             }
             (_, Source::Fixed(_)) => {}
             _ => {
-                let again = self.is_open() || self.is_busy();
+                let again = same_choices && (self.is_open() || self.is_busy());
                 self.cancel();
                 *self.answered.borrow_mut() = None;
                 if again {
@@ -168,18 +243,125 @@ impl SearchList {
         }
     }
 
+    /// Brings the list up to date once the app holds other items than
+    /// before. A closed list stays closed.
+    fn reload(self: &Rc<Self>, was_answered: bool, window: &mut Window, cx: &mut App) {
+        let (props, query) = (self.props(), self.query());
+        let kept = self.kept.take();
+        let told = self.told.take();
+        let waits = self.pending.borrow().is_some();
+        if props.is_full() || (!self.is_open() && !waits) {
+            self.close(window, cx);
+            *self.answered.borrow_mut() = None;
+        } else if !kept.is_empty() {
+            let is_held = |id: &SharedString| {
+                let choices = props.choices.as_ref();
+                choices.is_some_and(|choices| choices.held.iter().any(|item| item.id == *id))
+            };
+            if self.rows.borrow().is_empty() || !kept.iter().any(is_held) {
+                self.close(window, cx);
+            }
+            window.refresh();
+        } else if query.is_empty() && was_answered && !waits && self.rows.borrow().is_empty() {
+            self.close(window, cx);
+        } else if Self::searches(&query, &props) {
+            self.search(window, cx);
+            // An answer that comes at once is said after the change, as
+            // Astryx joins what it announces in one frame.
+            let mut said = self.said.borrow_mut();
+            *said = match (told, said.take()) {
+                (Some(told), Some(count)) if told != count => {
+                    Some(format!("{told} {count}").into())
+                }
+                (told, said) => said.or(told),
+            };
+        } else {
+            self.offer_created(window, cx);
+        }
+    }
+
     /// Lists what a fixed source finds for `query` now.
     fn refill(&self, query: &str, props: &SearchProps) {
         if let Source::Fixed(items) = &props.source.0 {
-            *self.rows.borrow_mut() = listed(matching(items, query), props.max_items);
+            let found = if Self::searches(query, props) {
+                matching(items, query)
+            } else {
+                Vec::new()
+            };
+            self.fill(found, query, props);
         }
+    }
+
+    /// Lists the `found` items the field does not hold, then the row that
+    /// picks `query` itself; how many there are, those over the most the list
+    /// shows included.
+    fn fill(&self, mut found: Vec<SearchableItem>, query: &str, props: &SearchProps) -> usize {
+        found.retain(|item| !props.holds(item));
+        let mut count = found.len();
+        let mut rows = listed(found, props.max_items);
+        let choices = props.choices.as_ref();
+        let created = choices.and_then(|choices| choices.created(query, &rows));
+        if created.is_some() {
+            count += 1;
+            // Its label is translated where it is drawn.
+            rows.push(SearchableItem::new(CREATED, query.trim().to_owned()));
+        }
+        *self.created.borrow_mut() = created;
+        *self.rows.borrow_mut() = rows;
+        count
+    }
+
+    /// Opens the list on the row that picks the text alone, for a text too
+    /// short to search; closes it without one.
+    fn offer_created(&self, window: &mut Window, cx: &mut App) {
+        let query = self.query();
+        if self.fill(Vec::new(), &query, &self.props()) == 0 {
+            self.forget();
+            self.close(window, cx);
+            return;
+        }
+        *self.answered.borrow_mut() = Some(query);
+        self.highlight_first();
+        self.show(window, cx);
+    }
+
+    /// The text `item` adds, if it is the row that picks the text.
+    pub(super) fn creates(&self, item: &SearchableItem) -> Option<SharedString> {
+        let created = self.created.borrow().clone();
+        created.filter(|_| *item.id == *CREATED)
+    }
+
+    /// Keeps the list open for another pick after `item`, with the highlight
+    /// on the row after it, or before it at the end. Only a list that shows
+    /// before anything is typed stays, and only with another row left.
+    pub(super) fn keep(&self, item: &SearchableItem) -> bool {
+        let settled = self.is_open()
+            && self.is_answered()
+            && self.query.borrow().is_empty()
+            && self.pending.borrow().is_none()
+            && !self.props().is_full();
+        let rows = self.rows.borrow();
+        let at = rows.iter().position(|row| row.id == item.id);
+        let next = at.filter(|_| settled).and_then(|at| {
+            let before = at.checked_sub(1).and_then(|at| rows.get(at));
+            rows.get(at + 1).or(before)
+        });
+        let Some(next) = next else {
+            return false;
+        };
+        *self.highlighted.borrow_mut() = Some(next.id.clone());
+        self.reveal.set(true);
+        self.kept.borrow_mut().push(item.id.clone());
+        true
     }
 
     /// Whether `query` is one to search. Below the least length no search
     /// runs, so the list does not say that nothing matches a text nobody
     /// looked for.
     fn searches(query: &str, props: &SearchProps) -> bool {
-        if query.is_empty() {
+        if props.is_full() {
+            false
+        } else if query.is_empty() {
             props.entries_on_focus
         } else {
             query.graphemes(true).count() >= props.min_query_length
@@ -195,13 +377,14 @@ impl SearchList {
         let props = self.props();
         *self.query.borrow_mut() = query.clone();
         *self.said.borrow_mut() = None;
+        *self.told.borrow_mut() = None;
+        self.kept.borrow_mut().clear();
         self.cancel();
         if let Some(handler) = &props.on_change_query {
             handler(query, window, cx);
         }
         if !Self::searches(query, &props) {
-            self.forget();
-            self.close(window, cx);
+            self.offer_created(window, cx);
         } else if props.debounce.is_zero() {
             self.search(window, cx);
         } else {
@@ -257,17 +440,19 @@ impl SearchList {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let found = items.len();
-        *self.rows.borrow_mut() = listed(items, self.props().max_items);
+        let found = self.fill(items, &query, &self.props());
         let typed = !query.is_empty();
         *self.answered.borrow_mut() = Some(query);
         self.highlight_first();
         self.scroll.set_offset(point(px(0.0), px(0.0)));
         let count = i64::try_from(found).unwrap_or(i64::MAX);
-        *self.said.borrow_mut() = (typed && found > 0).then(|| {
-            let count = &[("count", count.into())];
-            translate(cx, "@astryx.typeahead.resultCount", count)
-        });
+        // What a field said of a pick stays while the list behind it reloads.
+        if typed {
+            *self.said.borrow_mut() = (found > 0).then(|| {
+                let count = &[("count", count.into())];
+                translate(cx, "@astryx.typeahead.resultCount", count)
+            });
+        }
         if typed || found > 0 {
             self.show(window, cx);
         } else {
@@ -282,6 +467,7 @@ impl SearchList {
 
     fn forget(&self) {
         self.rows.borrow_mut().clear();
+        *self.created.borrow_mut() = None;
         *self.answered.borrow_mut() = None;
     }
 
@@ -294,6 +480,7 @@ impl SearchList {
     pub(super) fn close(&self, window: &mut Window, cx: &mut App) {
         self.cancel();
         *self.highlighted.borrow_mut() = None;
+        self.kept.borrow_mut().clear();
         self.set_open(false, window, cx);
     }
 
@@ -315,7 +502,11 @@ impl SearchList {
         cx: &mut App,
     ) {
         let (props, query) = (self.props(), self.query());
-        if props.disabled || self.is_open() || self.is_busy() || !Self::searches(&query, &props) {
+        if props.disabled || self.is_open() || self.is_busy() {
+            return;
+        }
+        if !Self::searches(&query, &props) {
+            self.offer_created(window, cx);
             return;
         }
         if self.is_answered() {
@@ -486,6 +677,16 @@ fn step(current: Option<usize>, motion: Motion, count: usize) -> Option<usize> {
     })
 }
 
+/// What `content` says, when it is a plain text.
+pub(super) fn plain_text(content: &mut AnyElement) -> Option<SharedString> {
+    if let Some(text) = content.downcast_mut::<SharedString>() {
+        return Some(text.clone());
+    }
+    content
+        .downcast_mut::<&'static str>()
+        .map(|text| (*text).into())
+}
+
 /// What one frame of the popup is drawn from.
 pub(super) struct SearchPopup {
     pub(super) id: ElementId,
@@ -496,6 +697,9 @@ pub(super) struct SearchPopup {
     pub(super) empty: Option<AnyElement>,
     pub(super) placed: Placed,
     pub(super) gap: f32,
+    /// How wide it is, if it does not follow its rows; no less than the
+    /// field.
+    pub(super) width: Option<Pixels>,
     pub(super) on_pick: Pick,
 }
 
@@ -515,7 +719,9 @@ impl SearchPopup {
         ] {
             let _ = t.component(part, &[]);
         }
-        if !list.is_open() {
+        // One whose last item was just picked closes after this frame.
+        let emptied = list.query.borrow().is_empty() && list.rows.borrow().is_empty();
+        if !list.is_open() || emptied {
             return None;
         }
         let rows = if list.found_nothing() {
@@ -543,6 +749,7 @@ impl SearchPopup {
             gap: self.gap,
             waits_at: trigger.origin,
             min_width: trigger.size.width,
+            width: self.width,
             max_height: px(MAX_HEIGHT),
             scroll: list.scroll.clone(),
             rows,
@@ -563,7 +770,11 @@ impl SearchPopup {
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        let items = list.rows.borrow().clone();
+        let mut items = list.rows.borrow().clone();
+        if let Some(last) = items.last_mut().filter(|item| *item.id == *CREATED) {
+            let value = &[("value", last.label.clone().into())];
+            last.label = translate(cx, "@astryx.tokenizer.create", value);
+        }
         let highlighted = list.highlighted();
         let mut out = Vec::new();
         let mut at = 0;
@@ -710,6 +921,7 @@ mod tests {
             max_items: 10,
             entries_on_focus,
             disabled: false,
+            choices: None,
             on_change_query: None,
             on_open_change: None,
         };

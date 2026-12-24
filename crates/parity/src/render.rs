@@ -896,13 +896,11 @@ fn tab_once(
     overlay: bool,
 ) -> Result<(), String> {
     // GPUI reports focus moves (`on_focus_in`, what opens a tooltip on
-    // keyboard focus) only in the active window, which the test platform
-    // activates from a task. Only an overlay case needs it.
-    if overlay {
-        cx.update_window(handle, |_, window, _| window.activate_window())
-            .map_err(|e| e.to_string())?;
-        cx.run_until_parked();
-    }
+    // keyboard focus, or takes it on to a field's text) only in the active
+    // window, which the test platform activates from a task.
+    cx.update_window(handle, |_, window, _| window.activate_window())
+        .map_err(|e| e.to_string())?;
+    cx.run_until_parked();
     cx.update_window(handle, |_, window, cx| {
         window.render_frame(cx);
         window.key_down("tab", false, cx);
@@ -917,7 +915,10 @@ fn tab_once(
             window
                 .elements()
                 .iter()
-                .any(|e| e.focused() == Some(true) && case.contains(&e.bounds().center()))
+                // An overlay case may open out of its box.
+                .any(|e| {
+                    e.focused() == Some(true) && (overlay || case.contains(&e.bounds().center()))
+                })
         })
         .map_err(|e| e.to_string())?;
     if !reached {
@@ -1089,10 +1090,19 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
             _ => return None,
         }
         let has_owner = |idx: usize, b: &Bounds<ScaledPixels>, s: &Bounds<ScaledPixels>| {
+            // What lies on a later box that reaches past this one is that
+            // box's content: a button's label beside a clipped token.
+            let beside = |a: &Bounds<ScaledPixels>| {
+                quads[idx + 1..].iter().any(|q| {
+                    contains(&q.bounds.intersect(&q.content_mask.bounds), a)
+                        && !contains(b, &q.bounds)
+                        && !contains(&q.bounds, b)
+                })
+            };
             quads[..idx]
                 .iter()
                 .any(|q| q.bounds == *b && plain(q) && !fragment(q))
-                || shown_areas().any(|a| contains(b, &a) && !contains(s, &a))
+                || shown_areas().any(|a| contains(b, &a) && !contains(s, &a) && !beside(&a))
         };
         // An empty bordered cell (e.g. a Table plugin header gutter) has no
         // painted background or children of its own, only sibling cells sharing
@@ -2020,6 +2030,13 @@ mod tests {
         // Nor is it when what the box holds is clipped with it.
         let inside = logical_quads(&[strip], &[bounds(2.0, 18.0, 6.0, 2.0)]);
         assert_eq!(inside[0].1.border_widths, Edges::default());
+
+        // Nor when what shows past the strip is on a box beside it, over
+        // the part that is clipped away.
+        let neighbor = quad(bounds(1.0, 0.0, 30.0, 17.0), white());
+        let label = bounds(4.0, 4.0, 6.0, 10.0);
+        let beside = logical_quads(&[strip, neighbor], &[label]);
+        assert_eq!(beside[0].1.border_widths, Edges::default());
 
         // A box without a background whose content shows above the strip
         // has a bottom border.

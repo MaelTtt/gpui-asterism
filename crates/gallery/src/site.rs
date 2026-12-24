@@ -76,6 +76,7 @@ fn category(title: &str) -> &'static str {
         | "TextArea"
         | "TextInput"
         | "TimeInput"
+        | "Tokenizer"
         | "Typeahead"
         | "InputGroup" => "Form Controls",
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
@@ -128,6 +129,7 @@ fn usage(title: &str) -> String {
         "TimeInput" => "HourFormat, Time, TimeInput".to_owned(),
         "TreeList" => "TreeList, TreeListItem".to_owned(),
         "CommandPalette" => "CommandPalette, SearchableItem".to_owned(),
+        "Tokenizer" => "SearchableItem, Tokenizer".to_owned(),
         "Typeahead" => "SearchableItem, Typeahead, TypeaheadItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),
         other => other.replace(" and ", ", "),
