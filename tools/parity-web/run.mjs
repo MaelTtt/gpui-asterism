@@ -128,22 +128,25 @@ async function bundle(dir) {
     plugins: [themesModule],
   });
   // Headless Chrome reports no hover and no pointer, so hover styles never
-  // match. GPUI targets desktops: a mouse that hovers, a fine pointer.
+  // match and no menu opens on hover. GPUI targets desktops: a mouse that
+  // hovers, a fine pointer, for the styles and the scripts alike.
   const cssPath = path.join(dir, 'bundle.css');
-  const ALWAYS = '(min-width: 0px)';
-  const NEVER = '(min-width: 99999px)';
-  const css = fs
-    .readFileSync(cssPath, 'utf8')
-    .replaceAll(/\((any-)?hover:\s*hover\)/g, ALWAYS)
-    .replaceAll(/\((any-)?hover:\s*none\)/g, NEVER)
-    .replaceAll(/\((any-)?pointer:\s*fine\)/g, ALWAYS)
-    .replaceAll(/\((any-)?pointer:\s*(coarse|none)\)/g, NEVER);
-  fs.writeFileSync(cssPath, css);
+  const onDesktop = text => {
+    const ALWAYS = '(min-width: 0px)';
+    const NEVER = '(min-width: 99999px)';
+    return text
+      .replaceAll(/\((any-)?hover:\s*hover\)/g, ALWAYS)
+      .replaceAll(/\((any-)?hover:\s*none\)/g, NEVER)
+      .replaceAll(/\((any-)?pointer:\s*fine\)/g, ALWAYS)
+      .replaceAll(/\((any-)?pointer:\s*(coarse|none)\)/g, NEVER);
+  };
+  fs.writeFileSync(cssPath, onDesktop(fs.readFileSync(cssPath, 'utf8')));
   // A caret blinks, so a screenshot catches it or not; neither side draws one.
   const html = `<!doctype html>
 <html spellcheck="false"><head><meta charset="utf-8">
 <link rel="stylesheet" href="bundle.css">
 <style>*,*::before,*::after,*::backdrop{transition:none!important;animation:none!important;caret-color:transparent!important}html,body{margin:0}</style>
+<script>{const match = matchMedia.bind(window), onDesktop = ${onDesktop}; window.matchMedia = query => match(onDesktop(query))}</script>
 </head><body><div id="root"></div><script src="bundle.js"></script></body></html>`;
   fs.writeFileSync(path.join(dir, 'index.html'), html);
   return pathToFileURL(path.join(dir, 'index.html')).href;

@@ -2500,7 +2500,14 @@ fn without_hidden(
                 let shape = (o.rect[2] - ink.rect[2]).abs() + (o.rect[3] - ink.rect[3]).abs();
                 (k, (ox - cx).hypot(oy - cy) + shape)
             })
-            .min_by(|a, b| a.1.total_cmp(&b.1))
+            // A menu over the heading it opens from repeats its text in the
+            // same place: a glyph that shows has the copy that does for its
+            // counterpart.
+            .min_by(|a, b| {
+                let covered = |k: usize| among.ink[k].covered;
+                a.1.total_cmp(&b.1)
+                    .then_with(|| covered(a.0).cmp(&covered(b.0)))
+            })
             .map(|(k, _)| k)
     };
     // Two glyphs are each other's counterparts only when neither has a closer

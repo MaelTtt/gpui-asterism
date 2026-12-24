@@ -67,6 +67,72 @@
       }, "children": [
         {"component": "SideNavItem", "props": {"label": "Home", "isSelected": true}},
         {"component": "SideNavItem", "props": {"label": "Projects"}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "top-nav", "width": 800, "props": {"variant": "section", "style": {"width": 800, "height": 320}, "contentPadding": 4,
+      "topNav": {"component": "TopNav", "props": {
+        "heading": {"component": "TopNavHeading", "props": {"heading": "Harbor"}},
+        "startContent": [
+          {"component": "TopNavItem", "props": {"label": "Home", "href": "/", "isSelected": true}},
+          {"component": "TopNavItem", "props": {"label": "Ships", "href": "/ships"}}
+        ],
+        "endContent": {"component": "IconButton", "props": {"label": "Help", "icon": "?", "variant": "ghost"}}
+      }},
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Berths", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-top-nav", "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg"},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": {"component": "TopNavHeading", "props": {
+          "logo": {"component": "NavIcon", "props": {"icon": {"component": "Text", "props": {"color": "inherit", "weight": "bold"}, "children": "H"}}},
+          "heading": "Harbor"
+        }},
+        "startContent": {"component": "TopNavItem", "props": {"label": "Home", "href": "/", "isSelected": true}},
+        "endContent": {"component": "IconButton", "props": {"label": "Help", "icon": "?", "variant": "ghost"}}
+      }}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-top-nav-title", "width": 200, "props": {"variant": "section", "style": {"width": 200, "height": 160}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg"},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": "Harbor of the northern islands",
+        "startContent": {"component": "TopNavItem", "props": {"label": "Home", "href": "/", "isSelected": true}}
+      }}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-top-nav-no-items", "width": 800, "props": {"style": {"width": 800, "height": 160}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg"},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": {"component": "TopNavHeading", "props": {"heading": "Harbor"}},
+        "endContent": {"component": "Button", "props": {"label": "Sign in", "variant": "secondary"}}
+      }}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-both-navs", "width": 800, "props": {"variant": "section", "style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg"},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": {"component": "TopNavHeading", "props": {"heading": "Harbor"}},
+        "endContent": {"component": "IconButton", "props": {"label": "Help", "icon": "?", "variant": "ghost"}}
+      }},
+      "sideNav": {"component": "SideNav", "children": [
+        {"component": "SideNavItem", "props": {"label": "Berths", "isSelected": true}}
+      ]}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-top-nav-open", "overlay": true, "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg", "isOpen": true},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": {"component": "TopNavHeading", "props": {"heading": "Harbor", "subheading": "Port team"}},
+        "startContent": [
+          {"component": "TopNavItem", "props": {"label": "Home", "href": "/", "isSelected": true}},
+          {"component": "TopNavItem", "props": {"label": "Ships", "href": "/ships", "icon": {"component": "Icon", "props": {"icon": "search"}}}},
+          {"component": "TopNavItem", "props": {"label": "Small", "href": "/small", "size": "sm"}},
+          {"component": "TopNavItem", "props": {"label": "Large", "href": "/large", "size": "lg"}},
+          {"component": "TopNavItem", "props": {"label": "Crew", "href": "/crew", "isDisabled": true}}
+        ],
+        "centerContent": {"component": "TopNavItem", "props": {"label": "Tides", "href": "/tides"}}
+      }}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-both-navs-open", "overlay": true, "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg", "isOpen": true},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": "Harbor",
+        "startContent": [
+          {"component": "TopNavItem", "props": {"label": "Home", "href": "/", "isSelected": true}},
+          {"component": "TopNavItem", "props": {"label": "Ships", "href": "/ships"}}
+        ]
+      }},
+      "sideNav": {"component": "SideNav", "props": {
+        "header": {"component": "SideNavHeading", "props": {"heading": "Workspace"}},
+        "footer": {"component": "Text", "props": {"color": "secondary", "display": "block"}, "children": "v0.7.25"}
+      }, "children": [
+        {"component": "SideNavItem", "props": {"label": "Berths", "isSelected": true}},
+        {"component": "SideNavItem", "props": {"label": "Cranes"}}
       ]}}, "children": {"component": "Text", "children": "Content"}}
   ]
 }

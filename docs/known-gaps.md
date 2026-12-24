@@ -88,10 +88,10 @@
   does not scroll. Its breakpoints are Astryx's default widths, not a
   theme's own (`widthBreakpoints`, which no bundled theme sets). Tab stops
   on overflowing content before the controls in it, where Astryx moves on
-  to the first one when it is a link or button. A narrow window's top
-  navigation stays as it is and has no button of its own for the drawer:
-  add a `MobileNavToggle` to it. The first frame already knows the window's
-  width, so there is no `defaultIsMobile`.
+  to the first one when it is a link or button. In a narrow window, a top
+  bar that is no `TopNav` stays as it is and has no button of its own for
+  the drawer: add a `MobileNavToggle` to it. The first frame already knows
+  the window's width, so there is no `defaultIsMobile`.
 - `AspectRatio`'s `ellipse` shape is not ported: GPUI clips to rectangles
   only, so it cannot clip content to an ellipse. Its `cover` and `contain`
   stretch children that have no size of their own, where Astryx sets every
@@ -734,6 +734,17 @@
   (`--spacing-1`), which gpui-base does not count: with room for the
   tooltip but not the gap, it stays closer to the trigger where Astryx's
   flips.
+- `TopNav`'s selected item is not announced as the current page (GPUI has
+  no `aria-current`), and its links open with the platform, so `target`,
+  `rel`, `download` and `as` are not ported. Neither are `TopNavMenu` and
+  `TopNavMegaMenu`, or `NavHeadingMenu` and its rows: a `TopNavHeading`'s
+  menu takes any element, such as a `List`, and has no arrow keys of its
+  own. It opens on hover without Astryx's safe triangle, so a pointer that
+  crosses other content on its way to the menu has 200 ms to reach it. Tab
+  past its last control goes to the window's first tab stop, as GPUI draws
+  the menu last, where a browser goes on from the heading. The heading's
+  links and menu buttons draw Astryx's focus ring where Chrome draws its
+  default outline.
 - `TreeList` has no layout animation (`animatedLayout`), and its links open
   with the platform, so `target` is not ported. A label is text, not an
   element. Enter and Space on a row run its own link or click handler;

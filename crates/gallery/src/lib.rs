@@ -185,6 +185,9 @@ pub struct Gallery {
     nav_selected: SharedString,
     /// The AppShell examples' page.
     shell_page: SharedString,
+    /// The TopNav examples' page.
+    top_page: SharedString,
+    top_harbor: SharedString,
     nav_collapsed: bool,
     slider_volume: f32,
     slider_range: (f32, f32),
@@ -341,6 +344,8 @@ impl Gallery {
             sort_by: "Newest".into(),
             nav_selected: "dashboard".into(),
             shell_page: SHELL_PAGES[0].into(),
+            top_page: "Arrivals".into(),
+            top_harbor: "North harbor".into(),
             nav_collapsed: false,
             slider_volume: 60.0,
             slider_range: (25.0, 75.0),
@@ -4619,12 +4624,90 @@ impl Render for Gallery {
             )
         });
 
+        let top_navs = shown.has("TopNav").then(|| {
+            let item = |id: &'static str, label: &'static str| {
+                TopNavItem::new(id, label)
+                    .selected(self.top_page == label)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.top_page = label.into();
+                        cx.notify();
+                    }))
+            };
+            let bar = |nav: TopNav| {
+                div()
+                    .w(px(720.0))
+                    .max_w_full()
+                    .rounded(px(t.radius.container))
+                    .border(px(t.size.border_width))
+                    .border_color(t.color.border.hsla())
+                    .bg(t.color.background_surface.hsla())
+                    .child(nav)
+            };
+            let harbors = List::new("harbors").items(
+                [("North harbor", "Ferries"), ("South harbor", "Containers")].map(
+                    |(name, traffic)| {
+                        ListItem::new(name, name)
+                            .description(traffic)
+                            .selected(self.top_harbor == name)
+                            .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                this.top_harbor = name.into();
+                                cx.notify();
+                            }))
+                    },
+                ),
+            );
+            row()
+                .child(bar(TopNav::new("gallery-topnav")
+                    .heading(
+                        TopNavHeading::new("gallery-topnav-heading")
+                            .logo(NavIcon::new("✦"))
+                            .heading(self.top_harbor.clone())
+                            .menu(harbors),
+                    )
+                    .child(item("top-arrivals", "Arrivals"))
+                    .child(item("top-departures", "Departures"))
+                    .child(TopNavItem::new("top-tides", "Tides").disabled(true))
+                    .end_content(
+                        TopNavItem::new("top-search", "Search")
+                            .icon_named("search")
+                            .icon_only(true)
+                            .on_click(|_, _, _| {}),
+                    )
+                    .end_content(Avatar::new("Ada Lovelace").size(AvatarSize::Sm))))
+                .child(bar(TopNav::new("gallery-topnav-center")
+                    .label("Fleet navigation")
+                    .heading(
+                        TopNavHeading::new("gallery-topnav-link")
+                            .superheading("Harbor")
+                            .heading("Fleet")
+                            .heading_href("https://github.com/MaelTtt/gpui-asterism"),
+                    )
+                    .center_content(item("top-map", "Map").icon_named("search"))
+                    .center_content(item("top-crew", "Crew"))
+                    .end_content(
+                        Button::new("top-invite", "Invite").size(ElementSize::Sm),
+                    )))
+        });
+
         let app_shells = shown.has("AppShell").then(|| {
             let shell = |id: &'static str, breakpoint: AppShellBreakpoint| {
                 let (gallery, page) = (cx.entity(), self.shell_page.clone());
                 let shell = AppShell::new(id)
                     .breakpoint(breakpoint)
                     .content_padding(t.space.s4)
+                    .top_nav(move |_, _| {
+                        TopNav::new(SharedString::from(format!("{id}-top")))
+                            .heading(
+                                TopNavHeading::new(SharedString::from(format!("{id}-top-heading")))
+                                    .logo(NavIcon::new("✦"))
+                                    .heading("Harbor"),
+                            )
+                            .child(
+                                TopNavItem::new(SharedString::from(format!("{id}-docs")), "Docs")
+                                    .href("https://github.com/MaelTtt/gpui-asterism"),
+                            )
+                            .end_content(Avatar::new("Ada Lovelace").size(AvatarSize::Sm))
+                    })
                     .side_nav(move |_, _| {
                         let items = SHELL_PAGES.map(|name| {
                             let gallery = gallery.clone();
@@ -4637,12 +4720,7 @@ impl Render for Gallery {
                                     });
                                 })
                         });
-                        SideNav::new(SharedString::from(format!("{id}-nav")))
-                            .header(SideNavHeading::new(
-                                SharedString::from(format!("{id}-heading")),
-                                "Harbor",
-                            ))
-                            .children(items)
+                        SideNav::new(SharedString::from(format!("{id}-nav"))).children(items)
                     })
                     .child(
                         div()
@@ -5484,8 +5562,13 @@ impl Render for Gallery {
             ),
             Demo::new(
                 "AppShell",
-                "Navigation beside content that scrolls. In a window under 1536 pixels wide, the second one's navigation is a bar whose button opens a drawer.",
+                "Navigation above and beside content that scrolls. In a window under 1536 pixels wide, the second one's navigation folds into a drawer that a button in its bar opens.",
                 app_shells,
+            ),
+            Demo::new(
+                "TopNav",
+                "A bar across the top: a heading that links or opens a menu, items, and actions at the end. Rest the pointer on North harbor or press it to pick another.",
+                top_navs,
             ),
             Demo::new(
                 "SideNav",

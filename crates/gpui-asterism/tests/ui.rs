@@ -44,7 +44,8 @@ use gpui_asterism::{
     TableTextOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Thumbnail,
     ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry,
     TimestampTooltipFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar,
-    Tooltip, TreeList, TreeListItem, VStack, VisualTestContext, Window,
+    Tooltip, TopNav, TopNavHeading, TopNavItem, TreeList, TreeListItem, VStack, VisualTestContext,
+    Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -7961,6 +7962,312 @@ fn side_nav_names_its_controls_and_tells_which_are_open(cx: &mut TestAppContext)
     click_label(cx, "Ships");
     assert_eq!(state(cx, "Ships").1, Some(true));
     assert!(shown(cx, "Ferries"));
+}
+
+/// The name of the focused control among those of `role`.
+fn focused_of(cx: &mut VisualTestContext, role: Role) -> Option<String> {
+    cx.update(|window, _| {
+        window
+            .find_all_by_role(role)
+            .iter()
+            .find(|control| control.focused() == Some(true))
+            .map(|control| control.label().unwrap().to_string())
+    })
+}
+
+fn is_shown(cx: &mut VisualTestContext, label: &str) -> bool {
+    settle(cx);
+    cx.update(|window, _| window.try_find_by_label(label).is_some())
+}
+
+#[gpui::test]
+fn top_nav_items_are_links_or_buttons_and_disabled_ones_only_take_focus(cx: &mut TestAppContext) {
+    let presses = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let presses = presses.clone();
+        move || {
+            let count = {
+                let presses = presses.clone();
+                move || presses.set(presses.get() + 1)
+            };
+            let press = count.clone();
+            TopNav::new("nav")
+                .child(TopNavItem::new("docs", "Docs").href("https://example.com/docs"))
+                .child(
+                    TopNavItem::new("search", "Search")
+                        .icon_named("search")
+                        .icon_only(true)
+                        .on_click(move |_, _, _| press()),
+                )
+                .child(
+                    TopNavItem::new("soon", "Soon")
+                        .disabled(true)
+                        .on_click(move |_, _, _| count()),
+                )
+                .child(
+                    TopNavItem::new("old", "Old")
+                        .disabled(true)
+                        .href("https://example.com/old"),
+                )
+                .into_any_element()
+        }
+    });
+    cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+    activate(cx);
+    let state = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| {
+            let control = window.find_by_label(label);
+            (control.role(), control.disabled() == Some(true))
+        })
+    };
+    assert_eq!(
+        state(cx, "Top navigation").0,
+        Some(Role::Navigation),
+        "a landmark, named"
+    );
+    assert_eq!(state(cx, "Docs"), (Some(Role::Link), false));
+    assert_eq!(state(cx, "Search"), (Some(Role::Button), false));
+    assert_eq!(state(cx, "Soon"), (Some(Role::Button), true));
+    assert_eq!(state(cx, "Old"), (Some(Role::Link), true));
+
+    click_label(cx, "Search");
+    click_label(cx, "Soon");
+    click_label(cx, "Old");
+    assert_eq!(presses.get(), 1);
+    assert_eq!(cx.opened_url(), None);
+
+    cx.update(|window, cx| window.blur(cx));
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
+    press(cx, "tab");
+    press(cx, "space");
+    assert_eq!(presses.get(), 2);
+    press(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Soon"));
+    press(cx, "enter");
+    press(cx, "space");
+    assert_eq!(presses.get(), 2, "a disabled item stays inert");
+    press(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Link).as_deref(), Some("Old"));
+    press(cx, "enter");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
+}
+
+/// A bar whose heading opens a menu holding a "Switch port" button, before
+/// an "After" item.
+fn heading_menu(
+    configure: impl Fn(TopNavHeading) -> TopNavHeading + 'static,
+) -> impl Fn() -> AnyElement + 'static {
+    move || {
+        TopNav::new("nav")
+            .heading(configure(
+                TopNavHeading::new("heading")
+                    .heading("Harbor")
+                    .menu(Button::new("switch", "Switch port")),
+            ))
+            .child(TopNavItem::new("after", "After").on_click(|_, _, _| {}))
+            .into_any_element()
+    }
+}
+
+const HEADING_MENU: &str = "Harbor, Open menu";
+
+#[gpui::test]
+fn a_top_nav_heading_opens_its_menu_by_keyboard(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, heading_menu(|heading| heading));
+    cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+    activate(cx);
+    press_settled(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some(HEADING_MENU));
+    for key in ["enter", "space"] {
+        press_settled(cx, key);
+        wait(cx, 1000);
+        assert!(is_shown(cx, "Switch port"), "{key} opens it for good");
+        assert_eq!(
+            focused_of(cx, Role::Button).as_deref(),
+            Some("Switch port"),
+            "{key}: focus goes past the heading, to the menu"
+        );
+        press_settled(cx, "escape");
+        assert!(!is_shown(cx, "Switch port"));
+        assert_eq!(
+            focused_of(cx, Role::Button).as_deref(),
+            Some(HEADING_MENU),
+            "{key}: Escape gives focus back"
+        );
+    }
+}
+
+#[gpui::test]
+fn a_top_nav_heading_opens_its_menu_on_hover(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, heading_menu(|heading| heading));
+    cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+    activate(cx);
+    let (x, y) = center_of(cx, HEADING_MENU);
+    let away = (700.0, 500.0);
+
+    // Focus stays where it was, and leaving closes the menu after a while.
+    click_label(cx, "After");
+    hover(cx, x, y);
+    assert!(is_shown(cx, "Switch port"));
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("After"));
+    hover(cx, away.0, away.1);
+    wait(cx, 150);
+    assert!(is_shown(cx, "Switch port"), "not at once");
+    wait(cx, 100);
+    assert!(!is_shown(cx, "Switch port"));
+
+    // The pointer may cross to the menu, which keeps it open.
+    wait(cx, 300);
+    hover(cx, x, y);
+    assert!(is_shown(cx, "Switch port"));
+    let (menu_x, menu_y) = center_of(cx, "Switch port");
+    hover(cx, menu_x, menu_y);
+    wait(cx, 1000);
+    assert!(is_shown(cx, "Switch port"));
+    hover(cx, away.0, away.1);
+    wait(cx, 250);
+    assert!(!is_shown(cx, "Switch port"));
+
+    // A press soon after keeps it open once the pointer leaves.
+    wait(cx, 300);
+    hover(cx, x, y);
+    settle(cx);
+    click(cx, x, y);
+    assert!(is_shown(cx, "Switch port"), "the press confirms it");
+    hover(cx, away.0, away.1);
+    wait(cx, 1000);
+    assert!(is_shown(cx, "Switch port"));
+
+    // A second press closes it, and it does not open under the pointer
+    // that did.
+    hover(cx, x, y);
+    settle(cx);
+    click(cx, x, y);
+    assert!(!is_shown(cx, "Switch port"));
+    hover(cx, x + 1.0, y);
+    assert!(!is_shown(cx, "Switch port"));
+}
+
+#[gpui::test]
+fn a_menu_opened_on_hover_answers_the_keyboard(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, heading_menu(|heading| heading));
+    cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+    activate(cx);
+    let (x, y) = center_of(cx, HEADING_MENU);
+
+    // Escape closes it, wherever focus is.
+    click_label(cx, "After");
+    hover(cx, x, y);
+    assert!(is_shown(cx, "Switch port"));
+    press_settled(cx, "escape");
+    assert!(!is_shown(cx, "Switch port"));
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("After"));
+
+    // Enter on the heading goes into it, and it stays once the pointer
+    // leaves.
+    cx.update(|window, cx| window.blur(cx));
+    press_settled(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some(HEADING_MENU));
+    hover(cx, 700.0, 500.0);
+    wait(cx, 300);
+    hover(cx, x, y);
+    settle(cx);
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some(HEADING_MENU));
+    wait(cx, 1000);
+    press_settled(cx, "enter");
+    assert!(is_shown(cx, "Switch port"));
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Switch port"));
+    hover(cx, 700.0, 500.0);
+    wait(cx, 1000);
+    assert!(is_shown(cx, "Switch port"));
+    press_settled(cx, "escape");
+    assert!(!is_shown(cx, "Switch port"));
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some(HEADING_MENU));
+}
+
+#[gpui::test]
+fn links_in_a_top_nav_heading_do_not_open_its_menu(cx: &mut TestAppContext) {
+    let cx = mount_in_root(
+        cx,
+        heading_menu(|heading| {
+            heading
+                .heading_href("https://example.com/harbor")
+                .subheading("Port team")
+                .subheading_href("https://example.com/team")
+        }),
+    );
+    cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+    activate(cx);
+    press_settled(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Link).as_deref(), Some("Harbor"));
+    press_settled(cx, "enter");
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/harbor")
+    );
+    assert!(!is_shown(cx, "Switch port"));
+    press_settled(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some(HEADING_MENU));
+    press_settled(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Link).as_deref(), Some("Port team"));
+    press_settled(cx, "enter");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/team"));
+    assert!(!is_shown(cx, "Switch port"));
+}
+
+#[gpui::test]
+fn a_narrow_shell_puts_both_navigations_in_one_drawer(cx: &mut TestAppContext) {
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let presses = Rc::new(Cell::new(0));
+    let with_items = Rc::new(Cell::new(true));
+    let cx = mount_in_root(cx, {
+        let (top, with_items) = (presses.clone(), with_items.clone());
+        shell(&changes, &presses, move |shell| {
+            let (top, with_items) = (top.clone(), with_items.get());
+            shell
+                .top_nav(move |_, _| {
+                    let top = top.clone();
+                    TopNav::new("top")
+                        .title("Harbor")
+                        .when(with_items, |nav| {
+                            nav.child(
+                                TopNavItem::new("ships", "Ships")
+                                    .on_click(move |_, _, _| top.set(top.get() + 10)),
+                            )
+                        })
+                        .end_content(Button::new("account", "Account"))
+                })
+                .has_mobile_nav(true)
+        })
+    });
+    cx.simulate_resize(gpui_asterism::size(px(1000.0), px(600.0)));
+    activate(cx);
+    assert!(is_shown(cx, "Ships") && is_shown(cx, "Home"));
+    assert!(!is_shown(cx, "Open navigation"));
+
+    cx.simulate_resize(gpui_asterism::size(px(500.0), px(600.0)));
+    assert!(is_shown(cx, "Account"), "the bar keeps its end content");
+    assert!(!is_shown(cx, "Ships") && !is_shown(cx, "Home"));
+    for (item, count) in [("Ships", 10), ("Home", 11)] {
+        click_label(cx, "Open navigation");
+        wait(cx, 1000);
+        assert!(is_shown(cx, "Ships") && is_shown(cx, "Home"), "{item}");
+        click_label(cx, item);
+        assert_eq!(presses.get(), count);
+        wait(cx, 1000);
+        assert!(!is_shown(cx, item), "{item} closes the drawer");
+    }
+    assert_eq!(*changes.borrow(), [true, false, true, false]);
+
+    // Without items of its own, the bar still opens the side navigation's.
+    with_items.set(false);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    click_label(cx, "Open navigation");
+    wait(cx, 1000);
+    assert!(is_shown(cx, "Home"));
 }
 
 /// Where a tooltip's content painted in the last frame, if it showed.

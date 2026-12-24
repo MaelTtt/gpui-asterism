@@ -504,6 +504,20 @@ pub enum Component {
     Toolbar,
     /// `tooltip`
     Tooltip,
+    /// `top-nav`
+    TopNav,
+    /// `top-nav-heading`
+    TopNavHeading,
+    /// `top-nav-item`
+    TopNavItem,
+    /// `top-nav-mega-menu`
+    TopNavMegaMenu,
+    /// `top-nav-mega-menu-featured-card`
+    TopNavMegaMenuFeaturedCard,
+    /// `top-nav-mega-menu-item`
+    TopNavMegaMenuItem,
+    /// `top-nav-menu`
+    TopNavMenu,
     /// `tree-list`
     TreeList,
     /// `tree-list-chevron`
@@ -518,7 +532,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 248;
+    pub const COUNT: usize = 255;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -765,6 +779,13 @@ impl Component {
         Self::Token,
         Self::Toolbar,
         Self::Tooltip,
+        Self::TopNav,
+        Self::TopNavHeading,
+        Self::TopNavItem,
+        Self::TopNavMegaMenu,
+        Self::TopNavMegaMenuFeaturedCard,
+        Self::TopNavMegaMenuItem,
+        Self::TopNavMenu,
         Self::TreeList,
         Self::TreeListChevron,
         Self::TreeListGuide,
@@ -1019,6 +1040,13 @@ impl Component {
             Self::Token => "token",
             Self::Toolbar => "toolbar",
             Self::Tooltip => "tooltip",
+            Self::TopNav => "top-nav",
+            Self::TopNavHeading => "top-nav-heading",
+            Self::TopNavItem => "top-nav-item",
+            Self::TopNavMegaMenu => "top-nav-mega-menu",
+            Self::TopNavMegaMenuFeaturedCard => "top-nav-mega-menu-featured-card",
+            Self::TopNavMegaMenuItem => "top-nav-mega-menu-item",
+            Self::TopNavMenu => "top-nav-menu",
             Self::TreeList => "tree-list",
             Self::TreeListChevron => "tree-list-chevron",
             Self::TreeListGuide => "tree-list-guide",
@@ -4367,6 +4395,13 @@ const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const DEFAULT_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x0064E0FF),
@@ -7208,6 +7243,112 @@ const BUTTER_TEXT_RULES: &[ComponentRule] = &[
         declarations: TEXT_7,
     },
 ];
+const TOP_NAV_HEADING_0: &[Declaration] = &[
+    Declaration {
+        property: Property::Color,
+        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0x225BFFFF)),
+    },
+];
+const TOP_NAV_HEADING_1: &[Declaration] = &[
+    Declaration {
+        property: Property::Color,
+        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+    },
+    Declaration {
+        property: Property::Token("--color-text-primary"),
+        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+    },
+];
+const BUTTER_LIGHT_TOP_NAV_HEADING_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: TOP_NAV_HEADING_0,
+}];
+const BUTTER_DARK_TOP_NAV_HEADING_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[],
+    state: None,
+    declarations: TOP_NAV_HEADING_1,
+}];
+const TOP_NAV_ITEM_0: &[Declaration] = &[
+    Declaration {
+        property: Property::Color,
+        value: StyleValue::Color(Color::rgba(0x194CE8FF)),
+    },
+    Declaration {
+        property: Property::BackgroundColor,
+        value: StyleValue::Color(Color::rgba(0x00000000)),
+    },
+];
+const TOP_NAV_ITEM_1: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Token(Token::ColorOverlayHover, 1.0),
+}];
+const TOP_NAV_ITEM_2: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Token(Token::ColorOverlayPressed, 1.0),
+}];
+const TOP_NAV_ITEM_3: &[Declaration] = &[Declaration {
+    property: Property::Color,
+    value: StyleValue::Color(Color::rgba(0xFDEE8CCC)),
+}];
+const TOP_NAV_ITEM_4: &[Declaration] = &[
+    Declaration {
+        property: Property::Color,
+        value: StyleValue::Color(Color::rgba(0xFDEE8CFF)),
+    },
+    Declaration {
+        property: Property::BackgroundColor,
+        value: StyleValue::Color(Color::rgba(0x00000000)),
+    },
+];
+const BUTTER_LIGHT_TOP_NAV_ITEM_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: BUTTON_3,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: None,
+        declarations: TOP_NAV_ITEM_0,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: Some(":hover"),
+        declarations: TOP_NAV_ITEM_1,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: Some(":active"),
+        declarations: TOP_NAV_ITEM_2,
+    },
+];
+const BUTTER_DARK_TOP_NAV_ITEM_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: TOP_NAV_ITEM_3,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: None,
+        declarations: TOP_NAV_ITEM_4,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: Some(":hover"),
+        declarations: TOP_NAV_ITEM_1,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: Some(":active"),
+        declarations: TOP_NAV_ITEM_2,
+    },
+];
 const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
@@ -7448,6 +7589,13 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    BUTTER_LIGHT_TOP_NAV_HEADING_RULES,
+    BUTTER_LIGHT_TOP_NAV_ITEM_RULES,
     &[],
     &[],
     &[],
@@ -7698,6 +7846,13 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    BUTTER_DARK_TOP_NAV_HEADING_RULES,
+    BUTTER_DARK_TOP_NAV_ITEM_RULES,
     &[],
     &[],
     &[],
@@ -9514,6 +9669,13 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -9743,6 +9905,13 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -11195,11 +11364,7 @@ const BUTTON_11: &[Declaration] = &[
         value: StyleValue::Length(0.0),
     },
 ];
-const BUTTON_12: &[Declaration] = &[Declaration {
-    property: Property::BackgroundColor,
-    value: StyleValue::Token(Token::ColorOverlayHover, 1.0),
-}];
-const BUTTON_13: &[Declaration] = &[
+const BUTTON_12: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
         value: StyleValue::Token(Token::ColorError, 1.0),
@@ -11218,12 +11383,12 @@ const GOTHIC_BUTTON_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "ghost")],
         state: Some(":hover"),
-        declarations: BUTTON_12,
+        declarations: TOP_NAV_ITEM_1,
     },
     ComponentRule {
         when: &[("variant", "destructive")],
         state: None,
-        declarations: BUTTON_13,
+        declarations: BUTTON_12,
     },
 ];
 const CARD_12: &[Declaration] = &[
@@ -11846,6 +12011,13 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     GOTHIC_AVATAR_RULES,
     &[],
     GOTHIC_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -13422,6 +13594,13 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -13651,6 +13830,13 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -14846,7 +15032,7 @@ const NEUTRAL_BADGE_RULES: &[ComponentRule] = &[
         declarations: BADGE_8,
     },
 ];
-const BUTTON_14: &[Declaration] = &[
+const BUTTON_13: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
         value: StyleValue::Token(Token::ColorErrorMuted, 1.0),
@@ -14859,7 +15045,7 @@ const BUTTON_14: &[Declaration] = &[
 const NEUTRAL_BUTTON_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("variant", "destructive")],
     state: None,
-    declarations: BUTTON_14,
+    declarations: BUTTON_13,
 }];
 const CARD_31: &[Declaration] = &[Declaration {
     property: Property::Token("--color-text-secondary"),
@@ -15369,6 +15555,13 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_ITEM_RULES,
     &[],
 ];
@@ -15600,6 +15793,13 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -16962,7 +17162,7 @@ const STONE_BANNER_RULES: &[ComponentRule] = &[
         declarations: BANNER_8,
     },
 ];
-const BUTTON_15: &[Declaration] = &[
+const BUTTON_14: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
         value: StyleValue::Color(Color::rgba(0x00000000)),
@@ -16980,7 +17180,7 @@ const BUTTON_15: &[Declaration] = &[
         value: StyleValue::Token(Token::ColorBorderEmphasized, 1.0),
     },
 ];
-const BUTTON_16: &[Declaration] = &[Declaration {
+const BUTTON_15: &[Declaration] = &[Declaration {
     property: Property::BackgroundColor,
     value: StyleValue::Token(Token::ColorNeutral, 1.0),
 }];
@@ -16993,12 +17193,12 @@ const STONE_BUTTON_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "secondary")],
         state: None,
-        declarations: BUTTON_15,
+        declarations: BUTTON_14,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
         state: Some(":hover"),
-        declarations: BUTTON_16,
+        declarations: BUTTON_15,
     },
     ComponentRule {
         when: &[("variant", "destructive")],
@@ -17276,12 +17476,12 @@ const STONE_LIGHT_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "secondary")],
         state: None,
-        declarations: BUTTON_15,
+        declarations: BUTTON_14,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
         state: Some(":hover"),
-        declarations: BUTTON_16,
+        declarations: BUTTON_15,
     },
 ];
 const STONE_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
@@ -17303,12 +17503,12 @@ const STONE_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "secondary")],
         state: None,
-        declarations: BUTTON_15,
+        declarations: BUTTON_14,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
         state: Some(":hover"),
-        declarations: BUTTON_16,
+        declarations: BUTTON_15,
     },
 ];
 const PROGRESS_BAR_FILL_6: &[Declaration] = &[Declaration {
@@ -17706,6 +17906,13 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -17941,6 +18148,13 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     STONE_DARK_DATE_INPUT_RULES,
     &[],
     STONE_DARK_DATE_INPUT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -19046,7 +19260,7 @@ const Y2K_BANNER_RULES: &[ComponentRule] = &[
         declarations: BANNER_8,
     },
 ];
-const BUTTON_17: &[Declaration] = &[
+const BUTTON_16: &[Declaration] = &[
     Declaration {
         property: Property::BorderRadius,
         value: StyleValue::Lengths(&[0.0]),
@@ -19064,7 +19278,7 @@ const BUTTON_17: &[Declaration] = &[
         value: StyleValue::Token(Token::ColorBorder, 1.0),
     },
 ];
-const BUTTON_18: &[Declaration] = &[
+const BUTTON_17: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
         value: StyleValue::Token(Token::ColorTextPrimary, 1.0),
@@ -19078,7 +19292,7 @@ const BUTTON_18: &[Declaration] = &[
         value: StyleValue::Color(Color::rgba(0x00000000)),
     },
 ];
-const BUTTON_19: &[Declaration] = &[
+const BUTTON_18: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
         value: StyleValue::Token(Token::ColorBackgroundGreen, 1.0),
@@ -19100,15 +19314,15 @@ const BUTTON_19: &[Declaration] = &[
         value: StyleValue::Token(Token::ColorTextGreen, 1.0),
     },
 ];
-const BUTTON_20: &[Declaration] = &[Declaration {
+const BUTTON_19: &[Declaration] = &[Declaration {
     property: Property::BackgroundColor,
     value: StyleValue::Token(Token::ColorBorderGreen, 1.0),
 }];
-const BUTTON_21: &[Declaration] = &[Declaration {
+const BUTTON_20: &[Declaration] = &[Declaration {
     property: Property::BorderColor,
     value: StyleValue::Color(Color::rgba(0x00000000)),
 }];
-const BUTTON_22: &[Declaration] = &[
+const BUTTON_21: &[Declaration] = &[
     Declaration {
         property: Property::BackgroundColor,
         value: StyleValue::Token(Token::ColorBackgroundRed, 1.0),
@@ -19134,32 +19348,32 @@ const Y2K_BUTTON_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[],
         state: None,
-        declarations: BUTTON_17,
+        declarations: BUTTON_16,
     },
     ComponentRule {
         when: &[("variant", "primary")],
+        state: None,
+        declarations: BUTTON_17,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
         state: None,
         declarations: BUTTON_18,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
-        state: None,
-        declarations: BUTTON_19,
-    },
-    ComponentRule {
-        when: &[("variant", "secondary")],
         state: Some(":hover"),
-        declarations: BUTTON_20,
+        declarations: BUTTON_19,
     },
     ComponentRule {
         when: &[("variant", "ghost")],
         state: None,
-        declarations: BUTTON_21,
+        declarations: BUTTON_20,
     },
     ComponentRule {
         when: &[("variant", "destructive")],
         state: None,
-        declarations: BUTTON_22,
+        declarations: BUTTON_21,
     },
 ];
 const CARD_37: &[Declaration] = &[
@@ -19395,12 +19609,12 @@ const Y2K_LIGHT_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "secondary")],
         state: None,
-        declarations: BUTTON_19,
+        declarations: BUTTON_18,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
         state: Some(":hover"),
-        declarations: BUTTON_20,
+        declarations: BUTTON_19,
     },
     ComponentRule {
         when: &[("variant", "input")],
@@ -19412,12 +19626,12 @@ const Y2K_DARK_MULTI_SELECTOR_RULES: &[ComponentRule] = &[
     ComponentRule {
         when: &[("variant", "secondary")],
         state: None,
-        declarations: BUTTON_19,
+        declarations: BUTTON_18,
     },
     ComponentRule {
         when: &[("variant", "secondary")],
         state: Some(":hover"),
-        declarations: BUTTON_20,
+        declarations: BUTTON_19,
     },
     ComponentRule {
         when: &[("variant", "input")],
@@ -19579,6 +19793,27 @@ const Y2K_TEXT_RULES: &[ComponentRule] = &[
         when: &[("type", "display-3")],
         state: None,
         declarations: TEXT_13,
+    },
+];
+const TOP_NAV_ITEM_5: &[Declaration] = &[Declaration {
+    property: Property::BackgroundColor,
+    value: StyleValue::Color(Color::rgba(0x00000000)),
+}];
+const Y2K_TOP_NAV_ITEM_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: None,
+        declarations: TOP_NAV_ITEM_5,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: Some(":hover"),
+        declarations: TOP_NAV_ITEM_1,
+    },
+    ComponentRule {
+        when: &[("selected", "selected")],
+        state: Some(":active"),
+        declarations: TOP_NAV_ITEM_2,
     },
 ];
 const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
@@ -19821,6 +20056,13 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    Y2K_TOP_NAV_ITEM_RULES,
     &[],
     &[],
     &[],
@@ -20071,6 +20313,13 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    Y2K_TOP_NAV_ITEM_RULES,
     &[],
     &[],
     &[],
@@ -21658,6 +21907,12 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.toast.dismiss", "Dismiss notification"),
     ("@astryx.toast.viewport", "Notifications"),
     ("@astryx.token.remove", "Remove {label}"),
+    ("@astryx.topNav.heading.dialogLabel", "Navigation menu"),
+    (
+        "@astryx.topNav.heading.openMenu",
+        "{hasHeading, select, true {{heading}, } other {}}Open menu",
+    ),
+    ("@astryx.topNav.landmarkLabel", "Top navigation"),
     ("@astryx.treeList.toggleChildren", "Toggle children"),
 ];
 
@@ -22125,6 +22380,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Maak kennisgewing toe"),
             ("@astryx.toast.viewport", "Kennisgewings"),
             ("@astryx.token.remove", "Verwyder {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigasiekieslys"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Maak kieslys oop",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Boonste navigasie"),
             ("@astryx.treeList.toggleChildren", "Wissel subitems"),
         ],
     ),
@@ -22584,6 +22845,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "تجاهل الإشعار"),
             ("@astryx.toast.viewport", "الإشعارات"),
             ("@astryx.token.remove", "إزالة {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "قائمة التنقل"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}فتح القائمة",
+            ),
+            ("@astryx.topNav.landmarkLabel", "التنقل العلوي"),
             ("@astryx.treeList.toggleChildren", "تبديل العناصر الفرعية"),
         ],
     ),
@@ -23100,6 +23367,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Descarta la notificació"),
             ("@astryx.toast.viewport", "Notificacions"),
             ("@astryx.token.remove", "Elimina {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Menú de navegació"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Obre el menú",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Navegació superior"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Mostra/amaga els elements secundaris",
@@ -23584,6 +23857,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Zavřít oznámení"),
             ("@astryx.toast.viewport", "Oznámení"),
             ("@astryx.token.remove", "Odebrat {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigační nabídka"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Otevřít nabídku",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Horní navigace"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Přepnout podřízené položky",
@@ -24040,6 +24319,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Luk notifikation"),
             ("@astryx.toast.viewport", "Notifikationer"),
             ("@astryx.token.remove", "Fjern {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigationsmenu"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Åbn menu",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Øverste navigation"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Slå underelementer til/fra",
@@ -24534,6 +24819,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Benachrichtigung schließen"),
             ("@astryx.toast.viewport", "Benachrichtigungen"),
             ("@astryx.token.remove", "{label} entfernen"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigationsmenü"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Menü öffnen",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Obere Navigation"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Untereinträge umschalten",
@@ -25070,6 +25361,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Παράβλεψη ειδοποίησης"),
             ("@astryx.toast.viewport", "Ειδοποιήσεις"),
             ("@astryx.token.remove", "Αφαίρεση {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Μενού πλοήγησης"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Άνοιγμα μενού",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Επάνω πλοήγηση"),
             ("@astryx.treeList.toggleChildren", "Εναλλαγή θυγατρικών"),
         ],
     ),
@@ -25595,6 +25892,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Descartar la notificación"),
             ("@astryx.toast.viewport", "Notificaciones"),
             ("@astryx.token.remove", "Quitar {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Menú de navegación"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Abrir el menú",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Navegación superior"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Mostrar/ocultar los elementos secundarios",
@@ -26076,6 +26379,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "بستن اعلان"),
             ("@astryx.toast.viewport", "اعلان\u{200c}ها"),
             ("@astryx.token.remove", "حذف {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "منوی ناوبری"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}، } other {}}باز کردن منو",
+            ),
+            ("@astryx.topNav.landmarkLabel", "ناوبری بالا"),
             (
                 "@astryx.treeList.toggleChildren",
                 "تغییر وضعیت زیرشاخه\u{200c}ها",
@@ -26579,6 +26888,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Hylkää ilmoitus"),
             ("@astryx.toast.viewport", "Ilmoitukset"),
             ("@astryx.token.remove", "Poista {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigointivalikko"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Avaa valikko",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Ylänavigointi"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Näytä tai piilota alakohteet",
@@ -27104,6 +27419,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.timestamp.detailsLabel", "Détails de l’horodatage"),
             ("@astryx.toast.dismiss", "Ignorer la notification"),
             ("@astryx.token.remove", "Supprimer {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Menu de navigation"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Ouvrir le menu",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Navigation supérieure"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Afficher/masquer les éléments enfants",
@@ -27550,6 +27871,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "סגור את ההתראה"),
             ("@astryx.toast.viewport", "התראות"),
             ("@astryx.token.remove", "הסר את {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "תפריט ניווט"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}פתח את התפריט",
+            ),
+            ("@astryx.topNav.landmarkLabel", "ניווט עליון"),
             ("@astryx.treeList.toggleChildren", "הצג/הסתר פריטי משנה"),
         ],
     ),
@@ -28059,6 +28386,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Értesítés elvetése"),
             ("@astryx.toast.viewport", "Értesítések"),
             ("@astryx.token.remove", "{label} eltávolítása"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigációs menü"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Menü megnyitása",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Felső navigáció"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Alelemek megjelenítése/elrejtése",
@@ -28581,6 +28914,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Ignora la notifica"),
             ("@astryx.toast.viewport", "Notifiche"),
             ("@astryx.token.remove", "Rimuovi {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Menu di navigazione"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Apri il menu",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Navigazione superiore"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Mostra/nascondi gli elementi figlio",
@@ -29082,6 +29421,15 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "通知を閉じる"),
             ("@astryx.toast.viewport", "通知"),
             ("@astryx.token.remove", "{label} を削除"),
+            (
+                "@astryx.topNav.heading.dialogLabel",
+                "ナビゲーションメニュー",
+            ),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}メニューを開く",
+            ),
+            ("@astryx.topNav.landmarkLabel", "トップナビゲーション"),
             ("@astryx.treeList.toggleChildren", "子要素の表示を切り替え"),
         ],
     ),
@@ -29531,6 +29879,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "알림 닫기"),
             ("@astryx.toast.viewport", "알림"),
             ("@astryx.token.remove", "{label} 제거"),
+            ("@astryx.topNav.heading.dialogLabel", "탐색 메뉴"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}메뉴 열기",
+            ),
+            ("@astryx.topNav.landmarkLabel", "상단 탐색"),
             ("@astryx.treeList.toggleChildren", "하위 항목 전환"),
         ],
     ),
@@ -29992,6 +30346,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Melding sluiten"),
             ("@astryx.toast.viewport", "Meldingen"),
             ("@astryx.token.remove", "{label} verwijderen"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigatiemenu"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Menu openen",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Bovenste navigatie"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Onderliggende items in-/uitklappen",
@@ -30459,6 +30819,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Lukk varsel"),
             ("@astryx.toast.viewport", "Varsler"),
             ("@astryx.token.remove", "Fjern {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigasjonsmeny"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Åpne meny",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Øvre navigasjon"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Vis/skjul underelementer",
@@ -30951,6 +31317,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Zamknij powiadomienie"),
             ("@astryx.toast.viewport", "Powiadomienia"),
             ("@astryx.token.remove", "Usuń {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Menu nawigacji"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Otwórz menu",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Nawigacja górna"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Przełącz elementy podrzędne",
@@ -31439,6 +31811,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "⟦Ðíšɱíšš ñóţíƒíçàţíóñ⟧"),
             ("@astryx.toast.viewport", "⟦Ñóţíƒíçàţíóñš⟧"),
             ("@astryx.token.remove", "⟦Řéɱóṽé {label}⟧"),
+            ("@astryx.topNav.heading.dialogLabel", "⟦Ñàṽíĝàţíóñ ɱéñú⟧"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "⟦{hasHeading, select, true {{heading}, } other {}}Óþéñ ɱéñú⟧",
+            ),
+            ("@astryx.topNav.landmarkLabel", "⟦Ţóþ ñàṽíĝàţíóñ⟧"),
             ("@astryx.treeList.toggleChildren", "⟦Ţóĝĝłé çĥíłðřéñ⟧"),
         ],
     ),
@@ -31943,6 +32321,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Dispensar notificação"),
             ("@astryx.toast.viewport", "Notificações"),
             ("@astryx.token.remove", "Remover {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Menu de navegação"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Abrir menu",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Navegação superior"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Mostrar/ocultar itens filhos",
@@ -32447,6 +32831,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Dispensar notificação"),
             ("@astryx.toast.viewport", "Notificações"),
             ("@astryx.token.remove", "Remover {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Menu de navegação"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Abrir menu",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Navegação superior"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Mostrar/ocultar itens subordinados",
@@ -32958,6 +33348,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Închide notificarea"),
             ("@astryx.toast.viewport", "Notificări"),
             ("@astryx.token.remove", "Elimină {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Meniu de navigare"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Deschide meniul",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Navigare superioară"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Comută elementele secundare",
@@ -33460,6 +33856,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Закрыть уведомление"),
             ("@astryx.toast.viewport", "Уведомления"),
             ("@astryx.token.remove", "Удалить {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Меню навигации"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Открыть меню",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Верхняя навигация"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Развернуть или свернуть дочерние элементы",
@@ -33950,6 +34352,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Одбаци обавештење"),
             ("@astryx.toast.viewport", "Обавештења"),
             ("@astryx.token.remove", "Уклони {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Мени навигације"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Отвори мени",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Горња навигација"),
             ("@astryx.treeList.toggleChildren", "Пребаци подставке"),
         ],
     ),
@@ -34432,6 +34840,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Stäng avisering"),
             ("@astryx.toast.viewport", "Aviseringar"),
             ("@astryx.token.remove", "Ta bort {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Navigeringsmeny"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Öppna meny",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Övre navigering"),
             ("@astryx.treeList.toggleChildren", "Växla underelement"),
         ],
     ),
@@ -34915,6 +35329,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Bildirimi kapat"),
             ("@astryx.toast.viewport", "Bildirimler"),
             ("@astryx.token.remove", "{label} kaldır"),
+            ("@astryx.topNav.heading.dialogLabel", "Gezinme menüsü"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Menüyü aç",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Üst gezinme"),
             ("@astryx.treeList.toggleChildren", "Alt öğeleri aç/kapat"),
         ],
     ),
@@ -35417,6 +35837,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Закрити сповіщення"),
             ("@astryx.toast.viewport", "Сповіщення"),
             ("@astryx.token.remove", "Видалити {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Меню навігації"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Відкрити меню",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Верхня навігація"),
             (
                 "@astryx.treeList.toggleChildren",
                 "Перемкнути дочірні елементи",
@@ -35879,6 +36305,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "Bỏ qua thông báo"),
             ("@astryx.toast.viewport", "Thông báo"),
             ("@astryx.token.remove", "Xóa {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "Menu điều hướng"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}Mở menu",
+            ),
+            ("@astryx.topNav.landmarkLabel", "Điều hướng trên cùng"),
             ("@astryx.treeList.toggleChildren", "Bật/tắt mục con"),
         ],
     ),
@@ -36301,6 +36733,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "关闭通知"),
             ("@astryx.toast.viewport", "通知"),
             ("@astryx.token.remove", "移除 {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "导航菜单"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}打开菜单",
+            ),
+            ("@astryx.topNav.landmarkLabel", "顶部导航"),
             ("@astryx.treeList.toggleChildren", "切换子项"),
         ],
     ),
@@ -36727,6 +37165,12 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.toast.dismiss", "關閉通知"),
             ("@astryx.toast.viewport", "通知"),
             ("@astryx.token.remove", "移除 {label}"),
+            ("@astryx.topNav.heading.dialogLabel", "導覽功能表"),
+            (
+                "@astryx.topNav.heading.openMenu",
+                "{hasHeading, select, true {{heading}, } other {}}開啟功能表",
+            ),
+            ("@astryx.topNav.landmarkLabel", "頂部導覽"),
             ("@astryx.treeList.toggleChildren", "切換子項目"),
         ],
     ),
