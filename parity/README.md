@@ -263,6 +263,11 @@ changed, and on a listed finding that is gone, so a fixed gap has to leave the
 list. Add an entry only once the cause is measured; a component's own mistake
 gets fixed instead.
 
+CI renders on lavapipe, which can round a blended color a step away from a
+GPU, and so count a few pixels more or fewer. Such an entry also gives every
+finding as CI's report words it, as `findings_on_lavapipe`; a capture has to
+match one of the two lists whole.
+
 ## Screenshots
 
 The structural records above miss what is only visible in the composited

@@ -17,6 +17,27 @@ pub(crate) struct ExpectedFailure {
     pub reason: String,
     /// Every finding of each of those captures, as the report words it.
     pub findings: Vec<String>,
+    /// Every finding as measured on lavapipe, which CI renders on, where its
+    /// rounding of a blended color gives other numbers than a GPU's.
+    #[serde(default)]
+    pub findings_on_lavapipe: Option<Vec<String>>,
+}
+
+impl ExpectedFailure {
+    /// The listed findings `found` lacks, and whether `found` has others.
+    fn differs(listed: &[String], found: &[String]) -> (Vec<String>, bool) {
+        let mut gone = listed.to_vec();
+        let mut unlisted = false;
+        for finding in found {
+            match gone.iter().position(|listed| listed == finding) {
+                Some(at) => {
+                    gone.remove(at);
+                }
+                None => unlisted = true,
+            }
+        }
+        (gone, unlisted)
+    }
 }
 
 pub(crate) fn read() -> Result<Vec<ExpectedFailure>, String> {
@@ -25,8 +46,8 @@ pub(crate) fn read() -> Result<Vec<ExpectedFailure>, String> {
 }
 
 /// Marks a failing `result` as expected when its findings are those listed
-/// for it, no more and no fewer. Otherwise it fails, also when it would have
-/// passed: a listed finding that is gone has to leave the list.
+/// for it on one renderer, no more and no fewer. Otherwise it fails, also when
+/// it would have passed: a listed finding that is gone has to leave the list.
 pub(crate) fn apply(expected: &[ExpectedFailure], component: &str, result: &mut CaseResult) {
     let capture = format!("{}-{}", result.theme, result.mode);
     let Some(entry) = expected.iter().find(|e| {
@@ -34,17 +55,13 @@ pub(crate) fn apply(expected: &[ExpectedFailure], component: &str, result: &mut 
     }) else {
         return;
     };
-    let mut gone = entry.findings.clone();
-    let mut unlisted = false;
-    for finding in &result.findings {
-        match gone.iter().position(|listed| listed == finding) {
-            Some(at) => {
-                gone.remove(at);
-            }
-            None => unlisted = true,
-        }
-    }
-    if gone.is_empty() && !unlisted {
+    let differs = |listed: &[String]| ExpectedFailure::differs(listed, &result.findings);
+    let (gone, unlisted) = differs(&entry.findings);
+    let as_on_lavapipe = entry
+        .findings_on_lavapipe
+        .as_deref()
+        .is_some_and(|listed| differs(listed) == (Vec::new(), false));
+    if gone.is_empty() && !unlisted || as_on_lavapipe {
         result.expected = Some(entry.reason.clone());
         return;
     }
@@ -86,6 +103,7 @@ mod tests {
             captures: vec!["butter-light".into()],
             reason: "GPUI".into(),
             findings: vec!["a: 1".into(), "b: 2".into()],
+            findings_on_lavapipe: Some(vec!["a: 1".into(), "b: 9".into()]),
         }];
         let mut result = result(mode, findings);
         apply(&expected, component, &mut result);
@@ -111,6 +129,21 @@ mod tests {
             applied("Other", "light", &["a: 1", "b: 2"]),
         ] {
             assert!(elsewhere.expected.is_none() && elsewhere.findings.len() == 2);
+        }
+    }
+
+    #[test]
+    fn a_renderer_has_to_give_one_whole_list() {
+        let on_lavapipe = applied("Chat", "light", &["a: 1", "b: 9"]);
+        assert_eq!(on_lavapipe.expected.as_deref(), Some("GPUI"));
+        for findings in [
+            // Between the two, both at once, and only part of one.
+            &["a: 1", "b: 5"][..],
+            &["a: 1", "b: 2", "b: 9"],
+            &["b: 9"],
+        ] {
+            let other = applied("Chat", "light", findings);
+            assert!(other.expected.is_none() && !other.pass, "{findings:?}");
         }
     }
 
@@ -141,6 +174,8 @@ mod tests {
             assert!(file.cases.iter().any(|c| c.name == e.case), "{at}");
             assert!(!e.reason.is_empty() && !e.findings.is_empty(), "{at}");
             assert!(!e.captures.is_empty(), "{at}");
+            assert_ne!(e.findings_on_lavapipe.as_ref(), Some(&e.findings), "{at}");
+            assert_ne!(e.findings_on_lavapipe, Some(Vec::new()), "{at}");
             for capture in e.captures {
                 let known = combos::parse(&capture.replace('-', ":"));
                 assert!(known.is_ok(), "{at}: {known:?}");

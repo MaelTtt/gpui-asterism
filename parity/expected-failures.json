@@ -236,6 +236,9 @@
     "reason": "GPUI has no group opacity: the disabled field's lower half is faded over the status's color, where the color standing for the group counts on the page's (docs/known-gaps.md, FileInput)",
     "findings": [
       "pixels: 1422 screenshot pixels differ by up to 73 (allowed 100); see the diff image"
+    ],
+    "findings_on_lavapipe": [
+      "pixels: 1426 screenshot pixels differ by up to 74 (allowed 100); see the diff image"
     ]
   },
   {
@@ -259,6 +262,9 @@
     "reason": "GPUI has no group opacity: the disabled field's lower half is faded over the status's color, where the color standing for the group counts on the page's (docs/known-gaps.md, FileInput)",
     "findings": [
       "pixels: 1484 screenshot pixels differ by up to 87 (allowed 100); see the diff image"
+    ],
+    "findings_on_lavapipe": [
+      "pixels: 1484 screenshot pixels differ by up to 88 (allowed 100); see the diff image"
     ]
   },
   {
