@@ -493,6 +493,8 @@ const DATE_COMPONENTS = new Set(['Calendar', 'DateInput', 'DateRangeInput']);
 function caseProps(component, raw) {
   // It calls the `onChange` it requires as keys enter a date or time.
   if (component === 'DateTimeInput') return {...dateProps(raw), onChange: () => {}};
+  // And a segment pressed in its middle, as one is right to left.
+  if (component === 'SegmentedControl') return {...props(raw), onChange: () => {}};
   if (DATE_COMPONENTS.has(component)) return dateProps(raw);
   if (SEARCHES.has(component)) return searchProps(raw);
   if (component === 'ChatComposerInput') {
@@ -578,7 +580,12 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
   const shown = cases
     .map((c, i) => [c, i])
     .filter(([c, i]) => (only == null ? !c.overlay : i === only));
-  const at = only == null ? null : cases[only].at;
+  // Right to left, an overlay case starts as far from the page's right edge
+  // as it otherwise does from the left: its layers have the same room.
+  const mirrored = only != null && Boolean(cases[only].rtl);
+  const [x, y] = (only == null ? null : cases[only].at) ?? [24, 24];
+  // An open dialog without an offset goes by the document's direction.
+  document.documentElement.dir = mirrored ? 'rtl' : 'ltr';
   const tree = () =>
     h(
       Core.Theme,
@@ -589,7 +596,7 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
           id: 'parity-page',
           style: {
             backgroundColor: 'var(--color-background-body)',
-            padding: at ? `${at[1]}px 24px 24px ${at[0]}px` : '24px',
+            padding: mirrored ? `${y}px ${x}px 24px 24px` : `${y}px 24px 24px ${x}px`,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-start',

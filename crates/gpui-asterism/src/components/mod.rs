@@ -131,7 +131,7 @@ mod type_to_select;
 mod typeahead;
 mod unfold;
 mod virtual_rows;
-mod wrapped_text;
+pub(crate) mod wrapped_text;
 
 pub use alert_dialog::AlertDialog;
 pub use app_shell::{AppShell, AppShellBreakpoint, AppShellVariant};

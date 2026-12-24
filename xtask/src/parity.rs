@@ -356,6 +356,16 @@ fn snapshot(root: &Path, parity: &Path, name: &str, rtl: bool) -> Result<()> {
     let mut file: serde_json::Value = serde_json::from_str(&text).map_err(|e| error(&e))?;
     for case in file["cases"].as_array_mut().into_iter().flatten() {
         case["rtl"] = true.into();
+        // Along the line the same way, to reach the state the case is for.
+        let keys = case.get_mut("keys").and_then(|keys| keys.as_array_mut());
+        for key in keys.into_iter().flatten() {
+            let turned = match key.as_str() {
+                Some(key) if key.contains("ArrowLeft") => key.replace("ArrowLeft", "ArrowRight"),
+                Some(key) => key.replace("ArrowRight", "ArrowLeft"),
+                None => continue,
+            };
+            *key = turned.into();
+        }
     }
     fs::write(out.join("cases.json"), file.to_string()).map_err(|e| error(&e))?;
     Ok(())

@@ -264,7 +264,7 @@ async function dragFile(page, i, pointer, type) {
     el.scrollIntoView({block: 'center', inline: 'nearest'});
     const r = el.getBoundingClientRect();
     const [x, y] = pt ?? [r.width / 2, r.height / 2];
-    const at = {clientX: r.left + x, clientY: r.top + y};
+    const at = {clientX: el.dir === 'rtl' ? r.right - x : r.left + x, clientY: r.top + y};
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([], 'dragged.txt'));
     document
@@ -276,12 +276,13 @@ async function dragFile(page, i, pointer, type) {
 async function applyState(page, i, state, keys = [], pointer = null, clicks = []) {
   const target = `[data-parity-case="${i}"] > *`;
   if (!state && keys.length === 0) return;
+  // From the corner the case starts at: the right one, right to left.
   const inCase = point =>
     page.evaluate((idx, pt) => {
       const el = document.querySelector(`[data-parity-case="${idx}"]`);
       el.scrollIntoView({block: 'center', inline: 'nearest'});
       const r = el.getBoundingClientRect();
-      return {x: r.left + pt[0], y: r.top + pt[1]};
+      return {x: el.dir === 'rtl' ? r.right - pt[0] : r.left + pt[0], y: r.top + pt[1]};
     }, i, point);
   const moveToPointer = async () => {
     const pos = await inCase(pointer);

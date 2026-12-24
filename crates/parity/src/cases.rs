@@ -6478,9 +6478,8 @@ fn media_theme(
     let child = if elements.len() == 1 {
         elements.remove(0)
     } else {
-        div()
-            .flex()
-            .items_start()
+        HStack::new()
+            .align(StackAlign::Start)
             .children(elements)
             .into_any_element()
     };

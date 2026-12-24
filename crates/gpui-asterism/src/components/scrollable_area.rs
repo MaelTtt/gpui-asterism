@@ -14,7 +14,7 @@ use gpui::{
     px, relative,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, is_rtl};
 
 use super::{
     AstryxValue as _, SpacingStep, astryx_values, focus::ControlFocus, scroll_bar::ScrollBar,
@@ -383,6 +383,7 @@ impl RenderOnce for ScrollableArea {
             .children(children);
         let watched = handle.clone();
         let keys = handle.clone();
+        let rtl = is_rtl();
         let viewport = div()
             .on_children_prepainted(move |_, window, _| {
                 if scrolls(&watched, axis) != scrollable {
@@ -419,8 +420,14 @@ impl RenderOnce for ScrollableArea {
                     return;
                 }
                 let page = keys.bounds().size;
+                // The offset counts from the side the content starts at.
+                let key = match keystroke.key.as_str() {
+                    "left" if rtl => "right",
+                    "right" if rtl => "left",
+                    key => key,
+                };
                 if let Some(offset) = key_scroll(
-                    &keystroke.key,
+                    key,
                     modifiers.shift,
                     keys.offset(),
                     keys.max_offset(),
@@ -433,7 +440,7 @@ impl RenderOnce for ScrollableArea {
                 }
             })
             .child(content)
-            .child(ScrollBar::new(&handle, axis.scrollbars()).thumb(t.color.neutral));
+            .child(ScrollBar::new(&handle, axis.scrollbars(), rtl).thumb(t.color.neutral));
         let area = div()
             .relative()
             .flex()

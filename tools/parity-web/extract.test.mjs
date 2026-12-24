@@ -155,10 +155,10 @@ test("a cell starts where its neighbor's line ends, or under it with its fill", 
 
 // The last cell of the middle row kept at the right edge of a narrower
 // scroller, where it lies over the red cell before it.
-const pinned = style =>
-  `<div style="width:110px;overflow:hidden">${table({
+const pinned = (style, dir = 'ltr') =>
+  `<div dir="${dir}" style="width:110px;overflow:hidden">${table({
     row: '',
-    cells: ['', OWN, `${style};background-clip:padding-box;position:sticky;right:0`],
+    cells: ['', OWN, `${style};background-clip:padding-box;position:sticky;inset-inline-end:0`],
   })}</div>`;
 
 const covers = {
@@ -169,13 +169,15 @@ const covers = {
 };
 
 for (const [name, style] of Object.entries(covers)) {
-  test(name, async () => {
-    const {fill, apart, warnings} = await compare(pinned(style));
-    assert.deepEqual(warnings, []);
-    const fills = apart.filter(pixel => pixel.startsWith('fill'));
-    assert.ok(fill > 0, 'the red cell shows');
-    assert.deepEqual(fills.slice(0, 8), [], `${fills.length} pixels are recorded otherwise than painted`);
-  });
+  for (const dir of ['ltr', 'rtl']) {
+    test(`${name} (${dir})`, async () => {
+      const {fill, apart, warnings} = await compare(pinned(style, dir));
+      assert.deepEqual(warnings, []);
+      const fills = apart.filter(pixel => pixel.startsWith('fill'));
+      assert.ok(fill > 0, 'the red cell shows');
+      assert.deepEqual(fills.slice(0, 8), [], `${fills.length} pixels are recorded otherwise than painted`);
+    });
+  }
 }
 
 test('an opaque pinned cell hides part of the cell under it', async () => {
@@ -307,6 +309,27 @@ test('a case is measured from its left edge, and right to left from its right on
   } finally {
     await page.close();
   }
+});
+
+test('a letter is measured alike whichever way the document runs', async () => {
+  const inkIn = async dir => {
+    const page = await browser.newPage();
+    try {
+      await page.setContent(
+        `<!doctype html><html dir="${dir}"><body style="margin:0"><div id="case" dir="ltr" style="width:90px"><p>Ada</p></div></body></html>`,
+      );
+      await page.addScriptTag({content: script});
+      return await page.evaluate(() => {
+        const {ink} = parity.extractCase(document.getElementById('case'));
+        return ink.map(({rect: [x, , width]}) => [x, width]);
+      });
+    } finally {
+      await page.close();
+    }
+  };
+  const ink = await inkIn('ltr');
+  assert.equal(ink.length, 3);
+  assert.deepEqual(await inkIn('rtl'), ink);
 });
 
 const fields = {

@@ -15,10 +15,14 @@ cargo xtask parity Text --rtl                      # every case laid out right t
 ```
 
 `--rtl` sets `"rtl": true` on every case (below) and reports in
-`target/parity-rtl`, apart from the usual captures. Over half of
+`target/parity-rtl`, apart from the usual captures. Most of
 the components pass it, and CI does not run it. Such a case starts at its
 right edge, so both sides measure it from there: a width GPUI rounds moves
-nothing inside it.
+nothing inside it. The case is a mirror image of the left-to-right one: an
+overlay case's `at`, and every `pointer` and `clicks`, count from the right,
+and `--rtl` swaps the left and right arrow keys in `keys`. A case wider than
+the page (Typeahead's `cut-item`) runs off its left side, where Chrome's
+screenshot is blank, so it fails.
 
 A web capture is reused while nothing it depends on changed: the case file,
 the `tools/parity-web` harness, the `tools` lockfile, the bundled fonts,

@@ -23,7 +23,7 @@ use gpui::{
     px, size,
 };
 
-use crate::mirror::{Div, div, layered, turned};
+use crate::mirror::{Div, div, is_rtl, layered, turned};
 
 use super::{
     EnterKeyHint, FieldStatusVariant, GROUP_DISABLED_OPACITY, GroupMember, PopoverAlignment,
@@ -1255,7 +1255,8 @@ impl Element for FittedTokens {
 /// Scrolls `line` just enough to show the end of the text at `text`.
 fn reveal_end(line: &ScrollHandle, text: Bounds<Pixels>, window: &Window) {
     let view = line.bounds();
-    let past = text.right() - view.right();
+    // The line's offset counts from the side it starts at.
+    let past = turned(text, view).right() - view.right();
     if past <= px(0.0) {
         return;
     }
@@ -1278,18 +1279,25 @@ fn edge_fades(
     surface: asterism_tokens::Color,
 ) -> impl IntoElement + use<> {
     let line = line.clone();
+    let rtl = is_rtl();
     canvas(
         |_, _, _| {},
         move |field, (), window, _| {
             let (view, scrolled) = (line.bounds(), -line.offset().x);
-            let hidden = [scrolled, line.max_offset().x - scrolled];
+            let mut hidden = [scrolled, line.max_offset().x - scrolled];
+            let mut sides = corners;
+            if rtl {
+                hidden.reverse();
+                let [tl, tr, br, bl] = corners;
+                sides = [tr, tl, bl, br];
+            }
             let width = px(inset + length);
             let color = surface.hsla();
             let none = px(0.0);
             // A line that ends short of the field's end is clear of its curve.
             let round = |corner: f32, before: Pixels| (px(corner) - before).max(none);
             let (before, after) = (view.left() - field.left(), field.right() - view.right());
-            let [tl, tr, br, bl] = corners;
+            let [tl, tr, br, bl] = sides;
             let start = Corners {
                 top_left: round(tl, before),
                 bottom_left: round(bl, before),

@@ -713,7 +713,14 @@ impl RenderOnce for Slider {
                                 .bottom(relative(p))
                                 .mb(px(-MARK_THICKNESS / 2.0))
                                 .left(relative(0.5))
-                                .ml(px(-MARK_LENGTH / 2.0))
+                                // Astryx moves it left by half its length
+                                // in both directions (`markVertical`), so
+                                // right to left it sits beside the track.
+                                .ml(px(if crate::mirror::is_rtl() {
+                                    MARK_LENGTH / 2.0
+                                } else {
+                                    -MARK_LENGTH / 2.0
+                                }))
                         }
                     })
                     .when(!disabled, |this| {

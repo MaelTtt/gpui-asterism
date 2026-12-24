@@ -1867,6 +1867,75 @@ fn every_scrolling_component_shows_a_scrollbar(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn right_to_left_an_area_scrolls_the_way_the_wheel_the_keys_and_the_focus_go(
+    cx: &mut TestAppContext,
+) {
+    const RED: u32 = 0xFF0000;
+    let cx = mount_in_root(cx, || {
+        ScrollableArea::new("inline", "Inline")
+            .axis(gpui_asterism::ScrollAxis::Inline)
+            .width(px(200.0))
+            .height(px(90.0))
+            .child(
+                gpui_asterism::HStack::new()
+                    .w(px(500.0))
+                    .child(Button::new("first", "First").on_click(|_, _, _| {}))
+                    .child(div().flex_none().size(px(300.0)).bg(gpui::rgb(RED)))
+                    .child(Button::new("last", "Last").on_click(|_, _, _| {})),
+            )
+            .into_any_element()
+    });
+    cx.update(|window, cx| {
+        gpui_asterism::base::LayoutDirection::Rtl.set_global(cx);
+        window.refresh();
+    });
+    always_show_scrollbars(cx);
+    settle(cx);
+    let red = |cx: &mut VisualTestContext| {
+        settle(cx);
+        cx.update(|window, _| {
+            let scale = window.scale_factor();
+            let color = gpui::Background::from(gpui::Hsla::from(gpui::rgb(RED)));
+            let scene = window.rendered_scene();
+            let quad = scene.quads.iter().find(|q| q.background == color);
+            quad.expect("the red box shows").bounds.origin.x.0 / scale
+        })
+    };
+    let thumb = |cx: &mut VisualTestContext| scroll_thumbs(cx)[0].0;
+    let wheel = |cx: &mut VisualTestContext, dx: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(100.0), px(45.0)),
+            delta: ScrollDelta::Pixels(point(px(dx), px(0.0))),
+            ..Default::default()
+        });
+    };
+
+    let start = red(cx);
+    let [x, _, width, _] = thumb(cx);
+    assert!(x + width > 190.0, "the thumb starts at the right: {x}");
+    wheel(cx, -50.0);
+    assert_eq!(red(cx), start, "nothing lies to the right");
+    wheel(cx, 50.0);
+    assert_eq!(red(cx), start + 50.0, "the content follows the wheel");
+    assert!(thumb(cx)[0] < x, "the thumb moves left");
+    wheel(cx, -50.0);
+    assert_eq!(red(cx), start);
+
+    press(cx, "tab");
+    press(cx, "left");
+    assert!(red(cx) > start, "the left arrow shows what lies left");
+    press(cx, "right");
+    assert_eq!(red(cx), start);
+
+    press(cx, "tab");
+    press(cx, "tab");
+    let button = focused_button(cx);
+    assert_eq!(button.as_deref(), Some("Last"));
+    let last = center_of(cx, "Last");
+    assert!(last.0 > 0.0, "Tab reveals the last button: {last:?}");
+}
+
+#[gpui::test]
 fn a_wheel_scrolls_only_the_innermost_area_until_its_end(cx: &mut TestAppContext) {
     let page = gpui::ScrollHandle::new();
     let cx = mount(cx, {
@@ -7472,6 +7541,28 @@ fn a_submenu_flies_out_by_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn right_to_left_a_submenu_opens_with_left_and_closes_with_right(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let sub = Rc::new(RefCell::new(Vec::new()));
+    let flyout = DropdownMenuSubMenuPresentation::Flyout;
+    let cx = mount_in_root(cx, submenu_dropdown(&log, &opened, &sub, flyout));
+    cx.update(|_, cx| gpui_asterism::base::LayoutDirection::Rtl.set_global(cx));
+    settle(cx);
+    activate(cx);
+    press(cx, "tab");
+    press_settled(cx, "down");
+    press_settled(cx, "down");
+    press_settled(cx, "right");
+    assert_eq!(*sub.borrow(), [] as [bool; 0], "right leads nowhere");
+    press_settled(cx, "left");
+    assert_eq!(*sub.borrow(), [true]);
+    press_settled(cx, "right");
+    assert_eq!(*sub.borrow(), [true, false]);
+    assert_eq!(*opened.borrow(), [true], "the menu itself stays open");
+}
+
+#[gpui::test]
 fn a_drill_in_submenu_replaces_the_rows(cx: &mut TestAppContext) {
     let log = Rc::new(RefCell::new(Vec::new()));
     let opened = Rc::new(RefCell::new(Vec::new()));
@@ -12985,6 +13076,29 @@ fn tree_keys_move_between_rows_and_toggle_them(cx: &mut TestAppContext) {
     go("l", "list.rs");
     go("l", "lib.rs");
     go("t", "lib.rs");
+}
+
+#[gpui::test]
+fn right_to_left_tree_keys_go_in_with_left_and_out_with_right(cx: &mut TestAppContext) {
+    let cx = mount_tree(cx, files);
+    cx.update(|window, cx| {
+        gpui_asterism::base::LayoutDirection::Rtl.set_global(cx);
+        window.refresh();
+    });
+    settle(cx);
+    let mut go = |key: &str, row: &str| {
+        press_settled(cx, key);
+        assert_eq!(tree_focus(cx).as_deref(), Some(row), "after {key}");
+    };
+    go("home", "src");
+    go("left", "components");
+    go("left", "button.rs");
+    go("right", "components");
+    // It collapses there, then moves out.
+    go("right", "components");
+    go("down", "lib.rs");
+    go("up", "components");
+    go("right", "src");
 }
 
 #[gpui::test]

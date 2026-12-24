@@ -15,6 +15,8 @@ const textCtx = textCanvas.getContext('2d');
 // As the page's own text. Left to `auto`, a canvas shapes each word on its
 // own and leaves out the kerning across spaces.
 textCtx.fontKerning = 'normal';
+// Its measures go from a text's left edge, whichever way the document runs.
+textCtx.direction = 'ltr';
 
 // Measures text in `cs`'s font, `scale` times its size. A font whose letters
 // change with their size (Fraunces) keeps those of the size itself.
@@ -1472,6 +1474,7 @@ export function extractCase(root) {
   function uncovered(cell, clip) {
     const r = cell.getBoundingClientRect();
     let [left, right] = [-Infinity, Infinity];
+    const rtl = getComputedStyle(cell.parentElement).direction === 'rtl';
     for (const other of cell.parentElement.children) {
       const own = getComputedStyle(other);
       const above = own.position === 'sticky' && parseInt(own.zIndex, 10) > 0;
@@ -1479,7 +1482,8 @@ export function extractCase(root) {
       const base = own.backgroundClip === 'padding-box' ? cellPaddingBox(other, own) : other.getBoundingClientRect();
       if (base.right <= r.left || base.left >= r.right) continue;
       const before = cell.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING;
-      if (before) left = Math.max(left, base.right);
+      // The cells before it are on its right where the table runs that way.
+      if (Boolean(before) !== rtl) left = Math.max(left, base.right);
       else right = Math.min(right, base.left);
     }
     if (left === -Infinity && right === Infinity) return clip;

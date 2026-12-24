@@ -13,7 +13,8 @@ use gpui::{
     ScrollEvent, ScrollHandle, Styled as _, Window, base::Scrollbar, canvas, point, px,
 };
 
-use super::scroll_bar::{ScrollBar, scrolled_axes};
+use super::scroll_bar::{PhysicalScroll, ScrollBar, scrolled_axes};
+use crate::mirror::turns;
 
 /// How long a mouse-wheel step glides, about as long as a browser takes.
 const GLIDE: Duration = Duration::from_millis(150);
@@ -46,6 +47,27 @@ struct Glide {
     generation: u64,
     /// The view the container is drawn in, redrawn on each frame.
     view: Option<EntityId>,
+    /// Whether the container's horizontal offset counts from its right edge.
+    rtl: bool,
+}
+
+/// `after`, where GPUI's wheel takes an offset `before`, in a container whose
+/// horizontal offset counts from its right edge if `rtl`: a sideways wheel
+/// still moves the content the way it points.
+fn turned(
+    before: Point<Pixels>,
+    after: Point<Pixels>,
+    event: &ScrollEvent,
+    rtl: bool,
+) -> Point<Pixels> {
+    // An upright wheel over a container that only scrolls sideways goes on
+    // through its content in both directions.
+    let sideways = event.delta.pixel_delta(px(1.0)).x != px(0.0);
+    if rtl && sideways {
+        point(before.x * 2.0 - after.x, after.y)
+    } else {
+        after
+    }
 }
 
 /// The offset `at` as far as `handle`'s container scrolls: GPUI clamps it
@@ -74,6 +96,7 @@ impl ScrollGlide {
     ) -> bool {
         let before = handle.offset();
         let after = before + event.delta.pixel_delta(window.line_height());
+        let after = turned(before, after, event, self.0.borrow().rtl);
         if clamped(handle, before) == clamped(handle, after) {
             return false;
         }
@@ -118,6 +141,7 @@ impl ScrollGlide {
                 shown: before,
                 generation: glide.generation + 1,
                 view: glide.view,
+                rtl: glide.rtl,
             };
             glide.generation
         };
@@ -157,7 +181,7 @@ pub trait ContainScroll: InteractiveElement + ParentElement + Sized {
     /// look. Call it last: children added after it paint over it.
     fn show_scrollbar(mut self, handle: &ScrollHandle) -> Self {
         match scrolled_axes(&mut self) {
-            Some(axis) => self.child(ScrollBar::new(handle, axis)),
+            Some(axis) => self.child(ScrollBar::new(handle, axis, turns::<Self>())),
             None => self,
         }
     }
@@ -170,6 +194,7 @@ fn contain<E: InteractiveElement + ParentElement>(
     handle: &ScrollHandle,
     glide: Option<ScrollGlide>,
 ) -> E {
+    let rtl = turns::<E>();
     let before = Rc::new(Cell::new(handle.offset()));
     let glide = Rc::new(RefCell::new(glide));
     let (watched, noted, found) = (handle.clone(), before.clone(), glide.clone());
@@ -187,7 +212,11 @@ fn contain<E: InteractiveElement + ParentElement>(
                         .clone()
                 })
                 .clone();
-            glide.0.borrow_mut().view = Some(window.current_view());
+            {
+                let mut glide = glide.0.borrow_mut();
+                glide.view = Some(window.current_view());
+                glide.rtl = rtl;
+            }
             window.on_mouse_event(move |_: &ScrollEvent, phase, _, _| {
                 if phase == DispatchPhase::Capture {
                     noted.set(watched.offset());
@@ -198,14 +227,21 @@ fn contain<E: InteractiveElement + ParentElement>(
     .absolute()
     .size_0();
     let element = match scrolled_axes(&mut element) {
-        Some(axis) => Scrollbar::bind_scroll_parent(element, Rc::new(handle.clone()), axis),
+        Some(axis) => {
+            let handle = handle.clone();
+            Scrollbar::bind_scroll_parent(element, Rc::new(PhysicalScroll { handle, rtl }), axis)
+        }
         None => element,
     };
     let handle = handle.clone();
     element
         .child(watcher)
         .on_scroll(move |event: &ScrollEvent, window, cx| {
-            let (before, after) = (before.get(), handle.offset());
+            let (before, moved) = (before.get(), handle.offset());
+            let after = turned(before, moved, event, rtl);
+            if after != moved {
+                handle.set_offset(clamped(&handle, after));
+            }
             if clamped(&handle, before) == clamped(&handle, after) {
                 return;
             }

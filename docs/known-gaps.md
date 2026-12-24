@@ -532,7 +532,6 @@
   containers one with `ContainScroll::show_scrollbar`.
 - `ScrollableArea`'s `overscroll` setting is not ported, nor
   `stickyContainment`, which only matters to a Sticky (not ported either).
-  Its logical axes and padding map to left-to-right only.
 - `Section` takes pixel sizes (GPUI lengths through `Styled`) where
   Astryx also takes CSS strings, and has no `as` or `xstyle`.
 - A disabled `SegmentedControl` leaves the tab order, where Astryx web keeps
@@ -791,7 +790,9 @@
   are not ported. A search's task has no error to report, so one that fails
   answers with an empty list.
 - `Tokenizer` shares `Typeahead`'s gaps in what it announces, in searches and
-  in `menu`, `handleRef` and `onKeyDown`. It posts no form value (`htmlName`),
+  in `menu`, `handleRef` and `onKeyDown`. Right to left, its expanded layer
+  (`unfocusedLayer`) opens over the field; Astryx's opens beside it, as its
+  `left` does not mirror yet (its own note). It posts no form value (`htmlName`),
   and its `presentation` in a bottom sheet, which Astryx has for touch
   screens, is not ported. In an
   `InputGroup` its line of tokens fades at the ends as Astryx's does, painted

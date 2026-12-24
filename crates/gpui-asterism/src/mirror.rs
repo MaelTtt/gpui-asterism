@@ -18,9 +18,14 @@ use gpui::{
     GlobalElementId, InspectorElementId, InteractiveElement, Interactivity, IntoElement, LayoutId,
     ParentElement, Pixels, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
     TextAlign, TextStyleRefinement, Window, accesskit,
-    base::{self, LayoutDirection},
+    base::{
+        self, LayoutDirection,
+        actions::{SelectLeft, SelectRight},
+    },
     point, px,
 };
+
+use crate::components::wrapped_text::wrapped_content;
 
 thread_local! {
     /// Whether the app lays out right to left, for a [`Div`] being built,
@@ -77,10 +82,20 @@ pub(crate) fn is_rtl() -> bool {
     RTL.get()
 }
 
+/// Whether an `E` being built places its children right to left, so that its
+/// horizontal scroll offset counts from its right edge. An app's own plain
+/// `div()` does not.
+pub(crate) fn turns<E>() -> bool {
+    RTL.get() && std::any::type_name::<E>().contains(module_path!())
+}
+
 /// Adds `elements` to `parent`, each to be [`Placed`] if they are to turn.
 fn extend(parent: &mut impl ParentElement, elements: impl IntoIterator<Item = AnyElement>) {
     if RTL.get() {
-        parent.extend(elements.into_iter().map(|child| Placed(child).into_any()));
+        // GPUI draws plain text in the order of its first letter's script,
+        // whichever way the page runs.
+        let placed = |child| Placed(wrapped_content(child)).into_any();
+        parent.extend(elements.into_iter().map(placed));
     } else {
         parent.extend(elements);
     }
@@ -334,6 +349,32 @@ pub(crate) fn in_direction<E: IntoElement>(rtl: bool, build: impl FnOnce() -> E)
 /// Runs `f`, which builds part of what [`in_direction`] returns.
 pub(crate) fn as_direction<R>(rtl: bool, f: impl FnOnce() -> R) -> R {
     with(&OWN, Some(rtl), || with(&RTL, rtl, f))
+}
+
+/// Runs `listener` for the arrow key that points back along the line: left,
+/// or right where lines run right to left.
+pub(crate) fn on_start_arrow<E: InteractiveElement>(
+    element: E,
+    listener: impl Fn(&mut Window, &mut App) + 'static,
+) -> E {
+    if RTL.get() {
+        element.on_action(move |_: &SelectRight, window, cx| listener(window, cx))
+    } else {
+        element.on_action(move |_: &SelectLeft, window, cx| listener(window, cx))
+    }
+}
+
+/// Runs `listener` for the arrow key that points on along the line. See
+/// [`on_start_arrow`].
+pub(crate) fn on_end_arrow<E: InteractiveElement>(
+    element: E,
+    listener: impl Fn(&mut Window, &mut App) + 'static,
+) -> E {
+    if RTL.get() {
+        element.on_action(move |_: &SelectLeft, window, cx| listener(window, cx))
+    } else {
+        element.on_action(move |_: &SelectRight, window, cx| listener(window, cx))
+    }
 }
 
 struct InDirection {

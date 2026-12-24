@@ -1305,7 +1305,7 @@ impl RenderOnce for CommandPaletteFooter {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let _ = t.component(Component::CommandPaletteFooter, &[]);
-        let children = if self.children.is_empty() {
+        let children: Vec<AnyElement> = if self.children.is_empty() {
             [
                 (
                     &["up", "down"][..],
@@ -1326,7 +1326,7 @@ impl RenderOnce for CommandPaletteFooter {
             })
             .collect()
         } else {
-            self.children
+            self.children.into_iter().map(wrapped_content).collect()
         };
         div()
             .flex()

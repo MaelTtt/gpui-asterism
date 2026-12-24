@@ -2,9 +2,13 @@
 
 use asterism_tokens::Color;
 use gpui::{
-    App, InteractiveElement, IntoElement, Overflow, RenderOnce, ScrollHandle, Styled as _, Window,
-    base::{LayoutDirection, Scrollbar, ScrollbarAxis, ScrollbarMode, ScrollbarPlacement, Theme},
-    canvas,
+    App, Bounds, InteractiveElement, IntoElement, Overflow, Pixels, Point, RenderOnce,
+    ScrollHandle, Size, Styled as _, Window,
+    base::{
+        LayoutDirection, Scrollbar, ScrollbarAxis, ScrollbarHandle, ScrollbarMode,
+        ScrollbarPlacement, Theme,
+    },
+    canvas, point,
     prelude::FluentBuilder as _,
     px,
 };
@@ -34,20 +38,62 @@ pub(super) fn scrolled_axes(element: &mut impl InteractiveElement) -> Option<Scr
     }
 }
 
+/// A container's handle for what GPUI Base does with places in the window.
+///
+/// The offset of a container that lays its content out right to left (`rtl`)
+/// counts from its right edge; GPUI Base reads one from the left.
+#[derive(Clone)]
+pub(super) struct PhysicalScroll {
+    pub(super) handle: ScrollHandle,
+    pub(super) rtl: bool,
+}
+
+impl PhysicalScroll {
+    /// `offset` counted from the other edge, if the container turns.
+    fn turned(&self, offset: Point<Pixels>) -> Point<Pixels> {
+        if self.rtl {
+            point(-self.handle.max_offset().x - offset.x, offset.y)
+        } else {
+            offset
+        }
+    }
+}
+
+impl ScrollbarHandle for PhysicalScroll {
+    fn viewport_bounds(&self) -> Bounds<Pixels> {
+        self.handle.bounds()
+    }
+
+    fn offset(&self) -> Point<Pixels> {
+        self.turned(self.handle.offset())
+    }
+
+    fn set_offset(&self, offset: Point<Pixels>) {
+        self.handle.set_offset(self.turned(offset));
+    }
+
+    fn content_size(&self) -> Size<Pixels> {
+        ScrollbarHandle::content_size(&self.handle)
+    }
+}
+
 /// The scrollbar of the container `handle` tracks, as its last child.
 #[derive(IntoElement)]
 pub(super) struct ScrollBar {
     handle: ScrollHandle,
     axis: ScrollbarAxis,
     thumb: Option<Color>,
+    rtl: bool,
 }
 
 impl ScrollBar {
-    pub(super) fn new(handle: &ScrollHandle, axis: ScrollbarAxis) -> Self {
+    /// For a container that lays its content out right to left if `rtl`.
+    pub(super) fn new(handle: &ScrollHandle, axis: ScrollbarAxis, rtl: bool) -> Self {
         Self {
             handle: handle.clone(),
             axis,
             thumb: None,
+            rtl,
         }
     }
 
@@ -102,7 +148,11 @@ impl ScrollBar {
         } else {
             ScrollbarPlacement::BottomRight
         };
-        Scrollbar::new(&self.handle)
+        let handle = PhysicalScroll {
+            handle: self.handle.clone(),
+            rtl: self.rtl,
+        };
+        Scrollbar::new(&handle)
             .axis(self.axis)
             .placement(placement)
             .when(always, |this| this.mode(ScrollbarMode::Always))

@@ -1312,7 +1312,7 @@ impl RenderOnce for DropdownMenu {
                     .on_action(move |_: &SelectLast, window, cx| last(window, cx))
                     .when(drilled_in, |this| {
                         this.on_action(move |_: &Cancel, window, cx| back(window, cx))
-                            .on_action(move |_: &SelectLeft, window, cx| back_left(window, cx))
+                            .map(|this| mirror::on_start_arrow(this, back_left))
                     })
                     .on_key_down(keys)
                     .flex()
@@ -2282,7 +2282,7 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         .on_action(move |_: &SelectUp, window, cx| previous(window, cx))
         .on_action(move |_: &SelectFirst, window, cx| first(window, cx))
         .on_action(move |_: &SelectLast, window, cx| last(window, cx))
-        .on_action(move |_: &SelectLeft, window, cx| close_left(window, cx))
+        .map(|this| mirror::on_start_arrow(this, close_left))
         .on_key_down(keys)
         .flex()
         .flex_col()
@@ -2699,7 +2699,7 @@ impl RenderOnce for MenuRow {
                     this.on_hover(move |hovered, window, cx| on_hover(hovered, window, cx))
                 })
                 .when_some(on_open, |this, on_open| {
-                    this.on_action(move |_: &SelectRight, window, cx| on_open(window, cx))
+                    mirror::on_end_arrow(this, move |window, cx| on_open(window, cx))
                 })
                 .when(!disabled, |this| {
                     this.active(move |style| style.bg(pressed))

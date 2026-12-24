@@ -20,7 +20,7 @@ use gpui::{
     px, relative, size,
 };
 
-use crate::mirror::{self, Div, div};
+use crate::mirror::{self, Div, div, on_layer};
 
 use super::{
     Divider, ElementSize, Link, MobileNavToggle, NavIcon, PopoverAlignment, PopoverPlacement,
@@ -1721,7 +1721,7 @@ impl Element for PinnedLayer {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        let surface = self.surface.request_layout(window, cx);
+        let surface = on_layer(|| self.surface.request_layout(window, cx));
         // A box of its own, which the surface's entrance step does not move.
         (window.request_layout(Style::default(), [surface], cx), ())
     }

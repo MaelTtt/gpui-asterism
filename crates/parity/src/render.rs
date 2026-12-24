@@ -72,18 +72,28 @@ impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let slots = self.slots.borrow();
         let show = self.show.get();
-        let at = match show {
-            Show::One(one) => self.cases.get(one).and_then(|case| case.at),
+        let alone = match show {
+            Show::One(one) => self.cases.get(one),
             Show::All | Show::Nothing => None,
         };
+        let [x, y] = alone.and_then(|case| case.at).unwrap_or([24.0, 24.0]);
+        // Right to left, an overlay case starts as far from the page's right
+        // edge as it otherwise does from the left.
+        let mirrored = alone.is_some_and(|case| case.rtl);
         div()
             .size_full()
             .asterism_page(cx)
             .p(px(24.0))
-            .when_some(at, |page, [x, y]| page.pl(px(x)).pt(px(y)))
+            .pt(px(y))
             .flex()
             .flex_col()
-            .items_start()
+            .map(|page| {
+                if mirrored {
+                    page.items_end().pr(px(x))
+                } else {
+                    page.items_start().pl(px(x))
+                }
+            })
             .gap(px(24.0))
             .children(
                 self.cases
@@ -712,9 +722,8 @@ fn capture(
     // first tab stop.
     page.show.set(Show::One(k));
     page.settle(cx)?;
-    for [dx, dy] in &case.clicks {
-        let origin = laid_out(&page.bounds, k)?.origin;
-        let target = point(origin.x + px(*dx), origin.y + px(*dy));
+    for click in &case.clicks {
+        let target = place_in(laid_out(&page.bounds, k)?, *click, case.rtl);
         cx.update_window(handle, |_, window, cx| {
             window.pointer_move(target, None, cx);
             window.pointer_down(target, MouseButton::Left, cx);
@@ -728,7 +737,11 @@ fn capture(
     } else {
         let case_bounds = laid_out(&page.bounds, k)?;
         cx.update_window(handle, |_, window, cx| {
-            apply_state(window, case.state, case.pointer, case_bounds, cx)
+            let target = match case.pointer {
+                Some(pointer) => place_in(case_bounds, pointer, case.rtl),
+                None => center(case_bounds),
+            };
+            apply_state(window, case.state, target, cx)
         })
         .map_err(|e| e.to_string())?;
     }
@@ -848,17 +861,23 @@ fn center(b: Bounds<Pixels>) -> Point<Pixels> {
     b.center()
 }
 
+/// The place `[x, y]` in a case, from the corner it starts at: the right one,
+/// right to left.
+fn place_in(case: Bounds<Pixels>, [x, y]: [f32; 2], rtl: bool) -> Point<Pixels> {
+    let x = if rtl {
+        case.right() - px(x)
+    } else {
+        case.left() + px(x)
+    };
+    point(x, case.top() + px(y))
+}
+
 fn apply_state(
     window: &mut Window,
     state: Option<State>,
-    pointer: Option<[f32; 2]>,
-    case: Bounds<Pixels>,
+    target: Point<Pixels>,
     cx: &mut gpui_asterism::App,
 ) {
-    let target = match pointer {
-        Some([dx, dy]) => gpui_asterism::point(case.origin.x + px(dx), case.origin.y + px(dy)),
-        None => center(case),
-    };
     match state {
         None | Some(State::Focus) => {}
         Some(State::Hover) => window.pointer_move(target, None, cx),
