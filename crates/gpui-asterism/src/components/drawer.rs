@@ -401,7 +401,8 @@ impl RenderOnce for Drawer {
                     .contain_scroll(&scroll)
                     .bg(surface_color.hsla())
                     .p(px(padding))
-                    .children(children),
+                    .children(children)
+                    .show_scrollbar(&scroll),
             );
         let scrim = div()
             .absolute()

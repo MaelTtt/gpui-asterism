@@ -649,7 +649,8 @@ impl RenderOnce for SideNav {
             .pt(px(scroll_pt))
             .pb(px(scroll_pb))
             .when(collapsed, |d| d.flex().flex_col().items_center())
-            .children(self.children);
+            .children(self.children)
+            .show_scrollbar(&handle);
 
         let collapse_btn = show_collapse_button.then(|| {
             let mut btn =

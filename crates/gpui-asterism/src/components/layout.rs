@@ -388,7 +388,7 @@ impl ScrollRegion {
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
-        let own = tracked.is_none() && scrollable && landmark.role.is_none();
+        let own = tracked.is_none() && scrollable;
         let handle = own.then(|| {
             let key = ElementId::NamedChild(Arc::new(id.clone()), "scroll".into());
             window
@@ -431,7 +431,9 @@ impl ScrollRegion {
                 }
             })
             .when_some(self.handle, |this, handle| {
-                this.track_scroll(&handle).contain_scroll(&handle)
+                this.track_scroll(&handle)
+                    .contain_scroll(&handle)
+                    .show_scrollbar(&handle)
             })
             .when_some(self.role, |this, role| this.role(role))
             .when_some(self.label, |this, label| this.aria_label(label))

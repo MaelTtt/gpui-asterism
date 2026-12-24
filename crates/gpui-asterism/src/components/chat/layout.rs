@@ -259,8 +259,9 @@ impl RenderOnce for ChatLayout {
             .child(publish_scoped(last, messages))
             .child(Dock {
                 child: dock,
-                scroll,
+                scroll: scroll.clone(),
             })
+            .show_scrollbar(&scroll)
             .map(|mut this| {
                 this.style().refine(&style);
                 this

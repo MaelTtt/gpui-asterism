@@ -9,11 +9,11 @@ use std::{
 };
 
 use gpui::{
-    App, DispatchPhase, ElementId, EntityId, InteractiveElement, Overflow, ParentElement, Pixels,
-    Point, ScrollEvent, ScrollHandle, Styled as _, Window,
-    base::{Scrollbar, ScrollbarAxis},
-    canvas, point, px,
+    App, DispatchPhase, ElementId, EntityId, InteractiveElement, ParentElement, Pixels, Point,
+    ScrollEvent, ScrollHandle, Styled as _, Window, base::Scrollbar, canvas, point, px,
 };
+
+use super::scroll_bar::{ScrollBar, scrolled_axes};
 
 /// How long a mouse-wheel step glides, about as long as a browser takes.
 const GLIDE: Duration = Duration::from_millis(150);
@@ -149,6 +149,18 @@ pub trait ContainScroll: InteractiveElement + ParentElement + Sized {
     fn contain_scroll_with(self, handle: &ScrollHandle, glide: &ScrollGlide) -> Self {
         contain(self, handle, Some(glide.clone()))
     }
+
+    /// Draws a scrollbar over this container, which tracks `handle`, along
+    /// each axis its content overflows. It shows while the container
+    /// scrolls, and stays when macOS or Windows is set to always show
+    /// scrollbars; GPUI Kit's base theme (`scrollbar`) changes that and its
+    /// look. Call it last: children added after it paint over it.
+    fn show_scrollbar(mut self, handle: &ScrollHandle) -> Self {
+        match scrolled_axes(&mut self) {
+            Some(axis) => self.child(ScrollBar::new(handle, axis)),
+            None => self,
+        }
+    }
 }
 
 impl<E: InteractiveElement + ParentElement> ContainScroll for E {}
@@ -185,16 +197,7 @@ fn contain<E: InteractiveElement + ParentElement>(
     )
     .absolute()
     .size_0();
-    // GPUI's handle reports how far the content overflows even along an axis
-    // that does not scroll.
-    let overflow = &element.interactivity().base_style.overflow;
-    let axis = match (overflow.x, overflow.y) {
-        (Some(Overflow::Scroll), Some(Overflow::Scroll)) => Some(ScrollbarAxis::Both),
-        (Some(Overflow::Scroll), _) => Some(ScrollbarAxis::Horizontal),
-        (_, Some(Overflow::Scroll)) => Some(ScrollbarAxis::Vertical),
-        _ => None,
-    };
-    let element = match axis {
+    let element = match scrolled_axes(&mut element) {
         Some(axis) => Scrollbar::bind_scroll_parent(element, Rc::new(handle.clone()), axis),
         None => element,
     };

@@ -1658,6 +1658,214 @@ fn tab_scrolls_the_control_it_reaches_into_view(cx: &mut TestAppContext) {
     }
 }
 
+/// The scrollbar thumbs shown, as their bounds in pixels and their color:
+/// quads as thick as a resting thumb and at least as long as the shortest.
+fn scroll_thumbs(cx: &mut VisualTestContext) -> Vec<([f32; 4], gpui::Hsla)> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let mut thumbs: Vec<_> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .filter_map(|q| {
+                let (at, size) = (q.bounds.origin, q.bounds.size);
+                let bounds = [at.x.0, at.y.0, size.width.0, size.height.0].map(|v| v / scale);
+                let [_, _, w, h] = bounds;
+                let thumb = (w - 6.0).abs() < 0.01 && h >= 40.0 - 0.01
+                    || (h - 6.0).abs() < 0.01 && w >= 40.0 - 0.01;
+                let color = q.background.as_solid()?;
+                (thumb && color.a > 0.0).then_some((bounds, color))
+            })
+            .collect();
+        // GPUI draws a rounded quad in several clipped pieces.
+        thumbs.dedup();
+        thumbs
+    })
+}
+
+fn always_show_scrollbars(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        let base = gpui_asterism::base::Theme::global_mut(cx);
+        base.scrollbar = base
+            .scrollbar
+            .clone()
+            .with_mode(gpui_asterism::base::ScrollbarMode::Always);
+        window.refresh();
+    });
+}
+
+#[gpui::test]
+fn a_scrollable_area_shows_a_draggable_scrollbar_once_it_scrolls(cx: &mut TestAppContext) {
+    let rows = |n: usize| (0..n).map(|_| div().h(px(30.0)).into_any_element());
+    let cx = mount_in_root(cx, move || {
+        div()
+            .child(
+                ScrollableArea::new("fits", "Fits")
+                    .width(px(200.0))
+                    .height(px(90.0))
+                    .children(rows(3)),
+            )
+            .child(
+                ScrollableArea::new("overflows", "Overflows")
+                    .width(px(200.0))
+                    .height(px(90.0))
+                    .children(rows(10)),
+            )
+            .into_any_element()
+    });
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    if cfg!(target_os = "linux") {
+        assert_eq!(scroll_thumbs(cx), [], "at rest it is hidden");
+    }
+    cx.simulate_event(ScrollEvent {
+        position: point(px(20.0), px(135.0)),
+        delta: ScrollDelta::Pixels(point(px(0.0), px(-105.0))),
+        ..Default::default()
+    });
+    let neutral = cx.update(|_, cx| cx.tokens().color.neutral.hsla());
+    // The shortest thumb is 48px with 4px at each end, so it travels 42px:
+    // half of them at half of the 210px of overflow.
+    assert_eq!(
+        scroll_thumbs(cx),
+        [([190.0, 90.0 + 21.0 + 4.0, 6.0, 40.0], neutral)],
+        "scrolling shows it, in Astryx's color"
+    );
+    drag(cx, (193.0, 130.0), (193.0, 300.0));
+    assert_eq!(
+        scroll_thumbs(cx),
+        [([190.0, 90.0 + 42.0 + 4.0, 6.0, 40.0], neutral)],
+        "a drag takes it to the end"
+    );
+}
+
+#[gpui::test]
+fn every_scrolling_component_shows_a_scrollbar(cx: &mut TestAppContext) {
+    let blocks = || (0..12).map(|_| div().flex_none().h(px(40.0)).w(px(60.0)).into_any_element());
+    let names = || (0..30).map(|i| SharedString::from(format!("Item {i}")));
+    type Build = Box<dyn Fn() -> AnyElement>;
+    let cases: [(&str, usize, Build); 10] = [
+        (
+            "VStack",
+            1,
+            Box::new(move || {
+                VStack::new()
+                    .h(px(120.0))
+                    .scrollable("stack")
+                    .children(blocks())
+                    .into_any_element()
+            }),
+        ),
+        (
+            "Layout, with a landmark's role",
+            1,
+            Box::new(move || {
+                div()
+                    .size(px(200.0))
+                    .child(
+                        Layout::new().content(
+                            LayoutContent::new()
+                                .id("content")
+                                .role(Role::Main)
+                                .children(blocks()),
+                        ),
+                    )
+                    .into_any_element()
+            }),
+        ),
+        (
+            "Drawer",
+            1,
+            Box::new(move || {
+                Drawer::new("drawer", "Drawer")
+                    .open(true)
+                    .children(blocks())
+                    .into_any_element()
+            }),
+        ),
+        (
+            "SideNav",
+            1,
+            Box::new(move || {
+                div()
+                    .h(px(200.0))
+                    .child(SideNav::new("nav").children(blocks()))
+                    .into_any_element()
+            }),
+        ),
+        (
+            "MobileNav",
+            1,
+            Box::new(move || {
+                MobileNav::new("nav")
+                    .open(true)
+                    .children(blocks())
+                    .into_any_element()
+            }),
+        ),
+        (
+            "Popover",
+            1,
+            Box::new(move || {
+                Popover::new("popover", Button::new("go", "Go"))
+                    .open(true)
+                    .content(div().flex().flex_col().children(blocks()))
+                    .into_any_element()
+            }),
+        ),
+        (
+            "Selector",
+            1,
+            Box::new(move || {
+                Selector::new("fruit", "Fruit")
+                    .open(true)
+                    .options(names().map(|name| SelectorOption::new(name.clone(), name)))
+                    .into_any_element()
+            }),
+        ),
+        (
+            "DropdownMenu",
+            1,
+            Box::new(move || {
+                DropdownMenu::new("menu")
+                    .open(true)
+                    .children(names().map(DropdownMenuItem::new))
+                    .into_any_element()
+            }),
+        ),
+        (
+            "Table",
+            1,
+            Box::new(|| {
+                div()
+                    .w(px(200.0))
+                    .child(
+                        Table::new("table")
+                            .columns([
+                                TableColumn::new("a", "A").width(ColumnWidth::Pixel(150.0)),
+                                TableColumn::new("b", "B").width(ColumnWidth::Pixel(150.0)),
+                            ])
+                            .rows([TableRow::new("1")
+                                .cells([TableCell::text("One"), TableCell::text("Two")])]),
+                    )
+                    .into_any_element()
+            }),
+        ),
+        // Astryx hides this one (`scrollbarWidth: 'none'`).
+        ("TabList", 0, Box::new(scrolling_tab_list("overview"))),
+    ];
+    for (name, count, build) in cases {
+        let cx = mount_in_root(cx, build);
+        cx.simulate_resize(gpui::size(px(300.0), px(300.0)));
+        always_show_scrollbars(cx);
+        for _ in 0..3 {
+            wait(cx, 1_000);
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+        assert_eq!(scroll_thumbs(cx).len(), count, "{name}");
+    }
+}
+
 #[gpui::test]
 fn a_wheel_scrolls_only_the_innermost_area_until_its_end(cx: &mut TestAppContext) {
     let page = gpui::ScrollHandle::new();

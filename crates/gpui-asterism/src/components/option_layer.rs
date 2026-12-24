@@ -79,7 +79,8 @@ impl OptionLayer {
             .overflow_y_scroll()
             .track_scroll(&self.scroll)
             .contain_scroll(&self.scroll)
-            .children(self.rows);
+            .children(self.rows)
+            .show_scrollbar(&self.scroll);
         let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
             .into_iter()
             .partition(|shadow| shadow.inset);

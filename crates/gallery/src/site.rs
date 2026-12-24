@@ -414,7 +414,8 @@ impl Render for Nav {
                     .px(px(t.space.s2))
                     .pb(px(t.space.s2))
                     .child(self.link("nav-overview".into(), "Overview", None, &page))
-                    .children(links),
+                    .children(links)
+                    .show_scrollbar(&scroll),
             )
     }
 }
@@ -784,6 +785,7 @@ impl Gallery {
                     )
                     .children(sections),
             )
+            .show_scrollbar(&self.overview_scroll)
             .into_any_element()
     }
 
@@ -888,6 +890,7 @@ impl Gallery {
                             ),
                     ),
             )
+            .show_scrollbar(scroll)
             .into_any_element()
     }
 
@@ -995,6 +998,7 @@ impl Gallery {
                             .children(cards),
                     ),
             )
+            .show_scrollbar(&self.templates_scroll)
             .into_any_element()
     }
 

@@ -13,6 +13,7 @@ use crate::{
     AsterismStyled as _,
     components::{
         Badge, Button, ButtonVariant, ElementSize, HoverCard, PopoverAlignment, PopoverPlacement,
+        scroll_chain::{ContainScroll as _, scroll_handle},
         wrapped_text::wrapped_text,
     },
     fade::Fade,
@@ -76,7 +77,9 @@ impl ChatPastedTextToken {
 }
 
 impl RenderOnce for ChatPastedTextToken {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let text_id: ElementId = (self.id.clone(), "text").into();
+        let scroll = scroll_handle(&text_id, window, cx);
         let t = cx.tokens();
         let label = pasted_text_label(&self.text, cx);
         let preview = div()
@@ -86,13 +89,16 @@ impl RenderOnce for ChatPastedTextToken {
             .max_w(px(PREVIEW_WIDTH))
             .child(
                 div()
-                    .id((self.id.clone(), "text"))
+                    .id(text_id)
                     .max_h(px(PREVIEW_HEIGHT))
                     .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .contain_scroll(&scroll)
                     .type_style(&t.text.supporting)
                     .font_stack(cx.theme().code_font())
                     .text_color(t.color.text_primary.hsla())
-                    .child(wrapped_text(self.text)),
+                    .child(wrapped_text(self.text))
+                    .show_scrollbar(&scroll),
             )
             .child(
                 div()

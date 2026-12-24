@@ -517,11 +517,16 @@
   handle does not build on gpui-base's `resize_handle`, whose grab band is
   a fixed 9px: Astryx's is `--spacing-4` wide, capped by the pane, and its
   pill grabs too.
-- `ScrollableArea` draws no scrollbar: Astryx shows the platform's native
-  one (and parity hides Chrome's), and GPUI's overflow draws none. Its
-  `overscroll` setting is not ported, nor `stickyContainment`, which
-  only matters to a Sticky (not ported either). Its logical axes and
-  padding map to left-to-right only.
+- Scrollbars are GPUI Kit's, drawn over the content, where Astryx shows the
+  platform's native ones: they take no room of their own, so where a
+  browser's would (Linux, Windows) the content is wider here. They show
+  while a container scrolls, and always when macOS or Windows is set to
+  always show them; GPUI reads no such setting on Linux. Parity hides them
+  on both sides, so only UI tests check them. An app gives its own
+  containers one with `ContainScroll::show_scrollbar`.
+- `ScrollableArea`'s `overscroll` setting is not ported, nor
+  `stickyContainment`, which only matters to a Sticky (not ported either).
+  Its logical axes and padding map to left-to-right only.
 - `Section` takes pixel sizes (GPUI lengths through `Styled`) where
   Astryx also takes CSS strings, and has no `as` or `xstyle`.
 - A disabled `SegmentedControl` leaves the tab order, where Astryx web keeps

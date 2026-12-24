@@ -13,6 +13,16 @@ The default follows the system appearance; `gpui_asterism::open_window` keeps
 it in sync. Changes also reach GPUI Kit's base theme, so scrollbars and other
 foundation pieces match.
 
+Scrollbars show while a container scrolls. To choose otherwise, set the mode in
+the base theme; a later theme change keeps it:
+
+```rust
+use gpui_asterism::base::{ScrollbarMode, Theme};
+
+let base = Theme::global_mut(cx);
+base.scrollbar = base.scrollbar.clone().with_mode(ScrollbarMode::Always);
+```
+
 `cx.tokens()` is a shared handle (`Rc<Tokens>`): keep it as long as you need,
 and pass `&t` where a function takes `&Tokens`.
 

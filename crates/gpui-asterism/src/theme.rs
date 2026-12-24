@@ -8,6 +8,7 @@ use std::{cell::RefCell, collections::HashMap, ops::Deref, rc::Rc};
 use asterism_tokens::{Color, Mode, ShadowLayer, Tokens, TypeStyle};
 use gpui::{
     App, BoxShadow, FontFallbacks, FontWeight, Global, Hsla, Rgba, SharedString, WindowAppearance,
+    base::{ScrollbarMotion, ScrollbarStyles, ScrollbarTheme},
     point, px,
 };
 
@@ -669,6 +670,18 @@ fn project_into_base(theme: &Theme, cx: &mut App) {
     tokens.shadow.sm = shadows(t.shadow.low);
     tokens.shadow.md = shadows(t.shadow.med);
     tokens.shadow.lg = shadows(t.shadow.high);
+
+    // An app's own choice of when scrollbars show stays.
+    let duration = &t.motion.duration;
+    base.scrollbar = ScrollbarTheme::new()
+        .with_mode(base.scrollbar.mode())
+        .with_motion(
+            ScrollbarMotion::default()
+                .with_enter(duration.fast)
+                .with_exit(duration.exit)
+                .with_expand(duration.fast),
+        )
+        .with_styles(ScrollbarStyles::default().thumb(|thumb| thumb.radius(px(t.radius.full))));
 }
 
 fn typography_token() -> gpui::base::theme_tokens::TextStyleToken {

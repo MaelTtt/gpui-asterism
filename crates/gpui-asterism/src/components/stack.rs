@@ -369,6 +369,7 @@ impl RenderOnce for Stack {
                     .overflow_scroll()
                     .track_scroll(&handle)
                     .contain_scroll(&handle)
+                    .show_scrollbar(&handle)
                     .into_any_element()
             }
             None => stack.into_any_element(),
@@ -478,6 +479,7 @@ impl RenderOnce for StackItem {
                     .overflow_scroll()
                     .track_scroll(&handle)
                     .contain_scroll(&handle)
+                    .show_scrollbar(&handle)
                     .into_any_element()
             }
             None => item.into_any_element(),

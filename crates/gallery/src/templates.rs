@@ -435,7 +435,8 @@ impl Gallery {
                                             ))),
                                     ),
                             ),
-                    ),
+                    )
+                    .show_scrollbar(&self.dash_scroll),
             )
             .into_any_element()
     }

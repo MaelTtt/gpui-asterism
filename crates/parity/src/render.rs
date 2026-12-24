@@ -289,6 +289,8 @@ impl Renderer {
             gpui_asterism::base::Theme::global_mut(cx).cursor_blink =
                 gpui_asterism::base::input::CursorBlink::steady();
             gpui_asterism::components::hide_carets(cx);
+            // Chrome runs with `--hide-scrollbars`.
+            gpui_asterism::components::hide_scrollbars(cx);
             // Headless Chrome allows motion; the system's setting must not leak in.
             set_motion(false, cx);
             // The web harness pins the clock Timer and Timestamp cases read.

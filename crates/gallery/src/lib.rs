@@ -3203,7 +3203,8 @@ impl Render for Gallery {
                                 .color(TextColor::Secondary)
                                 .into_any_element(),
                             ]
-                        })),
+                        }))
+                        .show_scrollbar(&self.outline_scroll),
                 )
                 .child(
                     div().w(px(200.0)).flex_none().child(

@@ -30,6 +30,7 @@ use super::{
     icon::{Glyph, current_color_icon, icon},
     padding_box,
     popover::{Placed, toward},
+    scroll_chain::{ContainScroll as _, scroll_handle},
     text_field::{
         EditorSlot, EngineConfig, FieldFrame, Handlers, Sync, TextEntryTraits, editor_style,
         input_box, shows_focus, status_icon,
@@ -873,8 +874,10 @@ impl ListSurface {
             .into_iter()
             .partition(|shadow| shadow.inset);
 
+        let options_id = named(&self.id, "options");
+        let scroll = scroll_handle(&options_id, window, cx);
         let listbox = div()
-            .id(named(&self.id, "options"))
+            .id(options_id)
             .role(Role::ListBox)
             .aria_label(self.label)
             .flex()
@@ -884,7 +887,10 @@ impl ListSurface {
             .px(px(self.pad_inline))
             .max_h(max_h)
             .overflow_y_scroll()
-            .children(self.rows);
+            .track_scroll(&scroll)
+            .contain_scroll(&scroll)
+            .children(self.rows)
+            .show_scrollbar(&scroll);
 
         let moves = |motion: Motion| {
             let on_move = self.on_move.clone();

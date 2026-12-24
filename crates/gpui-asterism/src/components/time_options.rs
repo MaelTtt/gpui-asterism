@@ -315,7 +315,8 @@ impl TimeOptions {
             .overflow_y_scroll()
             .track_scroll(&scroll)
             .contain_scroll(&scroll)
-            .children(rows);
+            .children(rows)
+            .show_scrollbar(&scroll);
 
         let (outside, geometry) = (self.clone(), placed.geometry.clone());
         let surface = div()

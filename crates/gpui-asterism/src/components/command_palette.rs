@@ -29,6 +29,7 @@ use super::{
     SpinnerSize,
     focus::outline,
     icon::{Glyph, icon},
+    scroll_chain::{ContainScroll as _, scroll_handle},
     search_source::{SearchSource, SearchableItem, Source, matching, narrowed, ready},
     text_field::{
         EditorSlot, EngineConfig, EnterHandler, Handlers, Sync, TextEntryTraits, editor_style,
@@ -993,7 +994,8 @@ impl ParentElement for CommandPaletteList {
 }
 
 impl RenderOnce for CommandPaletteList {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let scroll = scroll_handle(&self.id, window, cx);
         let t = cx.tokens();
         let _ = t.component(Component::CommandPaletteList, &[]);
         let label = self
@@ -1009,7 +1011,11 @@ impl RenderOnce for CommandPaletteList {
                     // A press on a row leaves focus in the input.
                     this.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 } else {
-                    this.w_full().max_h_full().overflow_y_scroll()
+                    this.w_full()
+                        .max_h_full()
+                        .overflow_y_scroll()
+                        .track_scroll(&scroll)
+                        .contain_scroll(&scroll)
                 }
             })
             .flex()
@@ -1017,6 +1023,7 @@ impl RenderOnce for CommandPaletteList {
             .gap(px(t.space.s0_5))
             .p(px(t.space.s1))
             .children(self.children)
+            .show_scrollbar(&scroll)
     }
 }
 

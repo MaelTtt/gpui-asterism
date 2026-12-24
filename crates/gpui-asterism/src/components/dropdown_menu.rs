@@ -19,8 +19,9 @@ use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, Div, ElementId, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
-    NoAction, ParentElement as _, Pixels, Point, Refineable as _, RenderOnce, Role, SharedString,
-    Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Task, Window,
+    NoAction, ParentElement as _, Pixels, Point, Refineable as _, RenderOnce, Role, ScrollHandle,
+    SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Task,
+    Window,
     base::{
         CheckboxState, DeferredPopover, FocusTrapElement as _, GlobalState, LayoutDirection, Popup,
         actions::{
@@ -40,6 +41,7 @@ use super::{
     padding_box,
     popover::{Placed, anchor, place, toward},
     radio,
+    scroll_chain::{ContainScroll as _, scroll_handle},
     tooltip::entrance,
     type_to_select::{TypeToSelect, printable_char},
     wrapped_text::wrapped_text,
@@ -1318,6 +1320,7 @@ impl RenderOnce for DropdownMenu {
                     .children(body);
                 let body = frame(
                     rows,
+                    &scroll_handle(&named("rows"), window, cx),
                     header,
                     footer,
                     max_height,
@@ -2286,6 +2289,7 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         .children(rows);
     let body = frame(
         rows,
+        &scroll_handle(&named("rows"), window, cx),
         header,
         footer,
         max_height,
@@ -2331,17 +2335,20 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
 /// and the rows scroll between them, and Tab walks the column's stops.
 fn frame(
     rows: Stateful<Div>,
+    scroll: &ScrollHandle,
     header: Option<AnyElement>,
     footer: Option<AnyElement>,
     max_height: Pixels,
     trap: (ElementId, FocusHandle),
     t: &Tokens,
 ) -> AnyElement {
+    let rows = rows
+        .overflow_y_scroll()
+        .track_scroll(scroll)
+        .contain_scroll(scroll)
+        .show_scrollbar(scroll);
     if header.is_none() && footer.is_none() {
-        return rows
-            .max_h(max_height)
-            .overflow_y_scroll()
-            .into_any_element();
+        return rows.max_h(max_height).into_any_element();
     }
     // A block in Astryx, where a control (inline-flex) keeps its own width.
     let region = |content: AnyElement| {
@@ -2359,12 +2366,7 @@ fn frame(
         .max_h(max_height)
         .on_key_down(walk_regions)
         .when_some(header, |this, header| this.child(region(header)))
-        .child(
-            rows.flex_grow(1.0)
-                .flex_shrink(1.0)
-                .min_h_0()
-                .overflow_y_scroll(),
-        )
+        .child(rows.flex_grow(1.0).flex_shrink(1.0).min_h_0())
         .when_some(footer, |this, footer| this.child(region(footer)))
         .focus_trap(trap.0, &trap.1)
         .into_any_element()

@@ -574,6 +574,7 @@ pub(super) fn capped(
                     .size_full(),
                 ),
         )
+        .show_scrollbar(&scroll)
 }
 
 /// Content that opens over the page next to its trigger, as Astryx's

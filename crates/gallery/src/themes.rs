@@ -942,6 +942,7 @@ impl ThemeEditor {
                     .child(self.type_controls(cx))
                     .child(self.token_controls(cx)),
             )
+            .show_scrollbar(&self.controls_scroll)
     }
 
     // ----- Preview -----
@@ -1360,7 +1361,8 @@ impl Render for ThemeEditor {
                                     .pt(px(t.space.s4))
                                     .pb(px(t.space.s10))
                                     .child(content),
-                            ),
+                            )
+                            .show_scrollbar(&self.main_scroll),
                     ),
             )
     }

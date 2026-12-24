@@ -7,12 +7,15 @@ use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent, Length,
     ParentElement, Pixels, Point, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled, Window, base::TestSupportExt as _, div, point,
-    prelude::FluentBuilder as _, px, relative,
+    StatefulInteractiveElement as _, Styled, Window,
+    base::{ScrollbarAxis, TestSupportExt as _},
+    div, point,
+    prelude::FluentBuilder as _,
+    px, relative,
 };
 
 use super::{
-    AstryxValue as _, SpacingStep, astryx_values, focus::ControlFocus,
+    AstryxValue as _, SpacingStep, astryx_values, focus::ControlFocus, scroll_bar::ScrollBar,
     scroll_chain::ContainScroll as _,
 };
 use crate::{
@@ -44,6 +47,14 @@ impl ScrollAxis {
 
     fn block(self) -> bool {
         self != Self::Inline
+    }
+
+    fn scrollbars(self) -> ScrollbarAxis {
+        match self {
+            Self::Inline => ScrollbarAxis::Horizontal,
+            Self::Block => ScrollbarAxis::Vertical,
+            Self::Both => ScrollbarAxis::Both,
+        }
     }
 }
 
@@ -419,7 +430,8 @@ impl RenderOnce for ScrollableArea {
                     window.refresh();
                 }
             })
-            .child(content);
+            .child(content)
+            .child(ScrollBar::new(&handle, axis.scrollbars()).thumb(t.color.neutral));
         let area = div()
             .relative()
             .flex()

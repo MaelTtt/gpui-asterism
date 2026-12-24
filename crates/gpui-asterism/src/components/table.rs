@@ -5261,7 +5261,8 @@ impl RenderOnce for Table {
                     &t,
                     cx,
                 ))
-            });
+            })
+            .show_scrollbar(&scroll_handle);
 
         let pagination = self.pagination.take();
         let pagination_side =

@@ -422,7 +422,8 @@ impl RenderOnce for MobileNav {
             .track_scroll(&scroll)
             .contain_scroll(&scroll)
             .p(px(t.space.s2))
-            .children(self.children);
+            .children(self.children)
+            .show_scrollbar(&scroll);
         // Nothing a container around the navigation publishes reaches it.
         let inner = container::publish(
             Container::default(),
