@@ -4687,6 +4687,55 @@ impl Render for Gallery {
                     .end_content(
                         Button::new("top-invite", "Invite").size(ElementSize::Sm),
                     )))
+                .child(bar(TopNav::new("gallery-topnav-menus")
+                    .label("Port navigation")
+                    .heading(
+                        TopNavHeading::new("gallery-topnav-port")
+                            .logo(NavIcon::new("✦"))
+                            .heading("Port office"),
+                    )
+                    .child(
+                        TopNavMenu::new("top-traffic", "Traffic").items([
+                            TopNavMenuItem::new("Arrivals")
+                                .description("Ships due today")
+                                .icon_named("calendar")
+                                .on_click(|_, _, _| {}),
+                            TopNavMenuItem::new("Berths")
+                                .description("What is free, and until when")
+                                .icon_named("clock")
+                                .on_click(|_, _, _| {}),
+                        ]),
+                    )
+                    .child(
+                        TopNavMegaMenu::new("top-services", "Services")
+                            .child(
+                                TopNavMegaMenuItem::new("top-pilotage", "Pilotage")
+                                    .description("A pilot from the outer buoy")
+                                    .icon_named("check")
+                                    .on_click(|_, _, _| {}),
+                            )
+                            .child(
+                                TopNavMegaMenuItem::new("top-repairs", "Repairs")
+                                    .description("Two dry docks and a slipway")
+                                    .icon_named("wrench")
+                                    .on_click(|_, _, _| {}),
+                            )
+                            .child(
+                                TopNavMegaMenuItem::new("top-customs", "Customs")
+                                    .description("Declare cargo before landing")
+                                    .icon_named("info")
+                                    .on_click(|_, _, _| {}),
+                            )
+                            .featured(
+                                TopNavMegaMenuFeaturedCard::new("top-notice", "Notices")
+                                    .description("Works on the east quay until spring.")
+                                    .link(
+                                        "Read the notice",
+                                        "https://github.com/MaelTtt/gpui-asterism",
+                                    ),
+                            ),
+                    )
+                    .child(item("top-tariffs", "Tariffs"))))
         });
 
         let app_shells = shown.has("AppShell").then(|| {
@@ -5567,7 +5616,7 @@ impl Render for Gallery {
             ),
             Demo::new(
                 "TopNav",
-                "A bar across the top: a heading that links or opens a menu, items, and actions at the end. Rest the pointer on North harbor or press it to pick another.",
+                "A bar across the top: a heading that links or opens a menu, items, and actions at the end. Rest the pointer on North harbor or press it to pick another; Traffic opens a list and Services a panel under the whole bar.",
                 top_navs,
             ),
             Demo::new(

@@ -1,0 +1,15 @@
+{
+  "component": "TopNavMegaMenuItem",
+  "cases": [
+    {"name": "title", "width": 300, "props": {"title": "Analytics", "href": "/analytics"}},
+    {"name": "description", "width": 300, "props": {"title": "Analytics", "description": "Track and analyze the traffic of every harbor", "href": "/analytics"}},
+    {"name": "icon", "width": 300, "props": {"title": "Analytics", "description": "Track traffic", "icon": {"component": "Icon", "props": {"icon": "search"}}, "href": "/analytics"}},
+    {"name": "icon-element", "width": 300, "props": {"title": "Messaging", "icon": {"component": "Text", "props": {"color": "inherit", "weight": "bold"}, "children": "M"}, "onClick": true, "hasCloseOnSelect": false}},
+    {"name": "plain", "width": 300, "props": {"title": "Analytics", "description": "Track traffic"}},
+    {"name": "hover", "width": 300, "state": "hover", "props": {"title": "Analytics", "description": "Track traffic", "href": "/analytics"}},
+    {"name": "plain-hover", "width": 300, "state": "hover", "props": {"title": "Analytics", "description": "Track traffic"}},
+    {"name": "pressed", "width": 300, "state": "pressed", "props": {"title": "Analytics", "description": "Track traffic", "href": "/analytics"}},
+    {"name": "button-pressed", "width": 300, "state": "pressed", "props": {"title": "Analytics", "description": "Track traffic", "onClick": true}},
+    {"name": "focus", "width": 300, "state": "focus", "props": {"title": "Analytics", "description": "Track traffic", "href": "/analytics"}}
+  ]
+}

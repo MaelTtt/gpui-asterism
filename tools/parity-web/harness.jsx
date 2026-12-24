@@ -99,7 +99,10 @@ function child(value, key) {
   if (typeof value === 'string') return value;
   return h(
     coreComponent(value.component),
-    {...props(value.props), key},
+    {
+      ...(value.component === 'TopNavMenu' ? topNavMenuProps : props)(value.props),
+      key,
+    },
     children(value.children),
   );
 }
@@ -413,6 +416,11 @@ function treeListProps({items, ...rest}) {
   return {...props(rest), items: items.map(item)};
 }
 
+// A TopNavMenu's items hold their icon elements.
+function topNavMenuProps({items, ...rest}) {
+  return {...props(rest), items: items.map(props)};
+}
+
 // A CommandPalette's `searchSource` is written as the items it finds
 // (`group` names an item's heading), or as one that never answers, and
 // `renderItem` as what it draws for each item, by id.
@@ -481,6 +489,7 @@ function caseProps(component, raw) {
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'List') return listProps(raw);
   if (component === 'TreeList') return treeListProps(raw);
+  if (component === 'TopNavMenu') return topNavMenuProps(raw);
   if (component === 'ChatTokenizedText') return {...raw, tokens: raw.tokens?.map(props)};
   return props(raw);
 }

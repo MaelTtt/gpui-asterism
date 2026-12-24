@@ -736,15 +736,26 @@
   flips.
 - `TopNav`'s selected item is not announced as the current page (GPUI has
   no `aria-current`), and its links open with the platform, so `target`,
-  `rel`, `download` and `as` are not ported. Neither are `TopNavMenu` and
-  `TopNavMegaMenu`, or `NavHeadingMenu` and its rows: a `TopNavHeading`'s
-  menu takes any element, such as a `List`, and has no arrow keys of its
-  own. It opens on hover without Astryx's safe triangle, so a pointer that
-  crosses other content on its way to the menu has 200 ms to reach it. Tab
+  `rel`, `download` and `as` are not ported. Neither are `NavHeadingMenu`
+  and its rows: a `TopNavHeading`'s menu takes any element, such as a
+  `List`, and has no arrow keys of its own. A pointer that rests exactly
+  where it left the heading closes the menu, where Astryx's stays open. Tab
   past its last control goes to the window's first tab stop, as GPUI draws
   the menu last, where a browser goes on from the heading. The heading's
   links and menu buttons draw Astryx's focus ring where Chrome draws its
   default outline.
+- `TopNavMenu` and `TopNavMegaMenu` share the pointer and Tab gaps of a
+  `TopNavHeading`'s menu, above. Their links open with the platform, so
+  `as` is not ported. A press held on one item and released on another
+  picks neither, and a pick with a pen counts as one with the mouse, which
+  leaves the menu open. The columns of a mega menu can get narrower than
+  their longest word: GPUI's smallest width for a text is that of its whole
+  line. The panel's width comes from its content as measured in the frame
+  before, and can be about 2px more than in Chrome, as GPUI rounds the
+  width of each column's text up to a whole pixel. The parity cases avoid
+  most of that, with columns as wide as each other. In a right-to-left layout, a featured card's arrow is "←" where
+  Astryx mirrors "→", and Chrome draws that arrow half a device pixel
+  higher at some positions.
 - `TreeList` has no layout animation (`animatedLayout`), and its links open
   with the platform, so `target` is not ported. A label is text, not an
   element. Enter and Space on a row run its own link or click handler;

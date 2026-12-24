@@ -11,9 +11,8 @@ use gpui::{
     px,
 };
 
-use super::unfold::Unfold;
 use crate::{
-    components::{Badge, ThemedBox, focus::ControlFocus},
+    components::{Badge, ThemedBox, focus::ControlFocus, unfold::Unfold},
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},

@@ -204,6 +204,58 @@
           {"component": "ListItem", "props": {"label": "Lighthouse", "description": "Signals"}}
         ]}
       }}
+    }},
+    {"name": "menu-start", "overlay": true, "width": 800, "state": "hover", "pointer": [60, 24], "props": {
+      "startContent": {"component": "TopNavMenu", "props": {"label": "Products", "items": [
+        {"title": "Analytics", "description": "Track traffic", "href": "/analytics"},
+        {"title": "Reports", "href": "/reports"}
+      ]}}
+    }},
+    {"name": "menu-center", "overlay": true, "width": 800, "state": "hover", "pointer": [400, 24], "props": {
+      "centerContent": {"component": "TopNavMenu", "props": {"label": "Products", "items": [
+        {"title": "Analytics", "description": "Track traffic", "href": "/analytics"}
+      ]}}
+    }},
+    {"name": "menu-end", "overlay": true, "width": 800, "state": "hover", "pointer": [740, 24], "props": {
+      "endContent": {"component": "TopNavMenu", "props": {"label": "Products", "items": [
+        {"title": "Analytics", "description": "Track traffic", "href": "/analytics"}
+      ]}}
+    }},
+    {"name": "mega-menu", "overlay": true, "width": 800, "state": "hover", "pointer": [60, 24], "props": {
+      "startContent": {"component": "TopNavMegaMenu", "props": {"label": "Products", "delay": 50, "hideDelay": 100, "onOpenChange": true,
+        "items": [
+          {"component": "TopNavMegaMenuItem", "props": {"title": "Analytics", "description": "Track and analyze the traffic of every harbor on the coast, by ship, by berth and by tide", "icon": {"component": "Icon", "props": {"icon": "search"}}, "href": "/analytics"}},
+          {"component": "TopNavMegaMenuItem", "props": {"title": "Messaging", "description": "Every season the archive holds, with forecasts and warnings for every crew at sea", "icon": {"component": "Icon", "props": {"icon": "info"}}, "href": "/messaging"}},
+          {"component": "TopNavMegaMenuItem", "props": {"title": "Reports", "href": "/reports"}}
+        ],
+        "featured": {"component": "TopNavMegaMenuFeaturedCard", "props": {"title": "New this season", "description": "Night arrivals at every berth of the northern coast, from the first tide of the month"}}
+      }}
+    }},
+    {"name": "mega-menu-center", "overlay": true, "width": 800, "state": "hover", "pointer": [400, 24], "props": {
+      "centerContent": {"component": "TopNavMegaMenu", "props": {"label": "Products", "items": [
+        {"component": "TopNavMegaMenuItem", "props": {"title": "Analytics", "description": "Track and analyze traffic", "href": "/analytics"}},
+        {"component": "TopNavMegaMenuItem", "props": {"title": "Reports", "description": "Track and analyze traffic", "href": "/reports"}}
+      ]}}
+    }},
+    {"name": "mega-menu-end", "overlay": true, "width": 800, "state": "hover", "pointer": [740, 24], "props": {
+      "endContent": {"component": "TopNavMegaMenu", "props": {"label": "Products",
+        "featured": {"component": "TopNavMegaMenuFeaturedCard", "props": {"title": "New this season"}}
+      }}
+    }},
+    {"name": "mega-menu-stacked", "overlay": true, "at": [0, 0], "width": 400, "state": "hover", "pointer": [60, 24], "props": {
+      "startContent": {"component": "TopNavMegaMenu", "props": {"label": "Products",
+        "items": [
+          {"component": "TopNavMegaMenuItem", "props": {"title": "Ships", "href": "/ships"}},
+          {"component": "TopNavMegaMenuItem", "props": {"title": "Ships", "href": "/crew"}}
+        ],
+        "featured": {"component": "TopNavMegaMenuFeaturedCard", "props": {"title": "New"}}
+      }}
+    }},
+    {"name": "mega-menu-keyboard", "overlay": true, "width": 800, "state": "focus", "keys": ["Enter", "ArrowDown"], "props": {
+      "startContent": {"component": "TopNavMegaMenu", "props": {"label": "Products", "items": [
+        {"component": "TopNavMegaMenuItem", "props": {"title": "Analytics", "description": "Track and analyze traffic", "href": "/analytics"}},
+        {"component": "TopNavMegaMenuItem", "props": {"title": "Reports", "description": "Track and analyze traffic", "href": "/reports"}}
+      ]}}
     }}
   ]
 }

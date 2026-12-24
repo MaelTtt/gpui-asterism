@@ -117,9 +117,11 @@ mod token;
 mod toolbar;
 mod tooltip;
 mod top_nav;
+mod top_nav_menu;
 mod tree_list;
 mod truncate;
 mod typeahead;
+mod unfold;
 mod virtual_rows;
 mod wrapped_text;
 
@@ -269,6 +271,9 @@ pub use token::{Token, TokenColor};
 pub use toolbar::Toolbar;
 pub use tooltip::{Tooltip, TooltipFocusTrigger};
 pub use top_nav::{TopNav, TopNavHeading, TopNavItem};
+pub use top_nav_menu::{
+    TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem,
+};
 pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
 
 /// Registers what components need once per app: key bindings.
@@ -285,6 +290,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     selector_field::init(cx);
     tabs::init(cx);
     top_nav::init(cx);
+    top_nav_menu::init(cx);
     tree_list::init(cx);
 }
 

@@ -1,0 +1,32 @@
+{
+  "component": "TopNavMenu",
+  "cases": [
+    {"name": "closed", "props": {"label": "Products", "items": [{"title": "Analytics", "href": "/analytics"}]}},
+    {"name": "hover", "state": "hover", "props": {"label": "Products", "items": [{"title": "Analytics", "href": "/analytics"}]}},
+    {"name": "focus", "state": "focus", "props": {"label": "Products", "items": [{"title": "Analytics", "href": "/analytics"}]}},
+    {"name": "open-hover", "overlay": true, "state": "hover", "props": {"label": "Products", "delay": 50, "hideDelay": 100, "items": [
+      {"title": "Analytics", "description": "Track and analyze traffic", "icon": {"component": "Icon", "props": {"icon": "search"}}, "href": "/analytics"},
+      {"title": "Messaging", "description": "Talk to the crew", "icon": {"component": "Text", "props": {"weight": "bold"}, "children": "M"}, "href": "/messaging"},
+      {"title": "Reports", "href": "/reports"}
+    ]}},
+    {"name": "open-keyboard", "overlay": true, "state": "focus", "keys": ["Enter"], "props": {"label": "Products", "items": [
+      {"title": "Analytics", "description": "Track and analyze traffic", "href": "/analytics"},
+      {"title": "Reports", "href": "/reports"}
+    ]}},
+    {"name": "open-arrow-down", "overlay": true, "state": "focus", "keys": ["Enter", "ArrowDown"], "props": {"label": "Products", "items": [
+      {"title": "Analytics", "description": "Track and analyze traffic", "href": "/analytics"},
+      {"title": "Reports", "href": "/reports"}
+    ]}},
+    {"name": "item-hover", "overlay": true, "clicks": [[40, 16]], "state": "hover", "pointer": [60, 70], "props": {"label": "Products", "items": [
+      {"title": "Analytics", "description": "Track and analyze traffic", "href": "/analytics"},
+      {"title": "Reports", "href": "/reports"}
+    ]}},
+    {"name": "item-pressed", "overlay": true, "clicks": [[40, 16]], "state": "pressed", "pointer": [60, 70], "props": {"label": "Products", "items": [
+      {"title": "Analytics", "description": "Track and analyze traffic", "href": "/analytics"},
+      {"title": "Reports", "href": "/reports"}
+    ]}},
+    {"name": "long-description", "overlay": true, "state": "hover", "props": {"label": "Products", "items": [
+      {"title": "Analytics", "description": "Track and analyze the traffic of every harbor on the coast, by ship, by berth and by tide, over as many seasons as the archive holds, with forecasts of arrivals and alerts for the crew on watch", "href": "/analytics"}
+    ]}}
+  ]
+}

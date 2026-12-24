@@ -1,0 +1,8 @@
+{
+  "component": "TopNavMegaMenu",
+  "cases": [
+    {"name": "closed", "props": {"label": "Products", "items": {"component": "TopNavMegaMenuItem", "props": {"title": "Analytics", "href": "/analytics"}}}},
+    {"name": "hover", "state": "hover", "props": {"label": "Products", "items": {"component": "TopNavMegaMenuItem", "props": {"title": "Analytics", "href": "/analytics"}}}},
+    {"name": "focus", "state": "focus", "props": {"label": "Products", "items": {"component": "TopNavMegaMenuItem", "props": {"title": "Analytics", "href": "/analytics"}}}}
+  ]
+}

@@ -16,7 +16,6 @@ mod send_button;
 mod system_message;
 mod tokenized_text;
 mod tool_calls;
-mod unfold;
 
 use std::{cell::Cell, rc::Rc};
 

@@ -444,7 +444,7 @@ async function capture(page, url, spec, out, combos) {
         await render(i);
         // A case with a state opens its overlay through it (a key on a
         // focused trigger).
-        if (c.state) await applyState(page, i, c.state, c.keys, c.pointer);
+        if (c.state) await applyState(page, i, c.state, c.keys, c.pointer, c.clicks);
         const open = OPEN_LAYER.split(',').map(s => `[data-parity-case="${i}"] ${s.trim()}`).join(', ');
         await page.waitForSelector(open, {timeout: 5000}).catch(() => {
           throw new Error(`overlay case ${c.name} opened no popover or dialog`);
