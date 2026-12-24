@@ -10,6 +10,7 @@ use gpui_asterism::{
 
 use std::{
     cell::RefCell,
+    cmp::Ordering,
     collections::HashMap,
     rc::Rc,
     sync::{Arc, LazyLock},
@@ -83,6 +84,13 @@ fn category(title: &str) -> &'static str {
         "List" | "MetadataList" | "Table" | "TreeList" => "Table & List",
         _ => "Layout",
     }
+}
+
+/// The order of two titles, whatever their case. The pages sort theirs every
+/// frame, so without the copies `to_lowercase` makes.
+fn alphabetical(a: &str, b: &str) -> Ordering {
+    let a = a.bytes().map(|b| b.to_ascii_lowercase());
+    a.cmp(b.bytes().map(|b| b.to_ascii_lowercase()))
 }
 
 /// The import an example's components need.
@@ -581,12 +589,12 @@ impl Gallery {
     fn components(
         &mut self,
         selected: Option<SharedString>,
-        demos: Vec<Demo>,
+        mut demos: Vec<Demo>,
         window: &Window,
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
-        let mut titles: Vec<&'static str> = demos.iter().map(|demo| demo.title).collect();
-        titles.sort_unstable_by_key(|title| title.to_lowercase());
+        demos.sort_unstable_by(|a, b| alphabetical(a.title, b.title));
+        let titles: Vec<&'static str> = demos.iter().map(|demo| demo.title).collect();
         let gallery = cx.weak_entity();
         let nav = self
             .nav
@@ -648,9 +656,6 @@ impl Gallery {
             if let Some((_, group)) = groups.iter_mut().find(|(n, _)| *n == name) {
                 group.push(demo);
             }
-        }
-        for (_, group) in &mut groups {
-            group.sort_unstable_by_key(|demo| demo.title.to_lowercase());
         }
         let sections = groups
             .into_iter()
