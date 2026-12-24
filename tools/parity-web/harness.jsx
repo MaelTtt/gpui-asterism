@@ -101,7 +101,9 @@ function child(value, key) {
     ? searchProps
     : value.component === 'TopNavMenu'
       ? topNavMenuProps
-      : props;
+      : value.component === 'OverflowList'
+        ? overflowListProps
+        : props;
   return h(
     coreComponent(value.component),
     {...read(value.props), key},
@@ -404,6 +406,18 @@ function selectionToolbarProps({selection, renderSelectionLabel, ...rest}) {
   };
 }
 
+// `overflowRenderer` as the element it returns, whose `{count}` takes the
+// number of folded items.
+function overflowListProps({overflowRenderer, ...rest}) {
+  if (overflowRenderer == null) return props(rest);
+  const template = JSON.stringify(overflowRenderer);
+  return {
+    ...props(rest),
+    overflowRenderer: items =>
+      children(JSON.parse(template.replaceAll('{count}', String(items.length)))),
+  };
+}
+
 // A Citation's `source.icon` holds an element one level down.
 function citationProps(raw) {
   const {source, ...rest} = raw;
@@ -505,6 +519,7 @@ function caseProps(component, raw) {
   if (component === 'Selector') return selectorProps(raw);
   if (component === 'MultiSelector') return multiSelectorProps(raw);
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
+  if (component === 'OverflowList') return overflowListProps(raw);
   if (component === 'List') return listProps(raw);
   if (component === 'TreeList') return treeListProps(raw);
   if (component === 'TopNavMenu') return topNavMenuProps(raw);

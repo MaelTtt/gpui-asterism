@@ -12,7 +12,8 @@ use gpui::{
 use crate::mirror::{self, Div, div};
 
 use super::{
-    Button, ElementSize, IconButton, Section, SectionDivider, SectionVariant, Tab, TabList,
+    Button, ElementSize, IconButton, OverflowList, Section, SectionDivider, SectionVariant, Tab,
+    TabList,
 };
 use crate::{
     container::{AlignsEdges, publish_scoped, publish_size},
@@ -33,16 +34,19 @@ pub(crate) fn edge_compensated(element: &dyn Any) -> bool {
         || element.is::<Tab>()
 }
 
-/// One control in a lane, and whether it is edge compensated.
+/// One control in a lane, whether it is edge compensated and whether it is a
+/// list that folds.
 struct LaneItem {
     element: AnyElement,
     edge: bool,
+    folds: bool,
 }
 
 impl LaneItem {
     fn new(element: impl IntoElement + 'static) -> Self {
         Self {
             edge: edge_compensated(&element),
+            folds: (&element as &dyn Any).is::<OverflowList>(),
             element: element.into_any_element(),
         }
     }
@@ -59,6 +63,10 @@ impl LaneItem {
 /// at a lane's outer edge is pulled toward the toolbar's edge by the
 /// section's inline padding less spacing step 2, so its label lines up with
 /// the content around the toolbar.
+///
+/// An [`OverflowList`] in the start lane folds to the width the end lane
+/// leaves, rather than moving it to another line. With center content it
+/// does not, as in Astryx.
 ///
 /// The toolbar's size is the default size of the buttons in it. Left and
 /// Right (Up and Down when vertical) move focus between its controls.
@@ -196,6 +204,7 @@ impl RenderOnce for Toolbar {
         let inset = section.resolved_padding(cx)[3] - t.space.s2;
         let three_lane = !self.center.is_empty();
         let (has_start, has_end) = (!self.start.is_empty(), !self.end.is_empty());
+        let folds = !vertical && self.start.iter().any(|item| item.folds);
 
         let mut lanes: Vec<AnyElement> = Vec::new();
         if three_lane {
@@ -248,7 +257,15 @@ impl RenderOnce for Toolbar {
             };
             if has_start {
                 let (start, _) = lane(self.start, gap, inset);
-                lanes.push(if two_lane {
+                let start = start.when(folds, |this| this.min_w_0());
+                lanes.push(if two_lane && folds {
+                    // It takes all the room the end lane leaves, and the
+                    // list in it folds to that.
+                    start
+                        .flex_grow(1_000_000.0)
+                        .flex_basis(px(0.0))
+                        .into_any_element()
+                } else if two_lane {
                     fit(start, false)
                 } else {
                     start

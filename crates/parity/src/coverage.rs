@@ -21,6 +21,11 @@ const UNDOCUMENTED: &[(&str, &str, &str)] = &[
         "a case sets the form's width as a page would; Astryx passes it to the root",
     ),
     (
+        "OverflowList",
+        "style",
+        "a case sets the list's width as a page would; Astryx passes it to the root",
+    ),
+    (
         "InputGroup",
         "style",
         "a case sets the group's width as a page would; Astryx passes it to the row",

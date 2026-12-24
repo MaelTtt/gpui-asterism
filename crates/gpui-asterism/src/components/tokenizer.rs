@@ -33,6 +33,7 @@ use super::{
     field::clear_button,
     focus::{FocusChangeHandler, hover_group, is_focus_visible, watch_focus},
     icon::{Glyph, icon},
+    overflow_list::fit_line,
     popover::place,
     scroll_chain::ContainScroll as _,
     search_list::{
@@ -1142,28 +1143,6 @@ struct FittedTokens {
     more: More,
 }
 
-/// How many items of these `widths` fit in `room`, with room for the count
-/// of the others, of width `more`, unless all fit (`computeSingleLineFit`).
-fn fit(widths: &[Pixels], gap: Pixels, room: Pixels, more: Pixels) -> usize {
-    let mut end = px(0.0);
-    let ends: Vec<Pixels> = widths
-        .iter()
-        .map(|width| {
-            let start = if end > px(0.0) { end + gap } else { end };
-            end = start + *width;
-            end
-        })
-        .collect();
-    if end <= room {
-        return widths.len();
-    }
-    // They do not all fit, so the count shows after any that do.
-    ends.iter()
-        .take_while(|end| **end + gap + more <= room)
-        .count()
-        .min(widths.len().saturating_sub(1))
-}
-
 impl Element for FittedTokens {
     type RequestLayoutState = ();
     /// How many tokens show, and what follows them.
@@ -1218,7 +1197,7 @@ impl Element for FittedTokens {
         // Astryx counts in whole pixels (`offsetWidth`).
         let widths: Vec<_> = sizes.iter().map(|size| size.width.round()).collect();
         let room = bounds.size.width + self.before;
-        let shown = fit(&widths, self.gap, room, most.width.round());
+        let shown = fit_line(&widths, self.gap, room, most.width.round());
         let mut left = bounds.left();
         let mut place = |element: &mut AnyElement,
                          size: gpui::Size<Pixels>,
@@ -1400,7 +1379,7 @@ mod tests {
     fn a_line_keeps_room_for_the_count_of_the_rest() {
         let fits = |widths: &[f32], room: f32| {
             let widths: Vec<_> = widths.iter().map(|width| px(*width)).collect();
-            fit(&widths, px(4.0), px(room), px(50.0))
+            fit_line(&widths, px(4.0), px(room), px(50.0))
         };
         assert_eq!(fits(&[], 0.0), 0);
         assert_eq!(fits(&[40.0, 40.0], 84.0), 2);

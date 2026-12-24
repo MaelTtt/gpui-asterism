@@ -44,32 +44,33 @@ use gpui_asterism::{
     MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode, MetadataLabelPosition,
     MetadataList, MetadataListColumns, MetadataListItem, MobileNav, MobileNavSide, MoreMenu,
     MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline, OutlineDensity,
-    OutlineItem, Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination,
-    PaginationSize, PaginationVariant, ParentElement as _, PillPlacement, Popover,
-    PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem,
-    RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition,
-    ScrollAxis, ScrollableArea, ScrollableAreaRole, SearchSource, SearchableItem, Section,
-    SectionDivider, SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
-    SelectableCard, SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
-    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
-    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
-    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
-    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
-    StatusDot, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus, Stepper,
-    StepperCollapsedVariant, StepperDensity, Styled as _, Switch, SwitchLabelPosition,
-    SwitchLabelSpacing, Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu,
-    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
-    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
-    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
-    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
-    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Time, TimeInput,
-    Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat,
-    Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
-    Tokenizer, TokenizerOverflowBehavior, Toolbar, Tooltip, TooltipFocusTrigger, TopNav,
-    TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
-    TopNavMenu, TopNavMenuItem, TreeList, TreeListDensity, TreeListItem, TreeListVariant,
-    Typeahead, TypeaheadItem, VStack, ViewElement, Weekday, Window, div,
+    OutlineItem, OverflowCollapse, OverflowList, Overlay, OverlayAlign, OverlayPosition,
+    OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
+    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
+    ResizeHandlePosition, ScrollAxis, ScrollableArea, ScrollableAreaRole, SearchSource,
+    SearchableItem, Section, SectionDivider, SectionVariant, SegmentedControl,
+    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
+    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
+    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
+    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
+    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
+    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
+    StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
+    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
+    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
+    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
+    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
+    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
+    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
+    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Time, TimeInput, Timer, TimerFormat, Timestamp,
+    TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastType, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Tokenizer,
+    TokenizerOverflowBehavior, Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading,
+    TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu,
+    TopNavMenuItem, TreeList, TreeListDensity, TreeListItem, TreeListVariant, Typeahead,
+    TypeaheadItem, VStack, ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -191,6 +192,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
     mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
     mapping::<ContextMenuProps>("ContextMenu", true, context_menu),
+    mapping::<OverflowListProps>("OverflowList", true, overflow_list),
     mapping::<OverlayProps>("Overlay", true, overlay),
     mapping::<MediaThemeProps>("MediaTheme", true, media_theme),
     mapping::<FormLayoutProps>("FormLayout", true, form_layout),
@@ -1737,6 +1739,61 @@ fn aspect_ratio(
     .into_any_element())
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct OverflowListProps {
+    gap: Option<Step>,
+    min_visible_items: Option<usize>,
+    max_visible_items: Option<usize>,
+    max_rows: Option<usize>,
+    collapse_from: Option<Astryx<OverflowCollapse>>,
+    /// Astryx's `overflowRenderer`, written as the element it returns, with
+    /// `{count}` for the number of folded items (the web harness does the
+    /// same).
+    overflow_renderer: Option<Value>,
+    style: Option<WidthStyle>,
+}
+
+fn overflow_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    typed_overflow_list(props, children, id).map(IntoElement::into_any_element)
+}
+
+fn typed_overflow_list(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<OverflowList, String> {
+    let p: OverflowListProps = parse(props)?;
+    let count = children.components()?.len();
+    let indicator = |template: &Value, count: usize| -> Result<ElementProp, String> {
+        let written = template.to_string().replace("{count}", &count.to_string());
+        serde_json::from_str(&written).map_err(|e| format!("overflowRenderer: {e}"))
+    };
+    if let Some(template) = &p.overflow_renderer {
+        indicator(template, count)?.build(&id, "more")?;
+    }
+    let mut list = OverflowList::new(id.clone())
+        .children(children.elements(&id)?)
+        .when_some(p.gap, |list, gap| list.gap(gap.0))
+        .when_some(p.min_visible_items, OverflowList::min_visible_items)
+        .when_some(p.max_visible_items, OverflowList::max_visible_items)
+        .when_some(p.max_rows, OverflowList::max_rows)
+        .when_some(p.collapse_from, |list, from| list.collapse_from(from.0))
+        .when_some(p.style, |list, style| list.w(px(style.width)));
+    if let Some(template) = p.overflow_renderer {
+        list = list.overflow_renderer(move |folded, _, _| {
+            indicator(&template, folded.len())
+                .and_then(|element| element.build(&id, "more"))
+                .expect("the renderer built when the case was read")
+        });
+    }
+    Ok(list)
+}
+
 /// A `ReactNode` prop: text, or one element.
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -2151,6 +2208,15 @@ fn toolbar_lane<T: Lanes>(
                 used: false,
             };
             toolbar.add(lane, typed_tab_list(&element.props, &mut children, id)?)
+        } else if element.component == "OverflowList" {
+            let mut children = Children {
+                value: element.children.as_ref(),
+                used: false,
+            };
+            toolbar.add(
+                lane,
+                typed_overflow_list(&element.props, &mut children, id)?,
+            )
         } else {
             let built = node(
                 &element.component,
@@ -9101,9 +9167,9 @@ mod tests {
         ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MarkdownContentAlign,
         MarkdownDensity, MarkdownDisplay, MediaThemeMode, MetadataLabelPosition,
         MetadataListColumns, MobileNavSide, MultiSelectorTriggerDisplay, OutlineDensity,
-        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
-        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
-        ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
+        OverflowCollapse, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn,
+        PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement,
+        ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
         SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
         SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
         StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
@@ -9559,6 +9625,7 @@ mod tests {
             ("DropdownMenu", "alignment", names::<PopoverAlignment>()),
             ("MoreMenu", "placement", names::<PopoverPlacement>()),
             ("MoreMenu", "alignment", names::<PopoverAlignment>()),
+            ("OverflowList", "collapseFrom", names::<OverflowCollapse>()),
             ("Overlay", "showOn", names::<OverlayShowOn>()),
             (
                 "Thumbnail",

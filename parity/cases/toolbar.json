@@ -1,6 +1,33 @@
 {
   "component": "Toolbar",
   "cases": [
+    {"name": "folds", "props": {"label": "Editing", "style": {"width": 360},
+      "startContent": {"component": "OverflowList",
+        "props": {"gap": 1, "overflowRenderer": {"component": "Button", "props": {"label": "+{count}", "variant": "ghost"}}},
+        "children": [
+          {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Copy", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Paste", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Duplicate", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Archive", "variant": "ghost"}}]},
+      "endContent": {"component": "Button", "props": {"label": "Settings"}}}},
+    {"name": "folds-center", "props": {"label": "Editing", "style": {"width": 420},
+      "startContent": {"component": "OverflowList",
+        "props": {"gap": 1, "overflowRenderer": {"component": "Button", "props": {"label": "+{count}", "variant": "ghost"}}},
+        "children": [
+          {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Copy", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Paste", "variant": "ghost"}}]},
+      "centerContent": {"component": "Button", "props": {"label": "Title"}},
+      "endContent": {"component": "Button", "props": {"label": "Settings"}}}},
+    {"name": "folds-alone", "props": {"label": "Editing", "style": {"width": 220},
+      "startContent": {"component": "OverflowList",
+        "props": {"gap": 1, "overflowRenderer": {"component": "Button", "props": {"label": "+{count}", "variant": "ghost"}}},
+        "children": [
+          {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Copy", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Paste", "variant": "ghost"}},
+          {"component": "Button", "props": {"label": "Duplicate", "variant": "ghost"}}]}}},
     {"name": "default", "props": {"label": "Editing", "style": {"width": 360},
       "startContent": [
         {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},

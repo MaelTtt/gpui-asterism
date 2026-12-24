@@ -121,6 +121,19 @@
     ]
   },
   {
+    "component": "OverflowList",
+    "case": "max-visible",
+    "captures": [
+      "gothic-light",
+      "gothic-dark"
+    ],
+    "reason": "Astryx makes room for \"+4\", 14.40px wide in Fustat, and then draws \"+2\", 14.55px wide, so its items shrink and cut their labels; the port keeps the items whole (docs/known-gaps.md, OverflowList)",
+    "findings": [
+      "ink count: web 9 (glyph 'S' glyph 'a' glyph '…' glyph 'S' glyph 'h' glyph 'a' glyph '…' glyph '+' glyph '…'), gpui 11",
+      "pixels: 473 screenshot pixels differ by up to 172 (allowed 100); see the diff image"
+    ]
+  },
+  {
     "component": "SideNav",
     "case": "collapse-button-custom",
     "captures": [

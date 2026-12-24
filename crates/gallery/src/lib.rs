@@ -198,6 +198,7 @@ pub struct Gallery {
     top_page: SharedString,
     top_harbor: SharedString,
     nav_collapsed: bool,
+    overflow_room: f32,
     slider_volume: f32,
     slider_range: (f32, f32),
     slider_gain: f32,
@@ -368,6 +369,7 @@ impl Gallery {
             top_page: "Arrivals".into(),
             top_harbor: "North harbor".into(),
             nav_collapsed: false,
+            overflow_room: 300.0,
             slider_volume: 60.0,
             slider_range: (25.0, 75.0),
             slider_gain: 40.0,
@@ -931,6 +933,71 @@ impl Render for Gallery {
                             .fit(AspectRatioFit::Center)
                             .bg(cx.tokens().color.background_muted.hsla())
                             .child(Badge::new("1:1")),
+                    ),
+                )
+        });
+
+        let overflow_room = self.overflow_room;
+        let overflow_lists = shown.has("OverflowList").then(|| {
+            const ACTIONS: [&str; 6] = ["Save", "Share", "Duplicate", "Export", "Archive", "Print"];
+            const TEAMS: [&str; 9] = [
+                "Design",
+                "Research",
+                "Engineering",
+                "Marketing",
+                "Finance",
+                "Operations",
+                "Legal",
+                "Support",
+                "Sales",
+            ];
+            div()
+                .flex()
+                .flex_col()
+                .items_start()
+                .gap_4()
+                .w_full()
+                .child(
+                    Slider::new("overflow-room", "Width")
+                        .value(overflow_room)
+                        .min(120.0)
+                        .max(560.0)
+                        .width(px(300.0))
+                        .format_value(|v| SharedString::from(format!("{v:.0}px")))
+                        .on_change(cx.listener(|this, next: &SliderValue, _, cx| {
+                            this.overflow_room = next.end();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div().w(px(overflow_room)).max_w_full().child(
+                        OverflowList::new("overflow-actions")
+                            .children(ACTIONS.map(|name| Button::new(name, name)))
+                            .overflow_renderer(|folded, _, _| {
+                                DropdownMenu::new("overflow-more")
+                                    .button(
+                                        Button::new(
+                                            "overflow-more-button",
+                                            format!("+{}", folded.len()),
+                                        )
+                                        .variant(ButtonVariant::Ghost),
+                                    )
+                                    .children(
+                                        folded
+                                            .iter()
+                                            .map(|&place| DropdownMenuItem::new(ACTIONS[place])),
+                                    )
+                            }),
+                    ),
+                )
+                .child(
+                    div().w(px(overflow_room)).max_w_full().child(
+                        OverflowList::new("overflow-teams")
+                            .max_rows(2)
+                            .children(TEAMS.map(|name| Token::new(name, name)))
+                            .overflow_renderer(|folded, _, _| {
+                                Token::new("overflow-count", format!("+{}", folded.len()))
+                            }),
                     ),
                 )
         });
@@ -5709,6 +5776,11 @@ impl Render for Gallery {
                 "AspectRatio",
                 "Boxes as wide as their container and as tall as a ratio.",
                 ratios,
+            ),
+            Demo::new(
+                "OverflowList",
+                "A row that folds what does not fit into a menu; drag the slider to change its room.",
+                overflow_lists,
             ),
             Demo::new(
                 "Overlay",

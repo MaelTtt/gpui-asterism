@@ -30,7 +30,7 @@ use gpui_asterism::{
     Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListDensity,
     ListItem, ListStyle, Markdown, MarkdownSource, MetadataList, MetadataListItem, MobileNav,
     MobileNavToggle, Modifiers, MoreMenu, MouseButton, MultiSelector, NavIcon, NumberInput,
-    Outline, OutlineItem, Overlay, OverlayShowOn, Pagination, PaginationVariant,
+    Outline, OutlineItem, OverflowList, Overlay, OverlayShowOn, Pagination, PaginationVariant,
     ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
     Reorderable, Resizable, ResizableState, ResizeHandle, Role, ScrollDelta, ScrollEvent,
     ScrollHandle, ScrollableArea, SearchSource, SearchableItem, SegmentedControl,
@@ -10611,6 +10611,116 @@ fn a_text_field_keeps_its_text_and_focus_as_its_group_gets_something_to_say(
     assert_eq!(editor(cx), before);
     assert_eq!(cx.update(|window, cx| window.focused(cx)), focus);
     assert!(is_within(&accessibility_tree(cx), "Taken", "Name"));
+}
+
+/// The names of the buttons drawn, in their order on screen.
+fn shown_buttons(cx: &mut VisualTestContext) -> Vec<String> {
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    let mut buttons = cx.update(|window, _| {
+        let buttons = window.find_all_by_role(Role::Button);
+        let named = buttons
+            .iter()
+            .map(|button| (button.bounds().left(), button.label().unwrap().to_string()));
+        named.collect::<Vec<_>>()
+    });
+    buttons.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+    buttons.into_iter().map(|(_, name)| name).collect()
+}
+
+#[gpui::test]
+fn an_overflow_list_folds_and_unfolds_with_its_width(cx: &mut TestAppContext) {
+    let width = Rc::new(Cell::new(300.0));
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let (shown, heard) = (width.clone(), told.clone());
+    let cx = mount_in_root(cx, move || {
+        let heard = heard.clone();
+        let list = OverflowList::new("actions")
+            .children(["Save", "Share", "Export"].map(|name| Button::new(name, name)))
+            .overflow_renderer(|folded, _, _| Button::new("more", format!("{folded:?}")))
+            .on_overflow_change(move |folded, _, _| heard.borrow_mut().push(folded.to_vec()));
+        div()
+            .w(px(shown.get()))
+            .child(list.into_any_element())
+            .into_any_element()
+    });
+    assert_eq!(shown_buttons(cx), ["Save", "Share", "Export"]);
+    settle(cx);
+    assert!(told.borrow().is_empty(), "nothing folded yet");
+
+    width.set(200.0);
+    assert_eq!(shown_buttons(cx), ["Save", "[1, 2]"]);
+    settle(cx);
+    assert_eq!(*told.borrow(), [vec![1, 2]]);
+
+    // Tab goes over what is shown only.
+    press(cx, "tab");
+    assert_eq!(focused_button(cx).as_deref(), Some("Save"));
+    press(cx, "tab");
+    assert_eq!(focused_button(cx).as_deref(), Some("[1, 2]"));
+
+    width.set(300.0);
+    assert_eq!(shown_buttons(cx), ["Save", "Share", "Export"]);
+    settle(cx);
+    assert_eq!(*told.borrow(), [vec![1, 2], vec![]]);
+}
+
+#[gpui::test]
+fn an_overflow_list_gives_way_before_its_siblings(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .flex()
+            .w(px(280.0))
+            .child(
+                OverflowList::new("actions")
+                    .children(["Save", "Share", "Export"].map(|name| Button::new(name, name)))
+                    .overflow_renderer(|folded, _, _| {
+                        Button::new("more", format!("+{}", folded.len()))
+                    }),
+            )
+            .child(Button::new("last", "Settings"))
+            .into_any_element()
+    });
+    let buttons = shown_buttons(cx);
+    assert_eq!(buttons.first().map(String::as_str), Some("Save"));
+    assert_eq!(buttons.last().map(String::as_str), Some("Settings"));
+    assert!(buttons.iter().any(|name| name.starts_with('+')));
+    let right = cx.update(|window, _| {
+        let last = window.find_all_by_role(Role::Button);
+        let last = last.iter().map(|button| button.bounds().right());
+        last.fold(px(0.0), gpui::Pixels::max)
+    });
+    assert!(right <= px(280.5), "{right:?}");
+}
+
+#[gpui::test]
+fn folded_items_go_in_a_menu(cx: &mut TestAppContext) {
+    let picked = Rc::new(RefCell::new(Vec::new()));
+    let log = picked.clone();
+    let cx = mount_in_root(cx, move || {
+        const NAMES: [&str; 4] = ["Save", "Share", "Export", "Archive"];
+        let log = log.clone();
+        div()
+            .w(px(180.0))
+            .child(
+                OverflowList::new("actions")
+                    .children(NAMES.map(|name| Button::new(name, name)))
+                    .overflow_renderer(move |folded, _, _| {
+                        let items = folded.iter().map(|&place| {
+                            let log = log.clone();
+                            DropdownMenuItem::new(NAMES[place])
+                                .on_click(move |_, _, _| log.borrow_mut().push(NAMES[place]))
+                        });
+                        DropdownMenu::new("more")
+                            .button(Button::new("more-button", "More"))
+                            .children(items)
+                    }),
+            )
+            .into_any_element()
+    });
+    assert_eq!(shown_buttons(cx), ["Save", "More"]);
+    click_label(cx, "More");
+    click_label(cx, "Export");
+    assert_eq!(*picked.borrow(), ["Export"]);
 }
 
 /// The names of [`logged`] blocks in the order they paint.

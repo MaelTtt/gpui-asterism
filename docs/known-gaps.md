@@ -493,6 +493,13 @@
   frame. Astryx's `href` hash and its `linkComponent` have no GPUI
   counterpart. Each link is one line, so the active bar is placed from its
   index rather than anchored to the link (CSS anchor positioning).
+- `OverflowList` always folds to its own width: Astryx's
+  `behavior="observeParent"`, which counts its parent's, is not ported. It
+  keeps its items whole where Astryx's may cut their labels: Astryx makes
+  room for an indicator that counts every item ("+4") and shrinks the items
+  by the difference if the one it draws ("+2") is wider, by 0.16px in
+  gothic's Fustat. `on_overflow_change` knows items by their place, not by
+  a key, so it stays silent when one folded item takes another's place.
 - `Overlay` cannot read its media's corner radius as Astryx's does; set
   it with `radius`. Its scrim does not fade in when it first shows
   (Astryx's `@starting-style`), and does not take the pointer from the
@@ -743,9 +750,9 @@
   gaps: each control is its own Tab stop where Astryx's toolbar is one Tab
   stop with roving focus, and Home and End do not jump to the ends. It
   shows no "← → to navigate" hint (the hint is placed from the focused
-  item, which a toolbar of arbitrary controls cannot measure), does not
+  item, which a toolbar of arbitrary controls cannot measure) and does not
   watch its lanes wrap to move a bottom divider onto a tab list's
-  indicator, and does not fold an `OverflowList`, which is not ported.
+  indicator.
 - `Tooltip` fades and slides in as Astryx's does, but does not grow from 95%
   (GPUI cannot scale an element). It does not describe its trigger to screen
   readers (`aria-describedby`): GPUI's accessibility tree has no relations

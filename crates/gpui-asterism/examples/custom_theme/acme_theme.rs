@@ -15,7 +15,7 @@ use gpui_asterism::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-asterism; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 264, "{}", OUTDATED);
+    assert!(Component::COUNT == 265, "{}", OUTDATED);
     assert!(Component::Badge as usize == 13, "{}", OUTDATED);
     assert!(Component::Button as usize == 27, "{}", OUTDATED);
     assert!(Component::Calendar as usize == 29, "{}", OUTDATED);
@@ -85,19 +85,19 @@ const _: () = {
     assert!(Component::FileInput as usize == 103, "{}", OUTDATED);
     assert!(Component::Heading as usize == 108, "{}", OUTDATED);
     assert!(Component::Item as usize == 115, "{}", OUTDATED);
-    assert!(Component::ProgressBar as usize == 163, "{}", OUTDATED);
-    assert!(Component::ProgressBarFill as usize == 164, "{}", OUTDATED);
-    assert!(Component::Section as usize == 172, "{}", OUTDATED);
-    assert!(Component::SegmentedControl as usize == 173, "{}", OUTDATED);
+    assert!(Component::ProgressBar as usize == 164, "{}", OUTDATED);
+    assert!(Component::ProgressBarFill as usize == 165, "{}", OUTDATED);
+    assert!(Component::Section as usize == 173, "{}", OUTDATED);
+    assert!(Component::SegmentedControl as usize == 174, "{}", OUTDATED);
     assert!(
-        Component::SegmentedControlItem as usize == 174,
+        Component::SegmentedControlItem as usize == 175,
         "{}",
         OUTDATED
     );
-    assert!(Component::Switch as usize == 208, "{}", OUTDATED);
-    assert!(Component::Text as usize == 228, "{}", OUTDATED);
-    assert!(Component::TimeInput as usize == 234, "{}", OUTDATED);
-    assert!(Component::TreeListItem as usize == 256, "{}", OUTDATED);
+    assert!(Component::Switch as usize == 209, "{}", OUTDATED);
+    assert!(Component::Text as usize == 229, "{}", OUTDATED);
+    assert!(Component::TimeInput as usize == 235, "{}", OUTDATED);
+    assert!(Component::TreeListItem as usize == 257, "{}", OUTDATED);
 };
 
 const ACME_ICONS: &Icons = &Icons {
@@ -1579,6 +1579,7 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     ACME_PROGRESS_BAR_RULES,
     ACME_LIGHT_PROGRESS_BAR_FILL_RULES,
     &[],
@@ -1798,6 +1799,7 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     ACME_DARK_ITEM_RULES,
+    &[],
     &[],
     &[],
     &[],
