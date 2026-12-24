@@ -1,15 +1,15 @@
 {
-  "form_typing": 1794,
-  "list_10000_virtual_swipe": 1710,
-  "list_500_swipe": 29736,
-  "markdown_stream": 32353,
-  "overview_hover": 11561,
-  "overview_swipe": 9201,
-  "overview_theme": 12558,
-  "overview_wheel": 8341,
-  "spinner_idle": 176,
-  "table_10000_virtual_swipe": 4327,
-  "table_500_swipe": 28817,
-  "table_page_swipe": 7980,
-  "theme_drag": 7549
+  "form_typing": 1176,
+  "list_10000_virtual_swipe": 1810,
+  "list_500_swipe": 31733,
+  "markdown_stream": 33147,
+  "overview_hover": 11125,
+  "overview_swipe": 12448,
+  "overview_theme": 11412,
+  "overview_wheel": 11085,
+  "spinner_idle": 177,
+  "table_10000_virtual_swipe": 4621,
+  "table_500_swipe": 28816,
+  "table_page_swipe": 8778,
+  "theme_drag": 6421
 }

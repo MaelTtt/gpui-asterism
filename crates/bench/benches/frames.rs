@@ -8,7 +8,7 @@
 //! Frames are drawn as fast as they can be, without a display, so this
 //! measures the work in a frame and not when it reaches the screen.
 
-use std::collections::HashSet;
+use std::{cell::Cell, collections::HashSet};
 
 use gallery::{Gallery, Page};
 use gpui::{
@@ -38,6 +38,11 @@ fn open<'a, 'm, V: Render>(
     cx: &mut BenchAppContext<'a, 'm>,
     build: impl FnOnce(&mut Context<'_, V>) -> V,
 ) -> (BenchWindowContext<'a, 'm>, Entity<V>) {
+    let scenario = cx.benchmark_name().expect("a scenario");
+    PASSES.set(match PASSES.get() {
+        (running, pass) if running == scenario => (running, pass + 1),
+        _ => (scenario, 0),
+    });
     cx.update(|cx| {
         gpui_asterism::init(cx);
         Theme::set_theme(&themes::DEFAULT, cx);
@@ -78,13 +83,58 @@ fn scroll_by(delta: ScrollDelta) -> ScrollEvent {
     }
 }
 
+/// Measures the frames `step` asks for.
+///
+/// Criterion fits as many frames as it can in the time it is given, so on a
+/// faster machine a swipe gets further down a page, where a frame builds more
+/// or less than at the top. A timing puts up with that. `cargo xtask bench`
+/// counts allocations over one frame a pass instead, the same ones on every
+/// machine: each pass draws a few first, one more than the pass before, and
+/// has its scroll start at a place of its own (`start_apart`).
+fn frames<'a, 'm>(
+    window: &mut BenchWindowContext<'a, 'm>,
+    mut step: impl FnMut(&mut BenchWindowContext<'a, 'm>),
+) {
+    const SETTLE: usize = 8;
+    if let Some(pass) = counted_pass() {
+        for _ in 0..SETTLE + pass {
+            step(window);
+            window.run_until_idle();
+        }
+    }
+    window.bench_window(step);
+}
+
+thread_local! {
+    /// The scenario running, and how many times it has started.
+    static PASSES: Cell<(&'static str, usize)> = const { Cell::new(("", 0)) };
+}
+
+/// Which pass over its scenario this is, when counting allocations.
+fn counted_pass() -> Option<usize> {
+    std::env::var_os("BENCH_MEASUREMENT")
+        .is_some_and(|measured| measured == "foreground-allocations")
+        .then(|| PASSES.get().1)
+}
+
+/// Scrolls `handle`'s container to this pass's place when counting: together
+/// the passes cover all of it evenly.
+fn start_apart(handle: &ScrollHandle) {
+    const GOLDEN_RATIO: f32 = 0.618_034;
+    if let Some(pass) = counted_pass() {
+        let place = (pass as f32 * GOLDEN_RATIO).fract();
+        handle.set_offset(point(px(0.0), -handle.max_offset().y * place));
+    }
+}
+
 /// Swipes `handle`'s container to its end and back, a frame at a time.
 fn swipe(window: &mut BenchWindowContext<'_, '_>, handle: &ScrollHandle) {
     let max = f32::from(handle.max_offset().y);
     assert!(max > SWIPE * 4.0, "the content scrolls ({max}px)");
+    start_apart(handle);
     let mut direction = -1.0;
     let mut moved = 0.0_f32;
-    window.bench_window(|window| {
+    frames(window, |window| {
         let before = f32::from(handle.offset().y);
         if before <= -max + 0.5 {
             direction = 1.0;
@@ -128,9 +178,10 @@ fn table_page_swipe(cx: &mut BenchAppContext<'_, '_>) {
 #[gpui::bench]
 fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
     let (mut window, handle) = gallery("components", cx);
+    start_apart(&handle);
     let mut frame = 0_usize;
     let mut lowest = 0.0_f32;
-    window.bench_window(|window| {
+    frames(&mut window, |window| {
         lowest = lowest.min(f32::from(handle.offset().y));
         if frame.is_multiple_of(8) {
             // Ten steps down, ten back up.
@@ -156,7 +207,7 @@ fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
 fn overview_hover(cx: &mut BenchAppContext<'_, '_>) {
     let (mut window, _) = gallery("components", cx);
     let mut down = false;
-    window.bench_window(|window| {
+    frames(&mut window, |window| {
         down = !down;
         let y = if down { 0.7 } else { 0.4 };
         send(
@@ -175,7 +226,7 @@ fn overview_hover(cx: &mut BenchAppContext<'_, '_>) {
 fn overview_theme(cx: &mut BenchAppContext<'_, '_>) {
     let (mut window, _) = gallery("components", cx);
     let mut dark = false;
-    window.bench_window(|window| {
+    frames(&mut window, |window| {
         dark = !dark;
         let mode = if dark { Mode::Dark } else { Mode::Light };
         window.update(|_, cx| Theme::set_mode(mode, cx));
@@ -198,7 +249,7 @@ fn theme_drag(cx: &mut BenchAppContext<'_, '_>) {
     );
     let mut step = 0;
     let mut accents = HashSet::new();
-    window.bench_window(|window| {
+    frames(&mut window, |window| {
         step += 1;
         send(
             window,
@@ -366,7 +417,7 @@ impl Render for Loading {
 #[gpui::bench]
 fn spinner_idle(cx: &mut BenchAppContext<'_, '_>) {
     let (mut window, _) = open(cx, |_| Loading);
-    window.bench_window(|_| {});
+    frames(&mut window, |_| {});
 }
 
 /// A sign-up form, whose first field is typed in.
@@ -422,7 +473,7 @@ fn form_typing(cx: &mut BenchAppContext<'_, '_>) {
     cx.run_until_idle();
 
     let mut keys = 0_usize;
-    window.bench_window(|window| {
+    frames(&mut window, |window| {
         // By turns, so that a frame's work does not depend on how many ran.
         let deleting = keys % 2 == 1;
         keys += 1;
@@ -466,10 +517,10 @@ fn markdown_stream(cx: &mut BenchAppContext<'_, '_>) {
         set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
         Answer { source }
     });
-    let mut frames = 0_usize;
-    window.bench_window(|window| {
-        frames += 1;
-        let grows = frames % 2 == 1;
+    let mut words = 0_usize;
+    frames(&mut window, |window| {
+        words += 1;
+        let grows = words % 2 == 1;
         window.update(|_, cx| {
             answer.update(cx, |answer, cx| {
                 if grows {

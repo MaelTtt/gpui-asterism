@@ -96,15 +96,27 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     } else {
         command
             .env("BENCH_MEASUREMENT", "foreground-allocations")
-            .args(["--profile", "dev", "--", "--sample-size", "20"])
-            .args(["--warm-up-time", "1", "--measurement-time", "2"]);
+            // Criterion cannot plot samples that are all equal, as these can be.
+            .args(["--profile", "dev", "--", "--noplot", "--sample-size", "20"])
+            // No time to fill: one frame to warm up and one a sample, however
+            // fast the machine is.
+            .args(["--warm-up-time", "0.000001"])
+            .args(["--measurement-time", "0.000001"]);
     }
     if !args.names.is_empty() {
         command.arg(format!("^({})$", args.names.join("|")));
     }
     util::run(&mut command)?;
 
-    let measured = medians(&results, started)?;
+    // One slow frame should not move a time. The frames counted are the same
+    // each run, and differ by design: typing then deleting, a place further
+    // down the page.
+    let estimate = if args.mode == Mode::Time {
+        "median"
+    } else {
+        "mean"
+    };
+    let measured = estimates(&results, estimate, started)?;
     if measured.is_empty() {
         return Err("no scenario ran".into());
     }
@@ -142,9 +154,9 @@ fn recorded(root: &Path) -> Result<BTreeMap<String, f64>> {
         .collect()
 }
 
-/// The median each scenario run since `started` measured.
-fn medians(results: &Path, started: SystemTime) -> Result<BTreeMap<String, f64>> {
-    let mut medians = BTreeMap::new();
+/// Criterion's `estimate` for each scenario run since `started`.
+fn estimates(results: &Path, estimate: &str, started: SystemTime) -> Result<BTreeMap<String, f64>> {
+    let mut estimates = BTreeMap::new();
     for entry in std::fs::read_dir(results)? {
         let entry = entry?;
         let path: PathBuf = entry.path().join("new/estimates.json");
@@ -155,12 +167,12 @@ fn medians(results: &Path, started: SystemTime) -> Result<BTreeMap<String, f64>>
         if modified < started {
             continue;
         }
-        let median = read_json(&path)?["median"]["point_estimate"]
+        let value = read_json(&path)?[estimate]["point_estimate"]
             .as_f64()
-            .ok_or_else(|| format!("{}: no median", path.display()))?;
-        medians.insert(entry.file_name().to_string_lossy().into_owned(), median);
+            .ok_or_else(|| format!("{}: no {estimate}", path.display()))?;
+        estimates.insert(entry.file_name().to_string_lossy().into_owned(), value);
     }
-    Ok(medians)
+    Ok(estimates)
 }
 
 fn check(

@@ -62,4 +62,6 @@ sends the scroll events itself, so it does not measure the touchpad or mouse.
 Times depend on the machine, so CI runs `--check`, which counts each frame's
 heap allocations against `crates/bench/allocations.json`. They follow how
 much a frame builds, but not how long layout or painting take, which only the
-timed run shows.
+timed run shows. The check counts the same few frames on every machine, spread
+over the whole page for a scenario that scrolls, so two runs differ by less
+than 1%.
