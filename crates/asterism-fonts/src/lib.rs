@@ -51,8 +51,18 @@ impl Family {
 
     /// The widths its regular weight states for its characters, for text of
     /// this size. Browsers size a text input nothing else sizes by them.
+    ///
+    /// They are those of the Latin file a theme package ships. The files
+    /// here hold the other scripts too, whose characters change both.
     #[must_use]
     pub fn char_widths(&self, size: f32) -> Option<CharWidths> {
+        if let Some((_, average, widest)) = LATIN_WIDTHS
+            .iter()
+            .copied()
+            .find(|(name, ..)| *name == self.name)
+        {
+            return Some(CharWidths { average, widest });
+        }
         // Each cut has as many files, its regular first.
         let regular = self
             .nearest_cut(size)
@@ -67,6 +77,26 @@ impl Family {
         })
     }
 }
+
+/// The average and the widest character, in ems, of the `latin-400` files in
+/// the theme packages' `fonts`: `OS/2`'s `xAvgCharWidth`, and `head`'s `xMax`
+/// less its `xMin`. Fraunces' is a variable font, read at each cut's size
+/// from the files here instead.
+const LATIN_WIDTHS: &[(&str, f32, f32)] = &[
+    ("Albert Sans", 0.54, 1.272),
+    ("Crimson Text", 0.534_179_7, 1.698_242_2),
+    ("DM Sans", 0.54, 1.084),
+    ("Figtree", 0.523, 1.273),
+    ("Fustat", 0.512, 1.245),
+    ("JetBrains Mono", 0.6, 2.335),
+    ("Manufacturing Consent", 0.481_666_66, 1.321_666_7),
+    ("Montserrat", 0.564, 1.259),
+    ("Outfit", 0.568, 3.742),
+    ("Playwrite US Trad", 0.681, 2.264),
+    ("Poppins", 0.851, 3.098),
+    ("Sarina", 0.850_585_94, 2.082_519_5),
+    ("UnifrakturMaguntia", 0.518_554_7, 1.559_082),
+];
 
 fn bytes<const N: usize>(data: &[u8], at: usize) -> Option<[u8; N]> {
     data.get(at..)?.first_chunk().copied()
@@ -304,6 +334,13 @@ mod tests {
         let poppins = family("Poppins").unwrap().char_widths(14.0).unwrap();
         assert!((poppins.average * 14.0 - 11.914).abs() < 0.001);
         assert!((poppins.widest * 14.0 - 43.372).abs() < 0.001);
+        // Fustat's Arabic is wider than its Latin, and is not counted.
+        let fustat = family("Fustat").unwrap().char_widths(16.0).unwrap();
+        assert!((fustat.average - 0.512).abs() < 0.001);
+        assert!((fustat.widest - 1.245).abs() < 0.001);
+        for (name, ..) in LATIN_WIDTHS {
+            assert!(family(name).is_some(), "{name}");
+        }
         // A cut's own: letters drawn for small text are wider.
         let fraunces = family("Fraunces").unwrap();
         let average = |size| fraunces.char_widths(size).unwrap().average;

@@ -291,13 +291,17 @@ impl FontStack {
     /// rounding is Chrome's, measured at 1x and 2x.
     pub(crate) fn default_input_width(&self, size: f32, scale: f32, cx: &App) -> f32 {
         const CHARS: f32 = 20.0;
-        let Some((average, widest)) = self.char_widths(size * scale) else {
-            // GPUI does not tell these widths of an installed font.
+        let size = size * scale;
+        let (average, widest) = self.char_widths(size).unwrap_or_else(|| {
+            // GPUI does not tell the average of an installed font, which is
+            // near the width of a digit, nor on Linux the box that holds any
+            // character, but the widest advance.
             let fonts = cx.text_system();
             let font = fonts.resolve_font(&gpui::font(self.family.clone()));
             let zero = fonts.ch_width(font, px(size));
-            return CHARS * zero.map_or(size / 2.0, f32::from);
-        };
+            let widest = fonts.bounding_box(font, px(size)).size.width;
+            (zero.map_or(size / 2.0, f32::from), f32::from(widest))
+        });
         let average = average.max(average.round());
         ((CHARS - 1.0) * average + widest.round()).ceil() / scale
     }

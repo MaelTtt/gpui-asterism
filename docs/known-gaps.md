@@ -63,6 +63,11 @@
   does not give: in the bundled fonts, and on Linux in installed ones. It
   runs through the letters of a font the app adds to GPUI itself, and of an
   installed font on macOS and Windows.
+- A browser sizes an input nothing else sizes, such as a `TextInput`
+  without a width in a row, by its font's average and widest characters. GPUI does not tell the average of an installed font, nor on
+  Linux the widest, so in those the width comes from a digit's and the
+  widest advance: 10px less than Chrome's in Liberation Sans, which the
+  default theme draws in on Linux. The bundled fonts' are exact.
 - Text the components draw wraps and centers as Chrome's does. Right-to-left
   text, and any text an app gives GPUI itself, wraps as GPUI does: a word
   that fills a line up to the space after it goes to the next line, and a

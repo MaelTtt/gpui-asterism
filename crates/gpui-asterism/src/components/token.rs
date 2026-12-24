@@ -16,6 +16,7 @@ use super::{
     focus::{ControlFocus, hover_group},
     icon::{Glyph, current_color_icon},
     truncate::truncated_line,
+    wrapped_text::exact_line,
 };
 use crate::{
     AsterismStyled as _,
@@ -238,7 +239,17 @@ impl RenderOnce for Token {
         let enabled = !self.disabled;
         let interactive = self.on_click.is_some() || self.href.is_some();
         let group = hover_group("token", &self.id);
+        // The inner `<button>` or `<a>` of a clickable token, or of a link
+        // with a remove button, holds the label as inline text, where
+        // `text-overflow` does nothing: it clips a long one.
+        let clips = match self.href {
+            Some(_) => self.on_remove.is_some(),
+            None => self.on_click.is_some(),
+        };
         let label = || {
+            if clips {
+                return div().flex_none().child(exact_line(self.label.clone()));
+            }
             div()
                 .min_w_0()
                 .overflow_hidden()
@@ -273,6 +284,7 @@ impl RenderOnce for Token {
                     this.aria_description(description)
                 })
                 .min_w_0()
+                .justify_start()
                 .overflow_hidden()
                 .type_style(&type_style)
                 .when(!self.label_hidden, |this| this.child(label()))
