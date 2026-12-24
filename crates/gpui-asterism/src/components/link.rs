@@ -258,6 +258,7 @@ impl RenderOnce for Link {
             )
         });
         let label = Text::new(self.content)
+            .silent()
             .role(self.role)
             .color(TextColor::Inherit)
             .when_some(self.weight, Text::weight)

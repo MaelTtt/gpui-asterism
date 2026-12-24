@@ -243,6 +243,7 @@ impl RenderOnce for Breadcrumbs {
                 let hitbox: Rc<RefCell<Option<Hitbox>>> = Rc::default();
                 let label_hitbox = hitbox.clone();
                 let text = Text::new(label.clone())
+                    .silent()
                     .role(role)
                     .color(TextColor::Inherit)
                     .underline_when(move |window| {
@@ -326,6 +327,7 @@ impl RenderOnce for Breadcrumbs {
                     .into_any_element()
             } else {
                 let text = Text::new(item.label.clone())
+                    .silent()
                     .role(role)
                     .weight(TextWeight::Semibold)
                     .color(TextColor::Inherit)
@@ -351,6 +353,7 @@ impl RenderOnce for Breadcrumbs {
                             .text_color(link_color)
                             .child(
                                 Text::new(separator.clone())
+                                    .silent()
                                     .role(role)
                                     .color(TextColor::Inherit),
                             ),

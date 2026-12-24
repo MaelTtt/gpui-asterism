@@ -278,7 +278,7 @@ impl RenderOnce for Spinner {
                     .items_center()
                     .gap(px(t.space.s2))
                     .child(spinner)
-                    .child(Text::new(label).weight(TextWeight::Bold)),
+                    .child(Text::new(label).silent().weight(TextWeight::Bold)),
                 Some(&style),
             )
             .into_any_element(),

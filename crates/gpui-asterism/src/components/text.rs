@@ -9,6 +9,7 @@ use gpui_kit::base::SelectableText;
 
 use crate::{
     AsterismStyled as _,
+    aria::read_as,
     components::{
         AstryxValue as _, astryx_values,
         decoration::{Decoration, DecorationLine, paint_decoration},
@@ -213,6 +214,8 @@ pub struct Text {
     /// Drawn over the text in its style, as a link's focus outline.
     overlay: Option<AnyElement>,
     selectable: Option<ElementId>,
+    /// Not read by screen readers: what it is in says the same.
+    silent: bool,
 }
 
 impl Text {
@@ -232,7 +235,15 @@ impl Text {
             style: StyleRefinement::default(),
             overlay: None,
             selectable: None,
+            silent: false,
         }
+    }
+
+    /// Keeps the text from screen readers, for one that names the control it
+    /// is in or only decorates.
+    pub(crate) fn silent(mut self) -> Self {
+        self.silent = true;
+        self
     }
 
     /// Let the pointer select the text, as on the web: drag over it, double
@@ -383,10 +394,12 @@ impl Text {
 }
 
 impl RenderOnce for Text {
-    fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let style = std::mem::take(&mut self.style);
         let decoration = line_through(self.strikethrough).or(self.underline.take());
-        self.styled_box(cx)
+        let read = (!self.silent).then(|| self.content.clone());
+        let text = self
+            .styled_box(cx)
             .map(|this| {
                 lines(
                     this,
@@ -401,7 +414,11 @@ impl RenderOnce for Text {
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        match read {
+            Some(content) => read_as(text, &content, None, window, cx),
+            None => text.into_any_element(),
+        }
     }
 }
 
@@ -562,9 +579,10 @@ impl Styled for Heading {
 }
 
 impl RenderOnce for Heading {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let t = cx.tokens();
+        let content = self.content.clone();
         let (level, type_style) = match self.level {
             1 => ("1", t.text.heading_1),
             2 => ("2", t.text.heading_2),
@@ -589,7 +607,7 @@ impl RenderOnce for Heading {
         let themed = t.component(Component::Heading, &props);
         let (font, type_style) = themed_type(&themed, theme, theme.heading_font(), type_style);
         let style = self.style;
-        div()
+        let heading = div()
             .font_stack(&font)
             .type_style(&type_style)
             .when_some(self.weight, |this, weight| this.font_weight(weight.of(&t)))
@@ -609,7 +627,8 @@ impl RenderOnce for Heading {
             .map(|mut this| {
                 this.style().refine(&style);
                 this
-            })
+            });
+        read_as(heading, &content, Some(self.level), window, cx)
     }
 }
 

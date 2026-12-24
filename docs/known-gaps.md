@@ -19,9 +19,10 @@
   pixels wide and a browser's one. `Card`, `Table`, the drawers and the
   borders a theme's component rules set do round down.
 - GPUI gives a screen reader an element that has an id and a role, and a
-  text alone has neither: a `Text`, a `Heading`, a `Card`'s or a message
-  bubble's words are not read on their own, where a browser reads every text
-  on the page. Names, descriptions, announcements and `Markdown` are read.
+  plain string has neither. `Text`, `Heading`, `Markdown` and a message
+  bubble's words are read, as are names, descriptions and announcements; a
+  string passed as the child of a `Card` or of your own element is not, where
+  a browser reads every text on the page. Use `Text` for it.
 - The current page, step or date, a busy or invalid control and what a
   button opens (`aria-current`, `aria-busy`, `aria-invalid`,
   `aria-haspopup`) reach screen readers on Windows only: AccessKit, GPUI's
@@ -225,9 +226,8 @@
   again 150ms after the last move to the bottom. It tells a new message by
   the id of the last `ChatMessage` drawn. The focus outline of
   `ChatLayoutScrollButton` does not show, as in Astryx, whose pill clips it.
-- `ChatMessageList` announces a new message by its sender ("Message from
-  assistant", not on macOS) and by its text only where that is `Markdown`:
-  see the texts screen readers do not get, above. `on_scroll_to_top` is
+- `ChatMessageList` announces a new message by its text, and by its sender
+  ("Message from assistant") except on macOS. `on_scroll_to_top` is
   Astryx's `scrollToTopAction`, without a parity case. The list does not
   follow new messages by itself, as Astryx's leaves that to `ChatLayout`.
 - `ChatSystemMessage` takes plain text only.

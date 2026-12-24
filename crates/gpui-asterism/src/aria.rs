@@ -4,12 +4,19 @@
 //! hands to the platform holds more: whether a change is read out (`live`),
 //! disabled, busy, current, required, invalid. `Aria::aria` writes them.
 
-use std::cell::RefCell;
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    hash::{DefaultHasher, Hash, Hasher as _},
+};
 
 use gpui::{
-    StatefulInteractiveElement,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement as _, Role, SharedString,
+    StatefulInteractiveElement, Window,
     accesskit::{AriaCurrent, Invalid, Live, Node},
 };
+
+use crate::mirror::Div;
 
 thread_local! {
     /// The nodes written since a test began to read them. See [`written`].
@@ -93,6 +100,58 @@ impl ControlStates {
             node.set_invalid(Invalid::True);
         }
     }
+}
+
+thread_local! {
+    /// How many texts that say the same are drawn so far under one parent.
+    static TEXTS: RefCell<HashMap<u64, u32>> = RefCell::default();
+}
+
+/// `this` as an element screen readers read as `text`, a heading if it has a
+/// level. Without a screen reader it stays as it is.
+///
+/// GPUI wants an id for that, unique under the element's parent, and a text
+/// has none of its own: it takes one from what it says and how many before
+/// it say the same, so it stays the same text when others come and go.
+pub(crate) fn read_as(
+    this: Div,
+    text: &SharedString,
+    level: Option<u8>,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    if !window.is_a11y_active() || text.trim().is_empty() {
+        return this.into_any_element();
+    }
+    let said = hash(&(text, level));
+    let handle = window.window_handle().window_id();
+    let place = window.with_global_id(ElementId::Integer(said), |id, _| hash(&(handle, id)));
+    let before = TEXTS.with_borrow_mut(|texts| {
+        if texts.is_empty() {
+            cx.defer(|_| TEXTS.with_borrow_mut(HashMap::clear));
+        }
+        let count = texts.entry(place).or_default();
+        *count += 1;
+        *count - 1
+    });
+    let this = this.id(ElementId::NamedInteger(
+        "read".into(),
+        hash(&(said, before)),
+    ));
+    match level {
+        Some(level) => this
+            .role(Role::Heading)
+            .aria_label(text.clone())
+            .aria_level(level.into()),
+        None => this.role(Role::Label).aria_value(text.clone()),
+    }
+    .into_any_element()
+}
+
+fn hash(value: &impl Hash) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish()
 }
 
 /// The accessibility nodes components write states on while `f` draws, for

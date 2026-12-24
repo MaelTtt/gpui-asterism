@@ -9,7 +9,8 @@ use crate::mirror::{div, turned_corners};
 use super::{ChatDensity, ChatMessageSender, MessageContext};
 use crate::{
     AsterismStyled as _,
-    components::{astryx_values, wrapped_text::wrapped_content},
+    aria::read_as,
+    components::{astryx_values, search_list::plain_text, wrapped_text::wrapped_content},
     container::current_scoped,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -169,7 +170,7 @@ fn fit(radii: [f32; 4], size: Size<Pixels>) -> [f32; 4] {
 }
 
 impl RenderOnce for ChatMessageBubble {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let context = current_scoped::<MessageContext>(cx);
         let (sender, density) = context.as_ref().map_or_else(Default::default, |message| {
@@ -230,7 +231,14 @@ impl RenderOnce for ChatMessageBubble {
             .font_stack(cx.theme().body_font())
             .type_style(&t.text.body)
             .text_color(t.color.text_primary.hsla())
-            .children(self.children.into_iter().map(wrapped_content));
+            .children(self.children.into_iter().map(|mut child| {
+                let text = plain_text(&mut child).filter(|_| window.is_a11y_active());
+                let child = wrapped_content(child);
+                match text {
+                    Some(text) => read_as(div().child(child), &text, None, window, cx),
+                    None => child,
+                }
+            }));
         let place = |this: crate::mirror::Div| match sender {
             ChatMessageSender::User => this.justify_end(),
             ChatMessageSender::Assistant => this.justify_start(),

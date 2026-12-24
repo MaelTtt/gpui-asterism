@@ -10304,6 +10304,57 @@ fn a_conversation_reads_new_messages_and_waits_while_one_is_written(cx: &mut Tes
 }
 
 #[gpui::test]
+fn texts_and_headings_are_read_once_each(cx: &mut TestAppContext) {
+    let first = Rc::new(Cell::new(false));
+    let cx = mount(cx, {
+        let first = first.clone();
+        move || {
+            div()
+                .when(first.get(), |this| this.child(Text::new("New")))
+                .child(Heading::new(2, "Billing"))
+                .child(Text::new("Paid monthly"))
+                .child(Text::new("Same"))
+                .child(Text::new("Same").selectable("same"))
+                .child(Text::new(" "))
+                .child(Link::new("terms", "Terms").href("https://example.com"))
+                .child(
+                    gpui_asterism::ChatMessage::new(
+                        "hi",
+                        gpui_asterism::ChatMessageSender::Assistant,
+                    )
+                    .child(gpui_asterism::ChatMessageBubble::new().child("Hello there")),
+                )
+                .into_any_element()
+        }
+    });
+    let values = |cx: &mut VisualTestContext| {
+        let texts = nodes_with_role(cx, "Label");
+        let mut values: Vec<_> = texts
+            .iter()
+            .map(|text| text["value"].as_str().unwrap_or_default().to_owned())
+            .collect();
+        values.sort();
+        values
+    };
+    let expected = ["Hello there", "Paid monthly", "Same", "Same"];
+    assert_eq!(values(cx), expected);
+    let headings = nodes_with_role(cx, "Heading");
+    assert_eq!(headings.len(), 1);
+    assert_eq!(headings[0]["label"], "Billing");
+
+    // The others keep their nodes when a text comes before them.
+    let ids = |cx: &mut VisualTestContext| -> BTreeSet<String> {
+        let nodes = accessibility_tree(cx);
+        nodes.as_object().unwrap().keys().cloned().collect()
+    };
+    let before = ids(cx);
+    first.set(true);
+    let after = ids(cx);
+    assert!(before.is_subset(&after));
+    assert_eq!(after.len(), before.len() + 1);
+}
+
+#[gpui::test]
 fn moving_a_list_row_reads_its_place(cx: &mut TestAppContext) {
     let order = Rc::new(RefCell::new(vec!["milk", "eggs", "bread"]));
     let cx = mount_groceries(cx, &order);
