@@ -958,6 +958,11 @@ fn tab_once(
         .map_err(|e| e.to_string())?;
     cx.run_until_parked();
     cx.update_window(handle, |_, window, cx| {
+        if overlay {
+            // The web side focuses the first stop, also where the overlay is
+            // open already and holds focus.
+            window.blur(cx);
+        }
         window.render_frame(cx);
         window.key_down("tab", false, cx);
         window.key_up("tab", cx);
@@ -997,7 +1002,10 @@ fn reset_state(window: &mut Window, case: &Case, cx: &mut gpui_asterism::App) {
             window.pointer_move(away, Some(MouseButton::Left), cx);
             window.pointer_up(away, MouseButton::Left, cx);
         }
-        Some(State::Focus) => window.blur(cx),
+        Some(State::Focus) => {
+            window.blur(cx);
+            window.pointer_move(away, None, cx);
+        }
         Some(State::Drag) => {
             window.dispatch_event(FileDropEvent::Exited.to_platform_input(), cx);
             window.pointer_move(away, None, cx);
@@ -1673,12 +1681,14 @@ impl<'a> Painted<'a> {
         // screenshot margin. Alone on its page, an overlay case owns all the page
         // paints but the page itself: its background, the first quad filling the
         // window, and a translucent scrim filling it (a modal's backdrop, which
-        // the web capture does not report either). A fullscreen surface counts.
+        // the web capture does not report either). A fullscreen surface counts,
+        // and so does a border, such as the focus ring of a control as large.
         let page_background = scene.quads.iter().position(|q| q.bounds == page);
         let page_fill = |n: usize, quad: &gpui_asterism::Quad| {
             quad.bounds == page
                 && (Some(n) == page_background
-                    || quad.background.as_solid().is_some_and(|c| c.a < 1.0))
+                    || (quad.border_widths == gpui_asterism::Edges::default()
+                        && quad.background.as_solid().is_some_and(|c| c.a < 1.0)))
         };
         // The cases are in one column, so what reaches past a case's right side
         // is still its own. The web capture reports such a box whole, but no
@@ -1722,12 +1732,17 @@ impl<'a> Painted<'a> {
             // What shows of it: an overflow clip may cut a box reaching past the
             // case down to the part inside, as the web capture reports it.
             if !beside(&quad.bounds.intersect(&quad.content_mask.bounds))
-                || (overlay && page_fill(*n, quad))
                 || !shown(&quad.bounds, &quad.content_mask)
             {
                 continue;
             }
+            // `logical_quads` gives a fill the border of its bounds.
+            let fills_page = overlay && page_fill(*n, &scene.quads[*n]);
+            if fills_page && quad.border_widths == gpui_asterism::Edges::default() {
+                continue;
+            }
             let (background, gradient) = match quad.background.as_solid() {
+                Some(_) if fills_page => (None, None),
                 Some(solid) => (color(solid), None),
                 None => (None, Some(gradient_text(&quad.background))),
             };
@@ -1853,7 +1868,8 @@ impl<'a> Painted<'a> {
         }
         for (n, s) in scene.polychrome_sprites.iter().enumerate() {
             ink(
-                &s.bounds,
+                // What an overflow clip lets show, as the web capture has it.
+                &s.bounds.intersect(&s.content_mask.bounds),
                 &s.content_mask,
                 Some("#FFFFFFFF".into()),
                 format!("image #{n}"),

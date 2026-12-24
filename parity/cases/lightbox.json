@@ -1,0 +1,77 @@
+{
+  "component": "Lightbox",
+  "cases": [
+    {
+      "name": "photo",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "media": {"alt": "A ship at night", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"}}
+    },
+    {
+      "name": "large-photo",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "media": {"alt": "A ship at night", "caption": "Night arrivals", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1600' height='1600'><rect width='1600' height='1600' fill='teal'/><rect width='1600' height='800' fill='navy'/></svg>"}}
+    },
+    {
+      "name": "caption",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "media": {"alt": "A ship at night", "caption": "Night arrivals at every berth", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"}}
+    },
+    {
+      "name": "caption-two-lines",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "media": {"alt": "A ship at night", "caption": "Night arrivals at every berth of the northern coast, from the first pilot boat of the evening to the last ferry", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"}}
+    },
+    {
+      "name": "caption-more",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "media": {"alt": "A ship at night", "caption": "Night arrivals at every berth of the northern coast, from the first pilot boat of the evening to the last ferry. The harbor office keeps the lights on until the crew is ashore, whatever the weather, and the tugs wait at the breakwater for the next ship.", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"}}
+    },
+    {
+      "name": "caption-opened",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Tab", "Enter"],
+      "props": {"isOpen": true, "onOpenChange": true, "media": {"alt": "A ship at night", "caption": "Night arrivals at every berth of the northern coast, from the first pilot boat of the evening to the last ferry. The harbor office keeps the lights on until the crew is ashore, whatever the weather, and the tugs wait at the breakwater for the next ship.", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"}}
+    },
+    {
+      "name": "photo-focus",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["Tab"],
+      "props": {"isOpen": true, "onOpenChange": true, "hasZoom": true, "media": {"alt": "A ship at night", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"}}
+    },
+    {
+      "name": "zoomed",
+      "overlay": true,
+      "reducedMotion": true,
+      "state": "focus",
+      "keys": ["Tab", "Enter"],
+      "props": {"isOpen": true, "onOpenChange": true, "hasZoom": true, "media": {"alt": "A ship at night", "caption": "Night arrivals", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"}}
+    },
+    {
+      "name": "gallery",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "media": [
+        {"alt": "A ship at night", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"},
+        {"alt": "A pier", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='500'><rect width='300' height='500' fill='maroon'/></svg>"}
+      ]}
+    },
+    {
+      "name": "gallery-middle",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "defaultIndex": 1, "media": [
+        {"alt": "A ship at night", "caption": "Night arrivals", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"},
+        {"alt": "A pier", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='500'><rect width='300' height='500' fill='maroon'/></svg>"},
+        {"alt": "A buoy", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='200' height='200' fill='olive'/></svg>"}
+      ]}
+    },
+    {
+      "name": "zoom-last",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "index": 1, "hasZoom": true, "media": [
+        {"alt": "A ship at night", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"},
+        {"alt": "A pier", "caption": "The old pier", "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1500' height='1500'><rect width='1500' height='1500' fill='maroon'/></svg>"}
+      ]}
+    }
+  ]
+}

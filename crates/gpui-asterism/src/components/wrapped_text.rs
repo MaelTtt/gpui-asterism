@@ -40,6 +40,7 @@ pub(crate) fn wrapped_text(text: impl Into<SharedString>) -> WrappedText {
     WrappedText {
         text: text.into(),
         max_lines: None,
+        aside: Pixels::ZERO,
         fit: Fit::Rounded,
         own_direction: false,
         decoration: None,
@@ -105,6 +106,42 @@ pub(crate) fn clamped_lines(text: impl Into<SharedString>, max_lines: usize) -> 
     }
 }
 
+/// How a text wraps in a width.
+pub(crate) struct Wrapping {
+    pub(crate) lines: usize,
+    /// The width of its widest line.
+    pub(crate) widest: Pixels,
+    pub(crate) last: Pixels,
+    pub(crate) line_height: Pixels,
+}
+
+/// How [`wrapped_text`] wraps `text` in `width`, or unwrapped, in the
+/// inherited text style.
+pub(crate) fn wrapping(
+    text: &SharedString,
+    width: Option<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Wrapping {
+    let lines = Lines::new(text.clone(), None, mirror::is_rtl(), window, cx);
+    let shaped = lines.shaped(window);
+    let widths: Vec<Pixels> = lines
+        .rows(width, window)
+        .shown
+        .iter()
+        .map(|row| shaped[row.line].x(row.bytes.end) - shaped[row.line].x(row.bytes.start))
+        .collect();
+    Wrapping {
+        lines: widths.len(),
+        widest: layout_width(
+            widths.iter().copied().fold(Pixels::ZERO, Pixels::max),
+            lines.scale,
+        ),
+        last: widths.last().copied().unwrap_or_default(),
+        line_height: lines.line_height,
+    }
+}
+
 /// The lines [`wrapped_text`] shows of `text` in a box of `size`, or its
 /// lines unwrapped, for an element that draws the text some other way.
 pub(crate) fn shown_lines(
@@ -119,12 +156,21 @@ pub(crate) fn shown_lines(
 pub(crate) struct WrappedText {
     text: SharedString,
     max_lines: Option<usize>,
+    /// The room the last line leaves at its end where `max_lines` cuts it.
+    aside: Pixels,
     fit: Fit,
     own_direction: bool,
     decoration: Option<Decoration>,
 }
 
 impl WrappedText {
+    /// Ends the last line `room` before the others where `max_lines` cuts
+    /// it, for a "more" link beside its ellipsis.
+    pub(crate) fn aside(mut self, room: Pixels) -> Self {
+        self.aside = room;
+        self
+    }
+
     /// Astryx's `withTextDirection`: a text without a right-to-left letter
     /// runs left to right on a right-to-left page too, so its full stop
     /// stays after its last word. It keeps the page's alignment.
@@ -158,6 +204,7 @@ pub(crate) struct Lines {
     font_size: Pixels,
     line_height: Pixels,
     max_lines: Option<usize>,
+    aside: Pixels,
     wraps: bool,
     scale: f32,
     /// Whether it is shaped [`with_joined_words`].
@@ -207,6 +254,7 @@ impl PartialEq for Lines {
             && self.font_size == other.font_size
             && self.line_height == other.line_height
             && self.max_lines == other.max_lines
+            && self.aside == other.aside
             && self.wraps == other.wraps
             && self.scale == other.scale
             && self.rtl == other.rtl
@@ -387,11 +435,22 @@ fn break_rows(
     line_width: Pixels,
     width: Pixels,
 ) -> Vec<Range<usize>> {
+    break_rows_from(text, clusters, line_width, width, 0)
+}
+
+/// [`break_rows`] for the text from byte `start` on.
+fn break_rows_from(
+    text: &str,
+    clusters: &[(usize, Pixels)],
+    line_width: Pixels,
+    width: Pixels,
+    mut start: usize,
+) -> Vec<Range<usize>> {
     let x = |index| x_at(clusters, index, line_width);
     let mut rows = Vec::new();
-    let mut start = 0;
-    let mut word = 0;
-    for end in opportunities(text, clusters) {
+    let mut word = start;
+    let from = start;
+    for end in opportunities(text, clusters).filter(|end| *end > from) {
         let shown = trimmed(text, word..end).end;
         while x(shown) - x(start) > width {
             let at = if word > start {
@@ -438,6 +497,7 @@ impl Lines {
             font_size,
             line_height: window.pixel_snap(style.line_height.to_pixels(font_size.into(), rem)),
             max_lines,
+            aside: Pixels::ZERO,
             wraps: style.white_space == WhiteSpace::Normal,
             scale: window.scale_factor(),
             rtl,
@@ -531,12 +591,31 @@ impl Lines {
         let max_lines = self.max_lines.unwrap_or(usize::MAX);
         let cut = shown.len() > max_lines;
         shown.truncate(max_lines);
+        if cut
+            && self.aside > Pixels::ZERO
+            && let (Some(width), Some(last)) = (width, shown.last_mut())
+        {
+            let line = &self.shaped(window)[last.line];
+            let beside = (width - self.aside).max(Pixels::ZERO);
+            let from = last.bytes.start;
+            let rest = break_rows_from(
+                &line.text,
+                line.clusters(),
+                line.shaped.width(),
+                beside,
+                from,
+            );
+            if let Some(first) = rest.into_iter().next() {
+                last.bytes = first;
+            }
+        }
         Rows { shown, cut }
     }
 
     /// The last line shown of text cut by `max_lines`.
     fn cut_line(&self, row: &ShapedLine, width: Option<Pixels>, window: &Window) -> CutLine {
         let ellipsis = self.shape(ELLIPSIS.into(), window);
+        let width = width.map(|width| (width - self.aside).max(Pixels::ZERO));
         if self.rtl {
             return CutLine::right_to_left(row, width, ellipsis);
         }
@@ -741,13 +820,10 @@ impl Element for WrappedText {
             return (layout, WrappedLayout::Gpui(state));
         }
         let rtl = mirror::is_rtl() && (!self.own_direction || runs_right_to_left(&self.text));
-        let lines = Rc::new(Lines::new(
-            self.text.clone(),
-            self.max_lines,
-            rtl,
-            window,
-            cx,
-        ));
+        let lines = Rc::new(Lines {
+            aside: self.aside,
+            ..Lines::new(self.text.clone(), self.max_lines, rtl, window, cx)
+        });
         let measured = lines.clone();
         let fit = self.fit;
         let style = if fit == Fit::ExactLine {

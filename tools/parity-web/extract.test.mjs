@@ -231,6 +231,8 @@ const lines = {
   'a line-through of a text that fits is recorded whole': ['width:150px;white-space:nowrap;text-overflow:ellipsis', 'Quarterly'],
   'a line-through ends where a clamp cuts its last line': [`${CLAMP};width:60px`, 'ab abcdefgh abcdef'],
   'a line-through is not recorded on lines a clamp hides': [`${CLAMP};width:150px`, 'ab<br>abc<br>a longer line'],
+  'a line-through ends where a clamp cuts the last line of a block in it': [`${CLAMP};width:60px`, '<span style="display:block">ab abcdefgh abcdef</span>'],
+  'a clamp cuts no line of a flex container in it': [`${CLAMP};width:150px`, '<span style="display:flex;width:60px">ab abcdef abcdefgh</span>'],
   'a right-to-left line-through starts where an ellipsis cuts its text': ['direction:rtl;width:120px;white-space:nowrap;text-overflow:ellipsis', 'Quarterly revenue report'],
   'a right-to-left line-through leaves out the full stop an ellipsis hides': ['direction:rtl;width:120px;white-space:nowrap;text-overflow:ellipsis', 'Quarterly revenue report.'],
   'a right-to-left line-through of a text that fits is recorded whole': ['direction:rtl;width:150px;white-space:nowrap;text-overflow:ellipsis', 'Quarterly.'],

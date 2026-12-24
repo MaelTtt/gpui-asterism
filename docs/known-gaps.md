@@ -820,6 +820,12 @@
   a translucent one would not match. A disabled one that overflows there is
   not a tab stop of its own, where Astryx lets the keyboard scroll it; the
   pointer does.
+- `Lightbox` plays no video, as GPUI has no player: `LightboxMedia::content`
+  shows one of your own, and `hasAutoPlay` has nothing to start. A caption is
+  plain text. What is behind the viewer is dimmed but not blurred, and GPUI
+  has no zoom-in cursor, so a photo that zooms keeps the arrow. The gestures
+  of a touch screen (a swipe to the next photo, a drag down to close, a pan
+  that coasts) are not ported.
 - `FileInput` holds paths, where a browser holds the files themselves. The
   system's dialog lists every file, as GPUI's gives it no filter: `accept` is
   checked on what it returns. A file's MIME type comes from its extension,

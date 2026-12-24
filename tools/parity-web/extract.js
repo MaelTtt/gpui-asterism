@@ -808,6 +808,19 @@ export function extractCase(root) {
     return last ? {end: last.rects[0].right, last: last.node, rtl} : null;
   }
 
+  // The box whose `-webkit-line-clamp` counts the lines of `node`'s text: it
+  // counts those of the blocks in it too, but not those of a box that lays
+  // its content out on its own (an inline-block, a flex container).
+  function clampOwner(node) {
+    for (let el = node.parentElement; el; el = el.parentElement) {
+      const {webkitLineClamp, display, float, position} = getComputedStyle(el);
+      if (webkitLineClamp && webkitLineClamp !== 'none') return el;
+      if (!['block', 'inline'].includes(display) || float !== 'none') break;
+      if (position === 'absolute' || position === 'fixed') break;
+    }
+    return node.parentElement;
+  }
+
   // Those of a text's `lines` that `-webkit-line-clamp` on `owner` shows.
   function clampedLines(owner, lines) {
     const clamp = owner && getComputedStyle(owner).webkitLineClamp;
@@ -846,8 +859,9 @@ export function extractCase(root) {
     const shows = r => r.right > r.left;
     const cut = ellipsisCut(node);
     if (cut) return lines.map(r => within(r, cut)).filter(shows);
-    const clamp = clampCut(node.parentElement, lines);
-    return clampedLines(node.parentElement, lines)
+    const owner = clampOwner(node);
+    const clamp = clampCut(owner, lines);
+    return clampedLines(owner, lines)
       .map(r => (clamp?.end != null && r.top >= clamp.top - 0.01 ? within(r, clamp) : r))
       .filter(shows);
   }
@@ -890,7 +904,7 @@ export function extractCase(root) {
     // run and, on the same line, the part it paints, which ends where the
     // ellipsis starts. The characters past it are not painted.
     const cutLine = ellipsisCut(node);
-    const clampLine = cutLine ? null : clampCut(node.parentElement, lines);
+    const clampLine = cutLine ? null : clampCut(clampOwner(node), lines);
     const joined = isJoined(cs);
     let word = null;
     const endWord = (cut = false) => {

@@ -176,6 +176,9 @@ pub struct Gallery {
     /// and its scrim.
     drawer_host: usize,
     drawer_open: bool,
+    /// The Lightbox example: whether it is open, and its photo.
+    lightbox_open: bool,
+    lightbox_index: usize,
     drawer_start: bool,
     drawer_scrim: bool,
     /// The Thumbnail example's attachments left, and the one last opened.
@@ -348,6 +351,8 @@ impl Gallery {
             logs: Vec::new(),
             drawer_host: 0,
             drawer_open: false,
+            lightbox_open: false,
+            lightbox_index: 0,
             drawer_start: false,
             drawer_scrim: true,
             thumbnails: (0..PICTURES.len()).collect(),
@@ -4524,6 +4529,40 @@ impl Render for Gallery {
             })
         };
         let (name, region, status, uptime) = HOSTS[self.drawer_host];
+        let lightboxes =
+            shown.has("Lightbox").then(|| {
+                row()
+                    .children(PICTURES.iter().enumerate().map(|(i, (name, alt, svg))| {
+                        Thumbnail::new(("lightbox-open", i))
+                            .src(picture(svg))
+                            .alt(*alt)
+                            .label(*name)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.lightbox_index = i;
+                                this.lightbox_open = true;
+                                cx.notify();
+                            }))
+                    }))
+                    .child(
+                        Lightbox::new("lightbox")
+                            .open(self.lightbox_open)
+                            .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                                this.lightbox_open = *open;
+                                cx.notify();
+                            }))
+                            .index(self.lightbox_index)
+                            .on_index_change(cx.listener(|this, index: &usize, _, cx| {
+                                this.lightbox_index = *index;
+                                cx.notify();
+                            }))
+                            .has_zoom(true)
+                            .media(PICTURES.iter().zip(CAPTIONS).map(
+                                |((_, alt, svg), caption)| {
+                                    LightboxMedia::new(large_picture(svg), *alt).caption(caption)
+                                },
+                            )),
+                    )
+            });
         let drawers = shown.has("Drawer").then(|| {
             div()
                 .flex()
@@ -5883,6 +5922,11 @@ impl Render for Gallery {
                 palettes,
             ),
             Demo::new(
+                "Lightbox",
+                "Click a picture to see it whole. Double-click to zoom in there, drag to move it, and use the arrow keys for the next one.",
+                lightboxes,
+            ),
+            Demo::new(
                 "Drawer",
                 "An inspector panel: pick a host to see its details. From either edge, with or without a scrim.",
                 drawers,
@@ -6161,6 +6205,20 @@ const PICTURES: [(&str, &str, &str); 3] = [
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#cfe8c9"/><path d="M0 96q64-40 128 0v32H0z" fill="#5e9b55"/><path d="M28 92l14-40 14 40z" fill="#2f5d34"/><path d="M58 84l12-34 12 34z" fill="#3a6f3d"/><path d="M86 94l14-44 14 44z" fill="#2f5d34"/></svg>"##,
     ),
 ];
+
+/// The Lightbox example's captions, one for each of the [`PICTURES`].
+const CAPTIONS: [&str; 3] = [
+    "Dunes under a setting sun",
+    "The lake an hour after dawn. The wind had not come up yet, so the whole ridge stood in the \
+     water, upside down, until a single boat crossed it and the picture took ten minutes to come \
+     back together.",
+    "Pines on a green hill, from the north path",
+];
+
+/// A [`picture`] with pixels enough to fill a window.
+fn large_picture(svg: &str) -> std::sync::Arc<Image> {
+    picture(&svg.replacen("<svg ", "<svg width=\"1200\" height=\"1200\" ", 1))
+}
 
 /// A picture of the Thumbnail example, from its SVG.
 fn picture(svg: &str) -> std::sync::Arc<Image> {

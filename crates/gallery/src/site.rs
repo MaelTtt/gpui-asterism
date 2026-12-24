@@ -83,7 +83,7 @@ fn category(title: &str) -> &'static str {
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
         | "Stepper" | "TopNav" => "Navigation",
         "Dialog" | "AlertDialog" | "CommandPalette" | "Drawer" | "Overlay" | "Popover"
-        | "Tooltip" | "HoverCard" => "Overlay",
+        | "Tooltip" | "HoverCard" | "Lightbox" => "Overlay",
         "List" | "MetadataList" | "Table" | "TreeList" => "Table & List",
         _ => "Layout",
     }
@@ -119,6 +119,7 @@ fn usage(title: &str) -> String {
              TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem"
             .to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
+        "Lightbox" => "Lightbox, LightboxMedia".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),
         "ContextMenu" => "ContextMenu, ContextMenuItem".to_owned(),

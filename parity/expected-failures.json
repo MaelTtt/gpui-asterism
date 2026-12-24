@@ -131,6 +131,10 @@
     "findings": [
       "ink count: web 9 (glyph 'S' glyph 'a' glyph '…' glyph 'S' glyph 'h' glyph 'a' glyph '…' glyph '+' glyph '…'), gpui 11",
       "pixels: 473 screenshot pixels differ by up to 172 (allowed 100); see the diff image"
+    ],
+    "findings_on_lavapipe": [
+      "ink count: web 9 (glyph 'S' glyph 'a' glyph '…' glyph 'S' glyph 'h' glyph 'a' glyph '…' glyph '+' glyph '…'), gpui 11",
+      "pixels: 475 screenshot pixels differ by up to 172 (allowed 100); see the diff image"
     ]
   },
   {

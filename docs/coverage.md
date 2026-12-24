@@ -2,7 +2,7 @@
 
 # Coverage
 
-162 of 209 Astryx components are ported. For each, the Astryx props its
+163 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -96,6 +96,7 @@ yet:
 | `Outline` | `items`, `activeId`, `label`, `density` | `onActiveIdChange`, `onNavigateStart`, `onNavigateEnd`, `offset`, `scrollContainerRef`, `hasScrollOnClick`, `xstyle` |
 | `InfoTip` | `content`, `label`, `size` | `xstyle` |
 | `Dialog` | `isOpen`, `onOpenChange`, `children`, `width`, `maxHeight`, `position`, `variant`, `purpose`, `padding`, `isInline` | none |
+| `Lightbox` | `isOpen`, `onOpenChange`, `media`, `index`, `hasZoom`, `defaultIndex` | `onIndexChange`, `hasAutoPlay`, `xstyle` |
 | `DialogHeader` | `title`, `subtitle`, `onOpenChange`, `startContent`, `endContent`, `endContentEdgeCompensation`, `hasDivider` | none |
 | `AlertDialog` | `isOpen`, `onOpenChange`, `title`, `description`, `actionLabel`, `onAction`, `cancelLabel`, `actionVariant`, `isActionLoading`, `width`, `isInline` | none |
 | `Drawer` | `isOpen`, `onOpenChange`, `label`, `children`, `side`, `width`, `experimental`, `hasScrim`, `purpose`, `padding` | none |

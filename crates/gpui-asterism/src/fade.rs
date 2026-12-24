@@ -41,7 +41,7 @@ impl Fade {
 
     /// What to paint for `color`, the bottom layer of the group.
     pub(crate) fn color(&self, color: Color) -> Color {
-        if color.a == 255 {
+        if color.a == 255 && self.backdrop.a == 255 {
             self.backdrop.mix(color, self.opacity)
         } else {
             color.with_alpha_factor(self.opacity)
@@ -87,6 +87,21 @@ pub(crate) fn current_backdrop(cx: &App) -> Color {
 pub(crate) fn publish_backdrop(background: Color, child: impl IntoElement, cx: &App) -> AnyElement {
     Scoped {
         backdrop: background.over(current_backdrop(cx)),
+        child: child.into_any_element(),
+    }
+    .into_any_element()
+}
+
+/// Wraps `child`, which lies over a picture: no one color is behind it, so
+/// what fades in it lets the picture through.
+pub(crate) fn publish_picture(child: impl IntoElement) -> AnyElement {
+    Scoped {
+        backdrop: Color {
+            r: 0,
+            g: 0,
+            b: 0,
+            a: 0,
+        },
         child: child.into_any_element(),
     }
     .into_any_element()

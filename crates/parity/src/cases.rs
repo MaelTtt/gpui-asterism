@@ -39,38 +39,38 @@ use gpui_asterism::{
     FormLayoutDirection, FormOptionality, Grid, GridAlign, GridColumns, GridRepeat, GridSpan,
     GridSpanColumns, HStack, Heading, HeadingType, HourFormat, HoverCard, IconButton, InfoTip,
     InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign,
-    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List,
-    ListDensity, ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign, MarkdownDensity,
-    MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode, MetadataLabelPosition,
-    MetadataList, MetadataListColumns, MetadataListItem, MobileNav, MobileNavSide, MoreMenu,
-    MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline, OutlineDensity,
-    OutlineItem, OverflowCollapse, OverflowList, Overlay, OverlayAlign, OverlayPosition,
-    OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
-    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, ProgressBar, ProgressBarVariant,
-    RadioList, RadioListItem, RenderOnce, Reorderable, Resizable, ResizableState, ResizeHandle,
-    ResizeHandlePosition, ScrollAxis, ScrollableArea, ScrollableAreaRole, SearchSource,
-    SearchableItem, Section, SectionDivider, SectionVariant, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
-    SelectableCardGroupType, Selector, SelectorEntry, SelectorIndicatorPosition, SelectorOption,
-    SelectorOptionLayout, SelectorSection, SelectorVariant, SideNav, SideNavCollapseButton,
-    SideNavHeading, SideNavItem, SideNavSection, Skeleton, SkeletonRadius, Slider, SliderMark,
-    SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize, Stack,
-    StackAlign, StackItem, StackItemSize, StackWrap, StatusDot, StatusDotVariant, StepIndicator,
-    StepIndicatorPosition, StepStatus, Stepper, StepperCollapsedVariant, StepperDensity,
-    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
-    TabListLayout, TabListOverflow, TabMenu, TabMenuOption, Table, TableBody, TableCell,
-    TableColumn, TableColumnAlign, TableDensity, TableDividers, TableFilter, TableFilterValue,
-    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TablePagination,
-    TablePaginationAlign, TablePaginationPosition, TablePaginationVariant, TableRow,
-    TableRowStatus, TableSelectionToolbar, TableSortEntry, TableTextOverflow, TableTreeIndent,
-    TableVerticalAlign, Text, TextArea, TextColor, TextInput, TextJustify, TextRole, TextSize,
-    TextWeight, Thumbnail, ThumbnailShowRemoveOn, Time, TimeInput, Timer, TimerFormat, Timestamp,
-    TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastType, ToggleButton,
-    ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor, Tokenizer,
-    TokenizerOverflowBehavior, Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading,
-    TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu,
-    TopNavMenuItem, TreeList, TreeListDensity, TreeListItem, TreeListVariant, Typeahead,
-    TypeaheadItem, VStack, ViewElement, Weekday, Window, div,
+    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Lightbox,
+    LightboxMedia, Link, List, ListDensity, ListEdge, ListItem, ListStyle, Markdown,
+    MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MarkdownSource, MediaTheme,
+    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
+    MobileNav, MobileNavSide, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon,
+    NumberInput, Outline, OutlineDensity, OutlineItem, OverflowCollapse, OverflowList, Overlay,
+    OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize,
+    PaginationVariant, ParentElement as _, PillPlacement, Popover, PopoverAlignment,
+    PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis,
+    ScrollableArea, ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider,
+    SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
+    SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
+    SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
+    Skeleton, SkeletonRadius, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, Stack, StackAlign, StackItem, StackItemSize, StackWrap,
+    StatusDot, StatusDotVariant, StepIndicator, StepIndicatorPosition, StepStatus, Stepper,
+    StepperCollapsedVariant, StepperDensity, Styled as _, Switch, SwitchLabelPosition,
+    SwitchLabelSpacing, Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu,
+    TabMenuOption, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableDensity,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableFooter, TableHeader,
+    TableHeaderCell, TablePagination, TablePaginationAlign, TablePaginationPosition,
+    TablePaginationVariant, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea, TextColor, TextInput,
+    TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Time, TimeInput,
+    Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat,
+    Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
+    Tokenizer, TokenizerOverflowBehavior, Toolbar, Tooltip, TooltipFocusTrigger, TopNav,
+    TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
+    TopNavMenu, TopNavMenuItem, TreeList, TreeListDensity, TreeListItem, TreeListVariant,
+    Typeahead, TypeaheadItem, VStack, ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -184,6 +184,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<OutlineProps>("Outline", false, outline),
     mapping::<InfoTipProps>("InfoTip", false, info_tip),
     mapping::<DialogProps>("Dialog", true, dialog),
+    mapping::<LightboxProps>("Lightbox", false, lightbox),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
     mapping::<AlertDialogProps>("AlertDialog", false, alert_dialog),
     mapping::<DrawerProps>("Drawer", true, drawer),
@@ -5221,6 +5222,80 @@ fn dialog(
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct LightboxProps {
+    is_open: bool,
+    /// Astryx requires a handler; the harness passes a no-op for `true`.
+    #[expect(dead_code, reason = "nothing it changes shows")]
+    on_open_change: bool,
+    media: LightboxMediaProps,
+    index: Option<usize>,
+    default_index: Option<usize>,
+    #[serde(default)]
+    has_zoom: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum LightboxMediaProps {
+    One(LightboxMediaProp),
+    Several(Vec<LightboxMediaProp>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LightboxMediaProp {
+    /// An SVG in a `data:` URL, which needs no server on either side.
+    src: String,
+    alt: String,
+    caption: Option<String>,
+}
+
+impl LightboxMediaProp {
+    fn build(self) -> Result<LightboxMedia, String> {
+        let media = LightboxMedia::new(svg_image(&self.src)?, self.alt);
+        Ok(match self.caption {
+            Some(caption) => media.caption(caption),
+            None => media,
+        })
+    }
+}
+
+/// The SVG in a `data:` URL.
+fn svg_image(url: &str) -> Result<std::sync::Arc<gpui::Image>, String> {
+    let svg = url
+        .strip_prefix("data:image/svg+xml,")
+        .ok_or("image: expected a data:image/svg+xml, URL")?;
+    Ok(std::sync::Arc::new(gpui::Image::from_bytes(
+        gpui::ImageFormat::Svg,
+        svg.as_bytes().to_vec(),
+    )))
+}
+
+fn lightbox(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: LightboxProps = parse(props)?;
+    let media = match p.media {
+        LightboxMediaProps::One(item) => vec![item],
+        LightboxMediaProps::Several(items) => items,
+    };
+    let media: Vec<_> = media
+        .into_iter()
+        .map(LightboxMediaProp::build)
+        .collect::<Result<_, _>>()?;
+    Ok(Lightbox::new(id)
+        .open(p.is_open)
+        .media(media)
+        .when_some(p.index, Lightbox::index)
+        .when_some(p.default_index, Lightbox::default_index)
+        .has_zoom(p.has_zoom)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct CommandPaletteProps {
     is_open: bool,
     /// Astryx requires a handler; the harness passes a no-op for `true`.
@@ -8112,13 +8187,7 @@ fn top_nav_mega_menu_featured_card(
         .when_some(p.description, TopNavMegaMenuFeaturedCard::description)
         .when_some(p.image_alt, TopNavMegaMenuFeaturedCard::image_alt);
     if let Some(image) = p.image {
-        let svg = image
-            .strip_prefix("data:image/svg+xml,")
-            .ok_or("image: expected a data:image/svg+xml, URL")?;
-        card = card.image(std::sync::Arc::new(gpui::Image::from_bytes(
-            gpui::ImageFormat::Svg,
-            svg.as_bytes().to_vec(),
-        )));
+        card = card.image(svg_image(&image)?);
     }
     if let (Some(label), Some(href)) = (p.link_label, p.link_href) {
         card = card.link(label, href);

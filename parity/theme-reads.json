@@ -589,6 +589,11 @@
         "--*"
       ]
     },
+    "lightbox": {
+      "reads": [
+        "--*"
+      ]
+    },
     "link": {
       "reads": [
         "color"

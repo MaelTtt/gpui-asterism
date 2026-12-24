@@ -59,6 +59,7 @@ mod input_group;
 mod kbd;
 mod keyboard_hint;
 mod layout;
+mod lightbox;
 mod line_break;
 mod link;
 mod list;
@@ -136,6 +137,7 @@ mod typeahead;
 mod unfold;
 mod virtual_rows;
 pub(crate) mod wrapped_text;
+mod zoom_stage;
 
 pub use alert_dialog::AlertDialog;
 pub use app_shell::{AppShell, AppShellBreakpoint, AppShellVariant};
@@ -205,6 +207,7 @@ pub(crate) use input_group::{GROUP_DISABLED_OPACITY, GroupMember, RowLayer, RowL
 pub use input_group::{InputGroup, InputGroupText};
 pub use kbd::{Kbd, shortcut};
 pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};
+pub use lightbox::{Lightbox, LightboxMedia};
 pub use link::Link;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use list_reorder::{ReorderMove, Reorderable};
