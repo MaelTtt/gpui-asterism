@@ -22,7 +22,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, layered};
 
 use super::{
     DialogHeader, DialogPurpose, EdgeCompensation, astryx_values,
@@ -428,7 +428,7 @@ impl RenderOnce for Drawer {
             }
         };
         if open && modal {
-            let panel = scope(scoped, panel);
+            let panel = layered(scope(scoped, panel));
             macro_rules! modal {
                 ($host:expr) => {
                     $host
@@ -472,7 +472,7 @@ impl RenderOnce for Drawer {
                     }
                 })
         });
-        let panel = scope(scoped, panel);
+        let panel = layered(scope(scoped, panel));
         deferred(
             anchored().position(point(px(0.0), px(0.0))).child(
                 // The panel is already on its side of the window.

@@ -356,7 +356,8 @@ async function resetState(page, i, state, pointer = null) {
 // The case's box in page coordinates; hovering a case can scroll it.
 const pageBox = i => {
   const r = document.querySelector(`[data-parity-case="${i}"]`).getBoundingClientRect();
-  return {x: r.left + scrollX, y: r.top + scrollY, width: r.width, height: r.height};
+  const {x, y} = window.__parityOrigin(i);
+  return {x: x + scrollX, y: y + scrollY, width: r.width, height: r.height};
 };
 
 // The screenshot of a case that is no overlay, from its top-left corner: its

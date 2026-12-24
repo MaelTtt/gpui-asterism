@@ -15,8 +15,10 @@ cargo xtask parity Text --rtl                      # every case laid out right t
 ```
 
 `--rtl` sets `"rtl": true` on every case (below) and reports in
-`target/parity-rtl`, apart from the usual captures. Under half of
-the components pass it yet, and CI does not run it.
+`target/parity-rtl`, apart from the usual captures. Over half of
+the components pass it, and CI does not run it. Such a case starts at its
+right edge, so both sides measure it from there: a width GPUI rounds moves
+nothing inside it.
 
 A web capture is reused while nothing it depends on changed: the case file,
 the `tools/parity-web` harness, the `tools` lockfile, the bundled fonts,
@@ -60,8 +62,8 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    through (the preview of a Calendar's range after its first day),
    `"reducedMotion": true` to capture it with reduced motion (both sides
    allow motion otherwise), `"rtl": true` to lay it out right to left (the
-   words stay English, so keep a text's punctuation inside it: a browser
-   moves a final mark to the left and GPUI does not), and optional `children`: text, a nested component
+   words stay English, so keep the punctuation of a field's value inside it:
+   a browser moves a final mark to the left and GPUI's editor does not), and optional `children`: text, a nested component
    (`{"component", "props", "children"}`), or a list of them.
 
    `hover` and `pressed` move the pointer to the case's center — or to

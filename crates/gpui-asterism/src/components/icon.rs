@@ -81,6 +81,21 @@ impl Glyph {
         })
     }
 
+    /// The chevron to draw for this one, which points along the reading
+    /// direction: right to left it turns (Astryx's `rtlStyles.mirror`).
+    pub(crate) fn directional(self) -> Self {
+        if !crate::mirror::is_rtl() {
+            return self;
+        }
+        match self {
+            Self::ChevronLeft => Self::ChevronRight,
+            Self::ChevronRight => Self::ChevronLeft,
+            Self::ChevronsLeft => Self::ChevronsRight,
+            Self::ChevronsRight => Self::ChevronsLeft,
+            other => other,
+        }
+    }
+
     /// The shapes `icons` draws for this glyph.
     pub(crate) fn of(self, icons: &'static Icons) -> &'static Icon {
         match self {

@@ -10,7 +10,7 @@ import {createElement as h} from 'react';
 import {flushSync} from 'react-dom';
 import {createRoot} from 'react-dom/client';
 
-import {extractCase} from './extract.js';
+import {caseOrigin, extractCase} from './extract.js';
 
 // `astryx` is core's defaults: no theme object, as in the Rust token export.
 const THEMES = {astryx: undefined};
@@ -628,10 +628,17 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
     }
   }
   for (const slot of document.querySelectorAll('[data-parity-slot]')) {
-    slot.style.height = `${Math.ceil(slot.firstElementChild.getBoundingClientRect().height)}px`;
+    const box = slot.firstElementChild;
+    const {width, height} = box.getBoundingClientRect();
+    slot.style.height = `${Math.ceil(height)}px`;
+    // A case laid out right to left starts at its right edge.
+    if (box.dir === 'rtl') box.style.marginLeft = `${Math.ceil(width) - width}px`;
   }
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 };
+
+window.__parityOrigin = i =>
+  caseOrigin(document.querySelector(`[data-parity-case="${i}"]`));
 
 window.__parityExtract = i =>
   extractCase(document.querySelector(`[data-parity-case="${i}"]`));

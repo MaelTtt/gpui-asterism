@@ -103,6 +103,7 @@ impl Render for Page {
                         )
                         .expect("cases are validated before the window opens");
                         let store = self.bounds.clone();
+                        let rtl = case.rtl;
                         div()
                             .flex_none()
                             .when_some(slots.get(i).copied(), |this, h| this.h(px(h)))
@@ -111,7 +112,7 @@ impl Render for Page {
                                 if store.len() <= i {
                                     store.resize(i + 1, Bounds::default());
                                 }
-                                store[i] = bounds[0];
+                                store[i] = measured_from(bounds[0], rtl);
                             })
                             .child(
                                 div()
@@ -635,6 +636,16 @@ pub(crate) fn save_png(image: &RgbaImage, path: &Path) -> Result<(), String> {
             FilterType::Paeth,
         ))
         .map_err(|e| error(&e))
+}
+
+/// A case's bounds, moved to the corner it is measured from: right to left,
+/// where it is held by its right edge, the whole pixels it takes from there.
+/// `caseOrigin` in tools/parity-web/extract.js is the same.
+fn measured_from(mut case: Bounds<Pixels>, rtl: bool) -> Bounds<Pixels> {
+    if rtl {
+        case.origin.x = case.right() - case.size.width.ceil();
+    }
+    case
 }
 
 /// A flat case's screenshot: `[x, y, width, height]`, in CSS pixels from the

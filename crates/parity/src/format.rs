@@ -173,6 +173,42 @@ impl CasePaint {
         fonts
     }
 
+    /// The paint `by` CSS pixels further right.
+    pub(crate) fn moved(mut self, by: f32) -> Self {
+        let Self {
+            boxes,
+            shadows,
+            ink,
+            decorations,
+            masks,
+            hidden,
+            runs,
+            shot_origin,
+            ..
+        } = &mut self;
+        let rects = (boxes.iter_mut().map(|b| &mut b.rect))
+            .chain(shadows.iter_mut().map(|s| &mut s.cast))
+            .chain(ink.iter_mut().flat_map(|i| {
+                std::iter::once(&mut i.rect)
+                    .chain(i.ligatures.iter_mut().map(|(_, rect)| rect))
+                    .chain(&mut i.shown)
+            }))
+            .chain(
+                (decorations.iter_mut())
+                    .flat_map(|d| std::iter::once(&mut d.rect).chain(&mut d.shown)),
+            )
+            .chain(masks.iter_mut().map(|m| &mut m.rect))
+            .chain(hidden)
+            .chain(runs.iter_mut().filter_map(|r| r.rect.as_mut()));
+        for [x, ..] in rects {
+            *x += by;
+        }
+        if let Some([x, _]) = shot_origin {
+            *x += by;
+        }
+        self
+    }
+
     /// Where the screenshot's top-left corner lies, from the case's.
     pub(crate) fn shot_origin(&self, margin: f32) -> [f32; 2] {
         self.shot_origin.unwrap_or([-margin, -margin])

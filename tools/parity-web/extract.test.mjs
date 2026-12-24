@@ -248,6 +248,85 @@ for (const [name, [style, text]] of Object.entries(lines)) {
   });
 }
 
+// The columns, in CSS pixels, a field's red text is painted across, and those
+// recorded for it.
+async function typed(field) {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(
+      `<!doctype html><style>input,textarea{font:16px/20px sans-serif;color:#f00;width:150px;box-sizing:border-box;margin:0;padding:4px 10px;border:1px solid #00f;resize:none}</style><body style="margin:0;background:#fff"><div id="case">${field}</div></body>`,
+    );
+    await page.addScriptTag({content: script});
+    const png = await page.screenshot({encoding: 'base64', clip: {x: 0, y: 0, ...SIZE}});
+    return await page.evaluate(
+      async (png, scale) => {
+        const {ink} = parity.extractCase(document.getElementById('case'));
+        const image = new Image();
+        image.src = `data:image/png;base64,${png}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        [canvas.width, canvas.height] = [image.width, image.height];
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(image, 0, 0);
+        const {data} = ctx.getImageData(0, 0, image.width, image.height);
+        let [left, right] = [Infinity, -Infinity];
+        for (let at = 0; at < data.length; at += 4) {
+          if (data[at] < 200 || data[at + 1] > 150 || data[at + 2] > 150) continue;
+          const x = (at / 4) % image.width;
+          [left, right] = [Math.min(left, x), Math.max(right, x + 1)];
+        }
+        const glyphs = ink.filter(({what}) => what?.startsWith('glyph'));
+        return {
+          painted: [left / scale, right / scale],
+          recorded: [
+            Math.min(...glyphs.map(({rect}) => rect[0])),
+            Math.max(...glyphs.map(({rect}) => rect[0] + rect[2])),
+          ],
+        };
+      },
+      png,
+      SCALE,
+    );
+  } finally {
+    await page.close();
+  }
+}
+
+test('a case is measured from its left edge, and right to left from its right one', async () => {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(
+      '<!doctype html><style>[id]{margin-left:.4px;width:82.6px}i{display:block;width:10px;height:10px;background:red}</style><body style="margin:0"><div id="ltr"><i></i></div><div id="rtl" dir="rtl"><i></i></div></body>',
+    );
+    await page.addScriptTag({content: script});
+    const x = await page.evaluate(() =>
+      ['ltr', 'rtl'].map(id => parity.extractCase(document.getElementById(id)).boxes[0].rect[0]),
+    );
+    // 82.6px take 83 whole ones, whose last 10 the box fills.
+    assert.deepEqual(x, [0, 73]);
+  } finally {
+    await page.close();
+  }
+});
+
+const fields = {
+  'an input': '<input value="Ada.">',
+  'a right-to-left input': '<input dir="rtl" value="Ada.">',
+  'an input of its own direction on a right-to-left page': '<div dir="rtl" style="width:150px"><input dir="ltr" style="text-align:-webkit-match-parent" value="Ada."></div>',
+  'an input aligned to its end': '<input style="text-align:right" value="Ada.">',
+  'a right-to-left text area': '<textarea dir="rtl">Ada.</textarea>',
+};
+
+for (const [name, field] of Object.entries(fields)) {
+  test(`the text of ${name} is recorded where it is painted`, async () => {
+    const {painted, recorded} = await typed(field);
+    assert.ok(painted[1] > painted[0], 'the text shows');
+    for (const side of [0, 1]) {
+      assert.ok(Math.abs(recorded[side] - painted[side]) <= 1, `recorded ${recorded}, painted ${painted}`);
+    }
+  });
+}
+
 test('Chrome fills more of a plain row than of one whose cells clip', async () => {
   // So the cases above tell the two apart by their pixels.
   const plain = await compare(table({cells: ['', '', '']}));

@@ -2450,7 +2450,7 @@ impl RenderOnce for SideNavCollapseButton {
         let icons = cx.theme().astryx().icons;
         let icon_el: AnyElement = self.icon.unwrap_or_else(|| {
             let deg = if is_collapsed { 180.0 } else { 0.0 };
-            let glyph = Glyph::ChevronLeft.of(icons);
+            let glyph = Glyph::ChevronLeft.directional().of(icons);
             let px_size = f32::from(window.rem_size());
             div()
                 .flex()

@@ -365,7 +365,11 @@ impl RenderOnce for Pagination {
             Button::new(named(name.into()), label.clone())
                 .variant(ButtonVariant::Ghost)
                 .size(size)
-                .icon(current_color_icon(glyph.of(icons), icon_size, 0.0))
+                .icon(current_color_icon(
+                    glyph.directional().of(icons),
+                    icon_size,
+                    0.0,
+                ))
                 .icon_only(true)
                 .disabled(!enabled)
                 .when(enabled, |this| this.tooltip(label))

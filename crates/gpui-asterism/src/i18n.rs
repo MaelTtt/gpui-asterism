@@ -259,6 +259,16 @@ pub fn translate(cx: &App, key: &str, args: &[(&str, MessageArg)]) -> SharedStri
 /// conjunction for Astryx's locales: `a, b, c` in English, `a, b und c` in
 /// German. English's for any other.
 pub(crate) fn join_list(locale: &str, items: &[SharedString]) -> String {
+    join_list_as(locale, items, SharedString::clone)
+}
+
+/// [`join_list`] with each item written as `shown` makes it, which the words
+/// between them do not depend on.
+pub(crate) fn join_list_as(
+    locale: &str,
+    items: &[SharedString],
+    shown: impl Fn(&SharedString) -> SharedString,
+) -> String {
     let mut subtags = locale.split(['-', '_']);
     let language = subtags.next().unwrap_or_default().to_ascii_lowercase();
     let traditional = subtags.any(|s| {
@@ -270,7 +280,7 @@ pub(crate) fn join_list(locale: &str, items: &[SharedString]) -> String {
         return String::new();
     };
     let Some((first, middle)) = rest.split_first() else {
-        return last.to_string();
+        return shown(last).to_string();
     };
     // The separator between items, and the one before the last.
     let (comma, conjunction) = match language.as_str() {
@@ -294,13 +304,13 @@ pub(crate) fn join_list(locale: &str, items: &[SharedString]) -> String {
         "zh" => ("、", "、"),
         _ => (", ", ", "),
     };
-    let mut out = first.to_string();
+    let mut out = shown(first).to_string();
     for item in middle {
         out.push_str(comma);
-        out.push_str(item);
+        out.push_str(&shown(item));
     }
     out.push_str(conjunction);
-    out.push_str(last);
+    out.push_str(&shown(last));
     out
 }
 
@@ -1372,6 +1382,11 @@ mod tests {
         assert_eq!(pair("es", "ira"), "a e ira");
         assert_eq!(pair("es", "hielo"), "a y hielo");
         assert_eq!(pair("he", "ג"), "a וג");
+        // The words between follow the items, not what they are written as.
+        let marked = join_list_as("es", &["a".into(), "ira".into()], |item| {
+            format!("<{item}>").into()
+        });
+        assert_eq!(marked, "<a> e <ira>");
     }
 
     /// `formatElapsedDuration` in Node's `Intl` for `ELAPSED_SAMPLES`.

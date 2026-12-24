@@ -17,7 +17,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, layered};
 
 use super::{
     Button, ButtonVariant, Heading, LayoutHeader, Text, TextColor, drop_shadows, focus,
@@ -540,7 +540,7 @@ impl RenderOnce for Dialog {
                     .on_cancel(move |_, _, _| allow_escape)
                     .on_open_change(move |open, _, window, cx| report(open, window, cx))
                     .backdrop(backdrop)
-                    .popup(surface)
+                    .popup(layered(surface))
                     .into_any_element()
             };
         }

@@ -8,7 +8,11 @@
 //! Frames are drawn as fast as they can be, without a display, so this
 //! measures the work in a frame and not when it reaches the screen.
 
-use std::{cell::Cell, collections::HashSet};
+use std::{
+    cell::Cell,
+    collections::HashSet,
+    time::{Duration, Instant},
+};
 
 use gallery::{Gallery, Page};
 use gpui::{
@@ -181,7 +185,17 @@ fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
     start_apart(&handle);
     let mut frame = 0_usize;
     let mut lowest = 0.0_f32;
+    // The glide goes by the clock: frames counted are as far apart on every
+    // machine, longer than the slowest takes to draw one, or a slow one would
+    // count them further along.
+    const APART: Duration = Duration::from_millis(30);
+    let counts = counted_pass().is_some();
+    let mut drawn = Instant::now();
     frames(&mut window, |window| {
+        if counts {
+            std::thread::sleep(APART.saturating_sub(drawn.elapsed()));
+            drawn = Instant::now();
+        }
         lowest = lowest.min(f32::from(handle.offset().y));
         if frame.is_multiple_of(8) {
             // Ten steps down, ten back up.

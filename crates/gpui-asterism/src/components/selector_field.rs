@@ -691,6 +691,7 @@ pub(super) fn search_row(
             masked: false,
             rows: 1,
             search: None,
+            right_to_left: crate::mirror::is_rtl(),
         },
         style: editor_style(t),
         paddings: Default::default(),

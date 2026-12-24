@@ -1238,6 +1238,7 @@ impl DateTimeInput {
                 masked: false,
                 rows: 1,
                 search: text.options.map(Some),
+                right_to_left: crate::mirror::is_rtl(),
             },
             style: editor_style(t),
             paddings: Default::default(),

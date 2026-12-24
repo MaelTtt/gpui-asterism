@@ -577,6 +577,12 @@ fn paint_outside_box(
     if shadows.is_empty() {
         return;
     }
+    let corners = if crate::mirror::is_rtl() {
+        let [start, end, bottom_end, bottom_start] = corners;
+        [end, start, bottom_start, bottom_end]
+    } else {
+        corners
+    };
     let scale = window.scale_factor();
     // The box as GPUI paints it, in device pixels: snapped outward.
     let left = (f32::from(bounds.left()) * scale).floor();

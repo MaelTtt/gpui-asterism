@@ -17,7 +17,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, layered};
 
 use super::{
     Kbd, PopoverAlignment, PopoverPlacement,
@@ -228,7 +228,7 @@ pub(crate) fn anchored_hint(
             .top_0()
             .left_0()
             .child(
-                deferred(anchored().position(origin).child(surface))
+                deferred(anchored().position(origin).child(layered(surface)))
                     .with_priority(layer_priority(HINT_PRIORITY)),
             )
             .into_any_element(),

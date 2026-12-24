@@ -22,7 +22,7 @@ cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> g
 cargo xtask theme <file.ts> --out <file.rs> [--check] # an app's own defineTheme file -> Rust
 cargo xtask parity <Component|all>         # compare against Astryx web (parity/README.md)
 cargo xtask parity <Component> --case a,b  # only these cases; --fresh recaptures the web side
-cargo xtask parity <Component|all> --rtl   # every case laid out right to left (under half of the components pass)
+cargo xtask parity <Component|all> --rtl   # every case laid out right to left (over half of the components pass)
 cargo xtask shot [--theme a,b --mode dark] # headless gallery screenshots in target/shots
 cargo xtask shot --page templates/login    # a gallery page: components[/<Title>], templates[/<slug>], themes
 cargo xtask bench [name...]                # time frames (scrolling, typing...); --check compares allocations as CI does

@@ -117,6 +117,8 @@ pub(crate) fn compare(
     let w = &web.cases[index];
     let mut findings = Vec::new();
     let mut notes = Vec::new();
+    let from_end = if case.rtl { frames_apart(w, g) } else { 0.0 };
+    let g = &g.clone().moved(from_end);
     let (mut w, mut g, unseen) = without_hidden(w, g, &mut notes);
     w.boxes.iter_mut().for_each(fill_side_rule);
     w.ink = join_split_words(std::mem::take(&mut w.ink));
@@ -176,7 +178,9 @@ pub(crate) fn compare(
         // agree, or differ by what text rounding explains, can end further
         // apart than they are: 141.23px at 141 and 142.5px at 143. What lies
         // past the web's is margin.
-        gpui_shot = reframe(&gpui_shot, [0, 0], web_shot.dimensions());
+        #[expect(clippy::cast_possible_truncation, reason = "whole CSS pixels")]
+        let by = (from_end * SCALE).round() as i64;
+        gpui_shot = reframe(&gpui_shot, [by, 0], web_shot.dimensions());
     }
     let masks = text_masks(w, g, &Faces::of(w, g));
     // A decoration's line crosses its text's masks; the glyphs' ink is
@@ -756,6 +760,15 @@ fn face_fitting(line: &TextLine, metrics: &[&[f32; 2]]) -> Option<[f32; 2]> {
     let mut fits = metrics.iter().filter(rounds_to_line);
     let face = fits.next()?;
     fits.all(|other| other == face).then_some(**face)
+}
+
+/// How many more whole pixels a right-to-left case takes on the web than in
+/// GPUI. Each side measures it from that many left of its right edge, which
+/// holds it, so widths that round apart (49.15px at 49, 49.5px at 50) set the
+/// corners it is measured from as far apart.
+fn frames_apart(w: &CasePaint, g: &CasePaint) -> f32 {
+    let taken = |v: f32| ((v * SCALE).round() / SCALE).ceil();
+    taken(w.size[0]) - taken(g.size[0])
 }
 
 /// `img`, a screenshot that starts `by` device pixels right of and below
@@ -5614,6 +5627,29 @@ mod tests {
         assert_eq!(shown("#00000020", "#00000020"), None);
         // A color translucent before the fades is not one to mix.
         assert_eq!(shown("#00000010", "#D3D3D380"), None);
+    }
+
+    #[test]
+    fn right_to_left_widths_that_round_apart_keep_their_right_edges_together() {
+        let sized = |width| CasePaint {
+            size: [width, 20.0],
+            hidden: vec![[width.ceil() - 10.0, 0.0, 10.0, 20.0]],
+            shot_origin: Some([-12.0, -12.0]),
+            ..CasePaint::default()
+        };
+        let apart = |w, g| frames_apart(&sized(w), &sized(g));
+        assert_eq!(apart(82.6, 83.0), 0.0);
+        assert_eq!(apart(166.03, 166.0), 0.0);
+        // 49.15px takes 49 pixels, and 49.5px 50.
+        assert_eq!(apart(49.15, 49.5), -1.0);
+        let moved = sized(49.5).moved(apart(49.15, 49.5));
+        assert_eq!(moved.hidden, [[39.0, 0.0, 10.0, 20.0]]);
+        assert_eq!(moved.shot_origin, Some([-13.0, -12.0]));
+        assert_eq!(moved.size, [49.5, 20.0], "the size is still compared");
+        // A box off its place from that edge stays off it.
+        let mut off = sized(49.5);
+        off.hidden[0][0] -= 2.0;
+        assert_eq!(off.moved(-1.0).hidden, [[37.0, 0.0, 10.0, 20.0]]);
     }
 
     #[test]

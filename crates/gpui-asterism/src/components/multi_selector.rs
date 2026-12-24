@@ -14,7 +14,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, is_rtl};
 
 use super::{
     AstryxValue as _, Badge, ControlSize, ElementSize, InputStatus, PopoverAlignment,
@@ -33,11 +33,12 @@ use super::{
     tooltip::entrance,
     truncate::truncated_line,
     type_to_select::printable_char,
+    wrapped_text::runs_right_to_left,
 };
 use crate::{
     AsterismStyled as _,
     fade::Fade,
-    i18n::{join_list, locale, translate},
+    i18n::{join_list_as, locale, translate},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -1217,8 +1218,21 @@ fn trigger_value(
         }
         MultiSelectorTriggerDisplay::Labels => {
             let parts: Vec<SharedString> = labels.chain(more).collect();
-            trigger_text(join_list(locale(cx), &parts).into())
+            trigger_text(join_list_as(locale(cx), &parts, isolated).into())
         }
+    }
+}
+
+/// One label of a list, kept apart from its neighbours where the page runs
+/// right to left (Astryx's `isolatedText`): they follow each other from the
+/// right, and one without right-to-left letters reads left to right.
+fn isolated(label: &SharedString) -> SharedString {
+    if !is_rtl() {
+        label.clone()
+    } else if runs_right_to_left(label) {
+        format!("\u{200f}{label}\u{200f}").into()
+    } else {
+        format!("\u{200f}\u{200e}{label}\u{200e}\u{200f}").into()
     }
 }
 

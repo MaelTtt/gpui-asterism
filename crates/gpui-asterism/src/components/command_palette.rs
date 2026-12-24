@@ -823,6 +823,7 @@ impl RenderOnce for CommandPaletteInput {
                 masked: false,
                 rows: 1,
                 search: Some(has_options),
+                right_to_left: crate::mirror::is_rtl(),
             },
             style: editor_style(&t),
             paddings: Default::default(),

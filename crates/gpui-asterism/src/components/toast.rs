@@ -18,7 +18,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, layered};
 
 use super::{
     Button, ButtonVariant, ElementSize, MediaTheme, MediaThemeMode, drop_shadows,
@@ -1150,10 +1150,15 @@ impl RenderOnce for ToastViewport {
             .absolute()
             .size_0()
             .child(
-                deferred(anchored().anchor(anchor).position(point(x, y)).child(stack))
-                    // Astryx puts the viewport in the top layer, over open
-                    // dialogs too.
-                    .with_priority(TOP_PRIORITY),
+                deferred(
+                    anchored()
+                        .anchor(anchor)
+                        .position(point(x, y))
+                        .child(layered(stack)),
+                )
+                // Astryx puts the viewport in the top layer, over open
+                // dialogs too.
+                .with_priority(TOP_PRIORITY),
             )
             .into_any_element()
     }

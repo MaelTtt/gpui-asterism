@@ -23,7 +23,7 @@ use gpui::{
     px, size,
 };
 
-use crate::mirror::{Div, div};
+use crate::mirror::{Div, div, layered};
 
 use super::{
     EnterKeyHint, FieldStatusVariant, GROUP_DISABLED_OPACITY, GroupMember, PopoverAlignment,
@@ -1068,8 +1068,10 @@ impl RenderOnce for Tokenizer {
                 })
                 .child(frame.render(&t, hover_group("tokenizer-place", &self.field.id)))
                 .child(
-                    deferred(div().absolute().top_0().left_0().w_full().child(control))
-                        .with_priority(layer_priority(POPUP_PRIORITY - 1)),
+                    deferred(layered(
+                        div().absolute().top_0().left_0().w_full().child(control),
+                    ))
+                    .with_priority(layer_priority(POPUP_PRIORITY - 1)),
                 )
                 .into_any_element()
         } else if let Some(member) = row {

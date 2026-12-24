@@ -683,10 +683,21 @@ function materializePseudo(el, pseudo) {
   };
 }
 
+// The corner a case is measured from: its top-left one, or right to left, as
+// it is held by its right edge there, the whole pixels it takes from that edge.
+// A width that is rounded, as GPUI's is, then moves nothing inside it.
+// `measured_from` in crates/parity/src/render.rs is the same.
+export function caseOrigin(root) {
+  const {left, right, top, width} = root.getBoundingClientRect();
+  if (root.dir !== 'rtl') return {x: left, y: top};
+  const scale = window.devicePixelRatio;
+  return {x: right - Math.ceil(Math.round(width * scale) / scale), y: top};
+}
+
 export function extractCase(root) {
   if (!root) throw new Error('no such case');
   const rr = root.getBoundingClientRect();
-  const origin = {x: rr.left, y: rr.top};
+  const origin = caseOrigin(root);
   const out = {size: [round(rr.width), round(rr.height)], boxes: [], shadows: [], ink: [], decorations: [], masks: [], hidden: [], runs: [], warnings: []};
   let runs = 0;
   // Top-layer elements met during the walk, painted after it.
@@ -1021,6 +1032,8 @@ export function extractCase(root) {
       left: `${left}px`,
       top: `${top}px`,
       width: `${el.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight)}px`,
+      direction: cs.direction,
+      textAlign: cs.textAlign,
       margin: '0',
       padding: '0',
       border: '0',
@@ -1076,10 +1089,15 @@ export function extractCase(root) {
     const top = r.top + px(cs.borderTopWidth) + px(cs.paddingTop);
     const height = r.bottom - px(cs.borderBottomWidth) - px(cs.paddingBottom) - top;
     const lineHeight = px(cs.lineHeight);
+    const contentRight = r.right - px(cs.borderRightWidth) - px(cs.paddingRight);
+    const fromRight = /right$/.test(cs.textAlign) || (isRtl(cs) && cs.textAlign === 'start');
     const mirror = document.createElement('div');
     Object.assign(mirror.style, {
       position: 'fixed',
-      left: `${left}px`,
+      ...(fromRight
+        ? {right: `${document.documentElement.clientWidth - contentRight}px`}
+        : {left: `${left}px`}),
+      direction: cs.direction,
       top: `${top + (height - lineHeight) / 2}px`,
       margin: '0',
       padding: '0',
@@ -1107,7 +1125,7 @@ export function extractCase(root) {
         textTransform: cs.textTransform,
       };
       // The input clips its text to its content box.
-      const box = {left, top, right: r.right - px(cs.borderRightWidth) - px(cs.paddingRight), bottom: top + height};
+      const box = {left, top, right: contentRight, bottom: top + height};
       visitText(mirror.firstChild, style, opacity, intersect(box, clip));
     } catch (error) {
       mirror.remove();

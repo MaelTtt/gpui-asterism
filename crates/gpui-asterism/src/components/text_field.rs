@@ -9,14 +9,14 @@ use gpui::{
     AnyElement, App, AppContext as _, Autocapitalize, BoxShadow, Context, Edges, ElementId, Entity,
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, SharedString, StyleRefinement, Styled as _, Subscription,
-    TextInputAction, Window,
+    TextAlign, TextInputAction, Window,
     base::input::{InputAccessibility, InputEditorStyle, InputEvent, InputState, TextareaState},
     point,
     prelude::FluentBuilder as _,
     px,
 };
 
-use crate::mirror::{Div, div};
+use crate::mirror::{Div, div, is_rtl};
 
 use super::{
     AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, Tooltip,
@@ -142,6 +142,7 @@ pub(super) struct EngineConfig {
     /// One-line fields only: that it searches, or, with a list of options
     /// under it, whether that shows any.
     pub(super) search: Option<Option<bool>>,
+    pub(super) right_to_left: bool,
 }
 
 /// The props Astryx's text fields share, and what a field builds from them.
@@ -243,6 +244,7 @@ impl FieldProps {
             masked,
             rows,
             search: None,
+            right_to_left: is_rtl(),
         }
     }
 
@@ -517,6 +519,17 @@ fn accessibility(config: &EngineConfig, role: gpui::Role) -> InputAccessibility 
         .with_value_exposed(!config.masked)
 }
 
+/// The placeholder as the editor draws it. The editor orders a line by its
+/// first letter, so right to left a mark goes first for the punctuation to
+/// fall where the page's direction puts it.
+fn shown_placeholder(config: &EngineConfig) -> SharedString {
+    if config.right_to_left && !config.placeholder.is_empty() {
+        format!("\u{200f}{}", config.placeholder).into()
+    } else {
+        config.placeholder.clone()
+    }
+}
+
 /// Applies the traits that are set; gpui-base takes them only while
 /// building a state.
 macro_rules! with_traits {
@@ -552,7 +565,15 @@ impl Engine for InputState {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        self.set_placeholder(config.placeholder.clone(), window, cx);
+        self.set_placeholder(shown_placeholder(config), window, cx);
+        self.set_text_align(
+            if config.right_to_left {
+                TextAlign::Right
+            } else {
+                TextAlign::Left
+            },
+            cx,
+        );
         self.set_masked(config.masked, window, cx);
         self.set_disabled(config.disabled, cx);
         self.set_readonly(config.read_only, cx);
@@ -589,7 +610,7 @@ impl Engine for TextareaState {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        self.set_placeholder(config.placeholder.clone(), window, cx);
+        self.set_placeholder(shown_placeholder(config), window, cx);
         self.set_rows(config.rows, cx);
         self.set_disabled(config.disabled, cx);
         self.set_readonly(config.read_only, cx);
@@ -963,6 +984,33 @@ mod tests {
         assert_eq!(AutoCapitalize::Off.platform(), Autocapitalize::None);
         assert_eq!(AutoCapitalize::On.platform(), Autocapitalize::Sentences);
         assert_eq!(AutoCapitalize::Words.platform(), Autocapitalize::Words);
+    }
+
+    #[gpui::test]
+    fn a_one_line_field_starts_where_the_page_does(cx: &mut gpui::TestAppContext) {
+        let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
+        cx.update(|window, cx| {
+            let editor = cx.new(|cx| InputState::create(TextEntryTraits::default(), window, cx));
+            for (right_to_left, align, placeholder) in [
+                (true, TextAlign::Right, "\u{200f}Search…"),
+                (false, TextAlign::Left, "Search…"),
+            ] {
+                let config = EngineConfig {
+                    placeholder: "Search…".into(),
+                    label: "Search".into(),
+                    disabled: false,
+                    read_only: false,
+                    masked: false,
+                    rows: 1,
+                    search: None,
+                    right_to_left,
+                };
+                editor.update(cx, |editor, cx| editor.configure(&config, window, cx));
+                let presentation = editor.read(cx).presentation();
+                assert_eq!(presentation.text_align(), align);
+                assert_eq!(presentation.placeholder().as_ref(), placeholder);
+            }
+        });
     }
 
     #[gpui::test]

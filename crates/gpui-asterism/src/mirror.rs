@@ -8,16 +8,16 @@
 //! browser puts them under `dir="rtl"`, so components are written left to
 //! right and their "left" reads as CSS's "inline start".
 //!
-//! Text, images and shadows are not flipped, only placed. What holds a
+//! Text, images and a shadow's offset are not flipped, only placed. What holds a
 //! position in the window (a pointer, measured bounds) stays physical.
 
 use std::cell::Cell;
 
 use gpui::{
-    AnyElement, App, Axis, Bounds, ClickEvent, Element, ElementId, FocusHandle, GlobalElementId,
-    InspectorElementId, InteractiveElement, Interactivity, IntoElement, LayoutId, ParentElement,
-    Pixels, SharedString, StatefulInteractiveElement, StyleRefinement, Styled, TextAlign, Window,
-    accesskit,
+    AbsoluteLength, AnyElement, App, Axis, Bounds, ClickEvent, DefiniteLength, Element, ElementId,
+    FocusHandle, GlobalElementId, InspectorElementId, InteractiveElement, Interactivity,
+    IntoElement, LayoutId, ParentElement, Pixels, SharedString, StatefulInteractiveElement,
+    StyleRefinement, Styled, TextAlign, Window, accesskit,
     base::{self, LayoutDirection},
     point, px,
 };
@@ -155,6 +155,7 @@ impl Element for Div {
         let style = self.0.style();
         // Rounding takes no part in layout, so it can turn before it.
         mirror_corners(style);
+        mirror_margins(style);
         mirror_text_align(style);
         with(&ALIGNED, true, || {
             self.0.request_layout(id, inspector_id, window, cx)
@@ -203,6 +204,43 @@ pub(crate) fn mirror_corners(style: &mut StyleRefinement) {
     std::mem::swap(&mut corners.bottom_left, &mut corners.bottom_right);
 }
 
+/// Turns the margins of the outermost element, whose parent is the app's own.
+/// One inside a mirrored [`Div`] turns with its place there.
+fn mirror_margins(style: &mut StyleRefinement) {
+    if !ALIGNED.get() {
+        let margin = &mut style.margin;
+        std::mem::swap(&mut margin.left, &mut margin.right);
+    }
+}
+
+/// Turns side borders ahead of layout. The children are laid out from the
+/// left and then turned, so the padding makes up for the difference: they
+/// stay as far from each edge as they were written.
+fn mirror_borders(style: &mut StyleRefinement, rem: Pixels) {
+    let borders = &mut style.border_widths;
+    let width = |border: Option<AbsoluteLength>| {
+        border.map_or(Pixels::ZERO, |border| border.to_pixels(rem))
+    };
+    let (left, right) = (width(borders.left), width(borders.right));
+    if left == right {
+        return;
+    }
+    std::mem::swap(&mut borders.left, &mut borders.right);
+    let padding = &mut style.padding;
+    for (side, more) in [
+        (&mut padding.left, left - right),
+        (&mut padding.right, right - left),
+    ] {
+        match side {
+            None => *side = Some(more.max(Pixels::ZERO).into()),
+            Some(DefiniteLength::Absolute(length)) => {
+                *side = Some((length.to_pixels(rem) + more).max(Pixels::ZERO).into());
+            }
+            Some(DefiniteLength::Fraction(_)) => {}
+        }
+    }
+}
+
 fn mirror_text_align(style: &mut StyleRefinement) {
     style.text.text_align = match style.text.text_align {
         Some(TextAlign::Left) => Some(TextAlign::Right),
@@ -210,6 +248,72 @@ fn mirror_text_align(style: &mut StyleRefinement) {
         None if !ALIGNED.get() => Some(TextAlign::Right),
         align => align,
     };
+}
+
+/// Lays out what is painted on a layer over the page with `f`. GPUI paints a
+/// deferred element without the text style around it, the alignment a [`Div`]
+/// there has turned included, so the layer turns its own.
+pub(crate) fn on_layer<R>(f: impl FnOnce() -> R) -> R {
+    with(&ALIGNED, false, f)
+}
+
+/// `element` as what a layer holds. See [`on_layer`].
+pub(crate) fn layered(element: impl IntoElement) -> AnyElement {
+    if RTL.get() {
+        Layered(element.into_any_element()).into_any()
+    } else {
+        element.into_any_element()
+    }
+}
+
+struct Layered(AnyElement);
+
+impl Element for Layered {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (on_layer(|| self.0.request_layout(window, cx)), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.0.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.0.paint(window, cx);
+    }
 }
 
 /// A child of a mirrored [`Div`].
@@ -271,8 +375,7 @@ impl Element for Placed {
 }
 
 /// A GPUI Base primitive that lays its children out in the app's direction,
-/// as [`Div`] does. A border that differs between the left and the right does
-/// not turn: put it on a [`Div`] inside.
+/// as [`Div`] does.
 pub(crate) struct Mirrored<P>(P);
 
 impl<P> Mirrored<P> {
@@ -367,8 +470,11 @@ impl<P: IntoElement + Styled + 'static> Element for Turned<P> {
             let mut element = primitive.into_any_element();
             return (element.request_layout(window, cx), element);
         }
-        mirror_corners(primitive.style());
-        mirror_text_align(primitive.style());
+        let style = primitive.style();
+        mirror_corners(style);
+        mirror_borders(style, window.rem_size());
+        mirror_margins(style);
+        mirror_text_align(style);
         let mut element = primitive.into_any_element();
         let layout = with(&ALIGNED, true, || element.request_layout(window, cx));
         (layout, element)
@@ -503,3 +609,69 @@ mirrored!(Toolbar {
     axis(axis: Axis);
     disabled(disabled: bool);
 });
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const REM: Pixels = px(16.0);
+
+    /// A style's left and right borders and paddings, in pixels.
+    fn sides(style: &StyleRefinement) -> [Pixels; 4] {
+        let border = |v: Option<AbsoluteLength>| v.map_or(px(0.0), |v| v.to_pixels(REM));
+        let padding =
+            |v: Option<DefiniteLength>| v.map_or(px(0.0), |v| v.to_pixels(REM.into(), REM));
+        [
+            border(style.border_widths.left),
+            border(style.border_widths.right),
+            padding(style.padding.left),
+            padding(style.padding.right),
+        ]
+    }
+
+    #[test]
+    fn borders_turn_and_the_content_stays_where_it_was_written() {
+        let mut style = StyleRefinement::default()
+            .border_l(px(0.0))
+            .border_r(px(1.0))
+            .pl(px(12.0))
+            .pr(px(8.0));
+        mirror_borders(&mut style, REM);
+        // The children, laid out 12px from the left and then turned, end up
+        // 12px from the right as they were written, the border on the left.
+        assert_eq!(sides(&style), [px(1.0), px(0.0), px(11.0), px(9.0)]);
+
+        let mut even = StyleRefinement::default().border_1().px(px(4.0));
+        let before = sides(&even);
+        mirror_borders(&mut even, REM);
+        assert_eq!(sides(&even), before);
+    }
+
+    #[test]
+    fn only_the_outermost_margins_turn() {
+        let margins = |style: &StyleRefinement| [style.margin.left, style.margin.right];
+        let written = StyleRefinement::default().ml(px(2.0));
+        let [left, right] = margins(&written);
+        let mut outermost = written.clone();
+        mirror_margins(&mut outermost);
+        assert_eq!(margins(&outermost), [right, left]);
+        let mut inside = written;
+        with(&ALIGNED, true, || mirror_margins(&mut inside));
+        assert_eq!(margins(&inside), [left, right]);
+    }
+
+    #[test]
+    fn a_layer_turns_its_own_text() {
+        let align = || {
+            let mut style = StyleRefinement::default();
+            mirror_text_align(&mut style);
+            style.text.text_align
+        };
+        assert_eq!(align(), Some(TextAlign::Right));
+        with(&ALIGNED, true, || {
+            assert_eq!(align(), None, "inherited");
+            assert_eq!(on_layer(align), Some(TextAlign::Right));
+            assert_eq!(align(), None);
+        });
+    }
+}

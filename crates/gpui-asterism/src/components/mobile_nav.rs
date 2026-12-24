@@ -20,7 +20,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, layered};
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, Heading, astryx_values,
@@ -469,7 +469,7 @@ impl RenderOnce for MobileNav {
             .type_style(&t.text.body)
             .occlude()
             .child(fade::publish_backdrop(surface, inner, cx));
-        let panel = scope(overlay_scope, scope(drawer_scope, panel));
+        let panel = layered(scope(overlay_scope, scope(drawer_scope, panel)));
         let scrim = div()
             .absolute()
             .inset_0()

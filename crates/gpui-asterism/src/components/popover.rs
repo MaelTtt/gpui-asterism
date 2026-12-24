@@ -9,7 +9,7 @@ use gpui::{
     prelude::FluentBuilder as _, px, relative,
 };
 
-use crate::mirror::{Div, div};
+use crate::mirror::{Div, div, on_layer};
 
 use super::{
     Button, ButtonVariant, drop_shadows,
@@ -194,7 +194,7 @@ impl Element for ExactPlace {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
-        (self.surface.request_layout(window, cx), ())
+        (on_layer(|| self.surface.request_layout(window, cx)), ())
     }
 
     fn prepaint(

@@ -90,11 +90,13 @@
 - Built-in text follows the locale's language but not its direction: an
   Arabic or Hebrew locale does not turn the layout right to left; setting
   gpui-base's `LayoutDirection` does. The components then mirror their rows,
-  insets, corners and text, except in the text fields (what is typed
-  stays at the left), the parts that place their own children
-  (table rows, tabs, Markdown and code blocks, chat rows) and the borders of
-  a button or tab that differ between its left and right. Under half of the
-  components match Astryx on a right-to-left page in every case:
+  insets, borders, corners and text, except in the parts that place their
+  own children (table rows, tabs, Markdown and code blocks, chat rows). What
+  is typed in a one-line field starts at the right, but its line is ordered
+  by its first letter, so a final mark stays right of Latin text where a
+  browser puts it on the left; gpui-base's multi-line editor (`TextArea`,
+  `ChatComposerInput`) takes no alignment and stays at the left. Over half of
+  the components match Astryx on a right-to-left page in every case:
   `cargo xtask parity all --rtl` shows which. Ordinal plural
   categories are English's in every locale (no ported message uses them), and plural and number rules cover Astryx's locales only; any other
   language counts as English does.
@@ -162,8 +164,7 @@
   announces itself as a toolbar rather than a group. A disabled group's
   buttons leave the tab order, as a disabled `Button` does, where Astryx
   keeps the group's one stop. The touch presentation (a press that slides
-  across the buttons, grown touch targets) is not ported, and the members
-  do not follow a right-to-left layout. Its parity cases with solid
+  across the buttons, grown touch targets) is not ported. Its parity cases with solid
   members declare a `fuzzy` allowance: in matcha, chocolate and stone,
   Chrome and GPUI antialias the curves of several rounded solid buttons,
   and the white divider along them, differently enough that together they
@@ -486,8 +487,7 @@
   page links (`getPageHref`, `as`) are not ported, and page changes are
   not announced (GPUI has no live region). Disabled controls leave the Tab
   order, as `Button` does, where Astryx keeps them focusable; that goes for
-  disabled dots too. The chevrons do not mirror in right-to-left layouts,
-  and a dot changes color at once, without Astryx's fade. Parity covers the
+  disabled dots too. A dot changes color at once, without Astryx's fade. Parity covers the
   variants at rest and a page button hovered and pressed; clicks, steps,
   the dots' arrow keys, the page box and the page-size selector are covered
   by headless tests.
