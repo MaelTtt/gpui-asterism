@@ -9,10 +9,11 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 use asterism_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Div, Element, ElementId,
-    Entity, FocusHandle, GlobalElementId, ImageSource, InspectorElementId, InteractiveElement as _,
-    IntoElement, KeyBinding, KeyDownEvent, LayoutId, ObjectFit, ParentElement, Pixels, Point,
-    Refineable as _, RenderOnce, Role, SharedString, Size, StatefulInteractiveElement as _, Style,
-    StyleRefinement, Styled, StyledImage as _, Window,
+    Entity, FocusHandle, FontWeight, GlobalElementId, HighlightStyle, ImageSource,
+    InspectorElementId, InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId,
+    ObjectFit, ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, SharedString, Size,
+    StatefulInteractiveElement as _, Style, StyleRefinement, Styled, StyledImage as _, StyledText,
+    Window,
     base::{
         self, LayoutDirection,
         actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
@@ -265,6 +266,25 @@ fn titled(title: SharedString, description: Option<SharedString>, t: &Tokens) ->
                 .text_color(t.color.text_secondary.hsla())
                 .child(wrapped_text(description))
         }))
+}
+
+/// A link's label in the body font at `weight`, then its arrow, which a font
+/// without one leaves to a fallback at a weight that has it.
+fn link_text(label: &str, arrow: &str, weight: f32, cx: &App) -> AnyElement {
+    let text = format!("{label} {arrow}");
+    let arrow_weight = cx.theme().body_font().weight_for(arrow, weight, cx);
+    #[expect(clippy::float_cmp, reason = "the same value where the font has it")]
+    if arrow_weight == weight {
+        return wrapped_text(text).into_any_element();
+    }
+    let at = text.len() - arrow.len()..text.len();
+    let style = HighlightStyle {
+        font_weight: Some(FontWeight(arrow_weight)),
+        ..HighlightStyle::default()
+    };
+    StyledText::new(text)
+        .with_highlights([(at, style)])
+        .into_any_element()
 }
 
 fn icon_box(side: f32, t: &Tokens) -> Div {
@@ -1854,7 +1874,7 @@ impl RenderOnce for TopNavMegaMenuFeaturedCard {
                 .child(
                     div()
                         .min_w_0()
-                        .child(wrapped_text(format!("{label} {arrow}"))),
+                        .child(link_text(&label, arrow, t.font.weight.semibold, cx)),
                 )
                 .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
         });
