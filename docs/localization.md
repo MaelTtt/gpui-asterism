@@ -22,6 +22,11 @@ gpui_asterism::i18n::set_translator(cx, |message, _| match message.key {
 });
 ```
 
+The buttons of `TitleBar`, which Astryx does not have, are named in English
+only. Their keys, for a translator to answer, are
+`@asterism.titleBar.minimize`, `@asterism.titleBar.maximize`,
+`@asterism.titleBar.restore` and `@asterism.titleBar.close`.
+
 A message's `args` hold the values its pattern names, `message.locale` the
 locale, `message.pattern()` Astryx's ICU MessageFormat pattern for it, and
 `message.format` formats a pattern of the app's own with the locale's rules.

@@ -397,6 +397,13 @@
   fill: GPUI has no z-index in flow, and takes the Tab order from the order
   elements paint in, so a member's border and ring paint over the row while
   the member itself paints in place.
+- `TitleBar`, `MenuBar` and `WindowPlacement` are additions with no Astryx
+  counterpart, so no parity case covers them. They were tried in a real
+  window on Linux only (labwc, by keyboard); dragging and resizing by pointer,
+  GNOME, macOS and Windows were not. A window `TitleBar` frames on Linux has a
+  border but no shadow or rounded corners. Wayland tells an app neither its
+  window's position nor lets it choose one, so `WindowPlacement` restores only
+  the size and state there. The menus have no underlined access keys (Alt-F).
 - `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
   web) only when given an `id`: GPUI leaves elements without one out of its
   accessibility tree, and two identical shortcuts side by side would share a

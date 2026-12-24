@@ -118,8 +118,17 @@ impl Message<'_> {
 }
 
 fn english_pattern(key: &str) -> Option<&'static str> {
-    lookup(crate::tokens::ENGLISH_MESSAGES, key)
+    lookup(crate::tokens::ENGLISH_MESSAGES, key).or_else(|| lookup(OWN_MESSAGES, key))
 }
+
+/// The text of components Astryx has no counterpart of, in English only: an
+/// app in another language gives it with [`set_translator`]. Sorted by key.
+const OWN_MESSAGES: &[(&str, &str)] = &[
+    ("@asterism.titleBar.close", "Close"),
+    ("@asterism.titleBar.maximize", "Maximize"),
+    ("@asterism.titleBar.minimize", "Minimize"),
+    ("@asterism.titleBar.restore", "Restore"),
+];
 
 fn lookup(messages: &'static [(&'static str, &'static str)], key: &str) -> Option<&'static str> {
     messages

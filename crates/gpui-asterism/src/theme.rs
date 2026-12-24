@@ -573,6 +573,13 @@ impl Theme {
         if current.follow_system && current.mode != mode {
             let next = current.with_mode(mode, true);
             Self::apply(next, cx);
+            // The effects of an app's startup wait for its first window, whose
+            // appearance this may be. GPUI then merges the notification into
+            // the one `init` queued, which goes out before observers added
+            // since are active, so tell them again after the queue.
+            cx.defer(|cx| {
+                cx.global_mut::<Self>();
+            });
         }
     }
 

@@ -16812,3 +16812,327 @@ fn a_file_input_describes_itself(cx: &mut TestAppContext) {
         assert!(description.contains(part), "{description}");
     }
 }
+
+mod desktop {
+    //! Menu bars, title bars and remembered windows.
+
+    use super::*;
+    use gpui_asterism::{
+        Bounds, Decorations, FocusHandle, KeyBinding, Menu, MenuBar, MenuItem, TitleBar,
+        WindowBounds, WindowOptions, WindowPlacement, actions, size,
+    };
+
+    actions!(desktop_tests, [New, Rename, Missing, Wrap]);
+
+    /// On Linux the system's appearance is only known once a window opens,
+    /// before the effects of the app's startup have run.
+    #[gpui_asterism::test]
+    fn an_observer_from_startup_sees_the_first_windows_appearance(cx: &mut TestAppContext) {
+        let seen = Rc::new(Cell::new(None));
+        cx.update(|cx| {
+            gpui_asterism::init(cx);
+            let seen = seen.clone();
+            cx.observe_global::<Theme>(move |cx| seen.set(Some(cx.theme().mode())))
+                .detach();
+            Theme::sync_system_appearance(gpui_asterism::WindowAppearance::Dark, cx);
+        });
+        assert_eq!(seen.get(), Some(Mode::Dark));
+    }
+
+    /// An app with a File, an empty, and an Edit menu, whose only field
+    /// handles `Rename`. Returns the field's focus and what ran.
+    fn mount_menus(
+        cx: &mut TestAppContext,
+    ) -> (
+        &mut VisualTestContext,
+        FocusHandle,
+        Rc<RefCell<Vec<&'static str>>>,
+    ) {
+        let ran = Rc::new(RefCell::new(Vec::new()));
+        let field = cx.update(|cx| {
+            cx.on_action({
+                let ran = ran.clone();
+                move |_: &New, _| ran.borrow_mut().push("new")
+            });
+            cx.on_action({
+                let ran = ran.clone();
+                move |_: &Wrap, _| ran.borrow_mut().push("wrap")
+            });
+            cx.bind_keys([
+                KeyBinding::new("ctrl-n", New, None),
+                KeyBinding::new("ctrl-k ctrl-r", Rename, Some("Field")),
+            ]);
+            cx.set_menus([
+                Menu::new("File").items([
+                    MenuItem::separator(),
+                    MenuItem::action("New", New),
+                    MenuItem::action("Missing", Missing),
+                    MenuItem::submenu(Menu::new("Recent").items([MenuItem::action("Again", New)])),
+                ]),
+                Menu::new("Empty"),
+                Menu::new("Edit").items([
+                    MenuItem::action("Rename", Rename),
+                    MenuItem::action("Wrap lines", Wrap).checked(true),
+                ]),
+            ]);
+            cx.focus_handle()
+        });
+        let cx = mount_in_root(cx, {
+            let (field, ran) = (field.clone(), ran.clone());
+            move || {
+                let ran = ran.clone();
+                div()
+                    .child(MenuBar::new("bar"))
+                    .child(
+                        div()
+                            .id("field")
+                            .key_context("Field")
+                            .track_focus(&field)
+                            .on_action(move |_: &Rename, _, _| ran.borrow_mut().push("rename"))
+                            .size(px(40.0)),
+                    )
+                    .into_any_element()
+            }
+        });
+        activate(cx);
+        cx.update(|window, cx| window.focus(&field, cx));
+        settle(cx);
+        (cx, field, ran)
+    }
+
+    /// The rows of the open menu and whether each is disabled.
+    fn rows(cx: &mut VisualTestContext) -> Vec<(String, bool)> {
+        cx.update(|window, _| {
+            [Role::MenuItem, Role::MenuItemCheckBox]
+                .into_iter()
+                .flat_map(|role| window.find_all_by_role(role))
+                .map(|row| {
+                    (
+                        row.label().unwrap().to_string(),
+                        row.disabled() == Some(true),
+                    )
+                })
+                .filter(|(label, _)| !["File", "Empty", "Edit"].contains(&label.as_str()))
+                .collect()
+        })
+    }
+
+    fn focused(cx: &mut VisualTestContext, handle: &FocusHandle) -> bool {
+        cx.update(|window, _| handle.is_focused(window))
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[gpui::test]
+    fn a_menu_bar_runs_actions_where_focus_was(cx: &mut TestAppContext) {
+        let (cx, field, ran) = mount_menus(cx);
+        click_label(cx, "Edit");
+        assert_eq!(
+            rows(cx),
+            [
+                ("Rename".to_owned(), false),
+                ("Wrap lines".to_owned(), false)
+            ]
+        );
+        click_label(cx, "Rename");
+        settle(cx);
+        assert_eq!(*ran.borrow(), ["rename"]);
+        assert!(rows(cx).is_empty(), "choosing closes the menu");
+        assert!(focused(cx, &field), "and gives focus back");
+
+        // Without the field, nothing handles `Rename`.
+        cx.update(|window, cx| window.blur(cx));
+        settle(cx);
+        click_label(cx, "Edit");
+        assert!(rows(cx)[0].1);
+        click_label(cx, "Wrap lines");
+        assert_eq!(*ran.borrow(), ["rename", "wrap"]);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[gpui::test]
+    fn a_menu_bar_moves_between_menus(cx: &mut TestAppContext) {
+        let (cx, field, ran) = mount_menus(cx);
+        let open = |cx: &mut VisualTestContext| rows(cx).first().map(|(label, _)| label.clone());
+        // The keyboard passes over the empty menu, and wraps.
+        press_settled(cx, "f10");
+        assert_eq!(open(cx).as_deref(), Some("New"));
+        assert!(rows(cx)[1].1, "nothing handles Missing");
+        press_settled(cx, "right");
+        settle(cx);
+        assert_eq!(open(cx).as_deref(), Some("Rename"));
+        press_settled(cx, "right");
+        settle(cx);
+        assert_eq!(open(cx).as_deref(), Some("New"));
+        press_settled(cx, "left");
+        settle(cx);
+        assert_eq!(open(cx).as_deref(), Some("Rename"));
+        press_settled(cx, "enter");
+        settle(cx);
+        assert_eq!(*ran.borrow(), ["rename"], "the first row had focus");
+        assert!(focused(cx, &field));
+
+        press_settled(cx, "f10");
+        press_settled(cx, "right");
+        settle(cx);
+        press_settled(cx, "escape");
+        settle(cx);
+        assert_eq!(open(cx), None);
+        assert!(focused(cx, &field), "Escape gives focus back after a move");
+
+        // The pointer opens menus as it goes once one is open.
+        let at = center_of(cx, "Edit");
+        let hover = |cx: &mut VisualTestContext| {
+            cx.simulate_mouse_move(point(px(at.0), px(at.1)), None, Modifiers::default());
+            settle(cx);
+            settle(cx);
+        };
+        hover(cx);
+        assert_eq!(open(cx), None);
+        click_label(cx, "File");
+        assert_eq!(open(cx).as_deref(), Some("New"));
+        hover(cx);
+        assert_eq!(open(cx).as_deref(), Some("Rename"));
+        click(cx, at.0, at.1);
+        settle(cx);
+        assert_eq!(open(cx), None, "a second press closes it");
+        assert!(focused(cx, &field));
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[gpui::test]
+    fn a_right_arrow_opens_a_sub_menu_before_the_next_menu(cx: &mut TestAppContext) {
+        let (cx, _, ran) = mount_menus(cx);
+        press_settled(cx, "f10");
+        press_settled(cx, "end");
+        press_settled(cx, "right");
+        settle(cx);
+        assert!(rows(cx).iter().any(|(label, _)| label == "Again"));
+        press_settled(cx, "left");
+        assert!(!rows(cx).iter().any(|(label, _)| label == "Again"));
+        press_settled(cx, "right");
+        settle(cx);
+        press_settled(cx, "enter");
+        settle(cx);
+        assert_eq!(*ran.borrow(), ["new"]);
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[gpui::test]
+    fn a_menu_bar_goes_right_to_left(cx: &mut TestAppContext) {
+        let (cx, _, _) = mount_menus(cx);
+        cx.update(|window, cx| {
+            gpui_asterism::base::LayoutDirection::Rtl.set_global(cx);
+            window.refresh();
+        });
+        settle(cx);
+        assert!(center_of(cx, "File").0 > center_of(cx, "Edit").0);
+        press_settled(cx, "f10");
+        press_settled(cx, "left");
+        settle(cx);
+        assert_eq!(rows(cx)[0].0, "Rename");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[gpui::test]
+    fn a_title_bar_draws_buttons_only_where_the_system_draws_none(cx: &mut TestAppContext) {
+        let closed = Rc::new(Cell::new(0));
+        let cx = mount(cx, {
+            let closed = closed.clone();
+            move || {
+                let closed = closed.clone();
+                TitleBar::new("bar")
+                    .title("Notes")
+                    .on_close(move |_, _| closed.set(closed.get() + 1))
+                    .into_any_element()
+            }
+        });
+        let buttons = |cx: &mut VisualTestContext| -> Vec<String> {
+            cx.update(|window, _| {
+                window
+                    .find_all_by_role(Role::Button)
+                    .iter()
+                    .map(|button| button.label().unwrap().to_string())
+                    .collect()
+            })
+        };
+        assert!(buttons(cx).is_empty());
+        let decorate = |cx: &mut VisualTestContext, decorations| {
+            let window = cx.update(|window, _| window.window_handle());
+            cx.simulate_window_decorations_change(window, decorations);
+            cx.run_until_parked();
+            settle(cx);
+        };
+        let tiling = gpui_asterism::Tiling::default();
+        decorate(cx, Decorations::Client { tiling });
+        assert_eq!(buttons(cx), ["Minimize", "Maximize", "Close"]);
+        click_label(cx, "Close");
+        assert_eq!(closed.get(), 1);
+        decorate(cx, Decorations::Server);
+        assert!(buttons(cx).is_empty());
+    }
+
+    #[gpui::test]
+    fn a_window_placement_reports_once_the_window_rests(cx: &mut TestAppContext) {
+        let saved: Rc<RefCell<Vec<WindowPlacement>>> = Rc::default();
+        let cx = mount(cx, || div().into_any_element());
+        cx.update({
+            let saved = saved.clone();
+            |window, cx| {
+                WindowPlacement::observe(window, cx, move |placement, _| {
+                    saved.borrow_mut().push(placement.clone());
+                });
+            }
+        });
+        for width in [500.0, 600.0, 700.0] {
+            cx.simulate_resize(size(px(width), px(400.0)));
+        }
+        assert!(saved.borrow().is_empty());
+        cx.executor().advance_clock(Duration::from_millis(600));
+        cx.run_until_parked();
+        let widths = |saved: &[WindowPlacement]| -> Vec<f32> {
+            saved
+                .iter()
+                .map(|placement| placement.bounds.get_bounds().size.width.into())
+                .collect()
+        };
+        assert_eq!(widths(&saved.borrow()), [700.0]);
+
+        // A change just before the window closes is not lost.
+        cx.simulate_resize(size(px(800.0), px(400.0)));
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+        assert_eq!(widths(&saved.borrow()), [700.0, 800.0]);
+    }
+
+    #[gpui::test]
+    fn a_window_placement_fits_the_displays_there_are(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            // The test display is 1920 by 1080.
+            let display = cx.primary_display().unwrap();
+            let bounds = Bounds::new(point(px(1700.0), px(100.0)), size(px(800.0), px(2000.0)));
+            let mut placement = WindowPlacement {
+                bounds: WindowBounds::Maximized(bounds),
+                display: Some(display.uuid().unwrap().to_string()),
+            };
+            let options = placement.apply(WindowOptions::default(), cx);
+            assert_eq!(options.display_id, Some(display.id()));
+            assert_eq!(
+                options.window_bounds,
+                Some(WindowBounds::Maximized(Bounds::new(
+                    point(px(1120.0), px(0.0)),
+                    size(px(800.0), px(1080.0)),
+                )))
+            );
+            // Its display is gone: centered on the main one.
+            placement.display = Some("unplugged".to_owned());
+            let options = placement.apply(WindowOptions::default(), cx);
+            assert_eq!(
+                options.window_bounds,
+                Some(WindowBounds::Maximized(Bounds::new(
+                    point(px(560.0), px(0.0)),
+                    size(px(800.0), px(1080.0)),
+                )))
+            );
+        });
+    }
+}

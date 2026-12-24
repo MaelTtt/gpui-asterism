@@ -64,6 +64,7 @@ mod list;
 mod list_reorder;
 mod markdown;
 mod media_theme;
+mod menu_bar;
 mod menu_hover;
 mod metadata_list;
 mod mobile_nav;
@@ -117,6 +118,7 @@ mod time_options;
 mod time_parse;
 mod timer;
 mod timestamp;
+mod title_bar;
 mod toast;
 mod toggle_button;
 mod token;
@@ -199,7 +201,7 @@ pub use hover_card::{HoverCard, HoverCardFocusTrigger};
 pub use info_tip::{InfoTip, InfoTipSize};
 pub(crate) use input_group::{GROUP_DISABLED_OPACITY, GroupMember, RowLayer, RowLayers};
 pub use input_group::{InputGroup, InputGroupText};
-pub use kbd::Kbd;
+pub use kbd::{Kbd, shortcut};
 pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};
 pub use link::Link;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
@@ -208,6 +210,7 @@ pub use markdown::{
     Markdown, MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MarkdownSource,
 };
 pub use media_theme::{MediaTheme, MediaThemeMode};
+pub use menu_bar::{MenuBar, ToggleMenuBar};
 pub use metadata_list::{
     MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
 };
@@ -272,6 +275,7 @@ pub use time_input::TimeInput;
 pub use time_parse::{HourFormat, TimeInputEntryError};
 pub use timer::{Timer, TimerFormat};
 pub use timestamp::{Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat};
+pub use title_bar::TitleBar;
 pub use toast::{
     Toast, ToastCollisionBehavior, ToastContent, ToastDismissReason, ToastHandle, ToastInset,
     ToastOptions, ToastPosition, ToastType, ToastViewport, show_toast,
@@ -298,6 +302,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     date_time_input::init(cx);
     drawer::init(cx);
     dropdown_menu::init(cx);
+    menu_bar::init(cx);
     selection::init(cx);
     selector_field::init(cx);
     tabs::init(cx);

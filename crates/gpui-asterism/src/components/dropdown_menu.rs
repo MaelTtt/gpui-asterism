@@ -1047,7 +1047,13 @@ impl RenderOnce for DropdownMenu {
             let opener = state.opener.borrow_mut().take();
             let inside = state.inside.replace(false) || window.focused(cx).is_none();
             if let Some(opener) = opener.filter(|_| inside) {
-                window.defer(cx, move |window, cx| window.focus(&opener, cx));
+                let focused = window.focused(cx);
+                window.defer(cx, move |window, cx| {
+                    // Unless a menu opening in this one's place took it.
+                    if window.focused(cx) == focused {
+                        window.focus(&opener, cx);
+                    }
+                });
             }
             close_all(&state, window, cx);
         }

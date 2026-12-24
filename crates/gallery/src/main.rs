@@ -16,6 +16,25 @@ use gpui_asterism::{
 #[cfg(feature = "profiler")]
 mod smoothness;
 
+const TITLE: &str = "gpui-asterism gallery";
+
+/// The gallery under its window's title bar, which screenshots do without.
+struct Framed {
+    gallery: Entity<Gallery>,
+}
+
+impl Render for Framed {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .asterism_page(cx)
+            .child(TitleBar::new("title-bar").title(TITLE))
+            .child(div().flex_1().min_h_0().child(self.gallery.clone()))
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let mut theme = None;
@@ -72,12 +91,8 @@ fn main() {
         let bounds = Bounds::centered(None, size(px(1280.0), px(860.0)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            titlebar: Some(TitlebarOptions {
-                title: Some("gpui-asterism gallery".into()),
-                ..Default::default()
-            }),
             app_id: Some("gpui-asterism-gallery".into()),
-            ..Default::default()
+            ..TitleBar::window_options(TITLE)
         };
         gpui_asterism::open_window(options, cx, move |_window, cx| {
             let gallery = cx.new(|cx| {
@@ -94,7 +109,7 @@ fn main() {
             if smoothness {
                 smoothness::measure(gallery.read(cx).scroll().clone(), _window);
             }
-            gallery
+            cx.new(|_| Framed { gallery })
         })
         .detach_and_log_err(cx);
         cx.activate(true);

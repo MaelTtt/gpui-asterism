@@ -59,6 +59,7 @@ mod scope;
 mod styled;
 pub mod theme;
 mod theme_file;
+mod window_placement;
 
 pub use gpui_kit::*;
 
@@ -97,7 +98,7 @@ pub use components::{
     IconButton, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType,
     ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel,
     Link, List, ListDensity, ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign,
-    MarkdownDensity, MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode,
+    MarkdownDensity, MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode, MenuBar,
     MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem, MobileNav,
     MobileNavSide, MobileNavToggle, MoreMenu, MultiSelector, MultiSelectorItem,
     MultiSelectorTriggerDisplay, NavIcon, NumberInput, NumberInputEntryError, OpenContextMenu,
@@ -123,14 +124,14 @@ pub use components::{
     TableSortEntry, TableTextOverflow, TableTreeIndent, TableVerticalAlign, Text, TextArea,
     TextColor, TextInput, TextJustify, TextRole, TextSize, TextWeight, Thumbnail,
     ThumbnailShowRemoveOn, TimeInput, TimeInputEntryError, Timer, TimerFormat, Timestamp,
-    TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, Toast, ToastCollisionBehavior,
-    ToastContent, ToastDismissReason, ToastHandle, ToastInset, ToastOptions, ToastPosition,
-    ToastType, ToastViewport, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
-    TokenColor, Tokenizer, TokenizerChange, TokenizerChangeKind, TokenizerOverflowBehavior,
-    Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading, TopNavItem, TopNavMegaMenu,
-    TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem, TreeList,
-    TreeListDensity, TreeListItem, TreeListVariant, Typeahead, TypeaheadItem, VStack, page_range,
-    paginate, show_toast,
+    TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, TitleBar, Toast,
+    ToastCollisionBehavior, ToastContent, ToastDismissReason, ToastHandle, ToastInset,
+    ToastOptions, ToastPosition, ToastType, ToastViewport, ToggleButton, ToggleButtonGroup,
+    ToggleButtonGroupType, ToggleMenuBar, Token, TokenColor, Tokenizer, TokenizerChange,
+    TokenizerChangeKind, TokenizerOverflowBehavior, Toolbar, Tooltip, TooltipFocusTrigger, TopNav,
+    TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
+    TopNavMenu, TopNavMenuItem, TreeList, TreeListDensity, TreeListItem, TreeListVariant,
+    Typeahead, TypeaheadItem, VStack, page_range, paginate, shortcut, show_toast,
 };
 /// The dates [`Calendar`], [`DateInput`] and [`DateRangeInput`] pick from,
 /// the days their weeks start on, the times [`TimeInput`] takes, and the
@@ -139,6 +140,7 @@ pub use jiff::civil::{Date, DateTime, Time, Weekday};
 pub use styled::AsterismStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme, ThemeSource};
 pub use tokens::Mode;
+pub use window_placement::{WindowPlacement, WindowPlacementError};
 
 /// Initialize GPUI Kit's foundation and the Astryx theme.
 ///

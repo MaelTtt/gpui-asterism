@@ -1,7 +1,7 @@
 use gpui::{
-    App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Refineable as _,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Window, prelude::FluentBuilder as _, px,
+    Action, App, ElementId, InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _,
+    Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::div;
@@ -50,6 +50,51 @@ impl Kbd {
         self.id = Some(id.into());
         self
     }
+}
+
+/// Binds `action` to `keys`, written as [`Kbd`] shows them: `"mod+n"` is
+/// Command-N on macOS and Control-N elsewhere. A space separates the strokes
+/// of a sequence, as in `"mod+k mod+s"`.
+///
+/// The binding holds in the whole app; `KeyBinding::new` takes a key
+/// context, but has no name for the platform's own modifier.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// # actions!(app, [New, Save]);
+/// # fn setup(cx: &mut App) {
+/// cx.bind_keys([shortcut("mod+n", New, cx), shortcut("mod+s", Save, cx)]);
+/// # }
+/// ```
+///
+/// # Panics
+///
+/// If `keys` is not a shortcut.
+#[must_use]
+pub fn shortcut(keys: &str, action: impl Action, cx: &App) -> KeyBinding {
+    let strokes = strokes(keys);
+    KeyBinding::load(&strokes, Box::new(action), None, false, None, cx)
+        .unwrap_or_else(|_| panic!("not a shortcut: {keys:?}"))
+}
+
+/// `keys` as GPUI writes keystrokes.
+fn strokes(keys: &str) -> String {
+    let stroke = |stroke: &str| {
+        stroke
+            .split('+')
+            .map(|key| match normalize(key).as_str() {
+                "mod" => "secondary".to_owned(),
+                "meta" => "super".to_owned(),
+                "plus" => "+".to_owned(),
+                key => key.to_owned(),
+            })
+            .collect::<Vec<_>>()
+            .join("-")
+    };
+    keys.split_whitespace()
+        .map(stroke)
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// One key of a shortcut string, trimmed and lower case, with Astryx's
@@ -212,6 +257,20 @@ mod tests {
             }
             .english()
         })
+    }
+
+    #[test]
+    fn shortcuts_become_keystrokes() {
+        assert_eq!(strokes("mod+n"), "secondary-n");
+        assert_eq!(strokes("Mod+Shift+Plus"), "secondary-shift-+");
+        assert_eq!(strokes("mod+k  meta+esc"), "secondary-k super-escape");
+        assert_eq!(strokes("ctrl+-"), "ctrl--");
+        for keys in ["mod+n", "mod+shift+plus", "ctrl+-", "alt+return"] {
+            for stroke in strokes(keys).split(' ') {
+                let os = gpui::OperatingSystem::Linux;
+                gpui::Keystroke::parse_with_os(stroke, os).expect(keys);
+            }
+        }
     }
 
     #[test]
