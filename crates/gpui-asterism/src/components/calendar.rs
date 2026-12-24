@@ -29,6 +29,7 @@ use super::{
     },
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _, clock, datetime,
@@ -760,7 +761,7 @@ impl Paint {
         };
         let (hover, pressed) = (fill_in(&[":hover"]), fill_in(&[":hover", ":active"]));
         let fill = fill_in(&[]);
-        let frame = ThemedBox::new(&themed, t.radius.full, ink);
+        let frame = ThemedBox::new(&themed, t.radius.full, ink, window);
         let weight = themed
             .number(Property::FontWeight)
             .unwrap_or(t.font.weight.normal);
@@ -924,7 +925,7 @@ impl Paint {
                     .min_w(px(t.size.element_md))
                     .h(px(height))
                     .pb(px(t.space.s1))
-                    .child(name)
+                    .child(wrapped_text(name))
                     .into_any_element()
             })
             .collect();
@@ -1249,7 +1250,7 @@ impl RenderOnce for Calendar {
         let fill = themed.color(Property::BackgroundColor, t.color.text_primary);
         let shadow = themed.shadow(Property::BoxShadow);
         let [top, right, bottom, left] = padding(&t, ranges);
-        ThemedBox::new(&themed, 0.0, t.color.text_primary)
+        ThemedBox::new(&themed, 0.0, t.color.text_primary, window)
             .apply(div())
             .id(self.id.clone())
             .key_context(CONTEXT)
@@ -1287,7 +1288,7 @@ impl RenderOnce for Calendar {
                             .type_style(&t.text.label)
                             .font_weight(FontWeight(t.font.weight.semibold))
                             .text_color(t.color.text_primary.hsla())
-                            .child(title),
+                            .child(wrapped_text(title)),
                     )
                     .child(next),
             )

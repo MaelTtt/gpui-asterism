@@ -199,11 +199,17 @@ impl Element for Grid {
         let half = sizes.border / 2.0;
         let around = sizes.around();
         let width = f32::from(bounds.size.width);
+        // Halfway between two device pixels, where a cell in the middle of
+        // its row can be, Chrome draws text on the lower one. GPUI would
+        // place its box on the upper.
+        let (origin, scale) = (f32::from(bounds.origin.y), window.scale_factor());
+        let snapped = |y: f32| ((origin + y) * scale + 0.5).floor() / scale - origin;
         let rows = std::mem::take(&mut self.rows)
             .into_iter()
             .enumerate()
             .map(|(r, cells)| {
                 let height = edges.y[r + 1] - edges.y[r];
+                let top = half + edges.y[r];
                 let role = if r == 0 {
                     Role::ColumnHeader
                 } else {
@@ -218,10 +224,8 @@ impl Element for Grid {
                         cell.set_room(room);
                         // `vertical-align: middle`.
                         let slack = height - around.height - sizes.cells[r][c].height(room);
-                        let at = point(
-                            half + sizes.padding.width,
-                            half + sizes.padding.height + slack / 2.0,
-                        );
+                        let text = top + half + sizes.padding.height + slack / 2.0;
+                        let at = point(half + sizes.padding.width, snapped(text) - snapped(top));
                         let cell = Placed {
                             id: ("cell", c).into(),
                             role,
@@ -237,7 +241,7 @@ impl Element for Grid {
                     size: size(width, height),
                     children: cells,
                 };
-                (point(0.0, half + edges.y[r]), row.into_any_element())
+                (point(0.0, snapped(top)), row.into_any_element())
             })
             .collect();
         let rows = place(rows, bounds.origin, window, cx);

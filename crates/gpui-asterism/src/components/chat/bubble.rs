@@ -7,7 +7,7 @@ use gpui::{
 use super::{ChatDensity, ChatMessageSender, MessageContext};
 use crate::{
     AsterismStyled as _,
-    components::astryx_values,
+    components::{astryx_values, wrapped_text::wrapped_content},
     container::current_scoped,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -227,7 +227,7 @@ impl RenderOnce for ChatMessageBubble {
             .font_stack(cx.theme().body_font())
             .type_style(&t.text.body)
             .text_color(t.color.text_primary.hsla())
-            .children(self.children);
+            .children(self.children.into_iter().map(wrapped_content));
         let place = |this: gpui::Div| match sender {
             ChatMessageSender::User => this.justify_end(),
             ChatMessageSender::Assistant => this.justify_start(),
@@ -278,12 +278,18 @@ impl RenderOnce for ChatMessageBubble {
                         .h(px(t.space.s5))
                         .px(px(inline))
                         .mb(pull)
-                        .child(name),
+                        .child(wrapped_content(name)),
                 )
             })
             .child(bubble)
             .when_some(self.metadata, |this, metadata| {
-                this.child(div().max_w_full().px(px(inline)).mt(pull).child(metadata))
+                this.child(
+                    div()
+                        .max_w_full()
+                        .px(px(inline))
+                        .mt(pull)
+                        .child(wrapped_content(metadata)),
+                )
             })
     }
 }

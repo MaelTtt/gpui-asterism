@@ -61,12 +61,12 @@
       {"component": "TextInput", "props": {"label": "Amount", "value": "9000"}},
       {"component": "InputGroupText", "children": "USD"}
     ]},
-    {"name": "focus", "fuzzy": {"pixels": 180, "maxDelta": 255, "rect": [260, 20, 60, 48], "reason": "Astryx raises the focused input (z-index 2) so its focus border covers the start border of the cell after it; GPUI paints siblings in order and has no z-index in flow, so the cell's start border covers the input's end border (Known gaps)"}, "state": "focus", "props": {"label": "Price", "style": {"width": 320}}, "children": [
+    {"name": "focus", "state": "focus", "props": {"label": "Price", "style": {"width": 320}}, "children": [
       {"component": "InputGroupText", "children": "$"},
       {"component": "TextInput", "props": {"label": "Amount", "value": "42"}},
       {"component": "InputGroupText", "children": "USD"}
     ]},
-    {"name": "focus-button", "fuzzy": {"pixels": 700, "maxDelta": 255, "rect": [0, 16, 100, 56], "reason": "Astryx raises the focused button (z-index 2) so its focus ring covers the input after it; GPUI paints siblings in order and has no z-index in flow, so the input covers the ring's end (Known gaps)"}, "state": "focus", "props": {"label": "Invite", "style": {"width": 320}}, "children": [
+    {"name": "focus-button", "fuzzy": {"pixels": 170, "maxDelta": 140, "rect": [60, 22, 26, 50], "reason": "Astryx raises the focused button (z-index 2) over the input after it, which starts on the button's last pixel; GPUI has no z-index in flow, so the input's start border covers that pixel of the button's fill, along its height (Known gaps)"}, "state": "focus", "props": {"label": "Invite", "style": {"width": 320}}, "children": [
       {"component": "Button", "props": {"label": "Copy"}},
       {"component": "TextInput", "props": {"label": "Link", "value": "astryx.dev/i/42"}}
     ]}

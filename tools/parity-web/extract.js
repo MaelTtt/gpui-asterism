@@ -6,7 +6,106 @@
 const canvas = document.createElement('canvas');
 canvas.width = canvas.height = 1;
 const ctx = canvas.getContext('2d', {willReadFrequently: true});
-const textCtx = document.createElement('canvas').getContext('2d');
+// In the page, whose styles its font settings come from.
+const textCanvas = document.createElement('canvas');
+textCanvas.width = textCanvas.height = 0;
+textCanvas.style.position = 'fixed';
+document.body.append(textCanvas);
+const textCtx = textCanvas.getContext('2d');
+// As the page's own text. Left to `auto`, a canvas shapes each word on its
+// own and leaves out the kerning across spaces.
+textCtx.fontKerning = 'normal';
+
+// Measures text in `cs`'s font, `scale` times its size. A font whose letters
+// change with their size (Fraunces) keeps those of the size itself.
+let textFont = null;
+function setTextFont(cs, scale = 1) {
+  const size = px(cs.fontSize);
+  const font = `${cs.fontStyle} ${cs.fontWeight} ${size * scale}px ${cs.fontFamily}`;
+  const key = [size, cs.fontVariantNumeric, cs.fontFeatureSettings, font].join(' ');
+  if (textFont === key) return;
+  textFont = key;
+  textCanvas.style.fontVariationSettings = `"opsz" ${size}`;
+  textCanvas.style.fontVariantNumeric = cs.fontVariantNumeric;
+  textCanvas.style.fontFeatureSettings = cs.fontFeatureSettings;
+  textCtx.font = font;
+}
+
+// GPUI's text system on Linux shapes text in pieces, cut wherever a line may
+// break (`ShapeWord` in cosmic-text), and leaves out the kerning across the
+// cuts. That is at each space, and inside a word after a mark like a hyphen
+// when a letter follows, or on either side of an em dash. (A digit stays
+// with the hyphen before it.)
+const CUT = /^(?:[-\u2010\u2013/?!|\u2026]\p{L}|\u2014\p{L}|\p{L}\u2014)$/u;
+
+// Adds to `lost` how far that moves `after`, which follows `before` on its
+// line, in CSS pixels: `kern` across spaces, and `split` inside a word.
+function addLostKerning(lost, before, after, spaced, cs) {
+  if (before == null || (!spaced && !CUT.test(before + after))) return;
+  const scale = window.devicePixelRatio || 1;
+  setTextFont(cs, scale);
+  const width = s => textCtx.measureText(s).width;
+  if (spaced) {
+    lost.kern += (width(`${before} `) - width(before) + width(` ${after}`) - width(after) - 2 * width(' ')) / scale;
+  } else {
+    lost.split += (width(before + after) - width(before) - width(after)) / scale;
+  }
+}
+
+// Of a text on one line.
+function lostKerning(text, cs) {
+  const lost = {kern: 0, split: 0};
+  let before = null;
+  let spaced = false;
+  for (const ch of transformed(text, cs.textTransform).trim()) {
+    if (/\s/.test(ch)) {
+      spaced = true;
+      continue;
+    }
+    addLostKerning(lost, before, ch, spaced, cs);
+    before = ch;
+    spaced = false;
+  }
+  return lost;
+}
+
+// The part of it a capture records.
+function recorded({kern, split}) {
+  return {...(round(kern) ? {kern: round(kern)} : {}), ...(round(split) ? {split: round(split)} : {})};
+}
+
+// The ink of the first `length` characters of `text` as they are drawn in it.
+function metricsWithin(text, length) {
+  const box = textCtx.measureText(text).getActualBoundingBox(0, length);
+  return {
+    actualBoundingBoxLeft: -box.left,
+    actualBoundingBoxRight: box.right,
+    actualBoundingBoxAscent: -box.top,
+    actualBoundingBoxDescent: box.bottom,
+  };
+}
+
+// The ink of what the font may draw as one glyph for the first of `chars`
+// and those after it, `[how many, its metrics]`, where it is not their own
+// side by side.
+function ligaturesOf(chars) {
+  const edges = ['actualBoundingBoxLeft', 'actualBoundingBoxRight', 'actualBoundingBoxAscent', 'actualBoundingBoxDescent'];
+  const inkOf = (m, x) => [m[edges[0]] - x, m[edges[1]] + x, m[edges[2]], m[edges[3]]];
+  let apart = inkOf(textCtx.measureText(chars[0]), 0);
+  const found = [];
+  for (let n = 2; n <= chars.length; n++) {
+    const whole = textCtx.measureText(chars.slice(0, n).join(''));
+    const last = textCtx.measureText(chars[n - 1]);
+    const added = inkOf(last, whole.width - last.width);
+    apart = apart.map((edge, k) => Math.max(edge, added[k]));
+    if (inkOf(whole, 0).some((edge, k) => Math.abs(edge - apart[k]) > 0.05)) found.push([n, whole]);
+  }
+  return found;
+}
+
+// A script whose letters run into one another: each one's ink depends on its
+// neighbors, so a word's is measured whole.
+const isJoined = cs => cs.fontFamily.replaceAll(/["']/g, '').startsWith('Playwrite');
 
 const hex2 = n => Math.round(Math.min(255, Math.max(0, n))).toString(16).padStart(2, '0');
 
@@ -133,7 +232,9 @@ const rectOf = (r, o) => [round(r.left - o.x), round(r.top - o.y), round(r.width
 // propagates it to in-flow text, not into atomic inlines (an inline-block, an
 // icon) or out-of-flow boxes, so an icon beside the text gets no line. The
 // element's own rows are kept; where the line sits in them is not measured.
-function decorationRect(el, r) {
+// `painted` gives the rects of a text node Chrome draws, without what an
+// ellipsis stands for: the line stops where the text does.
+function decorationRect(el, r, painted) {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   let left = Infinity;
   let right = -Infinity;
@@ -148,10 +249,7 @@ function decorationRect(el, r) {
       }
     }
     if (skip) continue;
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    for (const box of range.getClientRects()) {
-      if (box.width <= 0) continue;
+    for (const box of painted(node)) {
       left = Math.min(left, box.left);
       right = Math.max(right, box.right);
     }
@@ -309,7 +407,12 @@ function sliced(cs, first, last) {
     ...(first ? {} : {borderLeftWidth: '0px', borderTopLeftRadius: '0px', borderBottomLeftRadius: '0px'}),
     ...(last ? {} : {borderRightWidth: '0px', borderTopRightRadius: '0px', borderBottomRightRadius: '0px'}),
   };
-  return new Proxy(cs, {get: (target, key) => cut[key] ?? target[key]});
+  return restyled(cs, cut);
+}
+
+// `cs` with some properties replaced.
+function restyled(cs, changes) {
+  return new Proxy(cs, {get: (style, key) => (key in changes ? changes[key] : style[key])});
 }
 
 // Splits a computed box-shadow list into layers.
@@ -570,6 +673,9 @@ function materializePseudo(el, pseudo) {
   if (key === 'before') el.prepend(span);
   else el.append(span);
   return () => {
+    // Chrome counts a pseudo-element's text as its element's.
+    const {parityRuns} = span.dataset;
+    if (parityRuns) el.dataset.parityRuns = `${el.dataset.parityRuns ?? ''} ${parityRuns}`.trim();
     span.remove();
     const rest = (el.getAttribute(MATERIALIZED) ?? '').split(' ').filter(m => m && m !== key);
     if (rest.length) el.setAttribute(MATERIALIZED, rest.join(' '));
@@ -606,7 +712,15 @@ export function extractCase(root) {
     const h = holder.getBoundingClientRect();
     const left = Math.min(...lines.map(r => r.left));
     const right = Math.max(...lines.map(r => r.right));
-    out.runs.push({run: runs++, width: Math.round(width * 10000) / 10000, rect: rectOf({left, top: h.top, width: right - left, height: h.height}, origin)});
+    out.runs.push({
+      ...runWidth(node, width, lines),
+      rect: rectOf({left, top: h.top, width: right - left, height: h.height}, origin),
+    });
+  }
+
+  function runWidth(node, width, lines) {
+    const lost = lines.length === 1 ? lostKerning(node.data, getComputedStyle(node.parentElement)) : {kern: 0, split: 0};
+    return {run: runs++, width: Math.round(width * 10000) / 10000, ...recorded(lost)};
   }
 
   // Where `text-overflow: ellipsis` cuts the line `node` is on, and the text
@@ -637,10 +751,50 @@ export function extractCase(root) {
     const box = holder.getBoundingClientRect();
     const edge = box.right - px(cs.borderRightWidth) - px(cs.paddingRight);
     if (texts.at(-1).rects[0].right <= edge + 0.01) return null;
-    textCtx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    setTextFont(cs);
     const room = edge - textCtx.measureText('\u2026').width;
     const last = texts.filter(({rects}) => rects[0].right <= room + 0.01).at(-1);
     return last ? {end: last.rects[0].right, last: last.node} : null;
+  }
+
+  // Those of a text's `lines` that `-webkit-line-clamp` on `owner` shows.
+  function clampedLines(owner, lines) {
+    const clamp = owner && getComputedStyle(owner).webkitLineClamp;
+    if (!clamp || clamp === 'none') return lines;
+    const bottom = owner.getBoundingClientRect().bottom;
+    // By its middle: a font taller than the line height reaches past the
+    // box on the last line too.
+    return lines.filter(r => (r.top + r.bottom) / 2 < bottom);
+  }
+
+  // The last line `-webkit-line-clamp` shows of a text's `lines` in `owner`,
+  // which ends with an ellipsis when lines follow it. A line cut short
+  // reports both the whole line and the part painted before the ellipsis
+  // (`end`); a line that ends on a whole word gets the ellipsis after its
+  // last glyph.
+  function clampCut(owner, lines) {
+    const shown = clampedLines(owner, lines);
+    if (shown === lines) return null;
+    const last = shown.length ? Math.max(...shown.map(r => r.top)) : null;
+    if (last == null || !lines.some(r => r.top > last + 0.01)) return null;
+    const same = shown.filter(r => Math.abs(r.top - last) < 0.01);
+    const end = Math.min(...same.map(r => r.right));
+    const cut = same.length > 1 && Math.max(...same.map(r => r.right)) > end + 0.01;
+    return {top: last, end: cut ? end : null};
+  }
+
+  // Where `node`'s text is painted, a rect for each line: not what an
+  // ellipsis stands for.
+  function paintedLines(node) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const lines = [...range.getClientRects()].filter(r => r.width > 0);
+    const until = (r, right) => ({left: r.left, right: Math.min(r.right, right)});
+    const cut = ellipsisCut(node);
+    if (cut) return lines.map(r => until(r, cut.end)).filter(r => r.right > r.left);
+    const clamp = clampCut(node.parentElement, lines);
+    const end = r => (clamp?.end != null && r.top >= clamp.top - 0.01 ? clamp.end : Infinity);
+    return clampedLines(node.parentElement, lines).map(r => until(r, end(r)));
   }
 
   function visitText(node, cs, opacity, clip) {
@@ -651,30 +805,27 @@ export function extractCase(root) {
     // whole device pixels the glyph covers there, hinting included, as GPUI's
     // glyph sprites are. The baseline uses layout's own rounded ascent.
     const scale = window.devicePixelRatio || 1;
-    const font = size => `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`;
     const fontSize = px(cs.fontSize);
     const range = document.createRange();
-    const run = runs++;
     // The run's unrounded advance width (its widest line): GPUI rounds each
     // text element's width up to a whole pixel, and the comparator predicts
     // how far that moves what follows.
     range.selectNodeContents(node);
     const lines = [...range.getClientRects()];
     const width = Math.max(0, ...lines.map(r => r.width));
+    const measured = runWidth(node, width, lines);
+    const {run} = measured;
     // Text that paints nothing (a loading Button's label, `color:
     // transparent`) still takes its room, so its run carries where it is
-    // laid out instead of the glyphs' ink.
-    if (!c) {
-      if (width > 0 && lines.length) {
-        const left = Math.min(...lines.map(r => r.left));
-        const top = Math.min(...lines.map(r => r.top));
-        const right = Math.max(...lines.map(r => r.right));
-        const bottom = Math.max(...lines.map(r => r.bottom));
-        out.runs.push({run, width: Math.round(width * 10000) / 10000, rect: rectOf({left, top, width: right - left, height: bottom - top}, origin)});
-      }
-      return;
+    // laid out.
+    if (width > 0) {
+      const left = Math.min(...lines.map(r => r.left));
+      const top = Math.min(...lines.map(r => r.top));
+      const right = Math.max(...lines.map(r => r.right));
+      const bottom = Math.max(...lines.map(r => r.bottom));
+      out.runs.push({...measured, rect: rectOf({left, top, width: right - left, height: bottom - top}, origin)});
     }
-    if (width > 0) out.runs.push({run, width: Math.round(width * 10000) / 10000});
+    if (!c) return;
     // run.mjs asks Chrome which font drew each run's element. A stand-in span
     // is gone by then, and Chrome reports a pseudo-element's font for the
     // element it belongs to.
@@ -685,75 +836,118 @@ export function extractCase(root) {
     // ellipsis starts. The characters past it are not painted.
     const cutLine = ellipsisCut(node);
     const limit = cutLine?.end ?? Infinity;
-    // `-webkit-line-clamp` ends the last line it shows with an ellipsis
-    // when lines follow it. A line cut short reports both the whole line
-    // and the part painted before the ellipsis; a line that ends on a whole
-    // word gets the ellipsis after its last glyph.
-    let clampLine = null;
-    if (limit === Infinity && cs.webkitLineClamp && cs.webkitLineClamp !== 'none' && owner) {
-      const bottom = owner.getBoundingClientRect().bottom;
-      const shown = lines.filter(r => r.bottom <= bottom + 0.5);
-      const last = shown.length ? Math.max(...shown.map(r => r.top)) : null;
-      if (last != null && lines.some(r => r.top > last + 0.01)) {
-        const same = shown.filter(r => Math.abs(r.top - last) < 0.01);
-        const end = Math.min(...same.map(r => r.right));
-        const cut = same.length > 1 && Math.max(...same.map(r => r.right)) > end + 0.01;
-        clampLine = {top: last, end: cut ? end : null};
+    const clampLine = limit === Infinity ? clampCut(node.parentElement, lines) : null;
+    const joined = isJoined(cs);
+    let word = null;
+    const endWord = (cut = false) => {
+      if (word) {
+        const whole = cut ? /^\S+/.exec(text.slice(word.at))[0] : word.text;
+        pushGlyph(word.text, word.rect, {lost: word.lost, whole});
       }
-    }
+      word = null;
+    };
+    // The kerning GPUI leaves out before the glyph on its line, the glyph
+    // before it there, and whether spaces lie between the two.
+    let lost = {kern: 0, split: 0};
+    let before = null;
+    let spaced = false;
     let i = 0;
     for (const ch of text) {
       const at = i;
       i += ch.length;
-      if (/\s/.test(ch)) continue;
+      if (/\s/.test(ch)) {
+        endWord();
+        spaced = true;
+        continue;
+      }
       range.setStart(node, at);
       range.setEnd(node, at + ch.length);
       const r = [...range.getClientRects()].find(r => r.width > 0 || r.height > 0);
-      if (r && r.right > limit + 0.01) break;
+      if (r && r.right > limit + 0.01) {
+        endWord(true);
+        break;
+      }
       if (r && clampLine && Math.abs(r.top - clampLine.top) < 0.01) {
-        if (clampLine.end != null && r.right > clampLine.end + 0.01) continue;
+        if (clampLine.end != null && r.right > clampLine.end + 0.01) {
+          endWord(true);
+          continue;
+        }
         clampLine.after = r.right;
       }
-      pushGlyph(ch, r);
+      if (r) {
+        const drawn = transformed(ch, cs.textTransform);
+        if (!before || Math.abs(r.top - before.top) >= 0.01) lost = {kern: 0, split: 0};
+        else addLostKerning(lost, before.drawn, drawn, spaced, cs);
+        before = {top: r.top, drawn};
+        spaced = false;
+        if (clampLine && Math.abs(r.top - clampLine.top) < 0.01) clampLine.lost = {...lost};
+      }
+      if (!joined) {
+        const [ahead] = /^\S{1,4}/u.exec(text.slice(at));
+        pushGlyph(ch, r, {lost, ahead: [...transformed(ahead, cs.textTransform)]});
+      } else if (word && r && Math.abs(r.top - word.rect.top) < 0.01) {
+        word.text += ch;
+      } else {
+        endWord();
+        word = r && {text: ch, rect: r, lost: {...lost}, at};
+      }
     }
-    if (cutLine?.last === node) pushGlyph('\u2026', {left: limit, top: lines[0].top}, true);
-    if (clampLine) pushGlyph('\u2026', {left: clampLine.end ?? clampLine.after, top: clampLine.top}, true);
-    function pushGlyph(ch, r, ellipsis = false) {
+    endWord();
+    if (cutLine?.last === node) pushGlyph('\u2026', {left: limit, top: lines[0].top}, {ellipsis: true, lost});
+    if (clampLine) {
+      pushGlyph('\u2026', {left: clampLine.end ?? clampLine.after, top: clampLine.top}, {ellipsis: true, lost: clampLine.lost});
+    }
+    // `lost`: see above. `ahead`: the characters from this one on, for the
+    // ligatures it may start. `whole`: the word an ellipsis cut `ch` from,
+    // whose letters keep the shapes they have in it.
+    function pushGlyph(ch, r, {ellipsis = false, lost = {kern: 0, split: 0}, ahead = [], whole = ch}) {
       if (!r) return;
       const glyph = ellipsis ? ch : transformed(ch, cs.textTransform);
-      textCtx.font = font(fontSize);
-      const line = textCtx.measureText(glyph);
-      const baseline = r.top + line.fontBoundingBoxAscent;
+      setTextFont(cs, scale);
+      const m = textCtx.measureText(glyph);
+      // Layout rounds the font's ascent and descent to whole device pixels.
+      const ascent = m.fontBoundingBoxAscent / scale;
+      const descent = m.fontBoundingBoxDescent / scale;
+      const baseline = r.top + ascent;
       // Skia draws horizontal text with each glyph's baseline rounded to a
       // whole device pixel (it positions glyphs by subpixels only along x),
       // so a line laid out at a fractional y paints from the nearest row.
       const painted = Math.round(baseline * scale) / scale;
-      textCtx.font = font(fontSize * scale);
-      const m = textCtx.measureText(glyph);
-      const left = r.left - m.actualBoundingBoxLeft / scale;
-      const right = r.left + m.actualBoundingBoxRight / scale;
-      const top = painted - m.actualBoundingBoxAscent / scale;
-      const bottom = painted + m.actualBoundingBoxDescent / scale;
+      const inkOf = m => ({
+        left: r.left - m.actualBoundingBoxLeft / scale,
+        right: r.left + m.actualBoundingBoxRight / scale,
+        top: painted - m.actualBoundingBoxAscent / scale,
+        bottom: painted + m.actualBoundingBoxDescent / scale,
+      });
+      const {left, right, top, bottom} = inkOf(whole === ch ? m : metricsWithin(transformed(whole, cs.textTransform), glyph.length));
+      const ligatures = ahead.length < 2 ? [] : ligaturesOf(ahead).map(([n, m]) => {
+        const {left, right, top, bottom} = inkOf(m);
+        return [n, rectOf({left, top, width: right - left, height: bottom - top}, origin)];
+      });
       if (right - left <= 0 || bottom - top <= 0) return;
       // A glyph counts when more than a device pixel of its ink shows inside
       // its clip, as in the GPUI capture; one clipped to a sliver at the
       // edge does not.
-      if (!ellipsis && !showsInside({left, top, right, bottom}, clip, 1 / scale)) return;
+      if (!showsInside({left, top, right, bottom}, clip, 1 / scale)) return;
       const shown = clip == null ? null : intersect({left, top, right, bottom}, clip);
       const cut = shown && (shown.left > left || shown.top > top || shown.right < right || shown.bottom < bottom);
       out.ink.push({
         rect: [round(left - origin.x), round(top - origin.y), round(right - left), round(bottom - top)],
         color: c,
         what: `glyph '${ch}'`,
+        ...(joined ? {word: true} : {}),
+        ...(ligatures.length ? {ligatures} : {}),
         // Chrome places a line's baseline from the font's ascent and descent
-        // rounded to whole pixels; the comparator needs them to place GPUI's.
+        // rounded to device pixels; the comparator needs them to place
+        // GPUI's.
         text: {
           size: fontSize,
           lineHeight: cs.lineHeight === 'normal' ? null : px(cs.lineHeight),
-          ascent: line.fontBoundingBoxAscent,
-          descent: line.fontBoundingBoxDescent,
+          ascent,
+          descent,
           baseline: round(baseline - origin.y),
           run,
+          ...recorded(lost),
         },
         ...(opacity < 1 ? {opacity} : {}),
         ...(cut ? {shown: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin)} : {}),
@@ -794,6 +988,8 @@ export function extractCase(root) {
       visibility: 'hidden',
     });
     mirror.textContent = value || el.placeholder;
+    // It stays, hidden, until run.mjs has asked Chrome for its fonts.
+    mirror.dataset.parityMirror = '';
     document.body.appendChild(mirror);
     try {
       const style = {
@@ -814,8 +1010,9 @@ export function extractCase(root) {
         bottom: paddingTop + el.clientHeight,
       };
       visitText(mirror.firstChild, style, opacity, intersect(box, clip));
-    } finally {
+    } catch (error) {
       mirror.remove();
+      throw error;
     }
   }
   // An <input>'s text is no DOM text node. A mirror with the same font and
@@ -848,6 +1045,8 @@ export function extractCase(root) {
       visibility: 'hidden',
     });
     mirror.textContent = text;
+    // As a text area's.
+    mirror.dataset.parityMirror = '';
     document.body.appendChild(mirror);
     try {
       const style = {
@@ -863,8 +1062,9 @@ export function extractCase(root) {
       // The input clips its text to its content box.
       const box = {left, top, right: r.right - px(cs.borderRightWidth) - px(cs.paddingRight), bottom: top + height};
       visitText(mirror.firstChild, style, opacity, intersect(box, clip));
-    } finally {
+    } catch (error) {
       mirror.remove();
+      throw error;
     }
   }
   // The radii a box shows: a corner that meets a rounded corner of an
@@ -889,12 +1089,43 @@ export function extractCase(root) {
       return cut ? Math.max(own, cut.r) : own;
     });
   }
-  // Where a cell of a table with a collapsed border of its own paints, or
-  // null for any other element. Chrome centers each line on the edge
-  // between two layout boxes, so the end and bottom borders a cell draws are
-  // half their width past its box, as is the start of what it encloses. The
-  // table's border alone is painted along the table's edges.
-  function collapsedCell(el, cs, r, clip) {
+  const sized = ({left, top, right, bottom}) => ({left, top, right, bottom, width: right - left, height: bottom - top});
+  // A cell of a table with collapsed borders lays out with its share of the
+  // borders around it, which its computed widths do not give (nor clientLeft,
+  // which rounds): a probe filling its padding box measures it.
+  function cellPaddingBox(cell, cs) {
+    const {position} = cell.style;
+    if (cs.position === 'static') cell.style.position = 'relative';
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;inset:0;margin:0;border:0;padding:0;display:block;transform:none;translate:none';
+    cell.appendChild(probe);
+    const box = sized(probe.getBoundingClientRect());
+    probe.remove();
+    cell.style.position = position;
+    return box;
+  }
+  // `inner`, out to the outer edge of each border `cs` has. Chrome centers a
+  // collapsed border on the edge its cells share, so half of it lies outside
+  // the box `r` that has it.
+  function withCollapsedBorders(cs, r, inner) {
+    const edge = (side, at, out) => {
+      const width = cs[`border${side}Style`] === 'none' ? 0 : px(cs[`border${side}Width`]);
+      return width > 0 ? r[at] + (out * width) / 2 : inner[at];
+    };
+    return sized({left: edge('Left', 'left', -1), top: edge('Top', 'top', -1), right: edge('Right', 'right', 1), bottom: edge('Bottom', 'bottom', 1)});
+  }
+  // Where a box and its borders paint.
+  function paintedRect(el, cs, r) {
+    if (cs.display !== 'table-cell' || cs.borderCollapse !== 'collapse') return r;
+    return withCollapsedBorders(cs, r, cs.backgroundClip === 'padding-box' ? cellPaddingBox(el, cs) : r);
+  }
+  // Where a cell paints in a table that has collapsed borders of its own on
+  // every side, or null for any other element. Each line lies on the edge
+  // between two layout boxes, so what a cell encloses starts half a line past
+  // its box, where the line before it ends, as the end and bottom borders it
+  // draws end half a line past it. The table's border is painted once, along
+  // the table's edges.
+  function enclosedCell(el, cs, r, clip) {
     if (cs.display !== 'table-cell' || cs.borderCollapse !== 'collapse') return null;
     const table = el.closest('table');
     if (!table) return null;
@@ -905,6 +1136,47 @@ export function extractCase(root) {
     const inside = {left: t.left + width('Left'), top: t.top + width('Top'), right: t.right - width('Right'), bottom: t.bottom - width('Bottom')};
     const rect = new DOMRect(r.left + width('Left') / 2, r.top + width('Top') / 2, r.width, r.height);
     return {rect, clip: {...clip, ...intersect(inside, clip)}};
+  }
+  // Where a row's background paints in a table with collapsed borders. Chrome
+  // paints it cell by cell, under the borders. It fills the whole box of a
+  // plain cell, so half of each border around the cell lies over it. In a
+  // cell painted on its own (positioned, clipping its overflow or
+  // translucent) it keeps to the padding box, clear of the borders.
+  function rowFillRects(row, cs) {
+    const alone = s => s.position !== 'static' || s.overflowX !== 'visible' || parseFloat(s.opacity) < 1;
+    const cells = [...row.cells]
+      .map(cell => {
+        const own = getComputedStyle(cell);
+        return alone(cs) || alone(own) ? cellPaddingBox(cell, own) : sized(cell.getBoundingClientRect());
+      })
+      .filter(box => box.width > 0 && box.height > 0)
+      .sort((a, b) => a.left - b.left);
+    const rects = [];
+    for (const box of cells) {
+      const last = rects.at(-1);
+      const joins = last && box.left <= last.right + 0.01 && Math.abs(box.top - last.top) < 0.01 && Math.abs(box.bottom - last.bottom) < 0.01;
+      if (joins) last.right = Math.max(last.right, box.right);
+      else rects.push(box);
+    }
+    return rects.map(sized);
+  }
+  // A row of a table with collapsed borders: its background, then its own
+  // borders, which lie elsewhere.
+  function paintRow(row, cs, r, opacity, clip, what) {
+    const {color: fill, gradient} = flatBackground(cs);
+    if (gradient || withOpacity(fill, opacity)) {
+      const bare = restyled(cs, {
+        borderTopWidth: '0px',
+        borderRightWidth: '0px',
+        borderBottomWidth: '0px',
+        borderLeftWidth: '0px',
+        boxShadow: 'none',
+        outlineStyle: 'none',
+      });
+      for (const rect of rowFillRects(row, cs)) paintBox(bare, rect, opacity, clip, what);
+    }
+    const unfilled = restyled(cs, {backgroundColor: 'rgba(0, 0, 0, 0)', backgroundImage: 'none'});
+    return paintBox(unfilled, withCollapsedBorders(cs, r, r), opacity, clip, what);
   }
   // A box's background, border, shadows and outline. `r` is its border box
   // on the page.
@@ -1051,17 +1323,10 @@ export function extractCase(root) {
     const [dx, dy] = [px(moved[0] ?? '0px') + (shift ? +shift[1] : 0), px(moved[1] ?? '0px') + (shift ? +shift[2] : 0)];
     const content = ps.boxSizing === 'border-box';
     const extra = (a, b) => (content ? 0 : px(ps[`padding${a}`]) + px(ps[`padding${b}`]) + px(ps[`border${a}Width`]) + px(ps[`border${b}Width`]));
-    // A cell of a table with collapsed borders lays out with its share of
-    // the borders it shares, which its computed widths do not give (nor
-    // clientLeft, which rounds): a probe filling its padding box measures it.
-    let pad = {left: r.left + px(cs.borderLeftWidth), top: r.top + px(cs.borderTopWidth)};
-    if (cs.display === 'table-cell' && cs.borderCollapse === 'collapse') {
-      const probe = document.createElement('span');
-      probe.style.cssText = 'position:absolute;inset:0;margin:0;border:0;padding:0;display:block;transform:none;translate:none';
-      el.appendChild(probe);
-      pad = probe.getBoundingClientRect();
-      probe.remove();
-    }
+    const pad =
+      cs.display === 'table-cell' && cs.borderCollapse === 'collapse'
+        ? cellPaddingBox(el, cs)
+        : {left: r.left + px(cs.borderLeftWidth), top: r.top + px(cs.borderTopWidth)};
     let left = pad.left + px(ps.left) + dx;
     let top = pad.top + px(ps.top) + dy;
     let width = px(ps.width) + extra('Left', 'Right');
@@ -1098,20 +1363,23 @@ export function extractCase(root) {
     // A layer that lays an opaque fill over the element's bottom border
     // hides it (a pinned Table cell's `::before`, which redraws the divider
     // over its base): the element's border there does not show.
-    const covers =
+    const reaches =
       own &&
       own.border[2] > 0 &&
       px(ps.borderBottomWidth) > 0 &&
       po >= 1 &&
       pr.left <= r.left + 1 &&
       pr.right >= r.right - 1 &&
-      pr.bottom >= r.bottom - 0.01 &&
-      splitTopLevel(ps.backgroundImage).some((layer, i) => {
-        const m = /^linear-gradient\((.*)\)$/s.exec(layer);
-        if (!m || !underBottomBorder(ps, i)) return false;
-        const colors = splitTopLevel(m[1]).filter(a => !/^(to\s|[-\d.]+(deg|turn|rad))/.test(a));
-        return colors.length > 0 && colors.every(c => rgba(c)[3] >= 1);
-      });
+      pr.bottom >= r.bottom - 0.01;
+    const strips = !reaches
+      ? []
+      : splitTopLevel(ps.backgroundImage).flatMap((layer, i) => {
+          const m = /^linear-gradient\((.*)\)$/s.exec(layer);
+          if (!m || !underBottomBorder(ps, i)) return [];
+          const colors = splitTopLevel(m[1]).filter(a => !/^(to\s|[-\d.]+(deg|turn|rad))/.test(a));
+          return colors.length > 0 && colors.every(c => rgba(c)[3] >= 1) ? [rgba(colors[0])] : [];
+        });
+    const covers = strips.length > 0;
     if (covers) {
       // With no fill of its own (a row at rest), the layer only redraws the
       // element's divider over the element's own base: one box with that
@@ -1122,7 +1390,33 @@ export function extractCase(root) {
       own.border = [own.border[0], own.border[1], 0, own.border[3]];
       if (own.border.every(w => w === 0)) own.borderColor = null;
     }
-    if (pr.width > 0 && pr.height > 0) paintBox(ps, pr, po, clip, `${what}${pseudo}`);
+    if (pr.width > 0 && pr.height > 0) {
+      const box = paintBox(ps, pr, po, clip, `${what}${pseudo}`);
+      // The strip hides the layer's own fill under the divider, so the
+      // divider shows mixed with the strip rather than with that fill.
+      if (covers && box?.border[2] > 0) box.borderColor = withOpacity(over(rgba(ps.borderBottomColor), strips[0]), 1);
+    }
+  }
+  // What the sticky cells of its row leave of `cell`: those stacked over it
+  // with an opaque background hide what scrolls under them. GPUI's row cuts
+  // its cells there, to paint them in Tab order.
+  function uncovered(cell, clip) {
+    const r = cell.getBoundingClientRect();
+    let [left, right] = [-Infinity, Infinity];
+    for (const other of cell.parentElement.children) {
+      const own = getComputedStyle(other);
+      const above = own.position === 'sticky' && parseInt(own.zIndex, 10) > 0;
+      if (!above || parseFloat(own.opacity) < 1 || rgba(own.backgroundColor)[3] < 1) continue;
+      const base = own.backgroundClip === 'padding-box' ? cellPaddingBox(other, own) : other.getBoundingClientRect();
+      if (base.right <= r.left || base.left >= r.right) continue;
+      const before = cell.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_PRECEDING;
+      if (before) left = Math.max(left, base.right);
+      else right = Math.min(right, base.left);
+    }
+    if (left === -Infinity && right === Infinity) return clip;
+    const shown = intersect({left, top: -Infinity, right, bottom: Infinity}, clip);
+    if (clip?.rounded) shown.rounded = clip.rounded;
+    return shown;
   }
   function visit(el, parentOpacity, clip, layer = false) {
     if (!layer && inTopLayer(el)) {
@@ -1131,6 +1425,7 @@ export function extractCase(root) {
     }
     const cs = getComputedStyle(el);
     if (cs.display === 'none') return;
+    if (cs.display === 'table-cell' && cs.position !== 'sticky') clip = uncovered(el, clip);
     if (fullyClipped(cs)) return;
     const opacity = parentOpacity * (parseFloat(cs.opacity) || 0);
     if (opacity <= 0) return;
@@ -1179,9 +1474,11 @@ export function extractCase(root) {
       let own = null;
       if (parts.length > 1) {
         parts.forEach((part, i) => paintBox(sliced(cs, i === 0, i === parts.length - 1), part, opacity, clip, what));
+      } else if (cs.display === 'table-row' && cs.borderCollapse === 'collapse' && el.cells) {
+        own = paintRow(el, cs, r, opacity, clip, what);
       } else {
-        const cell = collapsedCell(el, cs, r, clip);
-        own = paintBox(cs, cell?.rect ?? r, opacity, cell?.clip ?? clip, what);
+        const cell = enclosedCell(el, cs, r, clip);
+        own = paintBox(cs, cell?.rect ?? paintedRect(el, cs, r), opacity, cell?.clip ?? clip, what);
       }
       // GPUI's side records an image as white ink over its box; the
       // screenshots compare what it shows.
@@ -1197,7 +1494,7 @@ export function extractCase(root) {
       const lines = cs.textDecorationLine;
       const decorationColor = color(cs.textDecorationColor, opacity);
       if (lines && lines !== 'none' && decorationColor && el.textContent.trim()) {
-        out.decorations.push({rect: rectOf(decorationRect(el, r), origin), color: decorationColor, what: `${what} ${cs.textDecorationStyle} ${lines}`});
+        out.decorations.push({rect: rectOf(decorationRect(el, r, paintedLines), origin), color: decorationColor, what: `${what} ${cs.textDecorationStyle} ${lines}`});
       }
       before = materializePseudo(el, '::before');
       if (!before) visitPseudo(el, cs, r, '::before', opacity, clip, what, own);

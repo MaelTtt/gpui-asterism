@@ -1,10 +1,13 @@
 //! Astryx's `InputGroup`: an input joined with text and button addons in
 //! one row, under one label.
 
+use std::{cell::RefCell, rc::Rc};
+
 use asterism_tokens::{Component, Property};
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement as _, Styled, Window, div,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
+    InteractiveElement as _, IntoElement, LayoutId, ParentElement, Pixels, RenderOnce, Role,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, canvas, div,
     prelude::FluentBuilder as _, px,
 };
 
@@ -14,7 +17,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
-    container::{current_size, publish_scoped, publish_size, take_scoped},
+    container::{current_scoped, current_size, publish_scoped, publish_size, take_scoped},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -52,6 +55,13 @@ impl GroupMember {
         [start, end, end, start]
     }
 
+    /// The layers over the row the member rendering now is in, if it may
+    /// paint on them: a disabled group fades each member whole, which a
+    /// border painted apart from its member would escape.
+    pub(crate) fn layers(self, cx: &App) -> Option<RowLayers> {
+        current_scoped::<RowLayers>(cx).filter(|_| !self.disabled)
+    }
+
     /// A bordered input's or text cell's place in the row (Astryx's
     /// `groupStyles.inGroup`): it fills the row's height, an input takes
     /// the free width, and a member after another draws its start border
@@ -72,6 +82,109 @@ impl GroupMember {
             element
         } else {
             element.ml(px(-border_width))
+        }
+    }
+}
+
+/// Where a member's border or focus ring paints over its row, lowest first
+/// (the `z-index` of Astryx's `inputWrapperStyles` and `groupStyles`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum RowLayer {
+    Input,
+    Focused,
+}
+
+/// The borders and focus rings that paint over their whole row, so that the
+/// member after an input does not cover the edge they share. GPUI has no
+/// `z-index` in flow, and takes the Tab order from the order elements paint
+/// in, so the members themselves paint in place.
+#[derive(Clone, Default)]
+pub(crate) struct RowLayers(Rc<RefCell<Vec<(RowLayer, AnyElement)>>>);
+
+impl RowLayers {
+    /// `decoration`, laid out in place and painted on `layer`. It must hold
+    /// nothing that takes focus.
+    pub(crate) fn raise(&self, layer: RowLayer, decoration: impl IntoElement) -> AnyElement {
+        Raised {
+            layers: self.clone(),
+            layer,
+            decoration: Some(decoration.into_any_element()),
+        }
+        .into_any_element()
+    }
+
+    /// Paints what the row's members raised: its last child.
+    fn paint(self) -> impl IntoElement {
+        canvas(
+            |_, _, _| {},
+            move |_, (), window, cx| {
+                let mut raised = self.0.take();
+                raised.sort_by_key(|(layer, _)| *layer);
+                for (_, mut decoration) in raised {
+                    decoration.paint(window, cx);
+                }
+            },
+        )
+        .absolute()
+        .size_0()
+    }
+}
+
+struct Raised {
+    layers: RowLayers,
+    layer: RowLayer,
+    decoration: Option<AnyElement>,
+}
+
+impl Element for Raised {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let decoration = self.decoration.as_mut().expect("laid out before painted");
+        (decoration.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        if let Some(decoration) = &mut self.decoration {
+            decoration.prepaint(window, cx);
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        _: &mut Window,
+        _: &mut App,
+    ) {
+        if let Some(decoration) = self.decoration.take() {
+            self.layers.0.borrow_mut().push((self.layer, decoration));
         }
     }
 }
@@ -201,6 +314,7 @@ impl RenderOnce for InputGroup {
             };
             publish_scoped(Some(member), child)
         });
+        let layers = RowLayers::default();
         let row = div()
             .id(self.id.clone())
             .role(Role::Group)
@@ -208,8 +322,9 @@ impl RenderOnce for InputGroup {
             .flex()
             .items_stretch()
             .h(px(size.element(t)))
-            .children(members);
-        let row = scope(scoped, publish_size(size, row));
+            .children(members)
+            .child(layers.clone().paint());
+        let row = scope(scoped, publish_size(size, publish_scoped(layers, row)));
         let label_tooltip = self
             .label_tooltip
             .map(|help| ((self.id.clone(), "label-tooltip").into(), help));
@@ -220,6 +335,7 @@ impl RenderOnce for InputGroup {
             optionality: Optionality::new(self.optional, self.required),
             status: self.status.and_then(InputStatus::detached),
             label_tooltip,
+            sizes_column: true,
             ..Field::new(self.label)
         }
         .render(row, cx)

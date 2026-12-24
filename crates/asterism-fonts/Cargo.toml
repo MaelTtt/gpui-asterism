@@ -1,0 +1,18 @@
+[package]
+name = "asterism-fonts"
+description = "The open fonts Astryx's themes name, as static TrueType files. Unofficial."
+readme = "README.md"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+# This crate's own code is MIT OR Apache-2.0; the fonts are under the SIL Open
+# Font License (the OFL.txt beside each).
+license = "(MIT OR Apache-2.0) AND OFL-1.1"
+repository.workspace = true
+authors.workspace = true
+categories = ["gui", "no-std"]
+keywords = ["fonts", "gpui", "astryx", "design-system"]
+include = ["src/**", "fonts/**", "README.md", "LICENSE-*", "NOTICE"]
+
+[lints]
+workspace = true

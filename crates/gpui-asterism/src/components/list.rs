@@ -23,6 +23,7 @@ use super::{
     themed_padding_inline,
     truncate::truncated_line,
     virtual_rows::VirtualRows,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _, container,
@@ -1168,7 +1169,12 @@ fn marker(marker: Marker, t: &Tokens, line: f32, baseline: Option<f32>, cx: &App
             .font_features(tabular_figures())
             .text_color(color)
             .whitespace_nowrap()
-            .child(div().flex_none().w(px(number.advance)).child(number.text))
+            .child(
+                div()
+                    .flex_none()
+                    .w(px(number.advance))
+                    .child(wrapped_text(number.text)),
+            )
             .into_any_element(),
     }
 }

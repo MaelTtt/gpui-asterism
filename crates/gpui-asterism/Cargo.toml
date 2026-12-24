@@ -13,7 +13,10 @@ keywords.workspace = true
 exclude = ["tests/**"]
 
 [features]
-default = ["x11"]
+default = ["x11", "fonts"]
+# Carry the fonts the themes name and load those of the theme in use, about
+# 10 MB. Without them a theme draws with the installed fonts of its stack.
+fonts = ["dep:asterism-fonts"]
 # Linux keeps Wayland enabled when X11 is turned off.
 x11 = ["gpui-kit/x11"]
 # Select GPUI Fast (incremental rendering) for GPUI and its foundation layers.
@@ -29,20 +32,24 @@ profiler = ["gpui-kit/profiler"]
 driver = ["gpui-kit/driver"]
 
 [dependencies]
+asterism-fonts = { workspace = true, optional = true }
 asterism-tokens.workspace = true
 gpui-kit.workspace = true
 icu_calendar.workspace = true
 icu_datetime.workspace = true
 icu_locale_core.workspace = true
 icu_normalizer.workspace = true
+icu_segmenter.workspace = true
 icu_time.workspace = true
 jiff.workspace = true
 regex.workspace = true
+skrifa.workspace = true
 unicode-linebreak.workspace = true
 unicode-segmentation.workspace = true
 writeable.workspace = true
 
-# Chrome resolves the `monospace` generic through fontconfig on Linux.
+# Chrome resolves the `monospace` generic through fontconfig on Linux, which
+# also knows where the installed fonts' files are.
 [target.'cfg(target_os = "linux")'.dependencies]
 fontconfig.workspace = true
 

@@ -2,14 +2,15 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use asterism_tokens::{Color, Component, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, ClickEvent, CursorStyle, DispatchPhase, ElementId, Entity, FocusHandle,
-    HighlightStyle, InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation, ParentElement as _, Refineable as _,
-    RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled, StyledText, Window, base as base_table,
+    AnyElement, App, Bounds, ClickEvent, ContentMask, Corners, CursorStyle, DispatchPhase,
+    ElementId, Entity, FocusHandle, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
+    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation,
+    PaintQuad, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle,
+    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText, Window,
+    base as base_table,
     base::TestSupportExt as _,
     base::motion::{self, Transition},
-    canvas, div,
+    canvas, div, fill, point,
     prelude::FluentBuilder as _,
     px, relative,
 };
@@ -17,6 +18,7 @@ use gpui::{
 use super::{
     AstryxValue as _, Button, ButtonVariant, Checkbox, ControlSize, ElementSize, EmptyState,
     astryx_values,
+    chrome_line::ChromeLine,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, icon},
     scroll_chain::ContainScroll as _,
@@ -27,10 +29,11 @@ use super::{
         inline_slot, popover_trigger,
     },
     table_pagination::TablePagination,
-    table_sticky::{Sticky, StickyCells, StickyShadows},
+    table_sticky::{RowCells, Sticky, StickyShadows},
     text::plain_text,
-    truncate::truncated_line,
+    truncate::{line_width, truncated_line},
     virtual_rows::VirtualRows,
+    wrapped_text::{exact_text, wrapped_text},
 };
 use crate::{
     AsterismStyled as _, container, i18n,
@@ -1747,7 +1750,8 @@ enum TrackWidth {
     /// width the room the columns leave, in proportion to its width...
     Fixed(f32),
     /// ...and has a percentage column (a proportional one's share of the
-    /// table) give way when they overflow.
+    /// table) give way when they overflow. Every column of a children-mode
+    /// table is a share, as `table-layout: auto` widens them in proportion.
     Share(f32),
 }
 
@@ -1788,6 +1792,24 @@ struct TablePaintCtx {
     tree_row_click: bool,
     /// The pinned runs (`useTableStickyColumns`).
     sticky: Option<Sticky>,
+    under_rows: UnderRows,
+}
+
+/// Fills that reach under the divider of the row above theirs: each frame
+/// the rows leave them here for `paint_under_rows`, which comes first.
+type UnderRows = Rc<RefCell<Vec<(ContentMask<Pixels>, PaintQuad)>>>;
+
+fn paint_under_rows(fills: UnderRows) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |_, (), window, _| {
+            for (mask, quad) in fills.take() {
+                window.with_content_mask(Some(mask), |window| window.paint_quad(quad));
+            }
+        },
+    )
+    .absolute()
+    .size_0()
 }
 
 impl TablePaintCtx {
@@ -1810,22 +1832,96 @@ impl TablePaintCtx {
         (start, end)
     }
 
-    /// A body cell's padding above and below its content. Under
-    /// `border-collapse`, it shares each divider with the row across it.
-    fn cell_pad_block(
-        &self,
-        above_has_border: bool,
-        has_bottom_border: bool,
-        trim_top: bool,
-        trim_bottom: bool,
-    ) -> [f32; 2] {
-        let when = |condition: bool, length: f32| if condition { length } else { 0.0 };
-        let half = self.border_width * 0.5;
+    /// A cell's padding above and below its content. Under
+    /// `border-collapse`, Chrome centers a divider on the line between two
+    /// rows. Here the row above holds all of it: that row is half a divider
+    /// taller than in Chrome and the one below as much shorter, and neither's
+    /// padding changes.
+    fn cell_pad_block(&self, trim_top: bool, trim_bottom: bool) -> [f32; 2] {
+        self.trimmed_pad(self.pad_block, trim_top, trim_bottom)
+    }
+
+    /// `pad` above and below, less what the container's border takes of it at
+    /// the table's edges.
+    fn trimmed_pad(&self, pad: f32, trim_top: bool, trim_bottom: bool) -> [f32; 2] {
+        let less = |trim: bool, clip: f32| if trim { (pad - clip).max(0.0) } else { pad };
         [
-            self.pad_block + when(above_has_border, half) - when(trim_top, self.clip_top),
-            self.pad_block - when(has_bottom_border, half) - when(trim_bottom, self.clip_bottom),
+            less(trim_top, self.clip_top),
+            less(trim_bottom, self.clip_bottom),
         ]
-        .map(|pad| pad.max(0.0))
+    }
+
+    /// Puts a cell in its columns.
+    ///
+    /// Under `table-layout: auto`, whose columns are shares of the table,
+    /// Chrome centers a divider on the line between two columns. Here the
+    /// divider is the left cell's right border, so each cell sits half a
+    /// divider past its columns' own edges, but for the table's.
+    fn place_cell<E: Styled + IntoElement>(
+        &self,
+        cell: E,
+        col_start: usize,
+        col_span: usize,
+    ) -> AnyElement {
+        let total = self.tracks.len();
+        if !self.auto_layout || col_start >= total {
+            return self
+                .apply_track(cell, col_start, col_span)
+                .into_any_element();
+        }
+        let end = (col_start + col_span.max(1)).min(total);
+        let share: f32 = self.tracks[col_start..end]
+            .iter()
+            .map(|track| match *track {
+                TrackWidth::Share(share) => share,
+                _ => 0.0,
+            })
+            .sum();
+        let half = if self.dividers.has_columns() {
+            px(self.border_width * 0.5)
+        } else {
+            px(0.0)
+        };
+        div()
+            .flex()
+            .flex_none()
+            .flex_basis(relative(share))
+            .min_w_0()
+            .child(
+                cell.flex_1()
+                    .min_w_0()
+                    .when(col_start > 0, |this| this.ml(half))
+                    .when(end < total, |this| this.mr(-half)),
+            )
+            .into_any_element()
+    }
+
+    /// A row's cells over its fill, with the table's pinned runs.
+    fn row_cells(
+        &self,
+        cells: Vec<AnyElement>,
+        fill: Option<Hsla>,
+        hover_fill: Option<Hsla>,
+        has_bottom_border: bool,
+        corners: [f32; 4],
+    ) -> RowCells {
+        let border = |shown: bool| if shown { self.border_width } else { 0.0 };
+        let column_border = border(self.dividers.has_columns());
+        RowCells {
+            cells,
+            sticky: self.sticky.clone(),
+            fill,
+            hover_fill,
+            bottom_border: border(has_bottom_border),
+            column_border,
+            // See `place_cell`.
+            column_border_shift: if self.auto_layout {
+                column_border * 0.5
+            } else {
+                0.0
+            },
+            corners,
+        }
     }
 
     fn apply_track<E: Styled>(&self, el: E, col_start: usize, col_span: usize) -> E {
@@ -1959,7 +2055,7 @@ pub(super) fn measure_text_width(
     text: &SharedString,
     style: &TypeStyle,
     window: &mut Window,
-    cx: &App,
+    cx: &mut App,
 ) -> f32 {
     if text.is_empty() {
         return 0.0;
@@ -1970,11 +2066,8 @@ pub(super) fn measure_text_width(
     text_style.font_fallbacks = Some(theme.body_font().fallbacks.clone());
     text_style.font_size = px(style.size).into();
     text_style.font_weight = gpui::FontWeight(style.weight);
-    let run = text_style.to_run(text.len());
-    let line = window
-        .text_system()
-        .shape_line(text.clone(), px(style.size), &[run], None);
-    f32::from(line.width())
+    let run = text_style.to_run(0);
+    f32::from(line_width(text, run, px(style.size), window, cx))
 }
 
 /// Estimates natural column widths for a children-mode table (`table-layout: auto`).
@@ -1988,7 +2081,7 @@ fn measure_auto_columns(
     header_type: &TypeStyle,
     body_type: &TypeStyle,
     window: &mut Window,
-    cx: &App,
+    cx: &mut App,
 ) -> (Vec<TrackWidth>, f32) {
     let mut n_cols = 0_usize;
     for rows in sections {
@@ -2024,21 +2117,15 @@ fn measure_auto_columns(
                     }
                     CellContent::Element(_) => DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
                 };
-                // Under CSS border-collapse, outer columns own half a column border
-                // ([0.5, 1.0, ..., 0.5]), whereas Taffy's border_r puts [1.0, 1.0, ..., 0.0]
-                // into flex bases. Compensate the first/last column weights by 0.5 * bw.
-                let border_adj = if has_col_dividers && n_cols > 1 {
-                    let first_excess = if col == 0 { border_width * 0.25 } else { 0.0 };
-                    let last_deficit = if end >= n_cols {
-                        border_width * 0.25
-                    } else {
-                        0.0
-                    };
-                    last_deficit - first_excess
+                // Under `border-collapse`, a cell holds half of each divider
+                // beside it.
+                let dividers = if has_col_dividers {
+                    let sides = u8::from(col > 0) + u8::from(end < n_cols);
+                    border_width * 0.5 * f32::from(sides)
                 } else {
                     0.0
                 };
-                let cell_w = (content_w + pad_l + pad_r + border_adj).max(1.0);
+                let cell_w = (content_w + pad_l + pad_r + dividers).max(1.0);
                 if span == 1 && col < n_cols {
                     col_widths[col] = col_widths[col].max(cell_w);
                 } else if end > col {
@@ -2060,10 +2147,13 @@ fn measure_auto_columns(
             }
         }
     }
+    for w in &mut col_widths {
+        *w = w.max(1.0);
+    }
     let total: f32 = col_widths.iter().sum();
     let tracks = col_widths
         .into_iter()
-        .map(|w| TrackWidth::Flex { weight: w.max(1.0) })
+        .map(|w| TrackWidth::Share(w / total))
         .collect();
     (tracks, total)
 }
@@ -2125,7 +2215,7 @@ fn render_cell_content(
                         TableColumnAlign::Center => this.text_center(),
                         TableColumnAlign::End => this.text_right(),
                     })
-                    .child(text)
+                    .child(wrapped_text(text))
                     .into_any_element()
             }
         }
@@ -2858,7 +2948,7 @@ fn render_header_cell(
                         .child(truncated_line(text))
                         .into_any_element()
                 } else {
-                    div().min_w_0().child(text).into_any_element()
+                    div().min_w_0().child(exact_text(text)).into_any_element()
                 }
             }
             CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
@@ -2952,7 +3042,7 @@ fn render_header_cell(
                 .overflow_hidden()
                 .child(truncated_line(text))
                 .into_any_element(),
-            CellContent::Text(text) => div().min_w_0().child(text).into_any_element(),
+            CellContent::Text(text) => div().min_w_0().child(exact_text(text)).into_any_element(),
             CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
         }
     } else if lead.is_some() {
@@ -2961,9 +3051,9 @@ fn render_header_cell(
             CellContent::Text(text) if ctx.text_overflow == TableTextOverflow::Truncate => div()
                 .flex_none()
                 .whitespace_nowrap()
-                .child(text)
+                .child(wrapped_text(text))
                 .into_any_element(),
-            CellContent::Text(text) => div().min_w_0().child(text).into_any_element(),
+            CellContent::Text(text) => div().min_w_0().child(wrapped_text(text)).into_any_element(),
             CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
         }
     } else {
@@ -3004,7 +3094,11 @@ fn render_header_cell(
     // `BaseTable`'s label row: the label then the `after` slot, as wide as
     // they are and placed by the column's alignment. The row may grow into
     // the cell's end padding (`--_table-header-end-room`) before the label
-    // gives up width.
+    // gives up width, but as an `inline-flex` only for a label that cannot
+    // break: one that wraps at any letter does so at the content's width.
+    let unbreakable =
+        sorted_row || ctx.auto_layout || ctx.text_overflow == TableTextOverflow::Truncate;
+    let after_room = if unbreakable { pad_r } else { 0.0 };
     let inner = match after {
         Some(after) => header_end_room(
             div()
@@ -3014,7 +3108,7 @@ fn render_header_cell(
                 .min_w_0()
                 .child(inner)
                 .child(after),
-            pad_r,
+            after_room,
             align,
         ),
         None if sorted_row => header_end_room(inner, pad_r, align),
@@ -3032,14 +3126,7 @@ fn render_header_cell(
         None => inner,
     };
 
-    // Match CSS `border-collapse: collapse` (`BaseTable.tsx`), where a shared
-    // horizontal border splits half its width into the row above and half into
-    // the row below.
-    let half = ctx.border_width * 0.5;
-    let top_trim = if !above_has_border { ctx.clip_top } else { 0.0 };
-    let bottom_trim = if !below_has_row { ctx.clip_bottom } else { 0.0 };
-    let pad_t = (ctx.pad_block + if above_has_border { half } else { 0.0 } - top_trim).max(0.0);
-    let pad_b = (ctx.pad_block - if below_has_row { half } else { 0.0 } - bottom_trim).max(0.0);
+    let [pad_t, pad_b] = ctx.cell_pad_block(!above_has_border, !below_has_row);
     let padded = div()
         .w_full()
         .min_w_0()
@@ -3067,7 +3154,7 @@ fn render_header_cell(
             this
         });
 
-    ctx.apply_track(cell, col_idx, col_span).into_any_element()
+    ctx.place_cell(cell, col_idx, col_span)
 }
 
 /// Renders one body or footer data cell (`<td>`).
@@ -3078,7 +3165,6 @@ fn render_data_cell(
     total_cols: usize,
     content: CellContent,
     align: TableColumnAlign,
-    above_has_border: bool,
     has_bottom_border: bool,
     trim_top: bool,
     trim_bottom: bool,
@@ -3088,8 +3174,7 @@ fn render_data_cell(
     let end = (col_idx + col_span.max(1)).min(total_cols);
     let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
     let right_border = ctx.dividers.has_columns() && end < total_cols;
-    let [pad_t, pad_b] =
-        ctx.cell_pad_block(above_has_border, has_bottom_border, trim_top, trim_bottom);
+    let [pad_t, pad_b] = ctx.cell_pad_block(trim_top, trim_bottom);
 
     let padded = div()
         .w_full()
@@ -3130,7 +3215,7 @@ fn render_data_cell(
             this
         });
 
-    ctx.apply_track(cell, col_idx, col_span).into_any_element()
+    ctx.place_cell(cell, col_idx, col_span)
 }
 
 /// Renders a synthetic narrow utility cell (selection checkbox, expand chevron, or row status).
@@ -3139,9 +3224,7 @@ fn render_utility_cell(
     col_idx: usize,
     total_cols: usize,
     is_header: bool,
-    above_has_border: bool,
     has_bottom_border: bool,
-    below_has_row: bool,
     trim_top: bool,
     trim_bottom: bool,
     inline_shift: f32,
@@ -3149,17 +3232,7 @@ fn render_utility_cell(
     ctx: &TablePaintCtx,
 ) -> AnyElement {
     let right_border = ctx.dividers.has_columns() && col_idx + 1 < total_cols;
-    let shares_bottom_border = if is_header {
-        below_has_row
-    } else {
-        has_bottom_border
-    };
-    let [pad_t, pad_b] = ctx.cell_pad_block(
-        above_has_border,
-        shares_bottom_border,
-        trim_top,
-        trim_bottom,
-    );
+    let [pad_t, pad_b] = ctx.cell_pad_block(trim_top, trim_bottom);
     let body = div()
         .w_full()
         .flex()
@@ -3226,11 +3299,7 @@ fn render_group_header(
         count,
         collapsed,
     } = header;
-    let half = ctx.border_width * 0.5;
-    let pad_t = (t.space.s2 + if above_has_border { half } else { 0.0 }
-        - if trim_top { ctx.clip_top } else { 0.0 })
-    .max(0.0);
-    let pad_b = (t.space.s2 - half - if trim_bottom { ctx.clip_bottom } else { 0.0 }).max(0.0);
+    let [pad_t, pad_b] = ctx.trimmed_pad(t.space.s2, trim_top, trim_bottom);
 
     let toggle_id: ElementId = (row_id.clone(), SharedString::from("group-toggle")).into();
     let focus = ControlFocus::new(&toggle_id, false, window, cx);
@@ -3344,8 +3413,37 @@ fn render_group_header(
                 .child(content),
         );
 
+    // Chrome centers a divider on the line between two rows, and paints this
+    // row's background up to those lines: its cell, unlike the others, does
+    // not clip its overflow. So half of the divider above and half of its own
+    // lie over it.
+    let half = px(ctx.border_width * 0.5);
+    let above = if above_has_border { half } else { px(0.0) };
+    let color = t.color.background_muted.hsla();
+    let [tl, tr, br, bl] = row_corners.map(px);
+    let under_rows = ctx.under_rows.clone();
+    let background = canvas(
+        move |bounds, window, _| {
+            let reach = Bounds::from_corners(
+                point(bounds.left(), bounds.top() - above),
+                point(bounds.right(), bounds.bottom() + half),
+            );
+            let quad = fill(reach, color).corner_radii(Corners {
+                top_left: tl,
+                top_right: tr,
+                bottom_right: br,
+                bottom_left: bl,
+            });
+            under_rows.borrow_mut().push((window.content_mask(), quad));
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .inset_0();
+
     let [c_tl, c_tr, c_br, c_bl] = row_corners;
     base_table::TableRow::new(row_id, aria_row_index)
+        .relative()
         .flex()
         .flex_row()
         .w_full()
@@ -3353,11 +3451,11 @@ fn render_group_header(
         .when(c_tr > 0.0, |this| this.rounded_tr(px(c_tr)))
         .when(c_br > 0.0, |this| this.rounded_br(px(c_br)))
         .when(c_bl > 0.0, |this| this.rounded_bl(px(c_bl)))
-        .bg(t.color.background_muted.hsla())
         .border_b(px(ctx.border_width))
         .border_color(ctx.border_color.hsla())
         .cursor_pointer()
         .on_click(move |_, window, cx| on_click(window, cx))
+        .child(background)
         .child(cell)
         .into_any_element()
 }
@@ -3418,23 +3516,10 @@ fn flatten_tree(
 }
 
 /// Where text of `style` puts its baseline in its line box, and how far the
-/// line box reaches below it, with Chrome's rounding of the font's ascent
-/// and descent.
-fn strut_metrics(style: &TypeStyle, window: &mut Window) -> (f32, f32) {
-    let mut text_style = window.text_style();
-    text_style.font_size = px(style.size).into();
-    text_style.font_weight = gpui::FontWeight(style.weight);
-    let font_id = window.text_system().resolve_font(&text_style.font());
-    let ascent = f32::from(window.text_system().ascent(font_id, px(style.size)));
-    let descent = f32::from(window.text_system().descent(font_id, px(style.size))).abs();
-    let (mut ra, mut rd) = (ascent.round(), descent.round());
-    if rd < descent && ra >= 1.0 {
-        ra -= 1.0;
-        rd += 1.0;
-    }
-    let lh = (style.line_height() * 64.0 + 1e-3).floor() / 64.0;
-    let baseline = ((lh - ra - rd) / 2.0).floor() + ra;
-    (baseline, (style.line_height() - baseline).round())
+/// line box reaches below it.
+fn strut_metrics(style: &TypeStyle, window: &Window) -> (f32, f32) {
+    let baseline = ChromeLine::inherited(style, window).baseline;
+    (baseline, style.line_height() - baseline)
 }
 
 /// A tree row's expander, or the header's expand-all toggle: a 24px ghost
@@ -3552,10 +3637,11 @@ fn render_tree_cell(
     // The content is a flex item, so the cell's `text-overflow: ellipsis`
     // never reaches it: truncating text keeps to one line, clipped by the cell.
     let body = match content {
-        CellContent::Text(text) if ctx.text_overflow == TableTextOverflow::Truncate => {
-            div().flex_none().whitespace_nowrap().child(text)
-        }
-        CellContent::Text(text) => div().min_w_0().child(text),
+        CellContent::Text(text) if ctx.text_overflow == TableTextOverflow::Truncate => div()
+            .flex_none()
+            .whitespace_nowrap()
+            .child(wrapped_text(text)),
+        CellContent::Text(text) => div().min_w_0().child(wrapped_text(text)),
         CellContent::Element(el) => div().min_w_0().child(el),
     };
     CellContent::Element(
@@ -3740,12 +3826,9 @@ impl BodyRows {
     fn flat_row_edges(&self, index: usize) -> f32 {
         let is_last = index + 1 == self.count;
         let bottom_border = self.ctx.dividers.has_rows() && !is_last;
-        let [top, bottom] = self.ctx.cell_pad_block(
-            self.flat_row_has_border_above(index),
-            bottom_border,
-            !self.has_header && index == 0,
-            is_last,
-        );
+        let [top, bottom] = self
+            .ctx
+            .cell_pad_block(!self.has_header && index == 0, is_last);
         let border = if bottom_border {
             self.ctx.border_width
         } else {
@@ -3911,9 +3994,7 @@ fn render_row(
             col_cursor,
             total_cols,
             false,
-            above_has_border,
             row_bottom_border,
-            below_has_row,
             trim_top,
             trim_bottom,
             if col_cursor == 0 {
@@ -4020,9 +4101,7 @@ fn render_row(
             col_cursor,
             total_cols,
             false,
-            above_has_border,
             row_bottom_border,
-            below_has_row,
             trim_top,
             trim_bottom,
             0.0,
@@ -4040,9 +4119,7 @@ fn render_row(
             col_cursor,
             total_cols,
             false,
-            above_has_border,
             row_bottom_border,
-            below_has_row,
             trim_top,
             trim_bottom,
             0.0,
@@ -4107,7 +4184,6 @@ fn render_row(
                 total_cols,
                 content,
                 align,
-                above_has_border,
                 row_bottom_border,
                 trim_top,
                 trim_bottom,
@@ -4136,6 +4212,8 @@ fn render_row(
             )
         });
     let row_style = row.style;
+    let own_background = row_style.background.is_some();
+    let row_bg = row_bg.filter(|_| !own_background);
     let [c_tl, c_tr, c_br, c_bl] = row_corners;
     // When an expanded row has a detail panel below it, the bottom container
     // corners belong to that panel rather than the row itself.
@@ -4148,37 +4226,32 @@ fn render_row(
         .when(c_tr > 0.0, |this| this.rounded_tr(px(c_tr)))
         .when(row_br > 0.0, |this| this.rounded_br(px(row_br)))
         .when(row_bl > 0.0, |this| this.rounded_bl(px(row_bl)))
-        .when_some(row_bg, |this, bg| this.bg(bg.hsla()))
+        // The cells' element paints the hover, except over a background of the
+        // row's own, which it replaces. Either way this has the row drawn
+        // again as the pointer comes and goes.
         .when(apply_hover, |this| {
-            this.hover(move |s| s.bg(hover_bg.hsla()))
+            this.hover(move |s| {
+                if own_background {
+                    s.bg(hover_bg.hsla())
+                } else {
+                    s
+                }
+            })
         })
         .when_some(row_click, |this, on_click| {
             this.cursor_pointer().on_click(on_click)
         })
-        .map(|this| match ctx.sticky.clone() {
-            Some(sticky) => this.child(StickyCells {
-                cells: rendered_cells,
-                sticky,
-                overlay: row_bg.map(|bg| bg.hsla()),
-                hover_overlay: apply_hover.then(|| hover_bg.hsla()),
-                top_border: if above_has_border {
-                    ctx.border_width
-                } else {
-                    0.0
-                },
-                bottom_border: if row_bottom_border {
-                    ctx.border_width
-                } else {
-                    0.0
-                },
-                column_border: if ctx.dividers.has_columns() {
-                    ctx.border_width
-                } else {
-                    0.0
-                },
-                corners: [c_tl, c_tr, row_br, row_bl],
-            }),
-            None => this.children(rendered_cells),
+        .map(|this| {
+            if ctx.sticky.is_none() && row_bg.is_none() && !apply_hover {
+                return this.children(rendered_cells);
+            }
+            this.child(ctx.row_cells(
+                rendered_cells,
+                row_bg.map(|bg| bg.hsla()),
+                apply_hover.then(|| hover_bg.hsla()),
+                row_bottom_border,
+                [c_tl, c_tr, row_br, row_bl],
+            ))
         })
         .map(|mut this| {
             this.style().refine(&row_style);
@@ -4202,20 +4275,13 @@ fn render_row(
         };
         // Astryx `useTableRowExpansion.tsx`: `expandedCell` uses `spacing-4`
         // block padding and `spacing-5` inline-end padding.
-        let detail_pb = (t.space.s4
-            - if detail_border {
-                ctx.border_width * 0.5
-            } else {
-                0.0
-            }
-            - if is_bottom_row { ctx.clip_bottom } else { 0.0 })
-        .max(0.0);
+        let [detail_pt, detail_pb] = ctx.trimmed_pad(t.space.s4, false, is_bottom_row);
         let detail_el = div()
             .id(detail_id)
             .w_full()
             .when(c_br > 0.0, |this| this.rounded_br(px(c_br)))
             .when(c_bl > 0.0, |this| this.rounded_bl(px(c_bl)))
-            .pt(px(t.space.s4))
+            .pt(px(detail_pt))
             .pb(px(detail_pb))
             .pl(px(if indent > 0.0 {
                 indent + ctx.pad_inline
@@ -4321,7 +4387,7 @@ impl RenderOnce for Table {
             ),
             None => (pad_inline, pad_inline),
         };
-        let border_width = snap_border_width(t.size.border_width);
+        let border_width = snap_border_width(t.size.border_width, window.scale_factor());
 
         let header_type = TypeStyle {
             size: t.text.label.size,
@@ -4613,6 +4679,7 @@ impl RenderOnce for Table {
             on_toggle_tree_row: self.on_toggle_tree_row.clone(),
             tree_row_click: self.tree_row_click,
             sticky,
+            under_rows: UnderRows::default(),
         });
 
         let a11y_label = self
@@ -4790,6 +4857,10 @@ impl RenderOnce for Table {
             total_aria_rows = next_aria_row.saturating_sub(1);
         } else {
             // Data-driven mode
+            if self.rows.iter().any(|row| row.group_header.is_some()) {
+                let fills = ctx.under_rows.clone();
+                table_sections.push(paint_under_rows(fills).into_any_element());
+            }
             let has_header = !self.columns.is_empty();
             let has_empty_row = row_count == 0
                 && self.has_data_rows
@@ -4838,9 +4909,7 @@ impl RenderOnce for Table {
                         col_cursor,
                         total_cols,
                         true,
-                        false,
                         true,
-                        header_has_below,
                         true,
                         !header_has_below,
                         sel_shift,
@@ -4858,9 +4927,7 @@ impl RenderOnce for Table {
                         col_cursor,
                         total_cols,
                         true,
-                        false,
                         true,
-                        header_has_below,
                         true,
                         !header_has_below,
                         0.0,
@@ -4878,9 +4945,7 @@ impl RenderOnce for Table {
                         col_cursor,
                         total_cols,
                         true,
-                        false,
                         true,
-                        header_has_below,
                         true,
                         !header_has_below,
                         0.0,
@@ -5025,22 +5090,18 @@ impl RenderOnce for Table {
                                 .flex()
                                 .flex_row()
                                 .w_full()
-                                .map(|this| match ctx.sticky.clone() {
-                                    Some(sticky) => this.child(StickyCells {
-                                        cells: header_cells,
-                                        sticky,
-                                        overlay: None,
-                                        hover_overlay: None,
-                                        top_border: 0.0,
-                                        bottom_border: ctx.border_width,
-                                        column_border: if ctx.dividers.has_columns() {
-                                            ctx.border_width
-                                        } else {
-                                            0.0
-                                        },
-                                        corners: [inner_tl, inner_tr, 0.0, 0.0],
-                                    }),
-                                    None => this.children(header_cells),
+                                .map(|this| {
+                                    if ctx.sticky.is_none() {
+                                        return this.children(header_cells);
+                                    }
+                                    let corners = [inner_tl, inner_tr, 0.0, 0.0];
+                                    this.child(ctx.row_cells(
+                                        header_cells,
+                                        None,
+                                        None,
+                                        true,
+                                        corners,
+                                    ))
                                 }),
                         )
                         .into_any_element(),
@@ -5116,19 +5177,10 @@ impl RenderOnce for Table {
                                 .w_full()
                                 .child(
                                     // Astryx BaseTable.tsx renders emptyState inside a bare
-                                    // `<td colSpan={...}>`, which carries the HTML UA 1px cell padding
-                                    // plus half of the header row's collapsed bottom border.
+                                    // `<td colSpan={...}>`, which carries the HTML UA 1px cell padding.
                                     base_table::TableCell::new(empty_cell_id, 1)
                                         .w_full()
-                                        .pt(px(1.0
-                                            + if has_header {
-                                                ctx.border_width * 0.5
-                                            } else {
-                                                0.0
-                                            }))
-                                        .pb(px(1.0))
-                                        .pl(px(1.0))
-                                        .pr(px(1.0))
+                                        .p(px(1.0))
                                         .child(empty_el),
                                 ),
                             )

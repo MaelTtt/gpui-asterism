@@ -15,7 +15,6 @@ use super::{
     TextColor, TextRole, TextWeight, astryx_values,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
-    link::{Decoration, paint_chrome_decoration},
 };
 use crate::{
     i18n::translate,
@@ -234,33 +233,13 @@ impl RenderOnce for Breadcrumbs {
                 let focus = ControlFocus::new(&id, false, window, cx);
                 let hitbox: Rc<RefCell<Option<Hitbox>>> = Rc::default();
                 let label_hitbox = hitbox.clone();
-                let underlined = label.clone();
                 let text = Text::new(label.clone())
                     .role(role)
                     .color(TextColor::Inherit)
-                    .overlay(
-                        canvas(
-                            |_, _, _| {},
-                            move |bounds, (), window, _| {
-                                let hovered = label_hitbox
-                                    .borrow()
-                                    .as_ref()
-                                    .is_some_and(|hitbox| hitbox.is_hovered(window));
-                                if hovered {
-                                    paint_chrome_decoration(
-                                        &underlined,
-                                        bounds,
-                                        Decoration::Underline,
-                                        true,
-                                        window,
-                                    );
-                                }
-                            },
-                        )
-                        .absolute()
-                        .inset_0()
-                        .into_any_element(),
-                    )
+                    .underline_when(move |window| {
+                        let hitbox = label_hitbox.borrow();
+                        hitbox.as_ref().is_some_and(|it| it.is_hovered(window))
+                    })
                     .into_any_element();
                 base::Button::new(id)
                     .track_focus(&focus.handle)

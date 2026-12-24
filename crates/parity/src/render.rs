@@ -573,9 +573,10 @@ pub(crate) fn render(
         for (k, &i) in chunk.iter().enumerate() {
             if !at_rest(&file.cases[i]) {
                 let fonts = std::mem::take(&mut fonts[k]);
+                let case = &file.cases[i];
                 done(
                     i,
-                    capture(renderer, cx, &page, k, i, &file.cases[i], fonts, None)?,
+                    capture(renderer, cx, &page, text_system, k, i, case, fonts, false)?,
                 )?;
             }
         }
@@ -589,14 +590,15 @@ pub(crate) fn render(
             let case = &file.cases[i];
             // A case with a state opens its overlay through it, in
             // `capture`, which then settles it.
-            let opened = if case.state.is_some() {
-                Some(text_system)
-            } else {
+            let opened = case.state.is_some();
+            if !opened {
                 past_entrance(cx);
                 page.frame(cx)?;
-                None
-            };
-            done(i, capture(renderer, cx, &page, k, i, case, fonts, opened)?)?;
+            }
+            done(
+                i,
+                capture(renderer, cx, &page, text_system, k, i, case, fonts, opened)?,
+            )?;
         }
     }
 
@@ -653,19 +655,27 @@ fn past_entrance(cx: &mut HeadlessAppContext) {
 }
 
 /// Captures the page's `k`th case, the case file's `i`th, in its state.
-/// `opened`: the case is an overlay its state and keys open, and its
-/// fonts are recorded until it has settled.
+/// `fonts`: those it drew before its state and keys; the text these shape is
+/// recorded beside them (`CasePaint::laid_out`). `opened`: the case is an
+/// overlay its state and keys open, whose text recorded until it has settled
+/// counts as its own, but for what an `Escape` dismissed on the way.
+#[expect(clippy::too_many_arguments, reason = "one call, taken apart")]
 fn capture(
     renderer: &Renderer,
     cx: &mut HeadlessAppContext,
     page: &Win,
+    text_system: &RecordingTextSystem,
     k: usize,
     i: usize,
     case: &Case,
     mut fonts: Fonts,
-    opened: Option<&RecordingTextSystem>,
+    opened: bool,
 ) -> Result<(CasePaint, RgbaImage), String> {
     let handle = page.handle;
+    let mut reached_with = std::collections::BTreeMap::new();
+    if !opened {
+        text_system.start_recording();
+    }
     if case.reduced_motion {
         cx.update(|cx| set_motion(true, cx));
     }
@@ -722,8 +732,15 @@ fn capture(
                 page.frame(cx)?;
             }
         }
+        if opened && key == "Escape" {
+            // It dismissed what showed until now: the trigger's hint.
+            let (counts, metrics) = text_system.recorded_fonts();
+            reached_with.extend(counts);
+            fonts.1.extend(metrics);
+            text_system.start_recording();
+        }
     }
-    if let Some(text_system) = opened {
+    if opened {
         // A popup shows its content from the frame after it measures its
         // trigger, and moves focus into it a frame later.
         for _ in 0..3 {
@@ -731,7 +748,13 @@ fn capture(
         }
         past_entrance(cx);
         page.frame(cx)?;
-        fonts = text_system.recorded_fonts();
+        let (counts, metrics) = text_system.recorded_fonts();
+        fonts.0.extend(counts);
+        fonts.1.extend(metrics);
+    } else {
+        let (counts, metrics) = text_system.recorded_fonts();
+        reached_with = counts;
+        fonts.1.extend(metrics);
     }
     if case.overlay {
         // Chrome's spinners rest at 0°, which moving past an entrance
@@ -750,7 +773,8 @@ fn capture(
         .map_err(|e| e.to_string())?;
     let reach = shot_end(case_bounds, shot_of(case, &paint, case_bounds));
     let screenshot = renderer.screenshot(cx, handle, reach)?;
-    let captured = finish(case, i, paint, fonts, case_bounds, &screenshot);
+    let mut captured = finish(case, i, paint, fonts, case_bounds, &screenshot);
+    captured.0.laid_out = reached_with;
     cx.update_window(handle, |_, window, cx| reset_state(window, case, cx))
         .map_err(|e| e.to_string())?;
     if case.reduced_motion {
@@ -947,6 +971,46 @@ fn crop(image: &RgbaImage, origin: Point<Pixels>, shot: [f32; 4], scale: f32) ->
     }
 }
 
+/// `quads`, with the pieces of one left or right border drawn through clips
+/// that meet end to end joined into the first: they paint what it would
+/// through a single clip. (A pinned Table cell draws its column divider so,
+/// around the layer that redraws its row's.) Also which quads joined another.
+fn joined_strips(quads: &[Quad]) -> (Vec<Quad>, Vec<bool>) {
+    let near = |a: ScaledPixels, b: ScaledPixels| (a.0 - b.0).abs() < 0.01;
+    let plain =
+        |q: &Quad| q.corner_radii == Corners::default() && q.border_widths == Edges::default();
+    // Where a quad shows, if that is a strip along its left or right edge.
+    let upright = |q: &Quad| {
+        let shown = q.bounds.intersect(&q.content_mask.bounds);
+        let flush = near(shown.left(), q.bounds.left()) != near(shown.right(), q.bounds.right());
+        (plain(q) && !shown.is_empty() && flush).then_some(shown)
+    };
+    let mut out = quads.to_vec();
+    let mut joined = vec![false; quads.len()];
+    for n in 0..out.len() {
+        let next = out[n];
+        let Some(below) = upright(&next) else {
+            continue;
+        };
+        let first = (0..n).rev().find_map(|m| {
+            let quad = &out[m];
+            if joined[m] || quad.bounds != next.bounds || quad.background != next.background {
+                return None;
+            }
+            let above = upright(quad)?;
+            let meets = near(above.left(), below.left())
+                && near(above.right(), below.right())
+                && (near(above.bottom(), below.top()) || near(below.bottom(), above.top()));
+            meets.then_some((m, above))
+        });
+        if let Some((m, above)) = first {
+            out[m].content_mask.bounds = above.union(&below);
+            joined[n] = true;
+        }
+    }
+    (out, joined)
+}
+
 /// GPUI splits a rounded or bordered quad into an interior and four edge
 /// strips, each clipped by its content mask (`Window::insert_quad`). The
 /// scene orders primitives by what they overlap, so one quad's pieces need
@@ -954,6 +1018,7 @@ fn crop(image: &RgbaImage, origin: Point<Pixels>, shot: [f32; 4], scale: f32) ->
 /// elements painted, at the index of their first piece. `sprites` are
 /// where the scene's sprites show (bounds within their content masks).
 fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize, Quad)> {
+    let (quads, joined) = joined_strips(quads);
     let contains = |outer: &Bounds<ScaledPixels>, inner: &Bounds<ScaledPixels>| {
         inner.origin.x >= outer.origin.x
             && inner.origin.y >= outer.origin.y
@@ -1070,6 +1135,9 @@ fn logical_quads(quads: &[Quad], sprites: &[Bounds<ScaledPixels>]) -> Vec<(usize
     let mut out = Vec::new();
     let mut groups: Vec<(Bounds<ScaledPixels>, Vec<usize>)> = Vec::new();
     for (n, q) in quads.iter().enumerate() {
+        if joined[n] {
+            continue;
+        }
         if !fragment(q) {
             out.push((n, *q));
         } else if let Some((_, pieces)) = groups.iter_mut().find(|(b, _)| *b == q.bounds) {
@@ -1286,10 +1354,17 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
             (outer.0 - a.0.max(b.0)).max(0.0)
         };
         let (o, w, i) = (outer.corner_radii, outer.border_widths, inner.corner_radii);
-        near(inner.bounds.origin.x.0, b.origin.x.0)
-            && near(inner.bounds.origin.y.0, b.origin.y.0)
-            && near(inner.bounds.size.width.0, b.size.width.0)
-            && near(inner.bounds.size.height.0, b.size.height.0)
+        // Side by side: the background may reach under some of the borders
+        // and stop inside the others (a pinned Table cell's, under its row's
+        // divider but not under its column's).
+        let at = |edge: fn(&Bounds<ScaledPixels>) -> ScaledPixels| {
+            let shown = edge(&inner.bounds).0;
+            near(shown, edge(&b).0) || near(shown, edge(&outer.bounds).0)
+        };
+        at(Bounds::left)
+            && at(Bounds::top)
+            && at(Bounds::right)
+            && at(Bounds::bottom)
             && near(i.top_left.0, r(o.top_left, w.top, w.left))
             && near(i.top_right.0, r(o.top_right, w.top, w.right))
             && near(i.bottom_right.0, r(o.bottom_right, w.bottom, w.right))
@@ -1463,15 +1538,20 @@ impl<'a> Painted<'a> {
                 && (Some(n) == page_background
                     || quad.background.as_solid().is_some_and(|c| c.a < 1.0))
         };
+        // The cases are in one column, so what reaches past a case's right side
+        // is still its own. The web capture reports such a box whole, but no
+        // ink its screenshot does not hold.
+        let beside = |b: &Bounds<ScaledPixels>| {
+            let [x, y, _, h] = rect(b);
+            overlay
+                || (x >= -MARGIN - 0.01
+                    && x <= cw + MARGIN + 0.01
+                    && y >= -MARGIN - 0.01
+                    && y + h <= ch + MARGIN + 0.01)
+        };
         let within = |b: &Bounds<ScaledPixels>| {
-            if overlay {
-                return true;
-            }
-            let [x, y, w, h] = rect(b);
-            x >= -MARGIN - 0.01
-                && y >= -MARGIN - 0.01
-                && x + w <= cw + MARGIN + 0.01
-                && y + h <= ch + MARGIN + 0.01
+            let [x, _, w, _] = rect(b);
+            overlay || (beside(b) && x + w <= cw + MARGIN + 0.01)
         };
         let shown =
             |b: &Bounds<ScaledPixels>, mask: &ContentMask<ScaledPixels>| b.intersects(&mask.bounds);
@@ -1499,7 +1579,7 @@ impl<'a> Painted<'a> {
         for (n, quad) in quads {
             // What shows of it: an overflow clip may cut a box reaching past the
             // case down to the part inside, as the web capture reports it.
-            if !within(&quad.bounds.intersect(&quad.content_mask.bounds))
+            if !beside(&quad.bounds.intersect(&quad.content_mask.bounds))
                 || (overlay && page_fill(*n, quad))
                 || !shown(&quad.bounds, &quad.content_mask)
             {
@@ -1538,7 +1618,7 @@ impl<'a> Painted<'a> {
         // drop shadow kept outside its box), is one shadow.
         let mut seen: Vec<&gpui_asterism::Shadow> = Vec::new();
         for (n, shadow) in scene.shadows.iter().enumerate() {
-            if !within(&shadow.shape_bounds) || !shown(&shadow.bounds, &shadow.content_mask) {
+            if !beside(&shadow.shape_bounds) || !shown(&shadow.bounds, &shadow.content_mask) {
                 continue;
             }
             let same = |s: &&gpui_asterism::Shadow| {
@@ -1596,6 +1676,8 @@ impl<'a> Painted<'a> {
                     color,
                     what,
                     text: None,
+                    word: false,
+                    ligatures: Vec::new(),
                     glyph,
                     opacity: None,
                     covered: order.is_some_and(|order| covered(bounds, order)),
@@ -1689,10 +1771,12 @@ impl<'a> Painted<'a> {
                 }
             };
             if let Some(c) = color(shown_color) {
+                let piece = u.bounds.intersect(&u.content_mask.bounds);
                 paint.decorations.push(Decoration {
                     rect: rect(&u.bounds),
                     color: c,
                     what: format!("underline #{n}"),
+                    shown: (piece.size.width < u.bounds.size.width).then(|| rect(&piece)),
                 });
             }
         }
@@ -1797,6 +1881,21 @@ mod tests {
             merge_borders(vec![(0, fill(5.0)), (1, border(outer, 2.0, 6.0))]).len(),
             2
         );
+        // Under the bottom border and inside the others, it is still one box.
+        let square = |b| quad(b, white());
+        let under_bottom = square(bounds(2.0, 2.0, 16.0, 18.0));
+        let merged = merge_borders(vec![(0, under_bottom), (1, border(outer, 2.0, 0.0))]);
+        assert_eq!(merged.len(), 1);
+        assert_eq!(merged[0].1.bounds, outer);
+        // A fill that ends elsewhere is a box of its own.
+        for apart in [
+            bounds(2.0, 2.0, 15.0, 18.0),
+            bounds(2.0, 3.0, 16.0, 17.0),
+            bounds(2.0, 2.0, 16.0, 17.0),
+        ] {
+            let quads = vec![(0, square(apart)), (1, border(outer, 2.0, 0.0))];
+            assert_eq!(merge_borders(quads).len(), 2, "{apart:?}");
+        }
         // A border alone stays.
         let alone = merge_borders(vec![(0, border(outer, 2.0, 6.0))]);
         assert_eq!(alone.len(), 1);
@@ -1936,6 +2035,39 @@ mod tests {
                 ..Edges::default()
             }
         );
+    }
+
+    #[test]
+    fn a_side_border_drawn_in_two_clips_is_one_border() {
+        let outer = bounds(0.0, 0.0, 40.0, 20.0);
+        let piece = |mask, color| Quad {
+            content_mask: ContentMask { bounds: mask },
+            ..quad(outer, color)
+        };
+        let divider = piece(bounds(39.0, 0.0, 1.0, 19.0), black());
+        let joined = |other: Quad| {
+            let (quads, joined) = joined_strips(&[divider, other]);
+            joined[1].then_some(quads[0].content_mask.bounds)
+        };
+        let end = bounds(39.0, 19.0, 1.0, 1.0);
+        assert_eq!(
+            joined(piece(end, black())),
+            Some(bounds(39.0, 0.0, 1.0, 20.0))
+        );
+        // Not in another color, nor past a gap, at another width, along the
+        // other edge or in another box.
+        assert_eq!(joined(piece(end, white())), None);
+        assert_eq!(joined(piece(bounds(39.0, 19.5, 1.0, 0.5), black())), None);
+        assert_eq!(joined(piece(bounds(38.0, 19.0, 2.0, 1.0), black())), None);
+        assert_eq!(joined(piece(bounds(0.0, 19.0, 1.0, 1.0), black())), None);
+        let elsewhere = Quad {
+            bounds: bounds(0.0, 0.0, 40.0, 21.0),
+            ..piece(end, black())
+        };
+        assert_eq!(joined(elsewhere), None);
+        // A box filled in its border's color keeps its interior apart.
+        let interior = piece(bounds(0.0, 0.0, 39.0, 20.0), black());
+        assert_eq!(joined(interior), None);
     }
 
     #[test]

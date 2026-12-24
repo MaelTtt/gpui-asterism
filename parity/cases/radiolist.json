@@ -2,7 +2,6 @@
   "component": "RadioList",
   "cases": [
     {"name": "label-tooltip", "props": {"label": "Notify me by", "value": "email", "labelTooltip": "Shown to editors only"},
-     "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1,23,26,103], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
        {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}},
@@ -29,14 +28,12 @@
          "endContent": {"component": "Skeleton", "props": {"width": 24, "height": 12, "radius": 1}}}}
      ]},
     {"name": "default", "props": {"label": "Notify me by", "value": "email"},
-     "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1, 23, 26, 103], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Email", "value": "email"}},
        {"component": "RadioListItem", "props": {"label": "SMS", "value": "sms"}},
        {"component": "RadioListItem", "props": {"label": "Push", "value": "push"}}
      ]},
     {"name": "horizontal", "props": {"label": "Size", "value": "medium", "orientation": "horizontal"},
-     "fuzzy": {"pixels": 150, "maxDelta": 92, "rect": [5, 23, 244, 32], "reason": "Chrome antialiases a circle's edge softer than GPUI; the checked circle follows a text label, so in Chrome it sits at a fractional pixel and its whole rim shows it"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Small", "value": "small"}},
        {"component": "RadioListItem", "props": {"label": "Medium", "value": "medium"}},
@@ -48,7 +45,6 @@
        {"component": "RadioListItem", "props": {"label": "Pro", "value": "pro"}}
      ]},
     {"name": "descriptions", "props": {"label": "Delivery", "value": "standard", "description": "Choose how fast it ships."},
-     "fuzzy": {"pixels": 150, "maxDelta": 88, "rect": [-1, 47, 26, 89], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Standard", "value": "standard", "description": "Five to seven days"}},
        {"component": "RadioListItem", "props": {"label": "Express", "value": "express", "description": "Next day"}}
@@ -59,7 +55,6 @@
        {"component": "RadioListItem", "props": {"label": "Comfortable", "value": "comfortable"}}
      ]},
     {"name": "item-disabled", "props": {"label": "Region", "value": "eu"},
-     "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1, 23, 26, 32], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "Europe", "value": "eu"}},
        {"component": "RadioListItem", "props": {"label": "Asia", "value": "asia", "isDisabled": true}}
@@ -70,7 +65,6 @@
        {"component": "RadioListItem", "props": {"label": "Other", "value": "b"}}
      ]},
     {"name": "label-hidden", "props": {"label": "Hidden label", "value": "on", "isLabelHidden": true, "description": "Not drawn"},
-     "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1, -1, 26, 61], "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
      "children": [
        {"component": "RadioListItem", "props": {"label": "On", "value": "on"}},
        {"component": "RadioListItem", "props": {"label": "Off", "value": "off"}}
@@ -78,15 +72,12 @@
     {"name": "hover-unchecked", "props": {"label": "Hover", "value": "", "isLabelHidden": true}, "state": "hover",
      "children": [{"component": "RadioListItem", "props": {"label": "Hover me", "value": "x"}}]},
     {"name": "hover-checked", "props": {"label": "Hover", "value": "x", "isLabelHidden": true}, "state": "hover",
-     "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1, -1, 26, 26], "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
      "children": [{"component": "RadioListItem", "props": {"label": "Hover me", "value": "x"}}]},
     {"name": "pressed-unchecked", "props": {"label": "Press", "value": "", "isLabelHidden": true}, "state": "pressed",
      "children": [{"component": "RadioListItem", "props": {"label": "Press me", "value": "x"}}]},
     {"name": "pressed-checked", "props": {"label": "Press", "value": "x", "isLabelHidden": true}, "state": "pressed",
-     "fuzzy": {"pixels": 150, "maxDelta": 80, "rect": [-1, -1, 26, 26], "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
      "children": [{"component": "RadioListItem", "props": {"label": "Press me", "value": "x"}}]},
     {"name": "focus-checked", "props": {"label": "Focus", "value": "x", "isLabelHidden": true}, "state": "focus",
-     "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [-1, -3, 30, 31], "reason": "Chrome antialiases a circle's edge softer than GPUI, and an accent circle alone on the page shows it all around its rim"},
      "children": [{"component": "RadioListItem", "props": {"label": "Focused", "value": "x"}}]},
     {"name": "optional", "props": {"label": "Notify me by", "value": "", "isOptional": true},
      "children": [

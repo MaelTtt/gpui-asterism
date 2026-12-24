@@ -24,11 +24,11 @@ use crate::{
     components::{
         Blockquote, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, CodeBlock,
         ControlSize, List, ListDensity, ListEdge, ListItem, ScrollAxis, ScrollableArea,
-        link::Decoration, list::ListMarker,
+        decoration::DecorationLine, list::ListMarker,
     },
     i18n::translate,
     scope::scoped_tokens,
-    theme::{ActiveTheme as _, ColorExt as _, FontStack},
+    theme::{ActiveTheme as _, ColorExt as _, FontStack, cut_for_size},
 };
 
 /// A list's marker by how many lists it is in, over and over.
@@ -54,10 +54,11 @@ pub(super) struct Prose {
 
 impl Prose {
     pub(super) fn new(stack: &FontStack, style: &TypeStyle, color: Hsla) -> Self {
+        let cut = cut_for_size(&stack.family, style.size);
         Self {
             font: FlowFont {
                 font: Font {
-                    family: stack.family.clone(),
+                    family: cut.map_or_else(|| stack.family.clone(), Into::into),
                     features: Default::default(),
                     fallbacks: Some(stack.fallbacks.clone()),
                     weight: FontWeight(style.weight),
@@ -96,7 +97,7 @@ impl Prose {
 struct Inherited {
     font: FlowFont,
     color: Hsla,
-    decorations: Vec<(Decoration, Hsla)>,
+    decorations: Vec<(DecorationLine, Hsla)>,
     link: Option<usize>,
 }
 
@@ -190,7 +191,7 @@ impl<'a> Renderer<'a> {
                     inner.color = self.tokens.color.text_secondary.hsla();
                     inner
                         .decorations
-                        .push((Decoration::LineThrough, inner.color));
+                        .push((DecorationLine::LineThrough, inner.color));
                     self.inline(content, prose, &inner, out, cx);
                 }
                 Inline::Link { url, content } if url.is_empty() => {
@@ -199,7 +200,9 @@ impl<'a> Renderer<'a> {
                 Inline::Link { url, content } => {
                     let mut inner = inherited.clone();
                     inner.color = self.tokens.color.text_accent.hsla();
-                    inner.decorations.push((Decoration::Underline, inner.color));
+                    inner
+                        .decorations
+                        .push((DecorationLine::Underline, inner.color));
                     inner.link = Some(out.links.len());
                     out.links.push(self.link(url, content));
                     self.inline(content, prose, &inner, out, cx);
@@ -299,7 +302,6 @@ impl<'a> Renderer<'a> {
             align: BoxAlign::Baseline,
             link: inherited.link,
             text,
-            fitted: None,
         })
     }
 
@@ -323,13 +325,13 @@ impl<'a> Renderer<'a> {
             .title(title.clone())
             .when_some(source.url, Citation::url)
             .when_some(source.src, Citation::src);
-        let supporting = &self.tokens.text.supporting;
-        let mut font = Prose::new(cx.theme().body_font(), supporting, prose.color).font;
-        let (align, text, fitted) = match variant {
-            CitationVariant::Label => (BoxAlign::Middle, title, Some(font)),
+        let (align, text) = match variant {
+            CitationVariant::Label => (BoxAlign::Middle, title),
             CitationVariant::Number => {
+                let supporting = &self.tokens.text.supporting;
+                let mut font = Prose::new(cx.theme().body_font(), supporting, prose.color).font;
                 font.font.weight = FontWeight(self.tokens.font.weight.semibold);
-                (BoxAlign::Super(font), number.to_string().into(), None)
+                (BoxAlign::Super(font), number.to_string().into())
             }
         };
         Piece::Box(BoxPiece {
@@ -337,7 +339,6 @@ impl<'a> Renderer<'a> {
             align,
             link: None,
             text,
-            fitted,
         })
     }
 

@@ -11,7 +11,7 @@ use gpui::{
 };
 use unicode_segmentation::UnicodeSegmentation as _;
 
-use super::{Tooltip, focus::ControlFocus, icon::current_color_icon};
+use super::{Tooltip, focus::ControlFocus, icon::current_color_icon, wrapped_text::wrapped_text};
 use crate::{
     AsterismStyled as _,
     components::{AstryxValue as _, astryx_values},
@@ -626,7 +626,7 @@ impl Plate {
                         0.0,
                     ))
                 } else {
-                    this.child(self.initials.clone())
+                    this.child(wrapped_text(self.initials.clone()))
                 }
             })
             .into_any_element()

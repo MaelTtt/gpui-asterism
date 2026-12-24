@@ -35,6 +35,7 @@ use super::{
     selection::selected_text,
     text::plain_text,
     typeahead::{Typeahead, printable_char},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -669,7 +670,7 @@ impl RowStyle<'_> {
             .child(
                 div()
                     .text_color(shown(fade, c.text_primary, fill).hsla())
-                    .child(item.label.clone()),
+                    .child(wrapped_text(item.label.clone())),
             )
             .when_some(item.description.clone(), |this, description| {
                 this.child(
@@ -677,7 +678,7 @@ impl RowStyle<'_> {
                         .type_style(&t.text.supporting)
                         .font_weight(FontWeight(t.font.weight.normal))
                         .text_color(shown(fade, c.text_secondary, fill).hsla())
-                        .child(description),
+                        .child(wrapped_text(description)),
                 )
             })
             .when_some(item.href.clone().filter(|_| !disabled), |this, href| {

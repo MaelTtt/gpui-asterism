@@ -37,6 +37,7 @@ use super::{
     side_nav::{SideNavMode, close_drawer_after},
     tooltip::entrance,
     truncate::truncated_line,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -122,7 +123,7 @@ enum Heading {
 impl Heading {
     fn draw(self) -> AnyElement {
         match self {
-            Self::Title(title) => title.into_any_element(),
+            Self::Title(title) => wrapped_text(title).into_any_element(),
             Self::Element(element) => element,
         }
     }
@@ -714,7 +715,7 @@ impl RenderOnce for TopNavItem {
             .color(Property::BackgroundColor, ink)
             .or(selected.then_some(t.color.neutral))
             .unwrap_or(t.color.overlay_pressed);
-        let frame = ThemedBox::new(&themed, t.radius.element, ink);
+        let frame = ThemedBox::new(&themed, t.radius.element, ink, window);
         let weight = match (in_drawer, selected) {
             (false, true) => t.font.weight.semibold,
             (true, false) => t.font.weight.normal,
@@ -745,7 +746,7 @@ impl RenderOnce for TopNavItem {
         let content: Vec<AnyElement> = if self.icon_only {
             Vec::new()
         } else if self.children.is_empty() {
-            vec![self.label.clone().into_any_element()]
+            vec![wrapped_text(self.label.clone()).into_any_element()]
         } else {
             self.children
         };

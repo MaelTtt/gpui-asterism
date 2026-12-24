@@ -117,7 +117,9 @@ glyphs and colors across all themes and modes (details in
 4. Fix the component until it exits 0. Read `target/parity/<component>/report.md`
    and the side-by-side PNGs for the details. Never widen a tolerance to get
    a pass. If a finding is a gap a component cannot close (a missing token
-   export, a GPUI limitation), say so in `docs/known-gaps.md` instead.
+   export, a GPUI limitation), say so in `docs/known-gaps.md` instead, and
+   once its cause is measured list the capture in
+   `parity/expected-failures.json` (parity/README.md "Expected failures").
    Before calling a finding a platform difference, check how Astryx's Swift
    port handles it (see Rules above).
 5. Read every theme rule the component's targets export: `cargo test` fails

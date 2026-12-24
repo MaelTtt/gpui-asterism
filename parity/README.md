@@ -2,7 +2,8 @@
 
 `cargo xtask parity <Component>` checks that a gpui-asterism component paints
 what the Astryx React component paints, case by case, in every theme and mode.
-It exits 0 only when every case matches.
+It exits 0 only when every case matches, but for the few listed as [expected
+failures](#expected-failures).
 
 ```sh
 cargo xtask parity Button                          # all 8 themes, light and dark
@@ -13,8 +14,8 @@ cargo xtask parity Text --fresh                    # recapture the web side
 ```
 
 A web capture is reused while nothing it depends on changed: the case file,
-the `tools/parity-web` harness, the `tools` lockfile, `$CHROME`, and the
-theme and mode (a hash of them is `web.key` next to each `web.json`). `--case`
+the `tools/parity-web` harness, the `tools` lockfile, the bundled fonts,
+`$CHROME`, and the theme and mode (a hash of them is `web.key` next to each `web.json`). `--case`
 narrows the GPUI side only: a stale web capture is recaptured whole. Each run
 first copies the case file to `target/parity/<component>/cases.json`, which both
 sides read, so editing a case file mid-run cannot split them.
@@ -96,10 +97,19 @@ top-left corner:
   laid-out padding box. One that is fully transparent paints nothing. A
   layer that lays an opaque strip over its element's bottom border and
   draws that divider again (a pinned Table cell's `::before`) hides the
-  element's own: with a fill of its own it is a box with the divider and the
-  element has none there; with none (a row at rest) it only redraws the
-  element's divider over the element's base, so the element keeps it and
-  the layer is no box. A vertical rule drawn as the one side border of an
+  element's own: with a fill of its own it is a box with the divider, in the
+  color it takes over the strip, and the element has none there; with none
+  (a row at rest) it only redraws the element's divider over the element's
+  base, so the element keeps it and the layer is no box. Collapsed borders
+  are recorded where Chrome paints them, centered on the edge the cells
+  share, so half of one lies outside its cell's own box. A row's background
+  is recorded as Chrome paints it under them, cell by cell: up to the edges
+  of a plain cell, and only inside the borders of one that clips its
+  overflow, is positioned or is translucent (Astryx's own cells clip).
+  Neighboring parts of the same height join into one box
+  (`tools/parity-web/extract.test.mjs` checks all this against Chrome's
+  pixels). A vertical rule
+  drawn as the one side border of an
   empty box (CodeBlock's gutter divider) is compared as the filled
   rectangle it paints.
 - `shadows`: the cast rect, radii, blur (as a CSS blur radius), color, inset.
@@ -116,16 +126,24 @@ top-left corner:
   and so does a side that drew glyphs but recorded no font. Chrome names a
   static file's weight in its family (`JetBrains Mono Medium`), so GPUI's
   faces are named so too, or by the plain family where Chrome has no such
-  face (a variable font).
-- `decorations`: a text decoration line (an underline) and its color. On
-  the web, the decorated element's rows across the in-flow text in it
-  (Chrome draws no line under an inline-block or an icon, nor past a
-  truncated line's clip); in GPUI, each stroke it painted.
+  face (a variable font). A fallback face, which the shaper finds rather
+  than GPUI being asked for, is named by the installed family with its
+  metrics and glyphs; one without Latin letters, which GPUI's loader
+  refuses as a primary font, is named from its file instead. One no
+  installed family or file matches keeps its `FontId`, which a web family
+  never equals, so such a case fails rather than passing unnamed.
+- `decorations`: a text decoration line (an underline or a line-through) and
+  its color. On the web, the decorated element's rows across the in-flow
+  text it shows, line by line (Chrome draws no line under an inline-block or
+  an icon, nor under the ellipsis of a truncated or clamped line or the text
+  it hides); in GPUI, each stroke it painted.
   GPUI's strokes for a decoration must lie on the element's rows, span its
   text to within a pixel at each end and have its color (that of the most
   opaque stroke; the others are the antialiased rows beside it). The
-  screenshots compare the rest, dashes included. A glyph's ink in the
-  screenshots is measured off the decoration's rows.
+  screenshots compare the rest, dashes included: both sides must break the
+  line off around the same letters (`text-decoration-skip-ink`). A glyph's
+  ink in the screenshots is measured off the line's strokes, so a letter in
+  one of its gaps is compared there too.
 - `warnings`: paint the extractor cannot measure, such as pseudo-element
   content. A case with a warning fails.
 
@@ -158,7 +176,10 @@ accepted because no port could remove them:
   two shapers' differences inside the ceiling). A box can be wider by the
   sum over the text elements side by side inside it, and a box, glyph or
   shadow can sit further right by the sum over the text elements before it
-  on its row. Text elements over the same span count once, by the largest
+  on its row. What a painted box holds can also move as far as that rounding
+  moved the box's own edges (a menu anchored to its trigger's end), and a
+  box with its trigger's exact, fractional width widens as the trigger does.
+  Text elements over the same span count once, by the largest
   rounding among them. Hidden text (`visibility: hidden`) is recorded too,
   as it takes its room and GPUI rounds it all the same; a hidden copy that
   only reserves a label's width (ToggleButton's semibold label) is a
@@ -173,14 +194,29 @@ accepted because no port could remove them:
   button 14.5px tall filling its column's 8px corner). A corner matches
   when the web radius is past that cap and GPUI's is at it.
 - The web side measures glyphs one character at a time, so it records a
-  ligature (JetBrains Mono's `--`) as its characters, where GPUI records
-  the one glyph the font draws. When the web side has more glyphs,
-  consecutive ones on a text element's line that one GPUI glyph spans (and
-  no GPUI glyph spans the first of alone) are joined before they are
-  counted and compared. A ligature narrower than its characters apart
-  (`//`) is compared by its center.
-- Chrome rounds a font's ascent and descent to whole pixels before it centers
-  a line, so its baseline can sit up to a couple of pixels from GPUI's. GPUI
+  ligature (JetBrains Mono's `--`, Outfit's `fi`) as its characters, where
+  GPUI records the one glyph the font draws. Consecutive ones on a text
+  element's line that one GPUI glyph spans (and no GPUI glyph spans the first
+  of alone) are joined before they are counted and compared. The web side
+  also records the ink of the ligatures a character may start (`ligatures`),
+  which the joined one is compared by. Without it, a ligature narrower than
+  its characters apart is compared by its center.
+- The letters of a connected script (Playwrite US Trad) change shape with
+  their neighbors, so the web side measures its words whole (`word`), and
+  GPUI's glyphs are joined into the same words.
+- GPUI's text system on Linux shapes each word on its own, which leaves out
+  the kerning across spaces that Chrome applies. The components join the words
+  of a font whose no-break space is its space (Fustat), which keeps it; other
+  text lacks it. The web side measures that kerning (`kern`). A text element
+  is compared with all of it or with none, whichever keeps its glyphs in line
+  with Chrome's. Without it, that goes for its glyphs and the edges of the
+  ink it shows in the screenshots, and it may be wider by exactly as much.
+  Shaping is also cut where a line may break inside a word, as after the
+  hyphen of "us-east". The web side measures the kerning there on its own
+  (`split`), and GPUI's text is always compared without it, since joining
+  words does not bring it back.
+- Chrome rounds a font's ascent and descent to device pixels before it centers
+  a line, so its baseline can sit up to a pixel from GPUI's. GPUI
   glyphs are moved onto Chrome's baseline before they are compared, and the
   note gives the largest move. A box without text whose bottom sits on a
   line's baseline beside its glyphs (a list marker's dot, aligned with
@@ -193,12 +229,41 @@ accepted because no port could remove them:
   that differs matches when the web color, faded over what lies behind it
   (the last unfaded opaque box under it, else the page), does. A faded box
   with a border paints the border already blended over its fill.
+- GPUI paints a box's fill and then its border, each antialiased along the same
+  outer edge, so a curve they share comes out heavier than the shape. Chrome
+  covers it once. Where Astryx's border is the opaque color of its fill (a
+  checked radio), gpui-asterism draws no border, and the report notes it. A
+  border of another color, a translucent one or one over a gradient still has
+  to be drawn.
+
+## Expected failures
+
+`parity/expected-failures.json` lists the captures that fail for a reason
+only GPUI or GPUI Kit can remove. An entry names the component, the case, the
+themes and modes, the reason (with its entry in
+[docs/known-gaps.md](../docs/known-gaps.md)) and every finding, word for word
+as `report.md` gives it:
+
+```json
+{"component": "ChatToolCalls", "case": "cut", "captures": ["matcha-light"],
+ "reason": "GPUI drops the kerning after a slash (docs/known-gaps.md)",
+ "findings": ["..."]}
+```
+
+Such a capture still counts as not matching, and the report marks it
+`EXPECTED FAIL`. The run fails on any other finding in it, on a value that
+changed, and on a listed finding that is gone, so a fixed gap has to leave the
+list. Add an entry only once the cause is measured; a component's own mistake
+gets fixed instead.
 
 ## Screenshots
 
 The structural records above miss what is only visible in the composited
 result: paint order, the shape of a path inside its bounds, group opacity. So
-each case's screenshots are compared too, at 2 device pixels per CSS pixel:
+each case's screenshots are compared too, at 2 device pixels per CSS pixel. On
+a busy machine Chrome sometimes copies a page taller than its viewport before
+all of it is painted, so such a screenshot counts once a second one is the same
+(`tools/parity-web/shot.mjs`):
 
 - A pixel differs when no pixel within one device pixel of it in the other
   screenshot is within 32 per channel. Edges a renderer antialiases a little
@@ -257,12 +322,41 @@ area its differing pixels cover, in the same units as `rect`), so an
 allowance is fitted to what was measured in every theme and mode.
 
 Captures are only comparable with the same fonts on both sides. The web side
-uses whatever Chrome resolves on this machine; gpui-asterism resolves the same
-stack the same way (`font_stack` in `theme.rs`). The `fonts` field of each case
-records what each side used: on the web, Chrome's fonts for every node in
-the case; in GPUI, the fonts of every line shaped while the case is drawn
-alone in a frame after one that draws nothing (GPUI reshapes a line only when
-its layout cache misses).
+loads the web fonts each Astryx theme ships (its `fonts.css`), and
+gpui-asterism the same fonts from `asterism-fonts`. Text in no theme font (the
+neutral theme's code, a character its fonts lack) falls back to an installed
+font. On Linux, both sides then run with a fontconfig that sees only the
+machine's Liberation and Noto fonts (`InstalledFonts` in
+`xtask/src/parity.rs`: `fonts-liberation`, `fonts-noto-core`,
+`fonts-noto-extra` and `fonts-noto-mono` on Debian and Ubuntu;
+`ttf-liberation` and `noto-fonts` on Arch), so which font that is, and
+whether an installed font passes for a bundled one of its name, does not
+depend on what else a machine has. Noto's CJK fonts, packages of their own,
+and its math font, whose arrows Chrome and GPUI each rank against its
+symbols fonts in their own way, are left out. A capture's key covers the
+bundled and installed fonts' contents, so a capture made against others is
+not reused.
+
+This is the one place where the web side is not Astryx's page as published.
+The files a theme ships are subsets: they leave out characters the font itself
+has, such as the `∙` before "Required", which a browser then draws with
+whatever sans-serif the machine has. `asterism-fonts` has the whole fonts, so
+gpui-asterism draws those characters in the theme's font. The harness adds the
+same whole files under Astryx's (`wholeFonts` in `run.mjs`), for those
+characters only.
+
+Chrome runs at a real scale of 2 (`--force-device-scale-factor`): DevTools'
+emulation of one lays out as a 1x screen does in places, with borders in whole
+CSS pixels. On Linux it also runs with font hinting off (`unhinted` in
+`run.mjs`). Hinting bends letters to the pixel grid as the machine's
+fontconfig asks, so captures would change from one machine to the next.
+
+The `fonts` field of each case
+records what each side used: on the web, Chrome's fonts for every element
+whose text shows; in GPUI, the fonts of every line shaped while the case is
+drawn alone in a frame after one that draws nothing (GPUI reshapes a line only
+when its layout cache misses). GPUI shapes hidden text too, so a font only it
+used passes when the web side laid hidden text out with it (`laidOut`).
 
 Both sides report a box cut down to what an ancestor's overflow clip lets
 show, with the border widths that show, so a fill slid partly out of its

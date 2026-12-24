@@ -14,6 +14,7 @@ categories = ["gui"]
 keywords = ["gpui", "astryx", "design-system", "ui", "desktop"]
 
 [workspace.dependencies]
+asterism-fonts = { path = "crates/asterism-fonts", version = "0.1.0" }
 asterism-tokens = { path = "crates/asterism-tokens", version = "0.1.0", features = ["file"] }
 gpui-asterism = { path = "crates/gpui-asterism", version = "0.1.0" }
 
@@ -40,6 +41,9 @@ unicode-segmentation = "1.13.3"
 unicode-linebreak = "0.1.5"
 # Code highlighting; GPUI already links it.
 regex = "1.13"
+# The outlines of the letters underlines go around, which GPUI does not give;
+# GPUI already links it on Linux.
+skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 # Dates: ICU4X fills in the patterns Astryx's `Intl` uses, with CLDR names;
 # jiff resolves time zones.
 icu_calendar = "2.4"
@@ -48,6 +52,8 @@ icu_locale_core = "2.4"
 icu_time = "2.4"
 # Reads a typed date whatever Unicode form it is typed or pasted in.
 icu_normalizer = "2.4"
+# Where a line of text may break; GPUI already links it.
+icu_segmenter = { version = "2.4", default-features = false, features = ["compiled_data"] }
 jiff = "1.1"
 writeable = "0.6"
 

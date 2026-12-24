@@ -17,12 +17,14 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, Button, ButtonVariant, ElementSize, PopoverPlacement, Tooltip,
+    AstryxValue as _, Button, ButtonVariant, ElementSize, Link, PopoverPlacement, TextColor,
+    TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, icon as painted_icon},
     mobile_nav::{MobileNav, ShellNav},
     scroll_chain::{ContainScroll as _, scroll_handle},
     top_nav::TopNavMode,
+    truncate::truncated_line,
 };
 use crate::{
     AsterismStyled as _,
@@ -1031,7 +1033,7 @@ impl RenderOnce for SideNavHeading {
                                                             .type_style(&large_style)
                                                             .text_color(text_primary)
                                                             .truncate()
-                                                            .child(heading.clone()),
+                                                            .child(truncated_line(heading.clone())),
                                                     )
                                                     .child(
                                                         div()
@@ -1096,17 +1098,9 @@ impl RenderOnce for SideNavHeading {
         let static_independent_links = has_any_href && !is_whole_heading_link && !has_menu;
 
         let supporting_style = t.text.supporting;
-        let xsm_link_style = TypeStyle {
-            size: t.font.size.xs,
-            ..t.text.body
-        };
-        let large_heading_style = TypeStyle {
+        let heading_style = TypeStyle {
             weight: t.font.weight.semibold,
             ..t.text.large
-        };
-        let body_heading_style = TypeStyle {
-            weight: t.font.weight.semibold,
-            ..t.text.body
         };
         let text_primary = t.color.text_primary.hsla();
         let text_secondary = t.color.text_secondary.hsla();
@@ -1116,94 +1110,87 @@ impl RenderOnce for SideNavHeading {
         let chevron_glyph = Glyph::ChevronDown.of(icons);
         let body_size = t.text.body.size;
 
-        let head_link_focus = self
-            .heading_href
-            .as_ref()
-            .filter(|_| !is_whole_heading_link)
-            .map(|_| {
-                ControlFocus::new(
-                    &ElementId::Name(format!("{id}-head-focus").into()),
-                    false,
-                    window,
-                    cx,
-                )
-            });
+        let head_link_focus = self.heading_href.as_ref().filter(|_| has_menu).map(|_| {
+            ControlFocus::new(
+                &ElementId::Name(format!("{id}-head-focus").into()),
+                false,
+                window,
+                cx,
+            )
+        });
 
-        let build_text_column = |inline_chevron: Option<AnyElement>,
-                                 heading_is_body: bool|
-         -> AnyElement {
+        let build_text_column = |inline_chevron: Option<AnyElement>| -> AnyElement {
+            let supporting_link = |part: &str, text: SharedString, href: SharedString| {
+                Link::new(ElementId::Name(format!("{id}-{part}").into()), text)
+                    .href(href)
+                    .color(TextColor::Secondary)
+                    .size(TextSize::Xsm)
+                    .into_any_element()
+            };
             let super_el = self.superheading.clone().map(|text| {
                 if let Some(href) = self
                     .superheading_href
                     .clone()
                     .filter(|_| !is_whole_heading_link)
                 {
-                    base::Button::new(ElementId::Name(format!("{id}-super").into()))
-                        .role(Role::Link)
-                        .accessibility_label(text.clone())
-                        .justify_start()
-                        .type_style(&xsm_link_style)
-                        .text_color(text_secondary)
-                        .truncate()
-                        .cursor(CursorStyle::PointingHand)
-                        .hover(|s| s.underline())
-                        .on_click(move |_, _, cx| cx.open_url(&href))
-                        .child(text)
-                        .into_any_element()
+                    supporting_link("super", text, href)
                 } else {
                     div()
                         .type_style(&supporting_style)
                         .text_color(text_secondary)
                         .truncate()
-                        .child(text)
+                        .child(truncated_line(text))
                         .into_any_element()
                 }
             });
 
-            let heading_style = if heading_is_body {
-                body_heading_style
-            } else {
-                large_heading_style
-            };
-
-            let heading_el: AnyElement = if let Some(href) =
-                self.heading_href.clone().filter(|_| !is_whole_heading_link)
-            {
-                let on_click = self.on_heading_click.clone();
-                let mut btn = base::Button::new(ElementId::Name(format!("{id}-head-link").into()))
-                    .role(Role::Link)
-                    .accessibility_label(self.heading.clone())
-                    .relative()
-                    .justify_start()
-                    .type_style(&heading_style)
-                    .text_color(text_primary)
-                    .truncate()
-                    .cursor(CursorStyle::PointingHand)
-                    .when(heading_is_body, |b| b.hover(|s| s.underline()))
-                    .on_click(move |event, window, cx| {
-                        if let Some(cb) = &on_click {
-                            cb(event, window, cx);
-                        }
-                        cx.open_url(&href);
-                    })
-                    .child(self.heading.clone());
-                if let Some(focus) = &head_link_focus {
-                    btn = btn.track_focus(&focus.handle).children(focus.ring(
-                        &t,
-                        t.focus.outline_color,
-                        t.radius.element,
-                        0.0,
-                    ));
-                }
-                btn.into_any_element()
-            } else {
-                div()
-                    .type_style(&heading_style)
-                    .text_color(text_primary)
-                    .truncate()
-                    .child(self.heading.clone())
-                    .into_any_element()
-            };
+            let heading_href = self.heading_href.clone().filter(|_| !is_whole_heading_link);
+            let on_click = self.on_heading_click.clone();
+            let link_id = ElementId::Name(format!("{id}-head-link").into());
+            let heading_el: AnyElement =
+                if let Some(href) = heading_href.clone().filter(|_| static_independent_links) {
+                    Link::new(link_id, self.heading.clone())
+                        .href(href)
+                        .color(TextColor::Primary)
+                        .weight(TextWeight::Semibold)
+                        .when_some(on_click, |this, on_click| {
+                            this.on_click(move |event, window, cx| on_click(event, window, cx))
+                        })
+                        .into_any_element()
+                } else if let Some(href) = heading_href {
+                    let mut btn = base::Button::new(link_id)
+                        .role(Role::Link)
+                        .accessibility_label(self.heading.clone())
+                        .relative()
+                        .justify_start()
+                        .type_style(&heading_style)
+                        .text_color(text_primary)
+                        .truncate()
+                        .cursor(CursorStyle::PointingHand)
+                        .on_click(move |event, window, cx| {
+                            if let Some(cb) = &on_click {
+                                cb(event, window, cx);
+                            }
+                            cx.open_url(&href);
+                        })
+                        .child(truncated_line(self.heading.clone()));
+                    if let Some(focus) = &head_link_focus {
+                        btn = btn.track_focus(&focus.handle).children(focus.ring(
+                            &t,
+                            t.focus.outline_color,
+                            t.radius.element,
+                            0.0,
+                        ));
+                    }
+                    btn.into_any_element()
+                } else {
+                    div()
+                        .type_style(&heading_style)
+                        .text_color(text_primary)
+                        .truncate()
+                        .child(truncated_line(self.heading.clone()))
+                        .into_any_element()
+                };
 
             let sub_el = self.subheading.clone().map(|text| {
                 if let Some(href) = self
@@ -1211,24 +1198,13 @@ impl RenderOnce for SideNavHeading {
                     .clone()
                     .filter(|_| !is_whole_heading_link)
                 {
-                    base::Button::new(ElementId::Name(format!("{id}-sub").into()))
-                        .role(Role::Link)
-                        .accessibility_label(text.clone())
-                        .justify_start()
-                        .type_style(&xsm_link_style)
-                        .text_color(text_secondary)
-                        .truncate()
-                        .cursor(CursorStyle::PointingHand)
-                        .hover(|s| s.underline())
-                        .on_click(move |_, _, cx| cx.open_url(&href))
-                        .child(text)
-                        .into_any_element()
+                    supporting_link("sub", text, href)
                 } else {
                     div()
                         .type_style(&supporting_style)
                         .text_color(text_secondary)
                         .truncate()
-                        .child(text)
+                        .child(truncated_line(text))
                         .into_any_element()
                 }
             });
@@ -1314,7 +1290,7 @@ impl RenderOnce for SideNavHeading {
                 .rounded(px(t.radius.element))
                 .when(!has_any_href, |d| d.cursor(CursorStyle::PointingHand))
                 .when_some(icon_el, |d, ic| d.child(ic))
-                .child(build_text_column(Some(chevron_btn), false))
+                .child(build_text_column(Some(chevron_btn)))
                 .when_some(end_el, |d, end| d.child(end));
             trigger_row.style().refine(&self.style);
 
@@ -1388,10 +1364,10 @@ impl RenderOnce for SideNavHeading {
                                                 .gap(px(s1))
                                                 .child(
                                                     div()
-                                                        .type_style(&large_heading_style)
+                                                        .type_style(&heading_style)
                                                         .text_color(text_primary)
                                                         .truncate()
-                                                        .child(heading.clone()),
+                                                        .child(truncated_line(heading.clone())),
                                                 )
                                                 .child(
                                                     div()
@@ -1472,7 +1448,7 @@ impl RenderOnce for SideNavHeading {
                                 cx.open_url(&href);
                             })
                             .when_some(icon_el, |d, ic| d.child(ic))
-                            .child(build_text_column(None, false))
+                            .child(build_text_column(None))
                             .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0)),
                     )
                     .child(end);
@@ -1498,7 +1474,7 @@ impl RenderOnce for SideNavHeading {
                     cx.open_url(&href);
                 })
                 .when_some(icon_el, |d, ic| d.child(ic))
-                .child(build_text_column(None, false))
+                .child(build_text_column(None))
                 .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
             link.style().refine(&self.style);
             return scope(scoped, link);
@@ -1512,7 +1488,7 @@ impl RenderOnce for SideNavHeading {
             .min_h(px(t.space.s8))
             .px(px(t.space.s2))
             .when_some(icon_el, |d, ic| d.child(ic))
-            .child(build_text_column(None, static_independent_links))
+            .child(build_text_column(None))
             .when_some(end_el, |d, end| d.child(end));
         root.style().refine(&self.style);
         scope(scoped, root)
@@ -1613,7 +1589,7 @@ impl RenderOnce for SideNavSection {
                                 .type_style(&title_style)
                                 .text_color(text_secondary)
                                 .truncate()
-                                .child(self.title),
+                                .child(truncated_line(self.title)),
                         )
                         .when_some(self.subtitle, |d, sub| {
                             d.child(
@@ -2143,7 +2119,7 @@ impl RenderOnce for SideNavItem {
             .flex_1()
             .min_w_0()
             .truncate()
-            .child(self.label.clone());
+            .child(truncated_line(self.label.clone()));
         let end_el = self
             .end_content
             .map(|end| div().flex_none().flex().items_center().child(end));

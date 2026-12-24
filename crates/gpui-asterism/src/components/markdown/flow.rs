@@ -21,10 +21,12 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 use crate::{
     components::{
+        chrome_line::ChromeLine,
+        decoration::{DecorationLine, ShownLine, Stroke},
         focus::ControlFocus,
         line_break::break_opportunities,
-        link::Decoration,
-        tooltip::{chrome_ascent_descent, chrome_baseline},
+        truncate::{joined_index, joins_words, with_joined_words},
+        wrapped_text::cuts_word,
     },
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -67,7 +69,7 @@ pub(super) struct TextPiece {
     pub color: Hsla,
     /// The lines through or under it, each in the color of the element that
     /// draws it.
-    pub decorations: Vec<(Decoration, Hsla)>,
+    pub decorations: Vec<(DecorationLine, Hsla)>,
     /// The link it is part of, by its place in the flow's links.
     pub link: Option<usize>,
     pub fill: Option<Fill>,
@@ -102,9 +104,6 @@ pub(super) struct BoxPiece {
     pub link: Option<usize>,
     /// What it copies as.
     pub text: SharedString,
-    /// The font of the line of `text` its width depends on. GPUI makes such a
-    /// box up to a pixel too wide, rounding the text's width up.
-    pub fitted: Option<FlowFont>,
 }
 
 pub(super) enum Piece {
@@ -197,26 +196,19 @@ struct Metrics {
 
 impl Metrics {
     fn new(font: &FlowFont, window: &Window) -> Self {
-        let text_system = window.text_system();
-        let id = text_system.resolve_font(&font.font);
-        let size = px(font.size);
-        let ascent = f32::from(text_system.ascent(id, size));
-        let descent = f32::from(text_system.descent(id, size)).abs();
-        let line_height = layout_unit(font.line_height);
-        let above = chrome_baseline(line_height, ascent, descent);
-        let (ascent, descent) = chrome_ascent_descent(ascent, descent);
+        let line = ChromeLine::of(&font.font, px(font.size), font.line_height, window);
         Self {
-            ascent,
-            descent,
-            above,
-            below: line_height - above,
+            ascent: line.ascent,
+            descent: line.descent,
+            above: line.baseline,
+            below: layout_unit(font.line_height, window.scale_factor()) - line.baseline,
         }
     }
 }
 
-/// A length as Chrome's layout holds it, in 64ths of a pixel.
-fn layout_unit(length: f32) -> f32 {
-    (length * 64.0 + 1e-3).floor() / 64.0
+/// A length as Chrome's layout holds it, in 64ths of a device pixel.
+fn layout_unit(length: f32, scale: f32) -> f32 {
+    (length * scale * 64.0 + 1e-3).floor() / 64.0 / scale
 }
 
 /// A piece as it was measured.
@@ -233,6 +225,8 @@ enum ItemKind {
         parts: Vec<TextPart>,
         /// Where each byte of its text starts, and where the text ends.
         starts: Vec<f32>,
+        /// Whether its lines are shaped [`with_joined_words`].
+        joined: bool,
         metrics: Metrics,
     },
     Box {
@@ -251,7 +245,8 @@ struct TextPart {
     range: Range<usize>,
     opacity: f32,
     /// The whole of the item's text at that opacity: GPUI shapes text of two
-    /// colors apart, which would lose the kerning between them.
+    /// colors apart, which would lose the kerning between them. Its bytes are
+    /// those of the text [`with_joined_words`] where the item is `joined`.
     line: ShapedLine,
 }
 
@@ -376,6 +371,8 @@ pub(super) struct Measured {
     strut: Metrics,
     breaks: Vec<usize>,
     align: TextAlign,
+    /// The window's scale factor.
+    scale: f32,
 }
 
 impl Measured {
@@ -517,7 +514,7 @@ impl Measured {
                 }
                 x += width;
             }
-            let height = layout_unit(above + below);
+            let height = layout_unit(above + below, self.scale);
             out.rows.push(Row {
                 range,
                 top: out.height,
@@ -681,6 +678,22 @@ fn byte_starts(line: &ShapedLine) -> Vec<f32> {
     starts
 }
 
+/// The [`byte_starts`] of `text`, from those of it [`with_joined_words`].
+fn unjoined(text: &str, starts: &[f32]) -> Vec<f32> {
+    let mut passed = 0;
+    let mut out: Vec<f32> = text
+        .bytes()
+        .enumerate()
+        .map(|(ix, byte)| {
+            let start = starts[ix + passed];
+            passed += usize::from(byte == b' ');
+            start
+        })
+        .collect();
+    out.extend(starts.last());
+    out
+}
+
 /// What a flow keeps from its layout to its painting.
 pub(super) struct FlowLayout {
     measured: Rc<Measured>,
@@ -750,14 +763,20 @@ impl Flow {
                         continue;
                     }
                     text.push_str(&shown);
-                    let shown = SharedString::from(shown);
+                    let joined = shown.contains(' ')
+                        && joins_words(&text_run(0, &piece.font, piece.color), window, cx);
+                    let shaped = if joined {
+                        with_joined_words(&shown)
+                    } else {
+                        SharedString::from(shown.clone())
+                    };
                     let parts: Vec<TextPart> = ranges
                         .into_iter()
                         .map(|(range, opacity)| {
                             let color = piece.color.opacity(opacity);
-                            let run = text_run(shown.len(), &piece.font, color);
+                            let run = text_run(shaped.len(), &piece.font, color);
                             let line = window.text_system().shape_line(
-                                shown.clone(),
+                                shaped.clone(),
                                 px(piece.font.size),
                                 &[run],
                                 None,
@@ -769,11 +788,16 @@ impl Flow {
                             }
                         })
                         .collect();
+                    let mut starts = byte_starts(&parts[0].line);
+                    if joined {
+                        starts = unjoined(&shown, &starts);
+                    }
                     items.push(Item {
                         range: start..text.len(),
                         link: piece.link,
                         kind: ItemKind::Text {
-                            starts: byte_starts(&parts[0].line),
+                            starts,
+                            joined,
                             parts,
                             metrics: Metrics::new(&piece.font, window),
                             piece,
@@ -792,21 +816,7 @@ impl Flow {
                             (build(None).layout_as_root(room, window, cx), true)
                         }
                     };
-                    let mut natural = natural.map(f32::from);
-                    if let Some(font) = &piece.fitted {
-                        let run = text_run(piece.text.len(), font, Hsla::default());
-                        let line = window.text_system().shape_line(
-                            piece.text.clone(),
-                            px(font.size),
-                            &[run],
-                            None,
-                        );
-                        let width = f32::from(line.width());
-                        // A box that cuts its text short is not that wide.
-                        if width.ceil() < natural.width {
-                            natural.width -= width.ceil() - width;
-                        }
-                    }
+                    let natural = natural.map(f32::from);
                     let align = match &piece.align {
                         BoxAlign::Baseline => BoxAlignment::Baseline,
                         BoxAlign::Middle => {
@@ -817,8 +827,9 @@ impl Flow {
                         }
                         BoxAlign::Line => BoxAlignment::Line(strut.above),
                         BoxAlign::Super(font) => BoxAlignment::Super {
-                            // `ComputeBaselineShift` in Blink.
-                            raised: self.font.size / 3.0 + 1.0,
+                            // `ComputeBaselineShift` in Blink, whose pixel is
+                            // a device's.
+                            raised: self.font.size / 3.0 + 1.0 / window.scale_factor(),
                             line: Metrics::new(font, window),
                         },
                     };
@@ -845,6 +856,7 @@ impl Flow {
                 strut,
                 breaks,
                 align: self.align,
+                scale: window.scale_factor(),
             },
             boxes,
         )
@@ -1337,13 +1349,31 @@ fn paint_text(
     cx: &mut App,
 ) {
     let baseline = origin.y + px(row.top + row.baseline);
+    // Halfway between two device pixels Chrome draws letters on the lower
+    // one, GPUI on the upper.
+    let scale = window.scale_factor();
+    let letters_baseline = px((f32::from(baseline) * scale + 0.5).floor() / scale);
     // Decorations are placed by the font of the element that draws them,
     // which is the flow's own: only code has another, and draws none.
     let ascent = Metrics::new(font, window).ascent;
     for fragment in &row.fragments {
         let item = &measured.items[fragment.item];
-        let ItemKind::Text { piece, parts, .. } = &item.kind else {
+        let ItemKind::Text {
+            piece,
+            parts,
+            joined,
+            ..
+        } = &item.kind
+        else {
             continue;
+        };
+        let text = &measured.text[item.range.clone()];
+        let shaped = |index: usize| {
+            if *joined {
+                joined_index(text, index)
+            } else {
+                index
+            }
         };
         let shown = fragment.range.start - item.range.start..fragment.range.end - item.range.start;
         for TextPart {
@@ -1359,38 +1389,60 @@ fn paint_text(
             // Chrome decorates the characters alone, not the padding of code.
             let left = measured.x_of(fragment, item.range.start + part.start);
             let width = measured.x_of(fragment, item.range.start + part.end) - left;
-            let decorate = |decoration: Decoration, window: &mut Window| {
-                for &(kind, color) in piece
+            let line = if part == (0..text.len()) {
+                line.clone()
+            } else if cuts_word(text, &shown) {
+                let color = piece.color.opacity(*opacity);
+                let line = if *joined {
+                    with_joined_words(&text[shown.clone()])
+                } else {
+                    text[shown.clone()].to_owned().into()
+                };
+                let run = text_run(line.len(), &piece.font, color);
+                let from = shaped(shown.start);
+                window
+                    .text_system()
+                    .shape_line(line, px(piece.font.size), &[run], None)
+                    .split_at(shaped(part.end) - from)
+                    .0
+                    .split_at(shaped(part.start) - from)
+                    .1
+            } else {
+                line.split_at(shaped(part.end))
+                    .0
+                    .split_at(shaped(part.start))
+                    .1
+            };
+            let decorate = |decoration: DecorationLine, window: &mut Window, cx: &mut App| {
+                let mut colors = piece
                     .decorations
                     .iter()
                     .filter(|(kind, _)| *kind == decoration)
-                {
-                    kind.paint(
-                        point(origin.x + px(left), baseline),
-                        width,
-                        font.size,
-                        ascent,
-                        color.opacity(*opacity),
-                        window,
-                    );
+                    .map(|(_, color)| color.opacity(*opacity))
+                    .peekable();
+                if colors.peek().is_none() {
+                    return;
+                }
+                let letters = &piece.font.font;
+                let font_id = window.text_system().resolve_font(letters);
+                let shown = ShownLine::new(&line, font_id, px(left), px(width));
+                let stroke = Stroke::new(decoration, letters, px(font.size), ascent, window, cx);
+                for color in colors {
+                    let origin = point(origin.x, baseline);
+                    stroke.paint(&shown, origin, shown.width, color, window);
                 }
             };
-            decorate(Decoration::Underline, window);
-            let line = if part == (0..line.text.len()) {
-                line.clone()
-            } else {
-                line.split_at(part.end).0.split_at(part.start).1
-            };
+            decorate(DecorationLine::Underline, window, cx);
             let height = line.ascent + line.descent;
             _ = line.paint(
-                point(origin.x + px(left), baseline - line.ascent),
+                point(origin.x + px(left), letters_baseline - line.ascent),
                 height,
                 TextAlign::Left,
                 None,
                 window,
                 cx,
             );
-            decorate(Decoration::LineThrough, window);
+            decorate(DecorationLine::LineThrough, window, cx);
         }
     }
 }

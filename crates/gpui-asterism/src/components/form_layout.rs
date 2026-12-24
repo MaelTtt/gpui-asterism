@@ -1,12 +1,17 @@
 //! Astryx's `FormLayout`: form fields stacked, in a row, or beside their
 //! labels.
 
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, ElementId, IntoElement, ParentElement, RenderOnce, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    AlignItems, AnyElement, App, Bounds, Display, Div, Element, ElementId, GlobalElementId,
+    GridLocation, GridPlacement, GridTemplate, GridTemplateMinSize, InspectorElementId,
+    IntoElement, LayoutId, ParentElement, Pixels, Position, RenderOnce, Size, Style, Styled as _,
+    Window, div, px, relative, size,
 };
 
 use super::{AstryxValue as _, EntryErrorBehavior, astryx_values};
@@ -53,28 +58,221 @@ pub enum FormOptionality {
 
 astryx_values!(FormOptionality { Optional => "optional", Required => "required" });
 
-/// The widest label a horizontal-labels layout drew in its last frame,
-/// which sizes its label column (Astryx's `auto` grid track; GPUI's grid
-/// has only equal tracks).
+/// The lines a horizontal-labels layout's columns start at, in Astryx's
+/// `auto 1fr` grid. GPUI's grid has only equal tracks, so the controls'
+/// column is its one track, and the labels go before it, where a grid adds
+/// an `auto` track of its own.
+const LABELS: i16 = -3;
+const CONTROLS: i16 = 1;
+const END: i16 = -1;
+
+/// The cells of a horizontal-labels layout's grid. Its fields draw no box
+/// of their own there (`display: contents` in Astryx): each hands its cells
+/// to the layout as it is laid out.
 #[derive(Default)]
-pub(crate) struct LabelColumn {
-    widest: Cell<f32>,
+pub(crate) struct LabelGrid {
+    rows: Cell<i16>,
+    cells: RefCell<Vec<LayoutId>>,
 }
 
-impl LabelColumn {
-    /// Records a label of `width` this frame.
-    pub(crate) fn record(&self, width: f32) {
-        self.widest.set(self.widest.get().max(width));
+impl LabelGrid {
+    fn add_row(&self) -> i16 {
+        self.rows.set(self.rows.get() + 1);
+        self.rows.get()
     }
 }
 
 /// Where a field in a horizontal-labels layout puts its label.
 #[derive(Clone)]
 pub(crate) enum LabelPlacement {
-    /// In the layout's label column, `width` wide, beside the control.
-    Beside { width: f32, column: Rc<LabelColumn> },
+    /// In the layout's label column, beside the control.
+    Beside(Rc<LabelGrid>),
     /// Above the control, in a narrow viewport.
     Above,
+}
+
+/// A field's row in a [`LabelGrid`]: `label` and `control` are laid out in
+/// the grid's columns, wherever the field is among the layout's children.
+pub(crate) fn label_row(grid: Rc<LabelGrid>, label: Div, control: Div) -> impl IntoElement {
+    LabelRow {
+        grid,
+        cells: [(LABELS, label), (CONTROLS, control)].map(|(column, cell)| {
+            let cell = cell.col_start(column);
+            (Some(cell), None)
+        }),
+    }
+}
+
+struct LabelRow {
+    grid: Rc<LabelGrid>,
+    /// Each cell, until it is laid out in its row, and the element it is
+    /// from then on.
+    cells: [(Option<Div>, Option<AnyElement>); 2],
+}
+
+impl Element for LabelRow {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let row = self.grid.add_row();
+        for (cell, element) in &mut self.cells {
+            let Some(cell) = cell.take() else { continue };
+            let mut cell = cell.row_start(row).into_any_element();
+            let id = cell.request_layout(window, cx);
+            self.grid.cells.borrow_mut().push(id);
+            *element = Some(cell);
+        }
+        (window.request_layout(out_of_flow(), [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        for cell in self.cells.iter_mut().filter_map(|(_, cell)| cell.as_mut()) {
+            cell.prepaint(window, cx);
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        for cell in self.cells.iter_mut().filter_map(|(_, cell)| cell.as_mut()) {
+            cell.paint(window, cx);
+        }
+    }
+}
+
+fn out_of_flow() -> Style {
+    Style {
+        position: Position::Absolute,
+        ..Style::default()
+    }
+}
+
+/// The grid around a horizontal-labels layout's children.
+struct LabelRows {
+    grid: Rc<LabelGrid>,
+    /// Between columns, and between rows.
+    gap: Size<Pixels>,
+    children: Vec<AnyElement>,
+}
+
+impl Element for LabelRows {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        self.grid.rows.set(0);
+        self.grid.cells.borrow_mut().clear();
+        // What is left of the fields once their cells are the grid's.
+        let mut fields = Vec::new();
+        for child in &mut self.children {
+            let rows = self.grid.rows.get();
+            let id = child.request_layout(window, cx);
+            if self.grid.rows.get() > rows {
+                fields.push(id);
+                continue;
+            }
+            // Anything else takes a row of its own, as wide as the columns
+            // are without it.
+            let row = self.grid.add_row();
+            let mut style = Style {
+                grid_location: Some(GridLocation {
+                    row: GridPlacement::Line(row)..GridPlacement::Auto,
+                    column: GridPlacement::Line(LABELS)..GridPlacement::Line(END),
+                }),
+                ..Style::default()
+            };
+            style.size.width = px(0.0).into();
+            style.min_size.width = relative(1.0).into();
+            let id = window.request_layout(style, [id], cx);
+            self.grid.cells.borrow_mut().push(id);
+        }
+        let mut cells = self.grid.cells.take();
+        cells.push(window.request_layout(out_of_flow(), fields, cx));
+        let style = Style {
+            display: Display::Grid,
+            grid_cols: Some(GridTemplate {
+                repeat: 1,
+                min_size: GridTemplateMinSize::MinContent,
+            }),
+            align_items: Some(AlignItems::Start),
+            gap: self.gap.map(Into::into),
+            ..Style::default()
+        };
+        (window.request_layout(style, cells, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        for child in &mut self.children {
+            child.prepaint(window, cx);
+        }
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        for child in &mut self.children {
+            child.paint(window, cx);
+        }
+    }
 }
 
 /// What a [`FormLayout`] tells the fields in it.
@@ -106,6 +304,7 @@ pub(crate) fn current_form(cx: &App) -> FormContext {
 /// ```
 #[derive(IntoElement)]
 pub struct FormLayout {
+    #[expect(dead_code, reason = "a form keeps no state between frames")]
     id: ElementId,
     direction: FormLayoutDirection,
     default_optionality: Option<FormOptionality>,
@@ -169,49 +368,31 @@ impl RenderOnce for FormLayout {
         let t = tokens.clone().unwrap_or_else(|| cx.tokens());
         let collapsed = direction == FormLayoutDirection::HorizontalLabels
             && f32::from(window.viewport_size().width) <= HORIZONTAL_LABELS_COLLAPSE;
-        let column =
-            (direction == FormLayoutDirection::HorizontalLabels && !collapsed).then(|| {
-                window
-                    .use_keyed_state(self.id.clone(), cx, |_, _| Rc::new(LabelColumn::default()))
-                    .read(cx)
-                    .clone()
-            });
-        let labels = match (&column, direction) {
-            (Some(column), _) => Some(LabelPlacement::Beside {
-                width: column.widest.replace(0.0),
-                column: column.clone(),
-            }),
-            (None, FormLayoutDirection::HorizontalLabels) => Some(LabelPlacement::Above),
-            (None, _) => None,
+        let (labels, layout) = match direction {
+            FormLayoutDirection::HorizontalLabels if !collapsed => {
+                let grid = Rc::<LabelGrid>::default();
+                let rows = LabelRows {
+                    grid: grid.clone(),
+                    gap: size(px(t.space.s4), px(t.space.s3)),
+                    children: self.children,
+                };
+                (Some(LabelPlacement::Beside(grid)), rows.into_any_element())
+            }
+            FormLayoutDirection::Horizontal => {
+                let count = u16::try_from(self.children.len())
+                    .unwrap_or(u16::MAX)
+                    .max(1);
+                let columns = div().grid().grid_cols(count).gap(px(t.space.s4));
+                (None, columns.children(self.children).into_any_element())
+            }
+            _ => {
+                let stack = div().flex().flex_col().gap(px(t.space.s4));
+                (
+                    collapsed.then_some(LabelPlacement::Above),
+                    stack.children(self.children).into_any_element(),
+                )
+            }
         };
-        let width = match &labels {
-            Some(LabelPlacement::Beside { width, .. }) => *width,
-            _ => 0.0,
-        };
-        let count = u16::try_from(self.children.len())
-            .unwrap_or(u16::MAX)
-            .max(1);
-        let layout = div()
-            .map(|this| match direction {
-                FormLayoutDirection::Horizontal => this.grid().grid_cols(count).gap(px(t.space.s4)),
-                // The rows of Astryx's `auto 1fr` grid; each field lays out
-                // its own two cells.
-                FormLayoutDirection::HorizontalLabels if !collapsed => {
-                    this.flex().flex_col().gap(px(t.space.s3))
-                }
-                _ => this.flex().flex_col().gap(px(t.space.s4)),
-            })
-            .when_some(column, |this, column| {
-                // A label wider than last frame's column widens it on the
-                // next frame.
-                this.on_children_prepainted(move |_, window, _| {
-                    if (column.widest.get() - width).abs() > 0.01 {
-                        // `refresh` is ignored while the window draws.
-                        window.request_animation_frame();
-                    }
-                })
-            })
-            .children(self.children);
         let context = FormContext {
             default_optionality: self.default_optionality,
             default_entry_error_behavior: self.default_entry_error_behavior,

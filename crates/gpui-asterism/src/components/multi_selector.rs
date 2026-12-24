@@ -1144,6 +1144,7 @@ impl RenderOnce for MultiSelector {
             disabled,
             optionality: Optionality::new(self.optional, self.required),
             width: self.width.map(Into::into),
+            sizes_column: true,
             ..Field::new(self.label)
         };
         let wrapped = field(

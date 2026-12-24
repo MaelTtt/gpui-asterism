@@ -2,10 +2,11 @@ use std::{cell::Cell, rc::Rc};
 
 use asterism_tokens::Component;
 use gpui::{
-    Anchor, AnyElement, App, Bounds, Div, ElementId, Entity, FocusHandle, Focusable as _,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce, SharedString,
-    Size, Stateful, StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection,
-    canvas, div, point, prelude::FluentBuilder as _, px, relative,
+    Anchor, AnyElement, App, Bounds, Div, Element, ElementId, Entity, FocusHandle, Focusable as _,
+    GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
+    ParentElement as _, Pixels, Point, RenderOnce, SharedString, Size, Stateful,
+    StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, div,
+    point, prelude::FluentBuilder as _, px, relative,
 };
 
 use super::{
@@ -133,6 +134,15 @@ impl Placed {
         .size_full()
     }
 
+    /// The layer's `surface` where it is placed, `step` away while it enters.
+    pub(crate) fn exactly(&self, surface: impl IntoElement, step: (f32, f32)) -> ExactPlace {
+        let step = point(px(step.0), px(step.1));
+        ExactPlace {
+            target: Rc::new(Cell::new(self.boundary.map(|bounds| bounds.origin + step))),
+            surface: surface.into_any_element(),
+        }
+    }
+
     /// Notes the layer's size: fill the layer's surface with it.
     pub(crate) fn measure_layer(&self) -> impl IntoElement + use<> {
         let geometry = self.geometry.clone();
@@ -151,6 +161,69 @@ impl Placed {
         .top_0()
         .left_0()
         .size_full()
+    }
+}
+
+/// A layer's surface at the device pixel nearest `target`, once that is
+/// known: GPUI Kit moves a layer to its place by whole pixels
+/// (`Positioner::prepaint` in gpui-base), up to half a pixel off, where the
+/// browser keeps the fraction.
+pub(crate) struct ExactPlace {
+    pub(crate) target: Rc<Cell<Option<Point<Pixels>>>>,
+    pub(crate) surface: AnyElement,
+}
+
+impl Element for ExactPlace {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.surface.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let off = self.target.get().map_or_else(Point::default, |target| {
+            window.pixel_snap_point(target) - bounds.origin
+        });
+        // Farther off, something other than rounding placed the layer.
+        let rounded = off.x.abs() <= px(1.0) && off.y.abs() <= px(1.0);
+        let off = if rounded { off } else { Point::default() };
+        window.with_element_offset(off, |window| self.surface.prepaint(window, cx));
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.surface.paint(window, cx);
     }
 }
 
@@ -783,8 +856,12 @@ impl RenderOnce for Popover {
                     .child(placed.measure_layer())
                     .children(focus.ring(&t, t.focus.outline_color, radius, 0.0))
                     .children(close);
+                let step = (toward.0 * entering.step, toward.1 * entering.step);
                 // Themes recolor text inside the surface (`astryx-popover`).
-                scope(scoped_tokens(&t, Component::Popover, &[], cx), surface)
+                scope(
+                    scoped_tokens(&t, Component::Popover, &[], cx),
+                    placed.exactly(surface, step),
+                )
             })
     }
 }

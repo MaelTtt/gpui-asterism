@@ -4,6 +4,7 @@ use gpui::{
     Window, div, prelude::FluentBuilder as _, px,
 };
 
+use super::wrapped_text::exact_line;
 use crate::{
     AsterismStyled as _,
     i18n::{MessageArg, translate},
@@ -152,6 +153,8 @@ impl RenderOnce for Kbd {
             .items_center()
             .gap(px(t.space.s1))
             .children(self.keys.split('+').map(|key| {
+                let text = key_text(key, apple, |key| translate(cx, key, &[]));
+                let weight = theme.body_font().weight_for(&text, weight, cx);
                 div()
                     .flex()
                     .items_center()
@@ -172,7 +175,7 @@ impl RenderOnce for Kbd {
                         weight,
                         ..supporting
                     })
-                    .child(key_text(key, apple, |key| translate(cx, key, &[])))
+                    .child(exact_line(text))
             }))
             .map(|mut this| {
                 this.style().refine(&style);

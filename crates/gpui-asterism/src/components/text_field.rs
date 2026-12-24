@@ -16,7 +16,7 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, ElementSize, GroupMember, InputStatus, astryx_values,
+    AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, astryx_values,
     field::{Field, FieldStatusVariant, Optionality},
     focus::is_focus_visible,
     icon::{Glyph, icon},
@@ -24,7 +24,7 @@ use super::{
 };
 use crate::{
     container::current_size,
-    theme::{ColorExt as _, shadows},
+    theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
 /// Hides every field's caret, as parity's web captures do
@@ -268,6 +268,7 @@ impl FieldProps {
                 FieldStatusVariant::Tooltip => None,
             }),
             width: self.width.map(Into::into),
+            sizes_column: true,
             ..Field::new(self.label)
         }
         .render(control, cx)
@@ -684,6 +685,15 @@ pub(super) fn control_type<S: gpui::Styled>(mut this: S, style: &asterism_tokens
     this
 }
 
+/// The box of a field's editor, its text of `size` in the body font: as
+/// Astryx's `<input>`, it fills the room its row leaves, and asks for a
+/// browser's default width where nothing sizes the row, as in a popup.
+pub(super) fn input_box(size: f32, window: &Window, cx: &App) -> Div {
+    let font = cx.theme().body_font();
+    let width = font.default_input_width(size, window.scale_factor(), cx);
+    div().flex_1().min_w_0().w(px(width))
+}
+
 /// The engine colors of a field's text, from `t`.
 pub(super) fn editor_style(t: &Tokens) -> InputEditorStyle {
     let c = &t.color;
@@ -716,6 +726,8 @@ pub(super) struct FieldFrame {
     ring: Option<Vec<BoxShadow>>,
     hover_ring: Vec<BoxShadow>,
     disabled: bool,
+    /// Over the input group around the field, where its border paints.
+    layers: Option<RowLayers>,
 }
 
 impl FieldFrame {
@@ -760,7 +772,28 @@ impl FieldFrame {
                 Some(InputStatusType::Success) => shadows(t.shadow.inset_success),
             },
             disabled,
+            layers: None,
         }
+    }
+
+    /// Takes the frame's place in the input group around the field, if any:
+    /// it rounds only the group's outer corners, unless the theme sets them,
+    /// and its border paints over the member after it.
+    pub(super) fn join(
+        mut self,
+        member: Option<GroupMember>,
+        themed: &ComponentStyle<'_>,
+        t: &Tokens,
+        cx: &App,
+    ) -> Self {
+        let Some(member) = member else {
+            return self;
+        };
+        if themed.edges(Property::BorderRadius).is_none() {
+            self.corners = member.corners(t.radius.element);
+        }
+        self.layers = member.layers(cx);
+        self
     }
 
     /// The frame without its hover ring, as a busy field's.
@@ -777,17 +810,31 @@ impl FieldFrame {
         let [tl, tr, br, bl] = self.corners;
         let disabled = self.disabled;
         let hover_ring = self.hover_ring;
-        div()
-            .absolute()
+        let width = self.border_width;
+        let border = self.border.hsla();
+        let outer = || {
+            div()
+                .absolute()
+                .rounded_tl(px(tl))
+                .rounded_tr(px(tr))
+                .rounded_br(px(br))
+                .rounded_bl(px(bl))
+                .border(px(width))
+                .when(disabled, |this| this.opacity(0.5))
+        };
+        let raised = self.layers.map(|layers| {
+            let layer = if self.ring.is_some() {
+                RowLayer::Focused
+            } else {
+                RowLayer::Input
+            };
+            // From the padding box this is laid out in, out to the border's.
+            layers.raise(layer, outer().inset(px(-width)).border_color(border))
+        });
+        outer()
             .inset_0()
-            .rounded_tl(px(tl))
-            .rounded_tr(px(tr))
-            .rounded_br(px(br))
-            .rounded_bl(px(bl))
-            .border(px(self.border_width))
-            .border_color(self.border.hsla())
+            .when(raised.is_none(), |this| this.border_color(border))
             .bg(t.color.background_surface.hsla())
-            .when(disabled, |this| this.opacity(0.5))
             .child(super::padding_box(self.border_width, self.corners).map(
                 |this| match self.ring {
                     Some(ring) => this.shadow(ring),
@@ -795,6 +842,7 @@ impl FieldFrame {
                     None => this,
                 },
             ))
+            .children(raised)
     }
 }
 

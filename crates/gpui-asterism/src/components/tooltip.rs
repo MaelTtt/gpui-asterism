@@ -1,4 +1,4 @@
-use std::{rc::Rc, sync::Arc, time::Duration};
+use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use asterism_tokens::Component;
 use gpui::{
@@ -17,8 +17,15 @@ use gpui::{
 };
 
 use super::{
-    PopoverAlignment, PopoverPlacement, astryx_values, drop_shadows, focus::is_focus_visible,
+    PopoverAlignment, PopoverPlacement, astryx_values,
+    chrome_line::ChromeLine,
+    drop_shadows,
+    focus::is_focus_visible,
     padding_box,
+    popover::ExactPlace,
+    skip_ink::Outlines,
+    truncate::line_width,
+    wrapped_text::{shown_lines, wrapped_content, wrapped_text},
 };
 use crate::{
     AsterismStyled as _,
@@ -163,7 +170,7 @@ impl Tooltip {
     /// the tooltip's text color.
     #[must_use]
     pub fn content(mut self, content: impl IntoElement) -> Self {
-        self.content = Some(content.into_any_element());
+        self.content = Some(wrapped_content(content));
         self
     }
 
@@ -632,14 +639,20 @@ impl RenderOnce for Tooltip {
                     (scope(scoped, surface.child(card)), priority)
                 }
             };
+            let target = Rc::new(Cell::new(None));
+            let placed = target.clone();
             deferred(
                 Positioner::side(trigger_bounds.unwrap_or_default())
+                    .on_position(move |at| placed.set(Some(at.bounds.origin)))
                     .placement(placement)
                     .align(align)
                     .offset(px(t.space.s1 - entering.step))
                     .margin(px(t.space.s4))
                     .occlude()
-                    .child(surface),
+                    .child(ExactPlace {
+                        target,
+                        surface: surface.into_any_element(),
+                    }),
             )
             .with_priority(priority)
         });
@@ -769,14 +782,21 @@ fn text_trigger_element(
     let outset = t.focus.outline_offset + ring_width;
     div()
         .relative()
-        .child(text.clone())
+        .child(wrapped_text(text.clone()))
         .when(underline || focus_visible, |this| {
             this.child(
                 canvas(
                     |_, _, _| {},
-                    move |bounds, (), window, _| {
+                    move |bounds, (), window, cx| {
                         if underline {
-                            paint_dashed_underline(&text, bounds, dash, underline_offset, window);
+                            paint_dashed_underline(
+                                &text,
+                                bounds,
+                                dash,
+                                underline_offset,
+                                window,
+                                cx,
+                            );
                         }
                         if focus_visible {
                             window.paint_quad(gpui::quad(
@@ -805,66 +825,69 @@ const UNDERLINE_OFFSET: f32 = 2.0;
 
 /// Paints `text`'s dashed underline as Chrome does (`DrawLineAsStroke` in
 /// Blink's decoration_line_painter.cc): a stroke a tenth of the font size
-/// thick (`text-decoration-thickness: auto`), from whole CSS pixels, dashed
-/// by Blink's `StyledStrokeData` rules. GPUI snaps what it paints to device
-/// pixels, so the stroke's partly covered rows are drawn faded, as Skia's
-/// four sub-scanlines antialias them.
+/// thick (`text-decoration-thickness: auto`), from whole device pixels,
+/// dashed by Blink's `StyledStrokeData` rules. GPUI snaps what it paints to
+/// device pixels, so what the stroke partly covers is drawn faded, as Skia
+/// antialiases it: rows by its four sub-scanlines, columns by their exact
+/// share. Letters that reach into it break it off, as a solid one.
 fn paint_dashed_underline(
     text: &SharedString,
     bounds: Bounds<Pixels>,
     color: Hsla,
     underline_offset: f32,
     window: &mut Window,
+    cx: &mut App,
 ) {
     let style = window.text_style();
     let rem = window.rem_size();
     let font_size = style.font_size.to_pixels(rem);
-    let text_system = window.text_system();
-    let font_id = text_system.resolve_font(&style.font());
-    let width = text_system
-        .shape_line(text.clone(), font_size, &[style.to_run(text.len())], None)
-        .width;
-    let baseline = chrome_baseline(
-        f32::from(style.line_height_in_pixels(rem)),
-        f32::from(text_system.ascent(font_id, font_size)),
-        f32::from(text_system.descent(font_id, font_size)).abs(),
-    );
-    let thickness = (f32::from(font_size) / 10.0).max(1.0);
-    let left = f32::from(bounds.left());
-    let rows = stroke_rows(
-        f32::from(bounds.top()) + baseline + underline_offset,
-        thickness,
-        window.scale_factor(),
-    );
-    for (x, length) in dashes(left, left + f32::from(width), thickness.round()) {
-        for &(top, height, coverage) in &rows {
+    let width = line_width(text, style.to_run(0), font_size, window, cx);
+    let line_height = f32::from(style.line_height.to_pixels(style.font_size, rem));
+    let font = style.font();
+    let line = ChromeLine::of(&font, font_size, line_height, window);
+    // In device pixels, as Chrome paints; back to CSS pixels for GPUI.
+    let scale = window.scale_factor();
+    let thickness = (f32::from(font_size) * scale / 10.0).max(1.0);
+    let left = f32::from(bounds.left()) * scale;
+    let baseline = (f32::from(bounds.top()) + line.baseline) * scale;
+    let y = baseline + underline_offset * scale;
+    let rows = stroke_rows(y, thickness);
+    // The stroke as `DecorationLinePainter::Bounds` has it.
+    let middle = (y + (thickness / 2.0).max(0.5)).floor() - baseline;
+    let half = thickness.round() / 2.0;
+    let gaps = Outlines::of(&font, window, cx).map_or_else(Vec::new, |outlines| {
+        let stroke = middle - half..middle + half;
+        shown_lines(text, None, window, cx)
+            .iter()
+            .flat_map(|line| {
+                let (left, stroke) = (bounds.left(), stroke.clone());
+                outlines.gaps(font_size, left, &line.glyphs, stroke, thickness, scale)
+            })
+            .collect()
+    });
+    let columns = dashes(left, left + f32::from(width) * scale, thickness.round())
+        .into_iter()
+        .flat_map(|(x, length)| dash_columns(x, length));
+    for (x, length, across) in columns {
+        for &(top, height, down) in &rows {
             // gpui_renderer_wgpu's shader (0.3.0) applies a straight
             // underline's alpha twice (`fs_underline`), so it gets the square root.
             let color = Hsla {
-                a: (color.a * coverage).sqrt(),
+                a: (color.a * across * down).sqrt(),
                 ..color
             };
-            window.paint_underline(
-                point(px(x), px(top)),
-                px(length),
+            window.paint_underline_with_exclusions(
+                point(px(x / scale), px(top / scale)),
+                px(length / scale),
                 &gpui::UnderlineStyle {
-                    thickness: px(height),
+                    thickness: px(height / scale),
                     color: Some(color),
                     wavy: false,
                 },
+                &gaps,
             );
         }
     }
-}
-
-/// Where Chrome puts a line's baseline below its top, on Linux: the font's
-/// ascent and descent rounded to whole pixels, a pixel moved from the
-/// ascent to a descent that rounded down, the line height cut to Blink's
-/// 1/64px layout unit and the rounded-down half of the leading on top.
-pub(super) fn chrome_baseline(line_height: f32, ascent: f32, descent: f32) -> f32 {
-    let (rounded_ascent, rounded_descent) = chrome_ascent_descent(ascent, descent);
-    let line_height = (line_height * 64.0 + 1e-3).floor() / 64.0;
-    ((line_height - rounded_ascent - rounded_descent) / 2.0).floor() + rounded_ascent
 }
 
 /// The box Chrome measures a one-line inline element by across `bounds`
@@ -882,29 +905,17 @@ pub(super) fn content_area_in(
 ) -> Bounds<Pixels> {
     let rem = window.rem_size();
     let font_size = style.font_size.to_pixels(rem);
-    let text_system = window.text_system();
-    let font_id = text_system.resolve_font(&style.font());
-    let (ascent, descent) = (
-        f32::from(text_system.ascent(font_id, font_size)),
-        f32::from(text_system.descent(font_id, font_size)).abs(),
-    );
-    let baseline = chrome_baseline(f32::from(style.line_height_in_pixels(rem)), ascent, descent);
-    let (ascent, descent) = chrome_ascent_descent(ascent, descent);
+    // Unrounded, as Chrome lays the line out; `line_height_in_pixels` rounds
+    // to a whole pixel.
+    let line_height = f32::from(style.line_height.to_pixels(style.font_size, rem));
+    let line = ChromeLine::of(&style.font(), font_size, line_height, window);
     Bounds::new(
-        point(bounds.left(), bounds.top() + px(baseline - ascent)),
-        gpui::size(bounds.size.width, px(ascent + descent)),
+        point(
+            bounds.left(),
+            bounds.top() + px(line.baseline - line.ascent),
+        ),
+        gpui::size(bounds.size.width, px(line.ascent + line.descent)),
     )
-}
-
-/// A font's ascent and descent as Chrome rounds them on Linux: to whole
-/// pixels, a pixel moved from the ascent to a descent that rounded down.
-pub(super) fn chrome_ascent_descent(ascent: f32, descent: f32) -> (f32, f32) {
-    let (mut rounded_ascent, mut rounded_descent) = (ascent.round(), descent.round());
-    if rounded_descent < descent && rounded_ascent >= 1.0 {
-        rounded_ascent -= 1.0;
-        rounded_descent += 1.0;
-    }
-    (rounded_ascent, rounded_descent)
 }
 
 /// The dashes, `(x, length)`, Blink strokes from `left` to `right` with a
@@ -949,22 +960,41 @@ fn dashes(left: f32, right: f32, thickness: f32) -> Vec<(f32, f32)> {
     out
 }
 
-/// The device pixel rows, `(top, height, coverage)` in CSS pixels, that
-/// Skia paints for a horizontal stroke `thickness` thick whose snapped line
-/// lies `y` down (`DrawLineAsStroke`: the line on a whole pixel, half a
-/// pixel lower for an odd rounded thickness). A row's coverage counts its
-/// four sub-scanlines inside the stroke.
-fn stroke_rows(y: f32, thickness: f32, scale: f32) -> Vec<(f32, f32, f32)> {
+/// The columns, `(x, width, coverage)`, that Skia paints for a dash `length`
+/// long from `x`, in device pixels: whole ones, and at each end the part of
+/// one the dash reaches into.
+fn dash_columns(x: f32, length: f32) -> impl Iterator<Item = (f32, f32, f32)> {
+    let end = x + length;
+    let (first, last) = (x.ceil(), end.floor());
+    let columns = if first > last {
+        // Within one pixel.
+        [(last, 1.0, length), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)]
+    } else {
+        [
+            (first - 1.0, 1.0, first - x),
+            (first, last - first, 1.0),
+            (last, 1.0, end - last),
+        ]
+    };
+    // Fainter than an 8-bit channel step paints nothing.
+    columns
+        .into_iter()
+        .filter(|&(_, width, coverage)| width > 0.0 && coverage > 1.0 / 255.0)
+}
+
+/// The rows, `(top, height, coverage)`, that Skia paints for a horizontal
+/// stroke `thickness` thick whose snapped line lies `y` down, all in device
+/// pixels (`DrawLineAsStroke`: the line on a whole pixel, half a pixel lower
+/// for an odd rounded thickness). A row's coverage counts its four
+/// sub-scanlines inside the stroke.
+fn stroke_rows(y: f32, thickness: f32) -> Vec<(f32, f32, f32)> {
     let line = (y + (thickness / 2.0).max(0.5)).floor();
     let center = if thickness.round() % 2.0 == 1.0 {
         line + 0.5
     } else {
         line
     };
-    let (top, bottom) = (
-        (center - thickness / 2.0) * scale,
-        (center + thickness / 2.0) * scale,
-    );
+    let (top, bottom) = (center - thickness / 2.0, center + thickness / 2.0);
     let mut rows: Vec<(f32, f32, f32)> = Vec::new();
     let mut row = top.floor();
     while row < bottom {
@@ -977,10 +1007,8 @@ fn stroke_rows(y: f32, thickness: f32, scale: f32) -> Vec<(f32, f32, f32)> {
         if covered > 0 {
             let coverage = covered as f32 / 4.0;
             match rows.last_mut() {
-                Some(last) if last.2 == coverage && (last.0 + last.1) * scale == row => {
-                    last.1 += 1.0 / scale;
-                }
-                _ => rows.push((row / scale, 1.0 / scale, coverage)),
+                Some(last) if last.2 == coverage && last.0 + last.1 == row => last.1 += 1.0,
+                _ => rows.push((row, 1.0, coverage)),
             }
         }
         row += 1.0;
@@ -990,14 +1018,6 @@ fn stroke_rows(y: f32, thickness: f32, scale: f32) -> Vec<(f32, f32, f32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn baseline_follows_chrome_on_linux() {
-        // Liberation Sans: 14px rounds to 13 and 3; at 16px the descent
-        // rounds down, so it takes a pixel from the ascent (13 and 4).
-        assert_eq!(chrome_baseline(20.0004, 12.67, 2.97), 15.0);
-        assert_eq!(chrome_baseline(24.0, 14.48, 3.39), 16.0);
-    }
 
     #[test]
     fn dashes_match_chrome() {
@@ -1018,16 +1038,27 @@ mod tests {
     }
 
     #[test]
-    fn stroke_rows_fade_as_chrome_antialiases_them() {
-        // 1.4px at 2x on an odd line: half, full, half rows.
+    fn dashes_fade_into_the_pixels_they_end_in() {
+        let columns = |x, length| dash_columns(x, length).collect::<Vec<_>>();
+        assert_eq!(columns(4.0, 6.0), [(4.0, 6.0, 1.0)]);
         assert_eq!(
-            stroke_rows(17.0, 1.4, 2.0),
-            vec![(16.5, 0.5, 0.5), (17.0, 1.0, 1.0), (18.0, 0.5, 0.5)]
+            columns(4.25, 6.0),
+            [(4.0, 1.0, 0.75), (5.0, 5.0, 1.0), (10.0, 1.0, 0.25)]
         );
-        // 1.6px on an even line is centred on it.
+        assert_eq!(columns(4.25, 0.5), [(4.0, 1.0, 0.5)]);
+    }
+
+    #[test]
+    fn stroke_rows_fade_as_chrome_antialiases_them() {
+        // 3.4px, three when rounded: centred on the middle of a pixel.
         assert_eq!(
-            stroke_rows(18.0, 1.6, 2.0),
-            vec![(17.0, 0.5, 0.5), (17.5, 1.0, 1.0), (18.5, 0.5, 0.5)]
+            stroke_rows(34.0, 3.4),
+            vec![(33.0, 1.0, 0.25), (34.0, 3.0, 1.0), (37.0, 1.0, 0.25)]
+        );
+        // 3.6px, four when rounded: centred on the edge between two.
+        assert_eq!(
+            stroke_rows(36.0, 3.6),
+            vec![(35.0, 1.0, 0.75), (36.0, 2.0, 1.0), (38.0, 1.0, 0.75)]
         );
     }
 

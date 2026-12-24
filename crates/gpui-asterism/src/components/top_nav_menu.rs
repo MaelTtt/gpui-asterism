@@ -9,10 +9,11 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 use asterism_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Div, Element, ElementId,
-    Entity, FocusHandle, GlobalElementId, ImageSource, InspectorElementId, InteractiveElement as _,
-    IntoElement, KeyBinding, KeyDownEvent, LayoutId, ObjectFit, ParentElement, Pixels, Point,
-    Refineable as _, RenderOnce, Role, SharedString, Size, StatefulInteractiveElement as _, Style,
-    StyleRefinement, Styled, StyledImage as _, Window,
+    Entity, FocusHandle, FontWeight, GlobalElementId, HighlightStyle, ImageSource,
+    InspectorElementId, InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId,
+    ObjectFit, ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, SharedString, Size,
+    StatefulInteractiveElement as _, Style, StyleRefinement, Styled, StyledImage as _, StyledText,
+    Window,
     base::{
         self, LayoutDirection,
         actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
@@ -41,6 +42,7 @@ use super::{
     top_nav::{Dress, NavSlot, PinnedLayer, TopNavMode, focus_menu},
     typeahead::{Typeahead, printable_char},
     unfold::Unfold,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -162,6 +164,7 @@ impl Look {
     fn of(
         component: Option<(Component, &[(&str, &str)])>,
         ink: impl FnOnce(&Tokens) -> Color,
+        window: &Window,
         cx: &App,
     ) -> Self {
         let base = cx.tokens();
@@ -196,7 +199,7 @@ impl Look {
                 .state(":active")
                 .color(Property::BackgroundColor, ink)
                 .unwrap_or(t.color.overlay_pressed),
-            frame: ThemedBox::new(&themed, t.radius.element, ink),
+            frame: ThemedBox::new(&themed, t.radius.element, ink, window),
             scoped,
             t,
         }
@@ -255,14 +258,33 @@ fn titled(title: SharedString, description: Option<SharedString>, t: &Tokens) ->
             div()
                 .type_style(&strong_label(t))
                 .text_color(t.color.text_primary.hsla())
-                .child(title),
+                .child(wrapped_text(title)),
         )
         .children(description.map(|description| {
             div()
                 .type_style(&supporting(t))
                 .text_color(t.color.text_secondary.hsla())
-                .child(description)
+                .child(wrapped_text(description))
         }))
+}
+
+/// A link's label in the body font at `weight`, then its arrow, which a font
+/// without one leaves to a fallback at a weight that has it.
+fn link_text(label: &str, arrow: &str, weight: f32, cx: &App) -> AnyElement {
+    let text = format!("{label} {arrow}");
+    let arrow_weight = cx.theme().body_font().weight_for(arrow, weight, cx);
+    #[expect(clippy::float_cmp, reason = "the same value where the font has it")]
+    if arrow_weight == weight {
+        return wrapped_text(text).into_any_element();
+    }
+    let at = text.len() - arrow.len()..text.len();
+    let style = HighlightStyle {
+        font_weight: Some(FontWeight(arrow_weight)),
+        ..HighlightStyle::default()
+    };
+    StyledText::new(text)
+        .with_highlights([(at, style)])
+        .into_any_element()
 }
 
 fn icon_box(side: f32, t: &Tokens) -> Div {
@@ -357,6 +379,7 @@ impl Trigger {
                     t.color.text_secondary
                 }
             },
+            window,
             cx,
         );
         let t = look.t.clone();
@@ -386,7 +409,7 @@ impl Trigger {
             .cursor(CursorStyle::PointingHand)
             .when_some(fill, |this, fill| this.bg(fill.hsla()))
             .hover(move |s| s.bg(over))
-            .child(label.clone())
+            .child(wrapped_text(label.clone()))
             .child(arrow)
             .children(look.ring(&focus));
         button.style().refine(&style);
@@ -596,6 +619,7 @@ fn drawer_section(
     let look = Look::of(
         component.map(|component| (component, &[("mode", "drawer")][..])),
         |t| t.color.text_primary,
+        window,
         cx,
     );
     let arrow = chevron(&id, is_open, look.t.text.label.size, window, cx);
@@ -610,7 +634,7 @@ fn drawer_section(
                 cx.notify();
             });
         })
-        .child(div().min_w_0().child(label))
+        .child(div().min_w_0().child(wrapped_text(label)))
         .child(arrow)
         .children(look.ring(&focus));
     header.style().refine(style);
@@ -686,12 +710,12 @@ impl DrawerItem {
                     .flex_col()
                     .min_w_0()
                     .gap(px(t.space.s0_5))
-                    .child(self.title)
+                    .child(wrapped_text(self.title))
                     .children(self.description.map(|description| {
                         div()
                             .type_style(&supporting(&t))
                             .text_color(t.color.text_secondary.hsla())
-                            .child(description)
+                            .child(wrapped_text(description))
                     })),
             )
             .children(look.ring(&focus))
@@ -848,7 +872,7 @@ impl TopNavMenu {
     }
 
     fn drawer(self, window: &mut Window, cx: &mut App) -> AnyElement {
-        let look = Look::of(None, |t| t.color.text_primary, cx);
+        let look = Look::of(None, |t| t.color.text_primary, window, cx);
         let mut rows = div().flex().flex_col();
         for (i, item) in self.items.into_iter().enumerate() {
             let icon = item.icon.map(|icon| {
@@ -1611,6 +1635,7 @@ impl TopNavMegaMenuItem {
         let look = Look::of(
             Some((Component::TopNavMegaMenuItem, &[("mode", "drawer")])),
             |t| t.color.text_primary,
+            window,
             cx,
         );
         let t = look.t.clone();
@@ -1650,6 +1675,7 @@ impl RenderOnce for TopNavMegaMenuItem {
         let look = Look::of(
             Some((Component::TopNavMegaMenuItem, &[])),
             |t| t.color.text_primary,
+            window,
             cx,
         );
         let t = look.t.clone();
@@ -1845,7 +1871,11 @@ impl RenderOnce for TopNavMegaMenuFeaturedCard {
                         close(window, cx);
                     }
                 })
-                .child(div().min_w_0().child(format!("{label} {arrow}")))
+                .child(
+                    div()
+                        .min_w_0()
+                        .child(link_text(&label, arrow, t.font.weight.semibold, cx)),
+                )
                 .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
         });
         let mut card = div().flex().flex_col().min_w_0().children(image).child(
@@ -1858,13 +1888,13 @@ impl RenderOnce for TopNavMegaMenuFeaturedCard {
                     div()
                         .type_style(&strong_label(&t))
                         .text_color(t.color.text_primary.hsla())
-                        .child(self.title),
+                        .child(wrapped_text(self.title)),
                 )
                 .children(self.description.map(|description| {
                     div()
                         .type_style(&t.text.supporting)
                         .text_color(t.color.text_secondary.hsla())
-                        .child(description)
+                        .child(wrapped_text(description))
                 }))
                 .children(link)
                 .children(self.children),

@@ -336,7 +336,7 @@ impl RenderOnce for Drawer {
 
         let rtl = LayoutDirection::global(cx).is_rtl();
         let on_right = (side == DrawerSide::End) != rtl;
-        let border = super::snap_border_width(t.size.border_width);
+        let border = super::snap_border_width(t.size.border_width, window.scale_factor());
         // Off the window by its own width when closed, as Astryx's
         // `translateX(100%)`.
         let offset = -(width * (1.0 - progress));

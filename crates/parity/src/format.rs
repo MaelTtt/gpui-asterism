@@ -130,9 +130,16 @@ pub(crate) struct CasePaint {
     /// cannot pass.
     #[serde(default)]
     pub warnings: Vec<String>,
-    /// Font families the browser used, by glyph count (web only).
+    /// The font families that drew the text, by glyph count: on the web, the
+    /// text that shows; in GPUI, all it shaped.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fonts: BTreeMap<String, u32>,
+    /// On the web, `fonts` with those of text that does not show, such as a
+    /// label for screen readers. In GPUI, those of the text shaped while the
+    /// case took its state: what shows in it, and what came and went on the
+    /// way (a hint `Escape` dismissed).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub laid_out: BTreeMap<String, u32>,
     /// Ascent and descent per em of each font GPUI used (GPUI only).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub font_metrics: BTreeMap<String, [f32; 2]>,
@@ -153,6 +160,13 @@ pub(crate) struct CasePaint {
 }
 
 impl CasePaint {
+    /// Every font family the web side laid text out with.
+    pub(crate) fn web_fonts(&self) -> BTreeMap<String, u32> {
+        let mut fonts = self.laid_out.clone();
+        fonts.extend(self.fonts.clone());
+        fonts
+    }
+
     /// Where the screenshot's top-left corner lies, from the case's.
     pub(crate) fn shot_origin(&self, margin: f32) -> [f32; 2] {
         self.shot_origin.unwrap_or([-margin, -margin])
@@ -192,6 +206,11 @@ pub(crate) fn overlay_shot(paint: &CasePaint, margin: f32, origin: [f32; 2]) -> 
     [left, top, right - left, bottom - top]
 }
 
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde passes one")]
+fn is_zero(v: &f32) -> bool {
+    *v == 0.0
+}
+
 /// A text element's advance width as the browser laid it out: its widest
 /// line, before any rounding.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
@@ -199,8 +218,16 @@ pub(crate) struct RunWidth {
     /// The `TextLine::run` it measures.
     pub run: u32,
     pub width: f32,
-    /// Where a run that paints nothing (transparent text) is laid out; a
-    /// painted run is placed by its glyphs' ink.
+    /// How much of it is kerning across spaces, usually negative, when it is
+    /// one line.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub kern: f32,
+    /// How much of it is kerning where a line may break inside a word.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub split: f32,
+    /// Where the run is laid out. It places a run that paints nothing
+    /// (transparent text); a painted one is placed by its glyphs' ink, up to
+    /// where this starts and ends.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rect: Option<[f32; 4]>,
 }
@@ -213,6 +240,10 @@ pub(crate) struct Decoration {
     pub rect: [f32; 4],
     pub color: String,
     pub what: String,
+    /// The piece of `rect` that GPUI's stroke shows, when it is not all of
+    /// it: a line that breaks off around letters is several of them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<[f32; 4]>,
 }
 
 /// An element drawn through a CSS `mask-image`: its border box, as an
@@ -275,6 +306,15 @@ pub(crate) struct Ink {
     /// The line a glyph sits on (web only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<TextLine>,
+    /// A whole word, of a script whose letters run into one another (web
+    /// only).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub word: bool,
+    /// The ink of each ligature the font may draw for this character and
+    /// those after it, by how many it joins, where that is not their own ink
+    /// side by side (web only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ligatures: Vec<(usize, [f32; 4])>,
     /// A glyph sprite (GPUI only; the web side marks glyphs with `text`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub glyph: bool,
@@ -314,6 +354,13 @@ pub(crate) struct TextLine {
     /// Which text element the glyph belongs to, numbered within its case.
     #[serde(default)]
     pub run: u32,
+    /// How far kerning across the spaces before the glyph moved it on its
+    /// line: left when negative.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub kern: f32,
+    /// How far kerning where a line may break inside a word moved it too.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub split: f32,
 }
 
 /// CSS shrinks all radii by one factor when adjacent radii overlap; GPUI's
@@ -432,6 +479,8 @@ mod tests {
             color: "#000000FF".into(),
             what: "glyph".into(),
             text: None,
+            word: false,
+            ligatures: Vec::new(),
             glyph: true,
             opacity: None,
             covered: false,

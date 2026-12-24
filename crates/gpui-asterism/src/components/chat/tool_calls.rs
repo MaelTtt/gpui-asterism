@@ -19,6 +19,7 @@ use crate::{
         icon::{Glyph, current_color_icon},
         truncate::truncated_line,
         unfold::Unfold,
+        wrapped_text::exact_line,
     },
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -430,23 +431,26 @@ fn call_row(
                     this.child(
                         div()
                             .text_color(t.color.text_success.hsla())
-                            .child(format!("+{n}")),
+                            .child(exact_line(format!("+{n}"))),
                     )
                 })
                 .when_some(call.deletions, |this, n| {
                     this.child(
                         div()
                             .text_color(t.color.text_error.hsla())
-                            .child(format!("-{n}")),
+                            .child(exact_line(format!("-{n}"))),
                     )
                 })
                 .children(call.stats)
                 .into_any_element(),
         );
     }
-    parts.extend(
-        shown_duration.map(|duration| div().flex_none().child(duration).into_any_element()),
-    );
+    parts.extend(shown_duration.map(|duration| {
+        div()
+            .flex_none()
+            .child(exact_line(duration))
+            .into_any_element()
+    }));
 
     let Some(detail) = call.result_detail else {
         return row_style(div(), &t, cx)
@@ -592,7 +596,7 @@ impl RenderOnce for ChatToolCalls {
                     .items_center()
                     .gap(px(t.space.s0_5))
                     .child(wrench(ICON_XSM))
-                    .child(count.to_string())
+                    .child(exact_line(count.to_string()))
                     .into_any_element(),
             );
             (description.join(" ").into(), parts)

@@ -11,6 +11,7 @@ use gpui::{
     px, relative,
 };
 
+use super::wrapped_text::wrapped_text;
 use crate::{
     AsterismStyled as _,
     components::{AstryxValue as _, Tooltip, astryx_values, focus::ControlFocus},
@@ -382,7 +383,7 @@ impl RenderOnce for ProgressBar {
                                     div()
                                         .font_weight(FontWeight(t.font.weight.medium))
                                         .text_color(label_color.hsla())
-                                        .child(self.label),
+                                        .child(wrapped_text(self.label)),
                                 )
                             })
                             .when_some(value_text, |this, text| {
@@ -394,7 +395,7 @@ impl RenderOnce for ProgressBar {
                                         .when(!self.label_hidden, |this| this.flex_1().text_right())
                                         .font_weight(FontWeight(t.font.weight.normal))
                                         .text_color(value_color.hsla())
-                                        .child(text),
+                                        .child(wrapped_text(text)),
                                 )
                             }),
                     )

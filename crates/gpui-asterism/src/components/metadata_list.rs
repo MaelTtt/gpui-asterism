@@ -11,7 +11,7 @@ use gpui::{
     base, div, prelude::FluentBuilder as _, px,
 };
 
-use super::{AstryxValue as _, astryx_values, focus::ControlFocus, tooltip::chrome_baseline};
+use super::{AstryxValue as _, astryx_values, chrome_line::ChromeLine, focus::ControlFocus};
 use crate::{
     AsterismStyled as _,
     i18n::translate,
@@ -242,14 +242,8 @@ fn label_text_width(label: &SharedString, style: &TextStyle, window: &Window) ->
 
 /// How far below its top Chrome puts a body line's baseline.
 fn body_baseline(t: &Tokens, style: &TextStyle, window: &Window) -> f32 {
-    let size = px(t.text.body.size);
-    let text_system = window.text_system();
-    let font_id = text_system.resolve_font(&style.font());
-    chrome_baseline(
-        t.text.body.line_height(),
-        f32::from(text_system.ascent(font_id, size)),
-        f32::from(text_system.descent(font_id, size)).abs(),
-    )
+    let body = &t.text.body;
+    ChromeLine::of(&style.font(), px(body.size), body.line_height(), window).baseline
 }
 
 /// How far a side label and its value move down so their first baselines

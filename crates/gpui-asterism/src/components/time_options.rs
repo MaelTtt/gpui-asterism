@@ -23,6 +23,7 @@ use super::{
     selector_field::named,
     themed_padding_block, themed_padding_inline,
     tooltip::entrance,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _, fade,
@@ -286,12 +287,12 @@ impl TimeOptions {
                     selected: self.selected == Some(*time),
                     size,
                 };
-                self.row(row, ix, pick, cx)
+                self.row(row, ix, pick, window, cx)
             })
             .collect::<Vec<_>>();
         let scroll = self.state.read(cx).scroll.clone();
         let themed = t.component(Component::DateTimeInputTimeListbox, &[]);
-        let list_box = ThemedBox::new(&themed, 0.0, t.color.text_primary);
+        let list_box = ThemedBox::new(&themed, 0.0, t.color.text_primary, window);
         let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s1; 2]);
         let [pad_top, pad_bottom] = themed_padding_block(&themed).unwrap_or([t.space.s1; 2]);
         let listbox = div()
@@ -357,7 +358,8 @@ impl TimeOptions {
                 cx,
             ))
             .child(placed.measure_layer());
-        Some(scope(popover, surface).into_any_element())
+        let step = (toward.0 * entering.step, toward.1 * entering.step);
+        Some(scope(popover, placed.exactly(surface, step)).into_any_element())
     }
 
     fn row(
@@ -365,6 +367,7 @@ impl TimeOptions {
         row: Row,
         ix: usize,
         pick: &Rc<dyn Fn(Time, &mut Window, &mut App)>,
+        window: &Window,
         cx: &App,
     ) -> AnyElement {
         let t = cx.tokens();
@@ -387,7 +390,7 @@ impl TimeOptions {
         } else {
             t.font.weight.normal
         };
-        let frame = ThemedBox::new(&themed, t.radius.element, ink);
+        let frame = ThemedBox::new(&themed, t.radius.element, ink, window);
         let (hovered, revealed) = (self.clone(), self.clone());
         let (pick, time) = (pick.clone(), row.time);
         div()
@@ -422,7 +425,7 @@ impl TimeOptions {
                 }
             })
             .on_click(move |_, window, cx| pick(time, window, cx))
-            .child(row.label)
+            .child(wrapped_text(row.label))
             .when(row.highlighted, |this| {
                 this.child(
                     canvas(

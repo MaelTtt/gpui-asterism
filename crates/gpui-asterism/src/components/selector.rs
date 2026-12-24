@@ -27,6 +27,7 @@ use super::{
     },
     tooltip::entrance,
     typeahead::printable_char,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -170,7 +171,7 @@ impl SelectorOption {
     }
 
     /// The option as its row shows it: icon, label, description and end
-    /// content, the label at `weight`.
+    /// content, its text at the row's `weight`.
     pub(super) fn content(
         mut self,
         weight: f32,
@@ -190,15 +191,15 @@ impl SelectorOption {
                         .type_style(&t.text.body)
                         .font_weight(FontWeight(weight))
                         .text_color(t.color.text_primary.hsla())
-                        .child(self.label),
+                        .child(wrapped_text(self.label)),
                 )
                 .when_some(self.description, |this, desc| {
                     this.child(
                         div()
                             .type_style(&t.text.supporting)
-                            .font_weight(FontWeight(t.font.weight.normal))
+                            .font_weight(FontWeight(weight))
                             .text_color(t.color.text_secondary.hsla())
-                            .child(desc),
+                            .child(wrapped_text(desc)),
                     )
                 }),
             SelectorOptionLayout::Inline => div()
@@ -214,7 +215,7 @@ impl SelectorOption {
                         .type_style(&t.text.body)
                         .font_weight(FontWeight(weight))
                         .text_color(t.color.text_primary.hsla())
-                        .child(self.label),
+                        .child(wrapped_text(self.label)),
                 )
                 .when_some(self.description, |this, desc| {
                     this.child(
@@ -223,7 +224,7 @@ impl SelectorOption {
                             .min_w_0()
                             .truncate()
                             .type_style(&t.text.supporting)
-                            .font_weight(FontWeight(t.font.weight.normal))
+                            .font_weight(FontWeight(weight))
                             .text_color(t.color.text_secondary.hsla())
                             .child(desc),
                     )
@@ -1347,6 +1348,7 @@ impl RenderOnce for Selector {
             disabled,
             optionality: Optionality::new(self.optional, self.required),
             width: self.width.map(Into::into),
+            sizes_column: true,
             ..Field::new(self.label)
         };
         let wrapped = field(

@@ -19,6 +19,7 @@ use super::{
     copied::{Copied, announcement},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     datetime::{self, InstantFormat},
@@ -597,7 +598,7 @@ impl RenderOnce for Timestamp {
                     .when_some(focus.as_ref(), |this, focus| {
                         this.track_focus(&focus.handle.clone().tab_index(0).tab_stop(true))
                     })
-                    .child(shown)
+                    .child(wrapped_text(shown))
                     .children(
                         focus.and_then(|focus| focus.ring(&t, t.focus.outline_color, 0.0, 0.0)),
                     )

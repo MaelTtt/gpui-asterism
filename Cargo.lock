@@ -445,10 +445,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "asterism-fonts"
+version = "0.1.0"
+
+[[package]]
 name = "asterism-parity"
 version = "0.0.0"
 dependencies = [
+ "asterism-fonts",
  "asterism-tokens",
+ "fontconfig",
  "gallery",
  "gpui",
  "gpui-asterism",
@@ -457,6 +463,7 @@ dependencies = [
  "jiff 1.1.1",
  "serde",
  "serde_json",
+ "skrifa 0.44.0",
 ]
 
 [[package]]
@@ -2377,6 +2384,7 @@ dependencies = [
 name = "gpui-asterism"
 version = "0.1.0"
 dependencies = [
+ "asterism-fonts",
  "asterism-tokens",
  "fontconfig",
  "gpui",
@@ -2385,10 +2393,12 @@ dependencies = [
  "icu_datetime",
  "icu_locale_core",
  "icu_normalizer",
+ "icu_segmenter",
  "icu_time",
  "jiff 1.1.1",
  "regex",
  "serde_json",
+ "skrifa 0.44.0",
  "unicode-linebreak",
  "unicode-segmentation",
  "writeable",

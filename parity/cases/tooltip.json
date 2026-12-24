@@ -12,6 +12,11 @@
       "children": "Hover for details"
     },
     {
+      "name": "text-trigger-descenders",
+      "props": {"content": "Helpful tooltip text"},
+      "children": "Judging by typography"
+    },
+    {
       "name": "text-trigger-plain",
       "props": {"content": "Helpful tooltip text", "hasHoverIndication": false},
       "children": "No underline"

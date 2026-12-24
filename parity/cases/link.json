@@ -26,6 +26,7 @@
     {"name": "size-sm", "props": {"href": "/docs", "size": "sm", "hasUnderline": true}, "children": "Documentation"},
     {"name": "size-xl", "props": {"href": "/docs", "size": "xl", "hasUnderline": true}, "children": "Documentation"},
     {"name": "max-lines-1", "props": {"href": "/docs", "maxLines": 1, "hasUnderline": true, "style": {"width": 120}}, "children": "Read the full documentation"},
+    {"name": "max-lines-2", "props": {"href": "/docs", "maxLines": 2, "hasUnderline": true, "style": {"width": 120}}, "children": "Read every page of the full documentation, then try the playground"},
     {"name": "max-lines-1-external", "props": {"href": "/docs", "maxLines": 1, "isExternalLink": true, "style": {"width": 140}}, "children": "Read the full documentation"}
   ]
 }

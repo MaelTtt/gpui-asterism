@@ -1,6 +1,6 @@
 use std::{rc::Rc, sync::Arc};
 
-use asterism_tokens::{Component, Property};
+use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, ElementId, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, RenderOnce, SharedString, StyleRefinement, Styled as _, Window,
@@ -17,7 +17,7 @@ use super::{
     icon::{Glyph, icon},
     text_field::{
         EditorSlot, EnterHandler, FieldFrame, FieldProps, Handlers, Sync, control_type,
-        editor_style, field_setters, shows_focus, status_icon,
+        editor_style, field_setters, input_box, shows_focus, status_icon,
     },
 };
 use crate::{
@@ -238,18 +238,14 @@ impl RenderOnce for TextInput {
         let focus = editor.read(cx).focus_handle(cx);
         let disabled = f.disabled;
         let status = f.status_type();
-        let mut frame = FieldFrame::new(
+        let frame = FieldFrame::new(
             &t,
             &themed,
             status,
             shows_focus(&focus, disabled, window),
             disabled,
-        );
-        if let Some(member) = member
-            && themed.edges(Property::BorderRadius).is_none()
-        {
-            frame.corners = member.corners(t.radius.element);
-        }
+        )
+        .join(member, &themed, &t, cx);
         let border_width = frame.border_width;
         let [pad_start, pad_end] = super::themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
         let height = f
@@ -334,7 +330,7 @@ impl RenderOnce for TextInput {
                         .child(start_icon),
                 )
             })
-            .child(div().flex_1().min_w_0().child(Input::new(&editor)))
+            .child(input_box(t.text.body.size, window, cx).child(Input::new(&editor)))
             // Before the clear button, which keeps its place as the field
             // turns busy.
             .when(self.loading, |this| {

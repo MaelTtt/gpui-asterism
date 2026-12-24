@@ -165,8 +165,19 @@ Every component matches Astryx web in all eight themes, light and dark, by
 `cargo xtask parity`, which compares what each side paints and their
 screenshots and runs in CI (see [parity/README.md](../parity/README.md)).
 
-Font stacks resolve like a browser: the first installed family in the theme's
-CSS stack wins, and CSS generics (`system-ui`, `monospace`, `serif`) expand to
+The fonts the eight themes name come with the crate
+([asterism-fonts](../crates/asterism-fonts/README.md)), about 10 MB in the
+binary, and those of the theme in use are loaded when it is set. A custom
+theme can name them too. To leave them out, turn off the `fonts` feature,
+which is on by default:
+
+```toml
+gpui-asterism = { version = "0.1", default-features = false, features = ["x11"] }
+```
+
+Font stacks resolve like a browser: the first family in the theme's CSS stack
+that is bundled or installed wins (on Linux, an installed family can stand in
+for the bundled one of the same name), and CSS generics (`system-ui`, `monospace`, `serif`) expand to
 the platform's usual families. On Linux, `monospace` follows fontconfig, as
 Chrome does. After adding fonts with
 `cx.text_system().add_fonts`, call `Theme::refresh_fonts(cx)`.

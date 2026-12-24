@@ -194,14 +194,6 @@ impl ThemeEditor {
                 [theme.light, theme.dark].map(|tokens| tokens.color.accent.hsla())
             })
             .collect();
-        let mut installed: Vec<SharedString> = cx
-            .text_system()
-            .all_font_names()
-            .into_iter()
-            .map(SharedString::from)
-            .collect();
-        installed.sort_unstable();
-        installed.dedup();
         let mut editor = Self {
             file: ThemeFile::new("my-theme", "astryx"),
             tokens: Vec::new(),
@@ -209,7 +201,7 @@ impl ThemeEditor {
             accent: SharedString::default(),
             accent_mistaken: false,
             fonts: Default::default(),
-            installed,
+            installed: Theme::font_families(cx),
             token_query: SharedString::default(),
             strip,
             view: View::Preview,

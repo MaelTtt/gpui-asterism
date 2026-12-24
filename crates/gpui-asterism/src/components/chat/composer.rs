@@ -20,6 +20,7 @@ use crate::{
         focus::outline,
         icon::{Glyph, current_color_icon},
         padding_box,
+        wrapped_text::wrapped_text,
     },
     container::{ButtonRadius, publish_scoped},
     fade,
@@ -422,7 +423,7 @@ impl RenderOnce for ChatComposer {
                     STATUS_ICON,
                     0.0,
                 )))
-                .child(div().min_w_0().child(message))
+                .child(div().min_w_0().child(wrapped_text(message)))
         });
         let (above, below) = match status_position {
             ChatComposerStatusPosition::Top => (status, None),

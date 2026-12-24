@@ -24,6 +24,7 @@ use super::{
     selector_field::trigger_text,
     table::measure_text_width,
     text_field::{FieldFrame, FieldProps, control_type, status_icon},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _, clock,
@@ -404,7 +405,7 @@ impl RangePanel {
             .color(Property::BackgroundColor, ink)
             .or(fill)
             .unwrap_or(t.color.overlay_hover);
-        let frame = ThemedBox::new(&themed, t.radius.element, ink);
+        let frame = ThemedBox::new(&themed, t.radius.element, ink, window);
         let focus = ControlFocus::new(&("preset-focus", index).into(), false, window, cx);
         let ring = focus.ring_edges(t, t.focus.outline_color, frame.corners, [frame.border.0; 4]);
         let control = self.control.clone();
@@ -429,13 +430,13 @@ impl RangePanel {
                     .hover(move |s| s.bg(hover.hsla()))
                     .on_click(move |_, window, cx| control.pick(range, window, cx))
             })
-            .child(preset.label.clone())
+            .child(wrapped_text(preset.label.clone()))
             .children(ring)
             .into_any_element()
     }
 
     /// The width of the presets at their longest label, with the divider.
-    fn presets_width(&self, t: &Tokens, window: &mut Window, cx: &App) -> f32 {
+    fn presets_width(&self, t: &Tokens, window: &mut Window, cx: &mut App) -> f32 {
         let mut label = t.text.label;
         label.weight = t.font.weight.normal;
         let widest = self
@@ -609,6 +610,9 @@ impl RenderOnce for DateRangeInput {
                 .min_w_0()
                 .justify_start()
                 .overflow_hidden()
+                // GPUI Kit's button has lines as tall as its font size,
+                // which would clip the letters that reach lower.
+                .map(|this| control_type(this, &t.text.body))
                 .text_color(text_color.hsla())
                 .when(locked, |this| this.opacity(0.5))
                 .when(!locked, |this| this.cursor_pointer())

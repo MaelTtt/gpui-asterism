@@ -4,7 +4,7 @@
 use std::{rc::Rc, sync::Arc};
 
 use gpui::{
-    AnyElement, App, Axis, ElementId, Empty, InteractiveElement as _, IntoElement,
+    AnyElement, App, Axis, ElementId, Empty, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div,
     prelude::FluentBuilder as _, px,
@@ -15,6 +15,7 @@ use super::{
     Selector, Text, TextColor, TextSize,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -383,7 +384,7 @@ impl RenderOnce for Pagination {
 
         // `pagination-ellipsis`, `pagination-input-label` and
         // `pagination-input-total`: secondary text in the label type, or
-        // supporting for `sm`.
+        // supporting for `sm`, in the page's weight.
         let small_type = if is_sm {
             t.text.supporting
         } else {
@@ -394,8 +395,9 @@ impl RenderOnce for Pagination {
                 .flex_none()
                 .whitespace_nowrap()
                 .type_style(&small_type)
+                .font_weight(FontWeight(t.font.weight.normal))
                 .text_color(c.text_secondary.hsla())
-                .child(text)
+                .child(wrapped_text(text))
         };
         let info = |text: SharedString| {
             div()

@@ -32,7 +32,7 @@ jobs:
       # The tokens job checks generated.rs against tokens.json and Astryx.
       - name: The publishable crates package their licenses and README
         run: |
-          for crate in asterism-tokens gpui-asterism; do
+          for crate in asterism-fonts asterism-tokens gpui-asterism; do
             cargo package --list --locked --package "$crate" > files.txt
             for file in Cargo.toml LICENSE-APACHE LICENSE-MIT NOTICE README.md src/lib.rs; do
               grep -qx "$file" files.txt || { echo "$crate's package lacks $file"; cat files.txt; exit 1; }
@@ -81,7 +81,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # No GPU on the runner: GPUI renders on lavapipe (software Vulkan).
-      # The fonts are the ones the theme font stacks resolve to.
+      # The themes' own fonts come with asterism-fonts; these draw what those
+      # do not.
       - name: Install build dependencies, lavapipe and fonts
         run: |
           sudo apt-get update
@@ -89,7 +90,7 @@ jobs:
             clang cmake libasound2-dev libfontconfig1-dev libfreetype6-dev \
             libssl-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev \
             libxkbcommon-x11-dev pkg-config mesa-vulkan-drivers \
-            fonts-liberation fonts-jetbrains-mono fonts-noto-core fonts-noto-mono
+            fonts-liberation fonts-noto-core fonts-noto-extra fonts-noto-mono
       # Ubuntu 24.04's AppArmor blocks the user namespaces Chrome's sandbox
       # needs for a Chrome outside /opt (Puppeteer's troubleshooting guide).
       - name: Allow Chrome's sandbox
@@ -110,11 +111,12 @@ jobs:
         with:
           path: target/parity-chrome
           key: parity-chrome-${{ hashFiles('tools/parity-web/chrome.mjs') }}
-      # Web captures depend on the fonts too, which web.key does not cover.
+      # Web captures depend on these fonts too, which web.key covers: another
+      # version of them would leave no capture worth restoring.
       - name: Hash the installed fonts
         id: fonts
         run: |
-          echo "hash=$(dpkg-query -W fonts-liberation fonts-jetbrains-mono fonts-noto-core fonts-noto-mono | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "hash=$(dpkg-query -W fonts-liberation fonts-noto-core fonts-noto-extra fonts-noto-mono | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       # The xtask checks each restored capture's web.key and recaptures only
       # what changed, so a partial match still helps.
       - name: Restore web captures
@@ -122,13 +124,17 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: target/parity/*/*/web*
-          key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml', 'crates/asterism-fonts/fonts/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml') }}-
+            parity-web-${{ steps.fonts.outputs.hash }}-${{ hashFiles('parity/cases/**', 'tools/parity-web/**', 'tools/pnpm-*.yaml', 'crates/asterism-fonts/fonts/**') }}-
             parity-web-${{ steps.fonts.outputs.hash }}-
       - name: Note the restored captures
         id: restored
         run: echo "keys=${{ hashFiles('target/parity/*/*/web.key') }}" >> "$GITHUB_OUTPUT"
+      - name: The web side records what Chrome paints
+        run: |
+          pnpm --dir tools install --frozen-lockfile --ignore-scripts
+          pnpm --dir tools/parity-web test
       - run: cargo xtask parity all
       # Whenever this run captured something, even if a case does not match:
       # a failed run's web captures are as good.
@@ -152,8 +158,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      # As for parity: lavapipe to render on, and the themes' fonts, since
-      # how text wraps changes what a frame builds.
+      # As for parity: lavapipe to render on, and the same fonts, since how
+      # text wraps changes what a frame builds.
       - name: Install build dependencies, lavapipe and fonts
         run: |
           sudo apt-get update
@@ -161,7 +167,7 @@ jobs:
             clang cmake libasound2-dev libfontconfig1-dev libfreetype6-dev \
             libssl-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev \
             libxkbcommon-x11-dev pkg-config mesa-vulkan-drivers \
-            fonts-liberation fonts-jetbrains-mono fonts-noto-core fonts-noto-mono
+            fonts-liberation fonts-noto-core fonts-noto-extra fonts-noto-mono
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}

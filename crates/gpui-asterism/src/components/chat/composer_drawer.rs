@@ -141,7 +141,7 @@ impl RenderOnce for ChatComposerDrawer {
         let c = &t.color;
         let radius = t.radius.chat;
         let themed = t.component(Component::ChatComposerDrawer, props);
-        let mut frame = ThemedBox::new(&themed, radius, c.text_primary);
+        let mut frame = ThemedBox::new(&themed, radius, c.text_primary, window);
         if themed.edges(Property::BorderRadius).is_none() {
             frame.corners = [radius, radius, 0.0, 0.0];
         }

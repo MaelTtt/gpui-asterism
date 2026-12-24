@@ -1111,10 +1111,12 @@ impl RenderOnce for Slider {
             } else {
                 longest
             };
+            // Astryx sets the label's size and leaves the weight to the page.
+            let weight = gpui::FontWeight(t.font.weight.normal);
             let ch = {
                 let mut style = window.text_style();
                 style.font_family = cx.theme().body_font().family.clone();
-                style.font_weight = gpui::FontWeight(t.text.label.weight);
+                style.font_weight = weight;
                 // Chrome's `ch` is the font's unhinted advance of "0". The
                 // platform's advance at a small size is hinted to whole 64ths,
                 // so it is measured at a size where hinting changes nothing.
@@ -1132,6 +1134,7 @@ impl RenderOnce for Slider {
                 .whitespace_nowrap()
                 .font_stack(cx.theme().body_font())
                 .type_style(&t.text.label)
+                .font_weight(weight)
                 .text_color(c.text_primary.hsla())
                 .child(formatted)
         });

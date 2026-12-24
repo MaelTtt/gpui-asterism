@@ -15,6 +15,7 @@ use super::{
     Button, ButtonVariant, ElementSize, Elevation, Tooltip, drop_shadows,
     icon::{Glyph, current_color_icon, icon},
     padding_box,
+    wrapped_text::{exact_text, wrapped_text},
 };
 use crate::{
     AsterismStyled as _,
@@ -425,14 +426,16 @@ impl RenderOnce for Banner {
                 div()
                     .text_color(title_color.hsla())
                     .type_style(&title_style)
-                    .child(self.title.clone()),
+                    // Whether the end area fits beside a title close to the
+                    // message's basis turns on less than a pixel.
+                    .child(exact_text(self.title.clone())),
             )
             .when_some(self.description, |this, description| {
                 this.child(
                     div()
                         .text_color(description_color.hsla())
                         .type_style(&description_style)
-                        .child(description),
+                        .child(wrapped_text(description)),
                 )
             });
 

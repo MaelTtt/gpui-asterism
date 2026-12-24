@@ -48,7 +48,6 @@ pub(in crate::components) fn text_with_chips(
                 align: BoxAlign::Line,
                 link: None,
                 text,
-                fitted: None,
             }),
         })
         .collect();

@@ -4,7 +4,7 @@
 
 use std::{rc::Rc, sync::Arc};
 
-use asterism_tokens::{Component, Property, Tokens};
+use asterism_tokens::{Component, Tokens};
 use gpui::{
     Action, App, Context, Div, ElementId, Entity, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, RenderOnce, SharedString,
@@ -29,7 +29,7 @@ use super::{
     form_layout::current_form,
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, status_icon,
+        editor_style, input_box, status_icon,
     },
 };
 use crate::{
@@ -701,14 +701,10 @@ impl RenderOnce for DateInput {
             popup.field_focused(window, cx)
         };
         let status = f.status_type();
-        let mut frame = FieldFrame::new(t, &themed, status, focused, disabled);
+        let mut frame =
+            FieldFrame::new(t, &themed, status, focused, disabled).join(member, &themed, t, cx);
         if locked {
             frame = frame.without_hover();
-        }
-        if let Some(member) = member
-            && themed.edges(Property::BorderRadius).is_none()
-        {
-            frame.corners = member.corners(t.radius.element);
         }
         let border_width = frame.border_width;
         let [pad_start, pad_end] = super::themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
@@ -778,10 +774,8 @@ impl RenderOnce for DateInput {
             .child(frame.render(t, group))
             .child(toggle_button)
             .child(
-                div()
+                input_box(t.text.body.size, window, cx)
                     .id(named("text"))
-                    .flex_1()
-                    .min_w_0()
                     .text_color(text_color.hsla())
                     .when(!locked, |this| {
                         let popup = popup.clone();

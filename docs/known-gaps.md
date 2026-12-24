@@ -29,11 +29,36 @@
   spaces around the selection, as GPUI Kit's own shortcut does.
 - A `Text` or `Heading` cut by `max_lines` shows no tooltip with its full
   text, where Astryx's `hasTruncateTooltip` (on by default) adds one.
-- GPUI does not apply a font's kerning between a space and the letter after
-  it (Liberation Sans Bold kerns "A" and a space by -0.5px), so text after
-  such a pair sits up to a pixel right of Chrome's; parity cases avoid those
-  pairs. The trailing-space wrap described under `TextArea` below affects
-  every wrapping text, `Banner`'s included.
+- On Linux, GPUI does not apply a font's kerning between a space and the
+  letters beside it, so text after such a pair sits up to a pixel right of
+  Chrome's. The text components draw keeps it in a font whose no-break space
+  is its space, as Fustat (Gothic) is; Outfit and Playwrite US Trad, and any
+  text an app gives GPUI itself, go without. Kerning is lost in every font
+  where a line may break inside a word, as after the hyphen of "us-east",
+  which moves what follows by under a pixel. A path cut short, as a
+  `ChatToolCalls` target, can lose one more character to it.
+- Italic text slants in the fonts themes set text in. In those of their
+  headings, code and display text (Fraunces, Montserrat, JetBrains Mono and
+  the like) it stays upright, where a browser slants it: they come without
+  italics, and GPUI does not make them up.
+- On Linux, GPUI draws a character the font lacks with a fallback family
+  only if that family has a face of the text's exact weight. An arrow in
+  medium or semibold Poppins text skips Liberation Sans, which is regular or
+  bold, and can come out in a monospace font. `Kbd`, and the arrow of a
+  `TopNavMegaMenuFeaturedCard`'s link, ask for a weight their fallback has;
+  other text an app writes with such characters does not.
+- On Linux, GPUI gives a mark on its own no script, where Chrome takes it for
+  Latin text. A `«` alone in Fustat (Gothic), which has another one for Latin,
+  sits a pixel lower than Chrome's.
+- An underline breaks off around the letters that cross it, as Chrome's
+  does, only where the component can read the font's outlines, which GPUI
+  does not give: in the bundled fonts, and on Linux in installed ones. It
+  runs through the letters of a font the app adds to GPUI itself, and of an
+  installed font on macOS and Windows.
+- Text the components draw wraps and centers as Chrome's does. Right-to-left
+  text, and any text an app gives GPUI itself, wraps as GPUI does: a word
+  that fills a line up to the space after it goes to the next line, and a
+  centered line sits half a space left, as GPUI counts the space it broke at.
 - GPUI scrolls every container under the pointer and jumps three lines
   per mouse-wheel step. `ScrollableArea`, `Stack`, `Layout`, `SideNav`,
   `TabList` and `Table` scroll as a browser does instead: only the
@@ -120,7 +145,9 @@
   members declare a `fuzzy` allowance: in matcha, chocolate and stone,
   Chrome and GPUI antialias the curves of several rounded solid buttons,
   and the white divider along them, differently enough that together they
-  exceed the screenshot budget.
+  exceed the screenshot budget. In light chocolate and matcha a pixel of the
+  destructive buttons' divider passes that allowance too: GPUI thins a border
+  on one side of a box where it follows a rounded corner.
 - `Calendar` shows the Gregorian calendar only: Astryx's `calendar` prop
   (Buddhist, Hebrew, Islamic and others) is not ported. It is always
   controlled, like the other inputs here, so Astryx's `defaultValue` has no
@@ -130,9 +157,7 @@
   calendar are not announced as such. A disabled day takes no focus from a
   click, where Astryx's does, and the disabled previous and next buttons
   keep their tab stops as Astryx's do but are not announced as disabled. A
-  theme's hover rules for the `calendar-nav` target are not read. A calendar
-  too narrow for its title on one line wraps it with each line about 2px
-  left of Chrome's, for the reason given for `EmptyState`.
+  theme's hover rules for the `calendar-nav` target are not read.
 - `Card` clips what overflows it inside its border, as Astryx's does, but
   with GPUI's rectangular clip, so content reaching into a rounded corner
   is not cut along the curve. A card with a fixed height clips its
@@ -171,9 +196,7 @@
   a live region, so new messages are not announced. `on_scroll_to_top` is
   Astryx's `scrollToTopAction`, without a parity case. The list does not
   follow new messages by itself, as Astryx's leaves that to `ChatLayout`.
-- `ChatSystemMessage` takes plain text, and one that wraps draws its
-  centered lines about 2px left of Chrome's, for the reason given for
-  `EmptyState`.
+- `ChatSystemMessage` takes plain text only.
 - `ChatTokenizedText` reads and copies a token drawn by the caller as its
   value, not as the text drawn. Parity covers tokens shown as badges only.
 - `ChatToolCalls` shows an error's message in a `Tooltip`, where Astryx has
@@ -224,17 +247,14 @@
 - `Collapsible` opens and closes at once: `animatedLayout`, which glides
   the content after it and plays the revealed content's entrance, is not
   ported. Closing one does not move focus from its hidden content back to
-  its trigger, as Astryx web does. A wrapped trigger label breaks lines as
-  GPUI does (see the trailing-space wrap under `TextArea`).
+  its trigger, as Astryx web does.
 - `CommandPalette` does not announce the highlighted command to screen
   readers: Astryx points the search field at it (`aria-activedescendant`),
   and GPUI allows that only for an element inside the focused one. When a
   search finds nothing it announces "No results", also when
   `empty_search_text` shows something else. An item has no `aria-disabled`,
   which GPUI lacks, and a `CommandPaletteItem` with content of its own needs
-  an `aria_label`. A message that wraps sits half a space left of Astryx's
-  on each wrapped line, as GPUI centers a line with the space it broke at. A
-  search's task has no error to report, so one that fails answers with an
+  an `aria_label`. A search's task has no error to report, so one that fails answers with an
   empty list. Its `width` and `max_height` are in pixels, where Astryx also
   takes a CSS length. A `CommandPaletteInput` outside a palette fills the
   width it is given, and has none of its own, where a browser gives a text
@@ -309,18 +329,11 @@
   typeahead, as Astryx's do. The trigger opens the menu on a click, not
   on the press as Astryx's does, so there is no press, drag and release
   onto a row.
-- `EmptyState` breaks its title and description into lines at its text
-  group's 360px and centers each line as its own box, because GPUI centers a
-  wrapped line with the space it broke at, half a space left of Chrome. In a
-  container narrower than that, GPUI wraps those lines again and the
-  correction is lost.
 - `FieldStatus` does not announce its message (GPUI has no live region)
   and has no `id` for a control's `aria-describedby`; it appears at once,
   without Astryx's slide-down entry. Alone, an attached status paints over
   the control above it as on the web, where a field keeps its control on
-  top; the docs show the reversed column that does the same. A word that
-  ends a line exactly wraps as described under `TextArea`, so its parity
-  messages avoid that edge.
+  top; the docs show the reversed column that does the same.
 - `FormLayout`'s horizontal-labels layout gives only fields (text
   inputs, text areas, number inputs, selectors, sliders and radio lists)
   their two cells; anything else takes a whole row, where Astryx's grid
@@ -355,10 +368,11 @@
 - `InputGroup` takes `TextInput`, `NumberInput`, `DateInput`, `TimeInput`, `Button` and
   `InputGroupText` members; `Selector`, `MultiSelector` and the inputs not ported yet
   (typeahead, tokenizer) do not join it, nor do `DateRangeInput` and
-  `DateTimeInput`, as on Astryx web. A focused member is
-  not raised over the member after it, which draws its start border over
-  the focused input's end border, or over the end of a focused button's
-  ring: GPUI paints siblings in order and has no z-index in flow.
+  `DateTimeInput`, as on Astryx web. A focused button's ring shows over the
+  input after it, but that input still covers the last pixel of the button's
+  fill: GPUI has no z-index in flow, and takes the Tab order from the order
+  elements paint in, so a member's border and ring paint over the row while
+  the member itself paints in place.
 - `Kbd` reaches screen readers ("Command + K", spelled out as on Astryx
   web) only when given an `id`: GPUI leaves elements without one out of its
   accessibility tree, and two identical shortcuts side by side would share a
@@ -596,16 +610,15 @@
   Windowed columns (`useTableColumnsVirtualization`)
   and cell `contextMenuActions` are not ported. `TableSelectionToolbar` takes the selected count and an `on_clear` handler rather than Astryx's
   `TableSelectionState`, as the caller owns the selected keys either way.
-  A column divider is drawn as the right border of the column before it;
-  between pixel-width columns, the first column takes half a divider more
-  and the last half less, so each divider centers on the line Chrome
-  centers it on (Chrome then paints it on the whole pixel after, half a
-  pixel from GPUI's).
+  Every divider is centered on the line Chrome centers it on, though it is
+  the bottom or right border of the cell before it. A row's fill stops at
+  the dividers around its cells, as Chrome paints it, and a group
+  heading's reaches under half of each; a background set on a `TableRow`
+  itself lies under its own bottom divider instead.
   Children-mode tables approximate CSS `table-layout: auto` by measuring
-  shaped text widths. With column dividers, a row whose cells span
-  columns draws its column edges up to about half a pixel off the other
-  rows', as each cell's divider takes room the collapsed CSS border
-  shares.
+  shaped text widths. A cell that spans columns shares its width among
+  them in the order the rows come, where Chrome first settles the columns
+  from the cells that span one.
 - `TabList` paints its scrolled edges' fades over the tabs in what lies
   behind the list, since GPUI has no masks: over a backdrop that is not one
   flat color (an image, a gradient) the fade shows as a band of the
@@ -668,21 +681,16 @@
   and cannot fail, so the "Copy failed" message never shows. Without a
   link or card it is plain text with no tab stop, where Chrome's `<time>`
   takes none either; with a card but no link it is a tab stop drawing
-  Astryx's focus ring rather than Chrome's default outline. GPUI underlines
-  through descenders, where Chrome's `text-decoration-skip-ink` leaves a
-  gap around them, so its link case reads a phrase without descenders.
-  Its code-type case shows no colon (see `Timer`), and its card case puts
-  the copy button on the row with the widest label, since the comparator
-  credits GPUI's text rounding per row, not per grid column.
+  Astryx's focus ring rather than Chrome's default outline. Its card case
+  puts the copy button on the row with the widest label, since the
+  comparator credits GPUI's text rounding per row, not per grid column.
 - `Toast` has no swipe to dismiss (Astryx's pointer and touch drag), and
   its viewport draws above everything, dialogs included, rather than moving
   into the topmost modal outlet. A `Toast` drawn on its own sits at rest:
   only toasts shown through `show_toast` in a `ToastViewport` fade and
   slide in and out, where Astryx animates any card's first render. New
   toasts are not read out (GPUI has no live region; the cards carry the
-  alert and status roles), and `isExiting` is the viewport's to set. As in
-  `TextArea`, a word that fills a line exactly, followed by a space, wraps
-  to the next line.
+  alert and status roles), and `isExiting` is the viewport's to set.
 - `ToggleButton` reports its next state without the click event, so a
   handler cannot cancel `pressed_change_action` with `preventDefault`, and
   it has no `onClick` of its own or visible `children` in place of its

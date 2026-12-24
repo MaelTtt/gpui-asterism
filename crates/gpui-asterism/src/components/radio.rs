@@ -13,6 +13,7 @@ use super::{
     focus::{ControlFocus, hover_group},
     indicator::{IndicatorColors, with_press_overlay},
     list::{ItemAlign, strut},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -350,7 +351,7 @@ impl RenderOnce for RadioList {
                                 div()
                                     .type_style(&row_t.text.body)
                                     .text_color(row_t.color.text_primary.hsla())
-                                    .child(item.label),
+                                    .child(wrapped_text(item.label)),
                             )
                             .when_some(item.description, |this, description| {
                                 this.child(supporting_text(description, &row_t, cx))

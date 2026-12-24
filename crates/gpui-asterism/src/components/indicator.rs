@@ -85,6 +85,18 @@ impl IndicatorColors {
                         .bg(fade.color(fill).hsla()),
                 )
         } else {
+            // GPUI paints the fill, then the border over it, and each
+            // antialiases the same outer edge, so a border of the fill's
+            // color only makes the rim heavier than the shape.
+            let over_fill = |border: Color, fill: Color| {
+                if border == fill {
+                    Color::rgba(0)
+                } else {
+                    border
+                }
+            };
+            let border = over_fill(border, fill);
+            let border_hover = over_fill(border_hover, fill_hover);
             this.border_color(border.hsla())
                 .bg(fill.hsla())
                 .group_hover(group, move |s| {

@@ -7,7 +7,7 @@ use gpui::{
 use super::{ThemedBox, themed_padding_inline};
 use crate::{
     AsterismStyled as _,
-    components::{AstryxValue as _, astryx_values},
+    components::{AstryxValue as _, astryx_values, wrapped_text::wrapped_text},
     fade::Fade,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -84,7 +84,7 @@ impl Styled for Badge {
 }
 
 impl RenderOnce for Badge {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let theme = cx.theme();
         let t = cx.tokens();
         let c = &t.color;
@@ -108,7 +108,7 @@ impl RenderOnce for Badge {
         let themed = t.component(Component::Badge, &props);
         let fg = themed.color(Property::Color, fg).unwrap_or(fg);
         let bg = themed.color(Property::BackgroundColor, fg).unwrap_or(bg);
-        let mut frame = ThemedBox::new(&themed, t.radius.full, fg);
+        let mut frame = ThemedBox::new(&themed, t.radius.full, fg, window);
         let [pad_start, pad_end] = themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
         let [pad_top, pad_bottom] = themed.pair(Property::PaddingBlock).unwrap_or([0.0; 2]);
         let height = themed.length(Property::Height).unwrap_or(t.space.s5);
@@ -144,7 +144,7 @@ impl RenderOnce for Badge {
                 ..t.text.supporting
             })
             .children(self.icon)
-            .child(self.label)
+            .child(wrapped_text(self.label))
             .map(|mut this| {
                 this.style().refine(&style);
                 this

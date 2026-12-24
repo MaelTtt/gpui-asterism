@@ -22,6 +22,7 @@ use super::{
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, icon},
     truncate::truncated_line,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -540,7 +541,7 @@ impl Parts {
                 .type_style(&self.description_style)
                 .text_color(self.description_color.hsla())
                 .when(centered, |this| this.text_center())
-                .child(description)
+                .child(wrapped_text(description))
         })
     }
 }
@@ -824,7 +825,7 @@ fn render_step(
                 .flex_none()
                 .type_style(&t.text.body)
                 .text_color(t.color.text_secondary.hsla())
-                .child(text)
+                .child(wrapped_text(text))
                 .into_any_element()
         };
         [
@@ -1272,7 +1273,7 @@ fn indicator(
                     weight: t.font.weight.semibold,
                     leading: size / t.font.size.xs,
                 })
-                .child(SharedString::from((index + 1).to_string()))
+                .child(wrapped_text(SharedString::from((index + 1).to_string())))
                 .into_any_element(),
         );
     }

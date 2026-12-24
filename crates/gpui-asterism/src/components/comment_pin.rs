@@ -19,6 +19,7 @@ use super::{
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     padding_box, paint_outside_under,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -410,7 +411,7 @@ impl RenderOnce for CommentPin {
                     this.child(
                         div()
                             .font_features(tabular_figures())
-                            .child(self.thread_count.to_string()),
+                            .child(wrapped_text(self.thread_count.to_string())),
                     )
                 })
                 .when(unread, |this| {
