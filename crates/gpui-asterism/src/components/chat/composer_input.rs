@@ -14,7 +14,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, is_rtl};
 
 use super::{
     ChatComposerToken,
@@ -31,7 +31,9 @@ use crate::{
         copied::announcement,
         search_source::{Source, matching},
         text_area::{ENGINE_WRAP_MARGIN, tab_away},
-        text_field::{Engine as _, EnterKeyHint, TextEntryTraits, caret, editor_style},
+        text_field::{
+            Engine as _, EnterKeyHint, TextEntryTraits, caret, editor_style, shown_placeholder,
+        },
         tooltip::content_area_in,
     },
     container::current_scoped,
@@ -1102,7 +1104,7 @@ impl RenderOnce for ChatComposerInput {
         };
         let on_files = props.on_files.clone().filter(|_| !disabled);
         let config = Config {
-            placeholder: placeholder.clone(),
+            placeholder: shown_placeholder(&placeholder, is_rtl()),
             disabled,
             max_rows: self.max_rows,
         };
@@ -1127,14 +1129,20 @@ impl RenderOnce for ChatComposerInput {
         } else {
             Role::MultilineTextInput
         };
+        // The room the engine leaves after a line comes out of the end
+        // padding, and its box reaches past the rest. Right to left that end
+        // is the left, where it starts its lines of Latin text: they keep
+        // the whole padding.
+        let rtl = is_rtl();
+        let paddings = Edges {
+            left: px(pad),
+            right: px(if rtl { pad } else { 0.0 }),
+            ..Edges::default()
+        };
+        let overhang = if rtl { 0.0 } else { ENGINE_WRAP_MARGIN - pad };
         editor.update(cx, |editor, _| {
             editor.set_editor_style(style);
-            // The room the engine leaves after a line comes out of the end
-            // padding, and its box reaches past the rest.
-            editor.set_editor_paddings(Edges {
-                left: px(pad),
-                ..Edges::default()
-            });
+            editor.set_editor_paddings(paddings);
             editor.set_accessibility(
                 InputAccessibility::new(Some(role))
                     .with_label(Some(label))
@@ -1164,7 +1172,7 @@ impl RenderOnce for ChatComposerInput {
             .flex_col()
             .min_h(px(LINE_HEIGHT))
             .child(
-                div().mr(px(pad - ENGINE_WRAP_MARGIN)).child(
+                div().mr(px(-overhang)).child(
                     Textarea::new(&editor)
                         .token(move |context, window, cx| chip(&chips, context, fade, window, cx)),
                 ),

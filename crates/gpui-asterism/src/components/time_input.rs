@@ -624,7 +624,7 @@ impl RenderOnce for TimeInput {
                 match f.status.as_ref().and_then(InputStatus::message_text) {
                     Some(message) if self.status_variant == FieldStatusVariant::Tooltip => {
                         Tooltip::new(named("status-tooltip"), icon)
-                            .content(message.clone())
+                            .status(message)
                             .into_any_element()
                     }
                     _ => icon.into_any_element(),

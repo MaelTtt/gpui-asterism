@@ -299,7 +299,7 @@ impl FieldProps {
         Some(match message {
             Some(message) if variant == FieldStatusVariant::Tooltip => {
                 Tooltip::new(self.named("status-tooltip"), icon)
-                    .content(message.clone())
+                    .status(message)
                     .into_any_element()
             }
             _ => icon.into_any_element(),
@@ -522,11 +522,11 @@ fn accessibility(config: &EngineConfig, role: gpui::Role) -> InputAccessibility 
 /// The placeholder as the editor draws it. The editor orders a line by its
 /// first letter, so right to left a mark goes first for the punctuation to
 /// fall where the page's direction puts it.
-fn shown_placeholder(config: &EngineConfig) -> SharedString {
-    if config.right_to_left && !config.placeholder.is_empty() {
-        format!("\u{200f}{}", config.placeholder).into()
+pub(super) fn shown_placeholder(placeholder: &SharedString, right_to_left: bool) -> SharedString {
+    if right_to_left && !placeholder.is_empty() {
+        format!("\u{200f}{placeholder}").into()
     } else {
-        config.placeholder.clone()
+        placeholder.clone()
     }
 }
 
@@ -565,7 +565,8 @@ impl Engine for InputState {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        self.set_placeholder(shown_placeholder(config), window, cx);
+        let placeholder = shown_placeholder(&config.placeholder, config.right_to_left);
+        self.set_placeholder(placeholder, window, cx);
         self.set_text_align(
             if config.right_to_left {
                 TextAlign::Right
@@ -610,7 +611,8 @@ impl Engine for TextareaState {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        self.set_placeholder(shown_placeholder(config), window, cx);
+        let placeholder = shown_placeholder(&config.placeholder, config.right_to_left);
+        self.set_placeholder(placeholder, window, cx);
         self.set_rows(config.rows, cx);
         self.set_disabled(config.disabled, cx);
         self.set_readonly(config.read_only, cx);

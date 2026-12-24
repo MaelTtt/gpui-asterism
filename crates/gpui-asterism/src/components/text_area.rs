@@ -12,7 +12,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, is_rtl};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{
@@ -226,9 +226,17 @@ struct Grip {
 struct GripDrag(ElementId);
 
 /// Chrome's resizer strokes, in a box one pixel larger than its corner,
-/// hugging the field's inner bottom-right corner.
-fn paint_grip(bounds: Bounds<Pixels>, strength: f32, window: &mut Window) {
-    let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
+/// hugging the field's inner bottom-right corner, or right to left its
+/// bottom-left one.
+fn paint_grip(bounds: Bounds<Pixels>, strength: f32, rtl: bool, window: &mut Window) {
+    let at = |x: f32, y: f32| {
+        let x = if rtl {
+            bounds.right() - px(x)
+        } else {
+            bounds.left() + px(x)
+        };
+        point(x, bounds.top() + px(y))
+    };
     let c = GRIP_CORNER;
     for (dx, color) in [0.0, 1.0].into_iter().zip(GRIP_INK) {
         let mut path = PathBuilder::stroke(px(1.0));
@@ -346,21 +354,31 @@ impl RenderOnce for TextArea {
         // The engine keeps a margin clear at the end of every wrapped line,
         // which a <textarea> does not: it comes out of the end padding, and
         // the engine's box reaches past a narrower padding.
-        let engine_pad_end = (pad_end - ENGINE_WRAP_MARGIN).max(0.0);
-        let overhang = (ENGINE_WRAP_MARGIN - pad_end).max(0.0);
+        // Right to left that end is the left, where the engine starts its
+        // lines of Latin text: they keep the whole padding.
+        let rtl = is_rtl();
+        let margin = if rtl { 0.0 } else { ENGINE_WRAP_MARGIN };
+        let engine_pad_end = (pad_end - margin).max(0.0);
+        let overhang = (margin - pad_end).max(0.0);
 
         let traits = f.traits;
         let slot = window.use_keyed_state(f.id.clone(), cx, move |window, cx| {
             EditorSlot::<TextareaState>::new(traits, window, cx)
         });
+        // The engine places its text itself.
+        let (pad_left, pad_right) = if rtl {
+            (engine_pad_end, pad_start)
+        } else {
+            (pad_start, engine_pad_end)
+        };
         let sync = Sync {
             config: f.engine_config(false, self.rows),
             style: editor_style(&t),
             paddings: Edges {
                 top: px(pad_block),
-                right: px(engine_pad_end),
+                right: px(pad_right),
                 bottom: px(pad_bottom),
-                left: px(pad_start),
+                left: px(pad_left),
             },
             value: f.value.clone(),
             handlers: Handlers {
@@ -475,7 +493,7 @@ impl RenderOnce for TextArea {
                                     if self.status_variant == FieldStatusVariant::Tooltip =>
                                 {
                                     Tooltip::new(named("status-tooltip"), icon)
-                                        .content(message.clone())
+                                        .status(message)
                                         .into_any_element()
                                 }
                                 _ => icon.into_any_element(),
@@ -529,7 +547,7 @@ impl RenderOnce for TextArea {
                             |_, _, _| {},
                             move |bounds, _, window, _| {
                                 let strength = if disabled { DISABLED_GRIP } else { 1.0 };
-                                paint_grip(bounds, strength, window);
+                                paint_grip(bounds, strength, rtl, window);
                             },
                         )
                         .size_full(),

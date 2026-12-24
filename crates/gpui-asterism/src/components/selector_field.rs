@@ -369,7 +369,7 @@ pub(super) fn trailing_icon(
             .filter(|_| status_variant == FieldStatusVariant::Tooltip);
         return Some(Trailing::Status(match message {
             Some(message) => Tooltip::new(named(id, "status-tooltip"), icon)
-                .content(message.clone())
+                .status(message)
                 .into_any_element(),
             None => icon,
         }));

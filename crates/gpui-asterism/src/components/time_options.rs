@@ -428,7 +428,7 @@ impl TimeOptions {
                 }
             })
             .on_click(move |_, window, cx| pick(time, window, cx))
-            .child(wrapped_text(row.label))
+            .child(wrapped_text(row.label).own_direction())
             .when(row.highlighted, |this| {
                 this.child(
                     canvas(

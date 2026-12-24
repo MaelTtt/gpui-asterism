@@ -12060,6 +12060,52 @@ fn resize_handle_steps_with_keyboard_and_collapses(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_side_nav_follows_its_dragged_edge_in_both_directions(cx: &mut TestAppContext) {
+    let width = Rc::new(Cell::new(0.0));
+    let cx = mount_in_root(cx, {
+        let width = width.clone();
+        move || {
+            let width = width.clone();
+            gpui_asterism::HStack::new()
+                .w(px(600.0))
+                .h(px(200.0))
+                .child(
+                    SideNav::new("nav")
+                        .resizable(true)
+                        .default_width(px(260.0))
+                        .on_width_change(move |to, _, _| width.set(f32::from(*to))),
+                )
+                .into_any_element()
+        }
+    });
+    let drag = |cx: &mut VisualTestContext, from: f32, to: f32| {
+        let at = |x: f32| point(px(x), px(100.0));
+        let (left, none) = (MouseButton::Left, Modifiers::default());
+        cx.simulate_mouse_down(at(from), left, none);
+        // The first move starts the drag.
+        cx.simulate_mouse_move(at(f32::midpoint(from, to)), left, none);
+        cx.simulate_mouse_move(at(to), left, none);
+        cx.simulate_mouse_up(at(to), left, none);
+        settle(cx);
+    };
+    // Further than the edge follows in a frame, over the page beside it.
+    drag(cx, 258.0, 358.0);
+    assert_eq!(width.get(), 360.0);
+    drag(cx, 358.0, 298.0);
+    assert_eq!(width.get(), 300.0);
+
+    cx.update(|window, cx| {
+        gpui_asterism::base::LayoutDirection::Rtl.set_global(cx);
+        window.refresh();
+    });
+    settle(cx);
+    drag(cx, 302.0, 202.0);
+    assert_eq!(width.get(), 400.0);
+    drag(cx, 202.0, 252.0);
+    assert_eq!(width.get(), 350.0);
+}
+
+#[gpui::test]
 fn right_to_left_a_resize_handle_grows_its_pane_leftward(cx: &mut TestAppContext) {
     let state = Rc::new(Cell::new(ResizableState::new(100.0)));
     let cx = mount_resizable(cx, &state, true);

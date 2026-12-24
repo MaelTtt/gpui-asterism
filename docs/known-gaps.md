@@ -93,15 +93,19 @@
   insets, borders, corners and text; a plain `div()` of an app's own does
   not, a `Stack` does. What is typed in a one-line field starts at the right, but its line is ordered
   by its first letter, so a final mark stays right of Latin text where a
-  browser puts it on the left; gpui-base's multi-line editor (`TextArea`,
-  `ChatComposerInput`) takes no alignment and stays at the left. An
+  browser puts it on the left. gpui-base's multi-line editor (`TextArea`,
+  `ChatComposerInput`) sets each line by its first letter too: Hebrew and
+  Arabic start at the right, Latin text at the left, where a browser keeps
+  all of it at the right; its lines also break 10 pixels early there. A
+  `TimeInput` too narrow for its text cuts 3 pixels of its start. An
   underline runs through the tails of Hebrew and Arabic letters a fallback
   font draws, whose outlines GPUI does not give; a Hebrew heading in Matcha, whose
   script font has no Hebrew, comes out in a slightly different weight than
   Chrome's (cause not established); and parity cannot compare
   joined Arabic letters, which it measures one by one. Most of
   the components match Astryx on a right-to-left page in every case:
-  `cargo xtask parity all --rtl` shows which. Ordinal plural
+  `cargo xtask parity all --rtl` shows which. Beside the text above, what is
+  left is under a pixel, from widths GPUI rounds. Ordinal plural
   categories are English's in every locale (no ported message uses them), and plural and number rules cover Astryx's locales only; any other
   language counts as English does.
 
@@ -499,7 +503,10 @@
   fit, kept `--spacing-4` from the window edges and capped to the window.
   GPUI reports a layer's size only once it is painted, so a layer that must
   move lands in its place one frame after it opens, while it is still
-  fading in. `Popover` fades and slides in as Astryx's does, but does not
+  fading in. Next to the window's edge a browser first narrows a panel
+  whose text can wrap (to 84 pixels, for a trigger 100 from the edge), and
+  so does it a `Tooltip` or `HoverCard`; here they keep their width and move
+  over. `Popover` fades and slides in as Astryx's does, but does not
   grow from 95% (GPUI cannot scale an element). There is no bottom-sheet
   presentation and no separate anchor (`anchorRef`). GPUI Kit's popover
   gives its content the dialog role itself and takes no label for it, so

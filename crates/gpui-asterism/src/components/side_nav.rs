@@ -5,11 +5,11 @@ use std::{cell::RefCell, rc::Rc};
 
 use asterism_tokens::{Component, TypeStyle};
 use gpui::{
-    Anchor, AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Empty, Entity,
-    GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
-    Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window,
+    Anchor, AnyElement, App, AppContext as _, Bounds, ClickEvent, CursorStyle, Element, ElementId,
+    Empty, EmptyView, Entity, GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _,
+    IntoElement, LayoutId, MouseButton, MouseDownEvent, ParentElement, Pixels, Refineable as _,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
+    Window,
     base::{Popover, TestSupportExt as _},
     prelude::FluentBuilder as _,
     px,
@@ -253,10 +253,12 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 struct SideNavState {
     collapsed: bool,
     width: f32,
-    dragging: bool,
-    drag_start_x: f32,
-    drag_start_width: f32,
+    /// Where a press on the resize handle was, and the width then.
+    press: Option<(Pixels, f32)>,
 }
+
+/// A resize drag's payload, naming the handle it is of.
+struct ResizeDrag(ElementId);
 
 /// Sidebar navigation container as Astryx's `SideNav`.
 ///
@@ -553,9 +555,7 @@ impl RenderOnce for SideNav {
                 SideNavState {
                     collapsed: self.default_collapsed,
                     width: self.default_width.clamp(self.min_width, self.max_width),
-                    dragging: false,
-                    drag_start_x: 0.0,
-                    drag_start_width: self.default_width,
+                    press: None,
                 }
             });
 
@@ -709,13 +709,13 @@ impl RenderOnce for SideNav {
             let is_controlled_width = self.width.is_some();
             let on_width_change = self.on_width_change;
 
-            let s_down = state.clone();
-            let s_move = state.clone();
-            let s_up = state;
+            let pressed = state.clone();
             let set_collapsed_drag = set_collapsed.clone();
+            let rtl = mirror::is_rtl();
+            let handle_id = ElementId::Name(format!("{id}-resize").into());
 
             let handle = div()
-                .id(ElementId::Name(format!("{id}-resize").into()))
+                .id(handle_id.clone())
                 .absolute()
                 .top_0()
                 .bottom_0()
@@ -723,44 +723,37 @@ impl RenderOnce for SideNav {
                 .w(px(RESIZE_HIT_AREA))
                 .cursor(CursorStyle::ResizeLeftRight)
                 .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, cx| {
-                    s_down.update(cx, |s, _| {
-                        s.dragging = true;
-                        s.drag_start_x = f32::from(event.position.x);
-                        s.drag_start_width = current_width;
-                    });
+                    pressed.update(cx, |s, _| s.press = Some((event.position.x, current_width)));
                     cx.stop_propagation();
-                });
-
-            nav = nav
-                .child(handle)
-                .on_mouse_move(move |event: &MouseMoveEvent, window, cx| {
-                    let (dragging, start_x, start_w) = {
-                        let s = s_move.read(cx);
-                        (s.dragging, s.drag_start_x, s.drag_start_width)
-                    };
-                    if !dragging {
+                })
+                .on_drag(ResizeDrag(handle_id.clone()), |_, _, _, cx| {
+                    cx.new(|_| EmptyView)
+                })
+                .on_drag_move::<ResizeDrag>(move |event, window, cx| {
+                    if event.drag(cx).0 != handle_id {
                         return;
                     }
-                    let raw = start_w + (f32::from(event.position.x) - start_x);
+                    let Some((start_x, start_width)) = state.read(cx).press else {
+                        return;
+                    };
+                    let moved = f32::from(event.event.position.x - start_x);
+                    let raw = start_width + if rtl { -moved } else { moved };
                     if is_collapsible && raw < COLLAPSE_THRESHOLD {
-                        s_move.update(cx, |s, _| s.dragging = false);
+                        state.update(cx, |s, _| s.press = None);
                         set_collapsed_drag(true, window, cx);
                         return;
                     }
                     let clamped = raw.clamp(min_w, max_w);
                     if !is_controlled_width {
-                        s_move.update(cx, |s, _| s.width = clamped);
+                        state.update(cx, |s, _| s.width = clamped);
                     }
                     if let Some(cb) = &on_width_change {
                         cb(&px(clamped), window, cx);
                     }
                     window.refresh();
-                })
-                .on_mouse_up(MouseButton::Left, move |_: &MouseUpEvent, _, cx| {
-                    if s_up.read(cx).dragging {
-                        s_up.update(cx, |s, _| s.dragging = false);
-                    }
                 });
+
+            nav = nav.child(handle);
         }
 
         nav.style().refine(&self.style);
