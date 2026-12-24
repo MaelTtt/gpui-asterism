@@ -160,11 +160,11 @@ const fileOf = font => `${font.familyName}/${font.postScriptName}`;
 // SemiBold").
 async function faceNames(client, page) {
   const WEIGHTS = {500: 'Medium', 600: 'SemiBold'};
-  const names = await page.evaluate(weights => {
+  const {names, latin} = await page.evaluate(weights => {
     const probe = document.createElement('div');
     probe.id = 'parity-faces';
     document.body.append(probe);
-    return [...document.fonts].map(({family, weight, unicodeRange}) => {
+    const names = [...document.fonts].map(({family, weight, unicodeRange}) => {
       const name = family.replaceAll(/["']/g, '');
       const span = probe.appendChild(document.createElement('span'));
       // A character of the face's range; Latin starts with a control's.
@@ -174,13 +174,25 @@ async function faceNames(client, page) {
       Object.assign(span.style, {fontFamily: `"${name}"`, fontWeight: weight.includes(' ') ? 400 : weight});
       return weights[weight] ? `${name} ${weights[weight]}` : name;
     });
+    return {names, latin: [...probe.children].map(span => span.textContent === 'a')};
   }, WEIGHTS);
   const root = (await client.send('DOM.getDocument', {depth: 0})).root.nodeId;
   const {nodeIds} = await client.send('DOM.querySelectorAll', {nodeId: root, selector: '#parity-faces > span'});
   const faces = new Map();
-  for (const [n, nodeId] of nodeIds.entries()) {
-    const {fonts} = await client.send('CSS.getPlatformFontsForNode', {nodeId});
-    for (const font of fonts.filter(font => font.isCustomFont)) {
+  // On a busy machine Chrome can draw a face it has loaded with another font
+  // for some frames more, so a Latin one is asked until it answers, before
+  // the others: a file may lack the first character of its range.
+  const webFonts = async n => {
+    for (let frame = 0; frame < 300; frame++) {
+      const {fonts} = await client.send('CSS.getPlatformFontsForNode', {nodeId: nodeIds[n]});
+      const custom = fonts.filter(font => font.isCustomFont);
+      if (custom.length || !latin[n]) return custom;
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(r)));
+    }
+    throw new Error(`Chrome never drew with the face ${names[n]}`);
+  };
+  for (const n of [...names.keys()].sort((a, b) => latin[b] - latin[a])) {
+    for (const font of await webFonts(n)) {
       const known = faces.get(fileOf(font));
       if (known && known !== names[n]) throw new Error(`${fileOf(font)} is both ${known} and ${names[n]}`);
       faces.set(fileOf(font), names[n]);
