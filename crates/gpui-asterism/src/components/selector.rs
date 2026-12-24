@@ -23,9 +23,9 @@ use super::{
     selector_field::{
         ClearHandler, FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening,
         SelectorState, Targets, TriggerBox, divider_row, empty_row, field, find_opening_index,
-        flatten_options, matches_query, named, resolve_status_variant, search_row, section_group,
-        step_highlight, track_open, trailing_icon, trigger_text, trigger_theme_props,
-        typeahead_match,
+        flatten_options, matches_query, named, resolve_status_variant, search_results, search_row,
+        section_group, step_highlight, track_open, trailing_icon, trigger_text,
+        trigger_theme_props, typeahead_match,
     },
     tooltip::entrance,
     type_to_select::printable_char,
@@ -919,6 +919,8 @@ impl RenderOnce for Selector {
                                     && let Some(on_change) = &on_change
                                 {
                                     on_change(next, window, cx);
+                                    *state.said.borrow_mut() = Some(flat[idx].label.clone());
+                                    window.refresh();
                                 }
                                 cx.stop_propagation();
                             }
@@ -1017,6 +1019,9 @@ impl RenderOnce for Selector {
             can_open,
             has_value,
             loading: self.loading,
+            said: state.said.borrow().clone(),
+            open,
+            required: self.required && !self.optional,
             leading: leading_icon,
             content: Box::new(move |_, _| trigger_text(display_text)),
             clear: clear_button,
@@ -1169,6 +1174,13 @@ impl RenderOnce for Selector {
                 let highlighted = state.highlighted.get();
                 let kb_highlight = state.keyboard_highlight.get();
                 let is_searching = has_search && !query_lower.is_empty();
+                let said_results = (is_searching && !loading)
+                    .then(|| {
+                        let key = "@astryx.selector.resultCount";
+                        search_results(key, &filtered_rc, &empty_search_text, cx)
+                    })
+                    .flatten();
+                let said_option = state.key_highlight(&filtered_rc);
                 let mut list_children: Vec<AnyElement> = Vec::new();
                 if filtered_rc.is_empty() && !loading {
                     let message = if is_searching {
@@ -1331,6 +1343,8 @@ impl RenderOnce for Selector {
                     label: selector_label,
                     search,
                     rows: list_children,
+                    results: said_results,
+                    highlighted: said_option,
                     pad_inline,
                     focus: list_focus,
                     placed,

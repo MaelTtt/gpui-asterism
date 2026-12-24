@@ -17,7 +17,11 @@ use gpui::{
     px, relative,
 };
 
-use crate::mirror::{self, Div, div};
+use crate::{
+    aria::Aria,
+    mirror::{self, Div, div},
+};
+use gpui::accesskit::AriaCurrent;
 
 use super::{
     AstryxValue as _, ButtonVariant, IconButton, astryx_values,
@@ -921,6 +925,7 @@ fn render_step(
                 mirror::Button::new(button_id.clone())
                     .track_focus(&focus.handle)
                     .accessibility_label(button_label.clone())
+                    .when(disabled, Aria::aria_disabled)
                     .relative()
                     .w_full()
                     .rounded(px(radius))
@@ -1197,6 +1202,7 @@ fn render_step(
     let item = element
         .id(shared.named(format!("item-{index}")))
         .role(Role::ListItem)
+        .when(is_active, |this| this.aria_current(AriaCurrent::Step))
         .when(shared.compact, |this| this.aria_label(step.label.clone()))
         .when_some(
             (!shared.buttons)

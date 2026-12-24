@@ -16,7 +16,7 @@ use super::{
     AstryxValue as _, Card, CardVariant, Elevation, card::Pressable, citation::is_safe_url,
     focus::ControlFocus, focus::hover_group, selection::selected_text,
 };
-use crate::theme::ActiveTheme as _;
+use crate::{aria::Aria, theme::ActiveTheme as _};
 
 /// A card's click handler.
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
@@ -177,6 +177,7 @@ impl RenderOnce for ClickableCard {
             .overflow_hidden()
             .accessibility_label(self.label.clone())
             .when(self.href.is_some(), |this| this.role(gpui::Role::Link))
+            .when(!enabled, Aria::aria_disabled)
             .when(enabled, |this| {
                 let activate = activate.clone();
                 this.on_click(move |event, window, cx| activate(event, window, cx))

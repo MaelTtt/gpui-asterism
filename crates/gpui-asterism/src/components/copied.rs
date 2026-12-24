@@ -7,7 +7,7 @@ use gpui::{
     SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window,
 };
 
-use crate::mirror::div;
+use crate::{aria::Aria as _, mirror::div};
 
 /// Astryx's `COPY_FEEDBACK_MS`: how long a copy button shows its check.
 const COPY_FEEDBACK: Duration = Duration::from_millis(1500);
@@ -54,10 +54,20 @@ impl Copied {
 /// Says `label` to assistive technology: a button's swapped name alone is
 /// not reliably announced.
 pub(super) fn announcement(id: ElementId, label: SharedString) -> impl IntoElement {
+    announcement_as(id, label, false)
+}
+
+/// [`announcement`], which cuts off what is being said if `urgent`.
+pub(super) fn announcement_as(
+    id: ElementId,
+    label: SharedString,
+    urgent: bool,
+) -> impl IntoElement {
     div()
         .id(ElementId::NamedChild(Arc::new(id), "announce".into()))
-        .role(Role::Status)
+        .role(if urgent { Role::Alert } else { Role::Status })
         .aria_label(label)
+        .aria_live(urgent)
         .absolute()
         .size_0()
 }

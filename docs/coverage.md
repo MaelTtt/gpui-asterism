@@ -35,7 +35,7 @@ yet:
 | `ChatLayoutScrollButton` | `isVisible`, `label` | `onClick` |
 | `ChatMessage` | `sender`, `children`, `avatar`, `name`, `metadata`, `density` | none |
 | `ChatMessageBubble` | `children`, `variant`, `name`, `metadata`, `group`, `width` | none |
-| `ChatMessageList` | `children`, `emptyState`, `density`, `gap`, `align` | `scrollToTopAction`, `isStreaming` |
+| `ChatMessageList` | `children`, `emptyState`, `density`, `gap`, `align`, `isStreaming` | `scrollToTopAction` |
 | `ChatMessageMetadata` | `timestamp`, `footer`, `status` | none |
 | `ChatSystemMessage` | `children`, `variant`, `icon` | `xstyle` |
 | `ChatTokenizedText` | `children`, `tokens` | `xstyle` |

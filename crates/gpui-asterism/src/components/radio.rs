@@ -19,6 +19,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::{Aria as _, ControlStates},
     fade::Fade,
     scope::scoped_tokens,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -377,12 +378,19 @@ impl RenderOnce for RadioList {
             .label_tooltip
             .map(|help| ((self.id.clone(), "label-tooltip").into(), help));
         let id = self.id.clone();
-        let group = mirror::RadioGroup::new(self.id)
+        let states = ControlStates {
+            disabled: self.disabled,
+            required: self.required && !self.optional,
+            invalid: self.status.as_ref().is_some_and(InputStatus::is_error),
+            ..Default::default()
+        };
+        let group = mirror::RadioGroup::new(self.id.clone())
             .axis(self.orientation)
             .aria_label(self.label.clone())
             .when_some(description, |this, description| {
                 this.aria_description(description)
             })
+            .aria(move |node| states.write(node))
             .flex()
             .map(|this| match self.orientation {
                 Axis::Vertical => this.flex_col().gap(px(t.space.s2)),
@@ -397,6 +405,10 @@ impl RenderOnce for RadioList {
                 .into_any_element(),
             None => group.into_any_element(),
         };
+        let said = self
+            .status
+            .as_ref()
+            .and_then(|status| status.said(&self.id));
         let status = self.status.and_then(|status| {
             let message = status.message_text().cloned()?;
             Some(FieldStatusBox::Detached {
@@ -411,6 +423,7 @@ impl RenderOnce for RadioList {
             disabled: self.disabled,
             optionality: Optionality::new(self.optional, self.required),
             status,
+            said,
             width: self.width.map(Into::into),
             ..Field::new(self.label)
         }

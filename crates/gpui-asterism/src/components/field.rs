@@ -178,6 +178,10 @@ pub(crate) struct Field {
     pub disabled: bool,
     pub optionality: Optionality,
     pub status: Option<FieldStatusBox>,
+    /// What reads the status message out ([`InputStatus::said`]).
+    ///
+    /// [`InputStatus::said`]: super::InputStatus::said
+    pub said: Option<AnyElement>,
     /// Help for an info button after the label (`labelTooltip`), with the
     /// button's id.
     pub label_tooltip: Option<(ElementId, SharedString)>,
@@ -199,6 +203,7 @@ impl Field {
             disabled: false,
             optionality: Optionality::Unmarked,
             status: None,
+            said: None,
             label_tooltip: None,
             label_icon: None,
             width: None,
@@ -277,6 +282,7 @@ impl Field {
                 control,
                 self.sizes_column,
                 detached,
+                self.said,
                 &t,
                 cx,
             );
@@ -300,6 +306,7 @@ impl Field {
             })
             .child(control)
             .children(detached)
+            .children(self.said)
     }
 }
 
@@ -316,6 +323,7 @@ fn horizontal_labels(
     control: AnyElement,
     sizes_column: bool,
     detached: Option<Div>,
+    said: Option<AnyElement>,
     t: &Tokens,
     cx: &App,
 ) -> Div {
@@ -323,7 +331,7 @@ fn horizontal_labels(
         .pt(px(t.size.border_width + t.space.s1))
         .children(label);
     let description = description.map(|description| supporting_text(description, t, cx));
-    let input_cell = div().flex().flex_col();
+    let input_cell = div().flex().flex_col().children(said);
     match placement {
         // The labels leave the controls their least width, which in a
         // browser is a text input's. GPUI takes a text's to be all of it on

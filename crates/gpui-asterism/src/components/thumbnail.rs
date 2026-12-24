@@ -23,6 +23,7 @@ use super::{
     icon::{Glyph, current_color_icon, icon},
 };
 use crate::{
+    aria::Aria,
     i18n::{MessageArg, translate},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -307,6 +308,7 @@ impl RenderOnce for Thumbnail {
                     "@astryx.thumbnail.open",
                     &[("accessibleName", MessageArg::from(name.to_string()))],
                 ))
+                .when(!interactive, Aria::aria_disabled)
                 .when_some(on_click, |this, on_click| {
                     this.on_click(move |event, window, cx| {
                         if !remove_pressed.get() {
@@ -416,7 +418,7 @@ impl RenderOnce for Thumbnail {
                             Spinner::new(child_id("spinner"))
                                 .size(SpinnerSize::Sm)
                                 .shade(SpinnerShade::OnMedia)
-                                .decorative(),
+                                .announced(),
                         ),
                 )
             })

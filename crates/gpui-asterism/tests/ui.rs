@@ -10138,6 +10138,246 @@ fn accessibility_nodes(cx: &mut VisualTestContext) -> Vec<(String, Option<String
         .collect()
 }
 
+/// The nodes the next frame writes states on: whether a change is read out,
+/// disabled, current, which GPUI's own dump leaves out.
+fn written_nodes(cx: &mut VisualTestContext) -> Vec<gpui::accesskit::Node> {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, cx| {
+        window.refresh();
+        gpui_asterism::aria::written(|| window.draw(cx).clear(cx))
+    })
+}
+
+/// The names screen readers read out when they appear, and whether at once.
+fn announced(cx: &mut VisualTestContext) -> Vec<(String, bool)> {
+    use gpui::accesskit::Live;
+    written_nodes(cx)
+        .iter()
+        .filter_map(|node| {
+            let urgent = match node.live()? {
+                Live::Assertive => true,
+                Live::Polite => false,
+                Live::Off => return None,
+            };
+            Some((node.label()?.to_owned(), urgent))
+        })
+        .collect()
+}
+
+/// The node named `label` among those the next frame writes states on.
+fn written_node(cx: &mut VisualTestContext, label: &str) -> gpui::accesskit::Node {
+    let nodes = written_nodes(cx);
+    let node = nodes.iter().find(|node| node.label() == Some(label));
+    node.unwrap_or_else(|| panic!("no states on {label}: {nodes:?}"))
+        .clone()
+}
+
+#[gpui::test]
+fn status_messages_are_read_out_and_errors_at_once(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(TextInput::new("name", "Name").status(InputStatus::error("Name is taken")))
+            .child(Switch::new("wifi", "Wi-Fi").status(InputStatus::warning("Weak signal")))
+            .child(
+                CheckboxList::new("days", "Days")
+                    .item(CheckboxListItem::new("mon", "Monday"))
+                    .status(InputStatus::error("Pick a day")),
+            )
+            .child(FieldStatus::new(InputStatusType::Success, "Saved").id("saved"))
+            .child(FieldStatus::new(InputStatusType::Success, "Not told"))
+            .child(
+                Banner::new("quota", BannerStatus::Error, "Storage is full")
+                    .description("Delete some files"),
+            )
+            .child(Spinner::new("working"))
+            .into_any_element()
+    });
+    let mut said = announced(cx);
+    said.sort();
+    let expected = [
+        ("Loading", false),
+        ("Name is taken", true),
+        ("Pick a day", true),
+        ("Saved", false),
+        ("Weak signal", false),
+    ];
+    assert_eq!(said, expected.map(|(text, now)| (text.to_owned(), now)));
+}
+
+#[gpui::test]
+fn controls_say_that_they_are_disabled_required_or_wrong(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(ClickableCard::new("card", "Open card").disabled(true))
+            .child(SelectableCard::new("plan", "Plan").disabled(true))
+            .child(
+                Slider::new("volume", "Volume")
+                    .disabled(true)
+                    .status(InputStatus::error("Too loud")),
+            )
+            .child(
+                Token::new("tag", "Tag")
+                    .disabled(true)
+                    .on_click(|_, _, _| {}),
+            )
+            .child(
+                RadioList::new("size", "Size")
+                    .item(RadioListItem::new("s", "Small"))
+                    .required(true)
+                    .status(InputStatus::error("Pick a size")),
+            )
+            .into_any_element()
+    });
+    for name in ["Open card", "Plan", "Volume", "Tag"] {
+        assert!(written_node(cx, name).is_disabled(), "{name}");
+    }
+    assert!(written_node(cx, "Volume").invalid().is_some());
+    let sizes = written_node(cx, "Size");
+    assert!(sizes.is_required() && sizes.invalid().is_some() && !sizes.is_disabled());
+}
+
+#[gpui::test]
+fn the_current_page_is_marked_and_a_page_change_is_read_out(cx: &mut TestAppContext) {
+    use gpui::accesskit::AriaCurrent;
+    let page = Rc::new(Cell::new(2));
+    let cx = mount(cx, {
+        let page = page.clone();
+        move || {
+            let next = page.clone();
+            div()
+                .w(px(600.0))
+                .child(
+                    Breadcrumbs::new("trail")
+                        .child(BreadcrumbItem::new("home", "Home").href("https://example.com"))
+                        .child(BreadcrumbItem::new("team", "Team")),
+                )
+                .child(
+                    Pagination::new("pages", page.get())
+                        .total_pages(5)
+                        .on_change(move |page, window, _| {
+                            next.set(*page);
+                            window.refresh();
+                        }),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let current = |cx: &mut VisualTestContext| -> Vec<String> {
+        written_nodes(cx)
+            .iter()
+            .filter(|node| node.aria_current() == Some(AriaCurrent::Page))
+            .filter_map(|node| node.label().map(str::to_owned))
+            .collect()
+    };
+    assert_eq!(current(cx), ["Team", "Go to page 2"]);
+    assert_eq!(announced(cx), [], "nothing changed yet");
+    click_label(cx, "Go to page 4");
+    assert_eq!(page.get(), 4);
+    assert_eq!(current(cx), ["Team", "Go to page 4"]);
+    assert_eq!(announced(cx), [("Page 4 of 5".to_owned(), false)]);
+}
+
+#[gpui::test]
+fn a_conversation_reads_new_messages_and_waits_while_one_is_written(cx: &mut TestAppContext) {
+    use gpui::accesskit::{Live, Role};
+    let streaming = Rc::new(Cell::new(true));
+    let cx = mount(cx, {
+        let streaming = streaming.clone();
+        move || {
+            gpui_asterism::ChatMessageList::new("log")
+                .streaming(streaming.get())
+                .child("Hello")
+                .into_any_element()
+        }
+    });
+    let log = |cx: &mut VisualTestContext| {
+        let nodes = written_nodes(cx);
+        nodes
+            .iter()
+            .find(|node| node.role() == Role::Log)
+            .map(|log| (log.live(), log.is_busy()))
+    };
+    assert_eq!(log(cx), Some((Some(Live::Polite), true)));
+    streaming.set(false);
+    assert_eq!(log(cx), Some((Some(Live::Polite), false)));
+}
+
+#[gpui::test]
+fn moving_a_list_row_reads_its_place(cx: &mut TestAppContext) {
+    let order = Rc::new(RefCell::new(vec!["milk", "eggs", "bread"]));
+    let cx = mount_groceries(cx, &order);
+    activate(cx);
+    cx.update(|window, cx| window.focus_next(cx));
+    press_settled(cx, "enter");
+    assert_eq!(announced(cx), []);
+    press_settled(cx, "down");
+    let place = announced(cx);
+    assert_eq!(place.len(), 1, "{place:?}");
+    assert!(place[0].0.contains("milk") && place[0].0.contains('2'));
+    press_settled(cx, "enter");
+    let done = announced(cx);
+    assert_eq!(done.len(), 1, "{done:?}");
+    assert_ne!(done, place);
+}
+
+#[gpui::test]
+fn a_typeahead_reads_its_results_and_the_highlighted_one(cx: &mut TestAppContext) {
+    let log = TypeaheadLog::default();
+    let cx = mount_typeahead(cx, &log, team(), |field| field);
+    press_settled(cx, "tab");
+    search_for(cx, "a");
+    let results = announced(cx);
+    assert!(
+        results.iter().any(|(said, _)| said.contains('4')),
+        "{results:?}"
+    );
+    press_settled(cx, "down");
+    let option = announced(cx);
+    assert!(
+        option
+            .iter()
+            .any(|(said, _)| said == "Alan" || said == "Ada"),
+        "{option:?}"
+    );
+}
+
+#[gpui::test]
+fn a_character_counter_speaks_near_its_limit_and_at_once_over_it(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new("abc"));
+    let cx = mount(cx, {
+        let value = value.clone();
+        move || {
+            TextArea::new("bio", "Bio")
+                .value(*value.borrow())
+                .max_length(10)
+                .into_any_element()
+        }
+    });
+    assert_eq!(announced(cx), []);
+    *value.borrow_mut() = "abcdefghi";
+    let near = announced(cx);
+    assert!(near.len() == 1 && !near[0].1, "{near:?}");
+    *value.borrow_mut() = "abcdefghijkl";
+    let over = announced(cx);
+    assert!(over.len() == 1 && over[0].1, "{over:?}");
+}
+
+#[gpui::test]
+fn a_shown_toast_is_read_out(cx: &mut TestAppContext) {
+    let cx = mount(cx, || div().child(ToastViewport::new()).into_any_element());
+    activate(cx);
+    cx.update(|_, cx| {
+        show_toast(ToastOptions::new("Saved"), cx);
+        show_toast(ToastOptions::new("Failed").kind(ToastType::Error), cx);
+    });
+    settle(cx);
+    let mut said = announced(cx);
+    said.sort();
+    let expected = [("Failed".to_owned(), true), ("Saved".to_owned(), false)];
+    assert_eq!(said, expected);
+}
+
 #[gpui::test]
 fn controls_are_described_by_their_help_status_and_disabled_reason(cx: &mut TestAppContext) {
     let status = || InputStatus::error("Pick one");
@@ -15447,9 +15687,7 @@ fn listed_times(cx: &mut VisualTestContext) -> (Vec<String>, Option<String>) {
 /// Whether a live region says `text`. A row of the list named so does not
 /// count.
 fn says(cx: &mut VisualTestContext, text: &str) -> bool {
-    let nodes = accessibility_tree(cx);
-    let mut nodes = nodes.as_object().unwrap().values();
-    nodes.any(|node| node["aria"]["role"] == "Status" && node["aria"]["label"] == text)
+    announced(cx).iter().any(|(said, _)| said == text)
 }
 
 /// Presses the listed time `row` rows from the top: the list lies flush
@@ -15577,14 +15815,20 @@ fn a_rejected_date_comes_before_a_rejected_time(cx: &mut TestAppContext) {
     press_settled(cx, "enter");
     assert!(held.errors.borrow().is_empty(), "times are not reported");
     assert_eq!(meeting_time(cx).0, "xy");
-    assert!(!says(cx, TIME), "the message under the field says it");
+    let count = |cx: &mut VisualTestContext| {
+        let said = announced(cx);
+        said.iter()
+            .filter(|(text, now)| text == TIME && *now)
+            .count()
+    };
+    assert_eq!(count(cx), 1, "with the message under the field");
     press_settled(cx, "shift-tab");
     press_settled(cx, "secondary-a");
     type_date(cx, "zz");
     press_settled(cx, "enter");
     assert_eq!(*held.errors.borrow(), [Some("unreadable")]);
     assert_eq!(date_text(cx).0, "zz");
-    assert!(says(cx, TIME), "the date's message took its place");
+    assert_eq!(count(cx), 1, "though the date's message took its place");
     assert!(held.reported.borrow().is_empty());
     // A value from outside ends both.
     held.value.set(Some(meeting(9, 9, 0)));
@@ -15593,7 +15837,7 @@ fn a_rejected_date_comes_before_a_rejected_time(cx: &mut TestAppContext) {
     assert_eq!(held.errors.borrow().last(), Some(&None));
     assert_eq!(date_text(cx).0, "January 9, 2026");
     assert_eq!(meeting_time(cx).0, "9:00 AM");
-    assert!(!says(cx, TIME));
+    assert_eq!(count(cx), 0);
 }
 
 #[gpui::test]

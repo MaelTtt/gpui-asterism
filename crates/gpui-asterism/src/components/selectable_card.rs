@@ -21,6 +21,7 @@ use super::{
     selection::selected_text,
 };
 use crate::{
+    aria::Aria,
     container::{current_scoped, publish_scoped},
     theme::ActiveTheme as _,
 };
@@ -252,6 +253,7 @@ impl RenderOnce for SelectableCard {
                 .checked(selected)
                 .track_focus(&focus.handle)
                 .accessibility_label(self.label.clone())
+                .when(disabled, Aria::aria_disabled)
                 .when_some(position, |this, (position, count)| {
                     this.set_position(position, count)
                 })
@@ -286,6 +288,7 @@ impl RenderOnce for SelectableCard {
                 .checked(selected)
                 .track_focus(&focus.handle)
                 .accessibility_label(self.label.clone())
+                .when(disabled, Aria::aria_disabled)
                 .when_some(change.clone(), |this, change| {
                     this.on_change(move |_, _, window, cx| change(window, cx))
                 })

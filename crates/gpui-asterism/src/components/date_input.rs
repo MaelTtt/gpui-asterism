@@ -21,7 +21,7 @@ use super::{
     Calendar, CalendarHandle, CalendarValue, ElementSize, EntryErrorBehavior, InputStatus,
     InputStatusType, Spinner, SpinnerSize, Tooltip, astryx_values,
     calendar_popup::CalendarPopup,
-    copied::announcement,
+    copied::announcement_as,
     date_entry::{Commit, DateEntry, EntryRules},
     date_grid::DateConstraints,
     date_parse::DateInputEntryError,
@@ -793,7 +793,7 @@ impl RenderOnce for DateInput {
                         .child(
                             Spinner::new(named("spinner"))
                                 .size(SpinnerSize::Sm)
-                                .decorative(),
+                                .announced(),
                         ),
                 )
             })
@@ -803,7 +803,7 @@ impl RenderOnce for DateInput {
             .children(
                 message
                     .filter(|_| member.is_some())
-                    .map(|message| announcement(named("rejection"), message)),
+                    .map(|message| announcement_as(named("rejection"), message, true)),
             );
         let calendar = open.then(|| {
             Calendar::new(named("calendar"))

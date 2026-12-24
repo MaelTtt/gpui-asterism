@@ -5,15 +5,18 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, Empty, IntoElement, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
+    AnyElement, App, ClickEvent, ElementId, Empty, IntoElement, ParentElement as _, RenderOnce,
+    SharedString, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
 };
 
 use super::{
     Button, ButtonVariant, ElementSize, SectionDivider, SectionVariant, Toolbar,
-    wrapped_text::wrapped_content,
+    copied::announcement, search_list::plain_text, wrapped_text::wrapped_content,
 };
-use crate::i18n::{MessageArg, translate};
+use crate::{
+    i18n::{MessageArg, translate},
+    mirror::div,
+};
 
 type ClearHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type SelectionLabel = Box<dyn FnOnce(usize) -> AnyElement>;
@@ -140,7 +143,7 @@ impl RenderOnce for TableSelectionToolbar {
         let clear_label = self
             .clear_label
             .unwrap_or_else(|| translate(cx, "@astryx.table.selection.clearAll", &[]));
-        let count = match self.selection_label {
+        let mut count = match self.selection_label {
             Some(render) => render(self.selected_count),
             #[expect(clippy::cast_precision_loss, reason = "a row count")]
             None => translate(
@@ -158,9 +161,11 @@ impl RenderOnce for TableSelectionToolbar {
         .when_some(self.on_clear, |button, handler| {
             button.on_click(move |event, window, cx| handler(event, window, cx))
         });
+        let said = plain_text(&mut count).map(|text| announcement(self.id, text));
+        let count = div().child(wrapped_content(count)).children(said);
         self.toolbar
             .labelled(label)
-            .end(wrapped_content(count))
+            .end(count)
             .end(clear)
             .into_any_element()
     }

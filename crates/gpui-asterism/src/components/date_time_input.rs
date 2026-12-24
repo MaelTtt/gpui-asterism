@@ -25,7 +25,7 @@ use super::{
     EntryErrorBehavior, InputStatus, InputStatusType, PopoverAlignment, PopoverPlacement, Spinner,
     SpinnerSize, ThemedBox, Tooltip,
     calendar_popup::CalendarPopup,
-    copied::announcement,
+    copied::{announcement, announcement_as},
     date_entry::{Commit, DateEntry, EntryRules},
     date_grid::DateConstraints,
     date_input::{rejection_message, text_field},
@@ -977,7 +977,7 @@ impl DateTimeInput {
                     div().flex_none().opacity(0.5).child(
                         Spinner::new(named("spinner"))
                             .size(SpinnerSize::Sm)
-                            .decorative(),
+                            .announced(),
                     ),
                 )
             })
@@ -1145,7 +1145,7 @@ impl DateTimeInput {
                     .child(editor),
             )
             .child(placed.measure_trigger(open))
-            .children(unsaid.map(|message| announcement(named("rejection"), message)))
+            .children(unsaid.map(|message| announcement_as(named("rejection"), message, true)))
             .children(said.map(|time| announcement(named("stepped"), time)))
             .children(told.map(|time| announcement(named("option"), time)));
 

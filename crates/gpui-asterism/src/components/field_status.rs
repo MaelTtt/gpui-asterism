@@ -1,7 +1,7 @@
-use gpui::{App, IntoElement, RenderOnce, SharedString, Window};
+use gpui::{App, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString, Window};
 
 use super::{
-    InputStatusType, astryx_values,
+    InputStatus, InputStatusType, astryx_values,
     field::{AttachedStatus, attached_status, detached_status},
 };
 use crate::theme::ActiveTheme as _;
@@ -37,6 +37,7 @@ pub struct FieldStatus {
     status: InputStatusType,
     message: SharedString,
     placement: FieldStatusPlacement,
+    id: Option<ElementId>,
 }
 
 impl FieldStatus {
@@ -45,6 +46,7 @@ impl FieldStatus {
             status,
             message: message.into(),
             placement: FieldStatusPlacement::default(),
+            id: None,
         }
     }
 
@@ -53,12 +55,26 @@ impl FieldStatus {
         self.placement = placement;
         self
     }
+
+    /// Reads the message out when it appears or changes, an error at once.
+    /// `id` tells this status from the others around it: without one,
+    /// screen readers are not told of the message.
+    #[must_use]
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
 }
 
 impl RenderOnce for FieldStatus {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
-        match self.placement {
+        let said = self.id.and_then(|id| {
+            InputStatus::new(self.status)
+                .message(self.message.clone())
+                .said(&id)
+        });
+        let status = match self.placement {
             FieldStatusPlacement::Detached => {
                 detached_status(self.status, self.message, t.space.s1, cx)
             }
@@ -72,7 +88,8 @@ impl RenderOnce for FieldStatus {
                 },
                 cx,
             ),
-        }
+        };
+        status.children(said)
     }
 }
 
@@ -88,5 +105,6 @@ mod tests {
         assert_eq!(status.status, InputStatusType::Warning);
         assert_eq!(status.message.as_ref(), "Visible to others");
         assert_eq!(status.placement, FieldStatusPlacement::Detached);
+        assert_eq!(status.id("visibility").id, Some("visibility".into()));
     }
 }

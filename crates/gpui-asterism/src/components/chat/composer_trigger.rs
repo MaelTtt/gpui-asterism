@@ -222,6 +222,8 @@ pub(super) struct Menu {
     hidden: bool,
     /// Whether to scroll to the highlighted item once it is placed.
     reveal: bool,
+    /// Whether the pointer put the highlight there.
+    pointed: bool,
     /// The search that runs, dropped to cancel it.
     pub(super) pending: Option<Task<()>>,
     scroll: ScrollHandle,
@@ -236,6 +238,7 @@ impl Menu {
             loading: false,
             hidden: false,
             reveal: false,
+            pointed: false,
             pending: None,
             scroll: ScrollHandle::new(),
         }
@@ -252,6 +255,7 @@ impl Menu {
             .flat_map(|(_, items)| items)
             .collect();
         self.highlighted = 0;
+        self.pointed = false;
         self.loading = false;
         self.scroll.set_offset(point(px(0.0), px(0.0)));
     }
@@ -276,13 +280,23 @@ impl Menu {
         } else {
             (self.highlighted + count - 1) % count
         };
+        self.pointed = false;
         self.reveal = true;
     }
 
     /// Moves the highlight to the item under the pointer, which is in view.
     pub(super) fn hover(&mut self, ix: usize) -> bool {
         self.reveal = false;
-        std::mem::replace(&mut self.highlighted, ix) != ix
+        let moved = std::mem::replace(&mut self.highlighted, ix) != ix;
+        self.pointed |= moved;
+        moved
+    }
+
+    /// The item Enter chooses, to read out as it changes: focus stays in the
+    /// text. The pointer's moves say nothing.
+    pub(super) fn said(&self) -> Option<SharedString> {
+        let choice = self.choice().filter(|_| !self.pointed)?;
+        Some(choice.label.clone())
     }
 
     /// Takes the request to scroll to the highlighted item.

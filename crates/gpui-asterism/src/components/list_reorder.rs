@@ -27,6 +27,7 @@ use crate::mirror::div;
 
 use super::{
     ItemAlign, Kbd, PopoverAlignment, PopoverPlacement,
+    copied::announcement,
     focus::{is_focus_visible, outline},
     icon::{Glyph, current_color_icon},
     keyboard_hint::{FADE, anchored_hint, keys_below},
@@ -125,6 +126,10 @@ struct ReorderState {
     rows: Vec<Bounds<Pixels>>,
     /// Where the list was last laid out.
     list: Option<Bounds<Pixels>>,
+    /// What the list last read out.
+    said: Option<SharedString>,
+    /// A move was reported, and its row's place is not read out yet.
+    moved: bool,
 }
 
 struct Press {
@@ -190,6 +195,8 @@ pub(super) struct Session {
     state: Entity<ReorderState>,
     /// Each row's key while it has a handle; a row without one stays put.
     keys: Vec<Option<SharedString>>,
+    /// Each row's label, or its place where it has none.
+    names: Vec<SharedString>,
     focus: Vec<Option<FocusHandle>>,
     on_reorder: ReorderHandler,
     hint: Placed,
@@ -197,19 +204,29 @@ pub(super) struct Session {
 }
 
 impl Session {
-    /// The reorder of the list `id`, whose rows have `keys`.
+    /// The reorder of the list `id`, whose rows have these keys and labels.
     pub(super) fn new(
         id: &ElementId,
         reorderable: Reorderable,
-        keys: impl IntoIterator<Item = Option<SharedString>>,
+        rows: impl IntoIterator<Item = (Option<SharedString>, SharedString)>,
         window: &mut Window,
         cx: &mut App,
     ) -> Rc<Self> {
         let is_reorderable = reorderable.is_reorderable;
-        let keys: Vec<Option<SharedString>> = keys
+        let (keys, names): (Vec<Option<SharedString>>, Vec<SharedString>) = rows
             .into_iter()
-            .map(|key| key.filter(|key| is_reorderable.as_ref().is_none_or(|f| f(key))))
-            .collect();
+            .enumerate()
+            .map(|(index, (key, label))| {
+                let key = key.filter(|key| is_reorderable.as_ref().is_none_or(|f| f(key)));
+                let name = if label.trim().is_empty() {
+                    let position = &[("position", (index + 1).into())];
+                    translate(cx, "@astryx.list.reorderItemAt", position)
+                } else {
+                    label
+                };
+                (key, name)
+            })
+            .unzip();
         let root = Arc::new(id.clone());
         let state = window.use_keyed_state(
             ElementId::NamedChild(root.clone(), "reorder".into()),
@@ -228,8 +245,13 @@ impl Session {
         }
         // Reorder mode ends when its handle loses focus or its row goes; a
         // drag ends when its row goes.
-        state.update(cx, |s, _| {
+        state.update(cx, |s, cx| {
             let index_of = |key: &SharedString| keys.iter().position(|k| k.as_ref() == Some(key));
+            if std::mem::take(&mut s.moved)
+                && let Some(index) = s.mode.as_ref().and_then(index_of)
+            {
+                s.said = Some(said_place(&names, index, cx));
+            }
             if let Some(key) = &s.mode {
                 let focused = index_of(key)
                     .and_then(|i| focus[i].as_ref())
@@ -268,6 +290,7 @@ impl Session {
         Rc::new(Self {
             state,
             keys,
+            names,
             focus,
             on_reorder: reorderable.on_reorder,
             hint,
@@ -329,7 +352,23 @@ impl Session {
         }
         rows.push(self.overlay().into_any_element());
         rows.extend(self.hint_element(cx));
+        if let Some(said) = s.said.clone() {
+            rows.push(announcement("reorder-said".into(), said).into_any_element());
+        }
         rows
+    }
+
+    /// The message `key` for the row at `index`, by its place.
+    fn said_at(&self, key: &str, index: usize, cx: &App) -> Option<SharedString> {
+        Some(translate(
+            cx,
+            key,
+            &[
+                ("label", self.names.get(index)?.clone().into()),
+                ("position", (index + 1).into()),
+                ("total", self.names.len().into()),
+            ],
+        ))
     }
 
     fn index_of(&self, key: &SharedString) -> Option<usize> {
@@ -446,6 +485,7 @@ impl Session {
             };
             // A drag ends reorder mode, keeping its moves.
             s.mode = None;
+            s.said = self.said_at("@astryx.list.reorderPickedUp", index, cx);
             s.drag = Some(Drag {
                 key: press.key,
                 index,
@@ -470,6 +510,7 @@ impl Session {
             s.took_drag = true;
             cx.notify();
             let to = drag.position(viewport);
+            s.said = self.said_at("@astryx.list.reorderDropped", to, cx);
             (to != drag.index).then_some(ReorderMove { key: drag.key, to })
         });
         if let Some(moved) = moved {
@@ -481,7 +522,8 @@ impl Session {
     fn cancel_drag(&self, cx: &mut App) {
         self.state.update(cx, |s, cx| {
             s.press = None;
-            if s.drag.take().is_some() {
+            if let Some(drag) = s.drag.take() {
+                s.said = self.said_at("@astryx.list.reorderCancelled", drag.index, cx);
                 s.took_drag = true;
                 cx.notify();
             }
@@ -491,23 +533,28 @@ impl Session {
     /// A handle activated without a drag: its row enters reorder mode, or
     /// leaves it.
     fn toggle_mode(&self, key: &SharedString, cx: &mut App) {
+        let s = self.state.read(cx);
+        if s.drag.is_some() {
+            return;
+        }
+        if s.mode.as_ref() == Some(key) {
+            self.end_mode(cx);
+            return;
+        }
         self.state.update(cx, |s, cx| {
-            if s.drag.is_some() {
-                return;
-            }
-            if s.mode.as_ref() == Some(key) {
-                s.mode = None;
-            } else {
-                s.mode = Some(key.clone());
-                s.last_step = 0;
-            }
+            s.mode = Some(key.clone());
+            s.last_step = 0;
+            s.said = None;
             cx.notify();
         });
     }
 
     fn end_mode(&self, cx: &mut App) {
         self.state.update(cx, |s, cx| {
-            if s.mode.take().is_some() {
+            if let Some(key) = s.mode.take() {
+                s.said = self
+                    .index_of(&key)
+                    .and_then(|index| self.said_at("@astryx.list.reorderModeDone", index, cx));
                 cx.notify();
             }
         });
@@ -534,10 +581,15 @@ impl Session {
             return;
         };
         if bounds_of(&self.movable())[to] {
+            self.state.update(cx, |s, cx| {
+                s.said = self.said_at("@astryx.list.reorderRefused", to, cx);
+                cx.notify();
+            });
             return;
         }
         self.state.update(cx, |s, cx| {
             s.last_step = delta;
+            s.moved = true;
             cx.notify();
         });
         (self.on_reorder)(&ReorderMove { key, to }, window, cx);
@@ -599,6 +651,29 @@ impl Session {
             cx,
         )
     }
+}
+
+/// Where the row at `index` is among rows with these `names`.
+fn said_place(names: &[SharedString], index: usize, cx: &App) -> SharedString {
+    let previous = index.checked_sub(1).and_then(|index| names.get(index));
+    let next = names.get(index + 1);
+    let key = match (previous, next) {
+        (None, _) => "@astryx.list.reorderPlaceTop",
+        (_, None) => "@astryx.list.reorderPlaceEnd",
+        _ => "@astryx.list.reorderPlace",
+    };
+    let name = |name: Option<&SharedString>| name.cloned().unwrap_or_default().into();
+    translate(
+        cx,
+        key,
+        &[
+            ("label", name(names.get(index))),
+            ("position", (index + 1).into()),
+            ("total", names.len().into()),
+            ("previous", name(previous)),
+            ("next", name(next)),
+        ],
+    )
 }
 
 /// A row's part in its list's reorder, for a row with a handle.

@@ -20,11 +20,16 @@ use gpui::{
     px,
 };
 
-use crate::mirror::{self, Div, div};
+use crate::{
+    aria::{Aria as _, ControlStates},
+    mirror::{self, Div, div},
+};
+use gpui::accesskit::HasPopup;
 
 use super::{
     AstryxValue as _, Divider, ElementSize, EnterKeyHint, InputStatus, InputStatusType,
     SelectorEntry, SelectorOption, SelectorVariant, Spinner, SpinnerSize, ThemedBox, Tooltip,
+    copied::announcement,
     drop_shadows,
     field::{Field, FieldStatusVariant, clear_button},
     focus::{ControlFocus, hover_group, is_focus_visible},
@@ -117,6 +122,35 @@ pub(super) struct SelectorState {
     pub(super) was_open: Cell<bool>,
     pub(super) opener: RefCell<Option<FocusHandle>>,
     pub(super) inside: Cell<bool>,
+    /// What the trigger reads out about the last choice.
+    pub(super) said: RefCell<Option<SharedString>>,
+}
+
+impl SelectorState {
+    /// The label of the option the keys, not the pointer, are on.
+    pub(super) fn key_highlight(&self, items: &[FlatOption]) -> Option<SharedString> {
+        let index = self
+            .highlighted
+            .get()
+            .filter(|_| self.keyboard_highlight.get())?;
+        items.get(index).map(|item| item.label.clone())
+    }
+}
+
+/// What a search says: how many enabled options it found, by the message
+/// `count_key`, or that there are none.
+pub(super) fn search_results(
+    count_key: &str,
+    options: &[FlatOption],
+    empty: &SharedString,
+    cx: &App,
+) -> Option<SharedString> {
+    let count = options.iter().filter(|option| !option.disabled).count();
+    if count > 0 {
+        Some(translate(cx, count_key, &[("count", count.into())]))
+    } else {
+        options.is_empty().then(|| empty.clone())
+    }
 }
 
 #[derive(Clone)]
@@ -320,6 +354,7 @@ pub(super) fn track_open(
     } else if !open && was_open {
         *state.query.borrow_mut() = SharedString::default();
         state.typed.clear();
+        *state.said.borrow_mut() = None;
         state.highlighted.set(None);
         state.keyboard_highlight.set(false);
         let opener = state.opener.borrow_mut().take();
@@ -453,6 +488,10 @@ pub(super) struct TriggerBox<'a> {
     pub(super) can_open: bool,
     pub(super) has_value: bool,
     pub(super) loading: bool,
+    /// What it reads out about the last choice.
+    pub(super) said: Option<SharedString>,
+    pub(super) open: bool,
+    pub(super) required: bool,
     pub(super) leading: Option<AnyElement>,
     /// The value or the placeholder.
     pub(super) content: TriggerContent,
@@ -485,12 +524,24 @@ impl TriggerBox<'_> {
             let (_, line, _) = trigger_metrics(SelectorVariant::Input, size, t, themed, rem);
             size_el.max(line + 2.0 * t.size.border_width)
         };
+        let states = ControlStates {
+            disabled,
+            busy: self.loading,
+            required: self.required,
+            read_only: !disabled && !can_open,
+            invalid: self.status == Some(InputStatusType::Error),
+        };
         let button = mirror::Button::new(named(id, "trigger"))
             .role(Role::ComboBox)
             .track_focus(&focus.handle)
             .accessibility_label(self.label)
             .when_some(self.description, |this, description| {
                 this.aria_description(description)
+            })
+            .aria_expanded(self.open)
+            .aria(move |node| {
+                states.write(node);
+                node.set_has_popup(HasPopup::Listbox);
             })
             .flex()
             .flex_1()
@@ -513,7 +564,7 @@ impl TriggerBox<'_> {
         let spinner = self.loading.then(|| {
             Spinner::new(named(id, "spinner"))
                 .size(SpinnerSize::Sm)
-                .decorative()
+                .announced()
         });
         let frame = div()
             .id(named(id, "control"))
@@ -532,7 +583,8 @@ impl TriggerBox<'_> {
             .font_stack(cx.theme().body_font())
             .text_size(px(t.text.label.size))
             .line_height(px(line_height))
-            .when(can_open, |this| this.cursor_pointer());
+            .when(can_open, |this| this.cursor_pointer())
+            .children(self.said.map(|said| announcement(named(id, "said"), said)));
 
         // Astryx fades the whole trigger; GPUI paints what that shows for
         // the fill, border, value and chevron. Its other parts fade on
@@ -847,6 +899,11 @@ pub(super) struct ListSurface {
     pub(super) label: SharedString,
     pub(super) search: Option<AnyElement>,
     pub(super) rows: Vec<AnyElement>,
+    /// What a search found, read out as it changes.
+    pub(super) results: Option<SharedString>,
+    /// The option the keys are on, read out as they move: focus stays in the
+    /// trigger or the search field.
+    pub(super) highlighted: Option<SharedString>,
     pub(super) pad_inline: f32,
     pub(super) focus: FocusHandle,
     pub(super) placed: Placed,
@@ -894,6 +951,13 @@ impl ListSurface {
             .children(self.rows)
             .show_scrollbar(&scroll);
 
+        let said: Vec<_> = [
+            ("said-results", self.results),
+            ("said-option", self.highlighted),
+        ]
+        .into_iter()
+        .filter_map(|(name, text)| Some(announcement(named(&self.id, name), text?)))
+        .collect();
         let moves = |motion: Motion| {
             let on_move = self.on_move.clone();
             move |window: &mut Window, cx: &mut App| on_move(motion, window, cx)
@@ -920,6 +984,7 @@ impl ListSurface {
             .on_key_down(move |event, window, cx| on_key(event, window, cx))
             .flex()
             .flex_col()
+            .children(said)
             .child(
                 div()
                     .flex()
@@ -978,6 +1043,7 @@ pub(super) fn field(
     cx: &mut App,
 ) -> AnyElement {
     let overlap = size.element(t) / 2.0;
+    let said = status.as_ref().and_then(|status| status.said(id));
     let status = status.and_then(|status| match status_variant {
         FieldStatusVariant::Attached => status.attached(overlap),
         FieldStatusVariant::Detached => status.detached(),
@@ -990,7 +1056,11 @@ pub(super) fn field(
             .into_any_element(),
         None => control,
     };
-    Field { status, ..field }
-        .render(control, cx)
-        .into_any_element()
+    Field {
+        status,
+        said,
+        ..field
+    }
+    .render(control, cx)
+    .into_any_element()
 }

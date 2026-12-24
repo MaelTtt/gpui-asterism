@@ -15,7 +15,11 @@ use gpui::{
     px,
 };
 
-use crate::mirror::{self, div};
+use crate::{
+    aria::Aria as _,
+    mirror::{self, div},
+};
+use gpui::accesskit::AriaCurrent;
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, Link, PopoverPlacement, TextColor,
@@ -1952,6 +1956,7 @@ impl RenderOnce for SideNavItem {
                 let trigger = mirror::Button::new(ElementId::Name(format!("{id}-trigger").into()))
                     .accessibility_label(self.label)
                     .aria_expanded(*open.read(cx))
+                    .when(selected, |b| b.aria_current(AriaCurrent::Page))
                     .track_focus(&focus.handle)
                     .relative()
                     .disabled(disabled)
@@ -2028,6 +2033,7 @@ impl RenderOnce for SideNavItem {
             let leaf = mirror::Button::new(id.clone())
                 .when(href.is_some(), |b| b.role(Role::Link))
                 .accessibility_label(self.label.clone())
+                .when(selected, |b| b.aria_current(AriaCurrent::Page))
                 .track_focus(&focus.handle)
                 .relative()
                 .disabled(disabled)
@@ -2155,6 +2161,7 @@ impl RenderOnce for SideNavItem {
                 .when(is_link, |b| b.role(Role::Link))
                 .accessibility_label(self.label.clone())
                 .when(row_toggles, |b| b.aria_expanded(!is_item_collapsed))
+                .when(selected, |b| b.aria_current(AriaCurrent::Page))
                 .track_focus(&focus.handle)
                 .relative()
                 .disabled(disabled)
@@ -2274,6 +2281,7 @@ impl RenderOnce for SideNavItem {
                 .when(is_link, |b| b.role(Role::Link))
                 .accessibility_label(self.label.clone())
                 .when(row_toggles, |b| b.aria_expanded(!is_item_collapsed))
+                .when(selected, |b| b.aria_current(AriaCurrent::Page))
                 .track_focus(&focus.handle)
                 .relative()
                 .disabled(disabled)

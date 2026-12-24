@@ -7,11 +7,15 @@ use gpui::{
     Window, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::{self, div};
+use crate::{
+    aria::{Aria as _, ControlStates},
+    mirror::{self, div},
+};
 
 use super::{
     AstryxValue as _, ControlSize, InfoTip, InputStatus, Spinner, SpinnerSize, Tooltip,
     astryx_values,
+    copied::announcement,
     field::{Optionality, described_by, detached_status, marked_field_label, supporting_text},
     focus::{ControlFocus, FocusChangeHandler, hover_group, watch_focus},
     icon::{Glyph, current_color_icon},
@@ -294,6 +298,18 @@ impl RenderOnce for Switch {
             self.status.as_ref().and_then(InputStatus::message_text),
             self.disabled_message.as_ref().filter(|_| disabled),
         ]);
+        let states = ControlStates {
+            busy: self.loading,
+            required: self.required && !self.optional,
+            invalid: self.status.as_ref().is_some_and(InputStatus::is_error),
+            ..ControlStates::default()
+        };
+        let busy = self.loading.then(|| {
+            announcement(
+                (self.id.clone(), "busy").into(),
+                translate(cx, "@astryx.switch.loading", &[]),
+            )
+        });
         let control = mirror::Switch::new(self.id.clone())
             .checked(self.checked)
             .disabled(disabled)
@@ -302,6 +318,7 @@ impl RenderOnce for Switch {
             .when_some(description, |this, description| {
                 this.aria_description(description)
             })
+            .aria(move |node| states.write(node))
             .flex_none()
             .when(interactive, |this| this.cursor_pointer())
             .when_some(toggle.clone(), |this, toggle| {
@@ -434,7 +451,8 @@ impl RenderOnce for Switch {
             .gap(px(if self.label_hidden { 0.0 } else { t.space.s2 }))
             .when(spread, |this| this.w_full().justify_between())
             .children(first)
-            .children(second);
+            .children(second)
+            .children(busy);
         // Astryx's disabled-reason tooltip, on the whole row.
         let row = match self.disabled_message.filter(|_| disabled) {
             Some(message) => {
@@ -445,6 +463,10 @@ impl RenderOnce for Switch {
             }
             None => row.into_any_element(),
         };
+        let said = self
+            .status
+            .as_ref()
+            .and_then(|status| status.said(&self.id));
         let status = self.status.and_then(|status| {
             let message = status.message_text().cloned()?;
             Some(detached_status(
@@ -460,6 +482,7 @@ impl RenderOnce for Switch {
             .when_some(self.width, |this, width| this.w(width))
             .child(row)
             .children(status)
+            .children(said)
     }
 }
 

@@ -18,6 +18,17 @@
   rounds it down: at a display scale of 1.75, a 1px border is two device
   pixels wide and a browser's one. `Card`, `Table`, the drawers and the
   borders a theme's component rules set do round down.
+- GPUI gives a screen reader an element that has an id and a role, and a
+  text alone has neither: a `Text`, a `Heading`, a `Card`'s or a message
+  bubble's words are not read on their own, where a browser reads every text
+  on the page. Names, descriptions, announcements and `Markdown` are read.
+- The current page, step or date, a busy or invalid control and what a
+  button opens (`aria-current`, `aria-busy`, `aria-invalid`,
+  `aria-haspopup`) reach screen readers on Windows only: AccessKit, GPUI's
+  bridge to them, does not pass these on under Linux and macOS, though
+  "Loading" and an error's message are announced on all three. These
+  announcements are tested by what the components hand to GPUI, not with a
+  screen reader.
 - GPUI has no group opacity: it fades each primitive on its own, where
   Astryx fades a disabled control as one group. Components paint what the
   faded group shows instead (a thumb, checkmark, dot or label over its fill
@@ -153,8 +164,7 @@
   both; GPUI's layout has no text baselines, so the cite is as tall as the
   element.
 - `Breadcrumbs` takes text separators only, and opens an item's URL with
-  the platform (no `as`). GPUI has no `aria-current`, so the current page
-  is not announced as such; it is drawn as Astryx draws it. An item's
+  the platform (no `as`). An item's
   `menu` takes `DropdownMenu` rows rather than Astryx's data objects. Its focus parity cases show a
   lone item: the ring, 5px out, crosses a neighboring separator 4px away,
   which the comparator reads as that separator's ink.
@@ -183,11 +193,8 @@
   (Buddhist, Hebrew, Islamic and others) is not ported. It is always
   controlled, like the other inputs here, so Astryx's `defaultValue` has no
   counterpart: a date picked shows once the app passes it back. Four Persian
-  month names lack the hamza Chrome writes, as ICU4X's data omits it. GPUI
-  has no `aria-current` or `aria-multiselectable`, so today and a range
-  calendar are not announced as such. A disabled day takes no focus from a
-  click, where Astryx's does, and the disabled previous and next buttons
-  keep their tab stops as Astryx's do but are not announced as disabled. A
+  month names lack the hamza Chrome writes, as ICU4X's data omits it. A
+  disabled day takes no focus from a click, where Astryx's does. A
   theme's hover rules for the `calendar-nav` target are not read.
 - `Card` clips what overflows it inside its border, as Astryx's does, but
   with GPUI's rectangular clip, so content reaching into a rounded corner
@@ -205,7 +212,7 @@
   the text has several; parity covers chips on one line, where the two match,
   and has no case for chips in wrapping text.
   A word that fills a line up to the space after it wraps, as in `TextArea`.
-  Screen readers are not told which item of a menu is highlighted, as in
+  The highlighted item of a menu is announced as keys move to it, as in
   `CommandPalette`. The value given is shown at each frame: a caller that
   stores `on_change`'s value later than the next frame loses what was typed
   in between, where Astryx waits for it. `on_key_down` returns whether it
@@ -218,8 +225,9 @@
   again 150ms after the last move to the bottom. It tells a new message by
   the id of the last `ChatMessage` drawn. The focus outline of
   `ChatLayoutScrollButton` does not show, as in Astryx, whose pill clips it.
-- `ChatMessageList` has no `isStreaming`: GPUI has neither a busy state nor
-  a live region, so new messages are not announced. `on_scroll_to_top` is
+- `ChatMessageList` announces a new message by its sender ("Message from
+  assistant", not on macOS) and by its text only where that is `Markdown`:
+  see the texts screen readers do not get, above. `on_scroll_to_top` is
   Astryx's `scrollToTopAction`, without a parity case. The list does not
   follow new messages by itself, as Astryx's leaves that to `ChatLayout`.
 - `ChatSystemMessage` takes plain text only.
@@ -229,13 +237,11 @@
   the browser's own `title`. A call's place in the list tells it from the
   others unless it has a `key`; Astryx derives one from what the call says,
   so there a detail closes when the status changes. Parity does not cover
-  an open detail, which takes a press. A change of status is not announced
-  (GPUI has no live region).
+  an open detail, which takes a press.
 - A disabled `Checkbox` leaves the tab order, as a disabled `Switch` does
   (GPUI Kit's checkbox takes it out), so its disabled message shows on hover
   only and centers on the box and label, where Astryx anchors it on the box.
-  A read-only checkbox is not announced as read-only, and a loading one is
-  not announced as busy (GPUI has no live region). `changeAction` and its
+  `changeAction` and its
   optimistic value and `htmlName` are not ported, `label_icon` takes an
   element rather than a semantic icon name, and the touch hit area around
   the box is not ported.
@@ -274,21 +280,17 @@
   the content after it and plays the revealed content's entrance, is not
   ported. Closing one does not move focus from its hidden content back to
   its trigger, as Astryx web does.
-- `CommandPalette` does not announce the highlighted command to screen
-  readers: Astryx points the search field at it (`aria-activedescendant`),
-  and GPUI allows that only for an element inside the focused one. When a
+- `CommandPalette` announces the highlighted command as keys move to it:
+  Astryx points the search field at it (`aria-activedescendant`), and GPUI
+  allows that only for an element inside the focused one. When a
   search finds nothing it announces "No results", also when
-  `empty_search_text` shows something else. An item has no `aria-disabled`,
-  which GPUI lacks, and a `CommandPaletteItem` with content of its own needs
-  an `aria_label`. A search's task has no error to report, so one that fails answers with an
+  `empty_search_text` shows something else. A `CommandPaletteItem` with
+  content of its own needs an `aria_label`. A search's task has no error to report, so one that fails answers with an
   empty list. Its `width` and `max_height` are in pixels, where Astryx also
   takes a CSS length. A `CommandPaletteInput` outside a palette fills the
   width it is given, and has none of its own, where a browser gives a text
   field one.
-- `CommentPin` keeps a disabled pin's tab stop as Astryx does, so it does
-  not mark the pin disabled for assistive technology (GPUI Kit's `Button`
-  drops the tab stop of a button it marks disabled), as `ClickableCard`.
-  A `CommentUser`'s `kind` and `href` only matter to Astryx's Comments
+- A `CommentUser`'s `kind` and `href` only matter to Astryx's Comments
   family, which is not ported.
 - `ContextMenu` has no bottom-sheet presentation and no long press, as
   GPUI reports no touch input (`presentation` is not ported), and
@@ -305,7 +307,7 @@
   `Date` as a last resort; here that text is an invalid date. The rules
   themselves are tested against Astryx's parser in all of its locales. It
   posts no form value (`htmlName`), takes no `changeAction`, and does not
-  hand its description, status message or disabled message to screen
+  hand its description, disabled message or states to screen
   readers, for the reason given for `TextInput`; nor is its text announced
   as opening a dialog. Tab into the text does not select it, as a browser
   does. Without a width the field is as wide as its container gives it,
@@ -315,10 +317,6 @@
   are calendars other than the Gregorian. A preset holds its range, where
   Astryx's works one out on each render (`getRange`): build the presets as
   you render for one that follows today's date. It takes no `changeAction`.
-  Screen readers are not told that a preset is disabled, as gpui-base's
-  button says so only of one that takes no focus, nor which is applied, or
-  that the field is busy, invalid or opens a dialog: GPUI has no
-  `aria-current`, `aria-busy`, `aria-invalid` or `aria-haspopup`.
 - `DateTimeInput` is Astryx's mouse and keyboard field only: the bottom
   sheet and the browser's own date and time fields (`presentation`,
   `nativePicker`) are not ported, nor are calendars other than the
@@ -355,9 +353,9 @@
   typeahead, as Astryx's do. The trigger opens the menu on a click, not
   on the press as Astryx's does, so there is no press, drag and release
   onto a row.
-- `FieldStatus` does not announce its message (GPUI has no live region)
-  and has no `id` for a control's `aria-describedby`; it appears at once,
-  without Astryx's slide-down entry. Alone, an attached status paints over
+- `FieldStatus` on its own announces its message only with an `id`, which
+  tells it from others, where Astryx's always does; a control cannot point
+  at it (`aria-describedby`). It appears at once, without Astryx's slide-down entry. Alone, an attached status paints over
   the control above it as on the web, where a field keeps its control on
   top; the docs show the reversed column that does the same.
 - `FormLayout`'s horizontal-labels layout gives only fields (text
@@ -369,7 +367,7 @@
   in it do not wrap. Its `defaultEntryErrorBehavior` is read
   by `DateInput`, `TimeInput` and `DateTimeInput`; a `NumberInput` shows its entry error at Enter or blur
   under both values. A form's default optionality sets only which marker a label
-  shows: GPUI has no `aria-required`.
+  shows: a field is announced as required only with its own `required`.
 - `Grid` lays its tracks out with GPUI's grid, which has no `auto-fill`,
   `auto-fit`, `grid-auto-rows` or `justify-items`: responsive columns are
   counted in the width the grid was laid out at the frame before (or the
@@ -422,9 +420,8 @@
   `virtual_items`, which Astryx's `List` has no equivalent of, give every row
   the first one's height, and build every row in a reorderable list.
   Reordering
-  has no touch press-and-hold, no spring glide of the rows into place, no
-  scrolling while a drag nears the window's edge and no screen reader
-  announcement of each move. A disabled button or link row leaves the
+  has no touch press-and-hold, no spring glide of the rows into place and no
+  scrolling while a drag nears the window's edge. A disabled button or link row leaves the
   tab order, where Astryx web keeps it reachable with `aria-disabled`:
   GPUI Kit's button takes a disabled button out of the tab order itself. A text
   header names the list for screen readers; GPUI has no relations, so it is
@@ -464,8 +461,7 @@
   trigger of your own (`renderTrigger`, `handleRef`) and no row actions
   (an option's `action`, which turns the list into a grid). `changeAction`,
   `renderOption`, `htmlName` and `InputGroup` integration are not ported.
-  Astryx announces the selection and the number of search results through a
-  live region, which GPUI does not have. With `has_search`, Astryx's popup
+  With `has_search`, Astryx's popup
   is never narrower than the browser's default text input; here it follows
   the trigger's width, so parity cases with a search use a trigger wide
   enough for both. The same goes for `Selector`.
@@ -491,8 +487,7 @@
   tap to toggle.
 - `Pagination` is controlled with no optimistic page: `on_change` reports
   the page asked for, and the caller passes it back. `changeAction` and
-  page links (`getPageHref`, `as`) are not ported, and page changes are
-  not announced (GPUI has no live region). Disabled controls leave the Tab
+  page links (`getPageHref`, `as`) are not ported. Disabled controls leave the Tab
   order, as `Button` does, where Astryx keeps them focusable; that goes for
   disabled dots too. A dot changes color at once, without Astryx's fade. Parity covers the
   variants at rest and a page button hovered and pressed; clicks, steps,
@@ -558,22 +553,17 @@
   element can be drawn once, so while the list is open the selected
   option's icon shows in its row and not in the trigger, where Astryx
   shows it in both.
-- `SideNav`'s selected item is not announced as the current page (GPUI has
-  no `aria-current`), and a `SideNavSection` is not announced as a group:
-  that takes an id, which it does not ask for. An item is named by its
+- A `SideNavSection` is not announced as a group: that takes an id, which
+  it does not ask for. An item is named by its
   label alone, without its end content. A heading's menu opens on a press
   or a key, not on hover.
 - `Stepper` takes each `Step`'s index from its position (no `step`
-  prop). GPUI has no `aria-current` or `aria-disabled`: the current step
-  is not announced as such, and a disabled step's button keeps its tab
-  stop but does nothing, as Astryx's `aria-disabled` button does, without
-  saying it is disabled.
+  prop).
 - A disabled `Switch` leaves the tab order, where Astryx web keeps it
   focusable with `aria-disabled`: GPUI Kit's switch takes a disabled switch
   out of the tab order itself. Its disabled message therefore shows on hover
   only. The message centers on the switch's row, where Astryx anchors it on
-  the switch (`Tooltip` has no separate anchor). A loading switch is not
-  announced ("Loading": GPUI has no live region), `changeAction` and its
+  the switch (`Tooltip` has no separate anchor). `changeAction` and its
   optimistic value and `htmlName` are not ported, and `label_icon` takes an
   element rather than a semantic icon name. The thumb moves at once instead
   of sliding, and the touch presentation (a thumb that lifts and follows the
@@ -663,8 +653,10 @@
   state has no length cap or edit validator, and refusing an edit after the
   fact would move the caret.
 - `TextInput`, `TextArea` and `NumberInput` do not hand their description,
-  status message or disabled message to screen readers: GPUI Kit's editor
-  builds its own accessibility node and takes no description for it.
+  disabled message or states (required, invalid, busy) to screen readers:
+  GPUI Kit's editor builds its own accessibility node and takes none of them
+  for it. A status message and "Loading" are announced as they appear, but
+  not again when the field takes focus.
 - `TextInput`'s and `TextArea`'s `loading` spinner shows for the caller's
   flag only: Astryx also shows it while a `changeAction` is under way, which
   is not ported. Parity covers the disabled message and the tooltip status variant at rest; their tooltips
@@ -676,19 +668,17 @@
   keeps its own defaults.
 - `Thumbnail` draws its image with GPUI's image element, as `Avatar`; parity
   does not compare image pixels, so its cases cover an image that fails to
-  load (the placeholder) and the parts drawn over one. It does not announce
-  its loading state (Astryx's busy announcement). Under a coarse pointer
+  load (the placeholder) and the parts drawn over one. Under a coarse pointer
   Astryx keeps the remove button shown, widens its hit area by 2px and
   drops the press tint; GPUI reports no pointer type, so none of this is
-  ported. Its disabled buttons keep their tab stops without being marked
-  disabled for assistive technology, as `ClickableCard`.
+  ported.
 - `TimeInput` is Astryx's typed field only: the bottom sheet with time
   wheels and the browser's own time field, which Astryx shows on touch
   screens or for some `presentation`s, are not ported. Its rules for typed
   times are tested against Astryx's parser in all of its locales. It takes
   no `changeAction` and whole minutes for `increment`. As with `DateInput`,
-  its description, status message, disabled message and busy state are not
-  handed to screen readers, Tab into the text does not select it, and
+  its description, disabled message and states are not handed to screen
+  readers, Tab into the text does not select it, and
   without a width the field is as wide as its container gives it, at least
   120px, where Chrome makes room for 20 characters.
 - `Timer` writes its compact units as `Intl` does for Astryx's locales
@@ -714,9 +704,9 @@
   its viewport draws above everything, dialogs included, rather than moving
   into the topmost modal outlet. A `Toast` drawn on its own sits at rest:
   only toasts shown through `show_toast` in a `ToastViewport` fade and
-  slide in and out, where Astryx animates any card's first render. New
-  toasts are not read out (GPUI has no live region; the cards carry the
-  alert and status roles), and `isExiting` is the viewport's to set.
+  slide in and out, where Astryx animates any card's first render. Those
+  alone are read out, by their text: a body built from other elements is
+  not. `isExiting` is the viewport's to set.
 - `ToggleButton` reports its next state without the click event, so a
   handler cannot cancel `pressed_change_action` with `preventDefault`, and
   it has no `onClick` of its own or visible `children` in place of its
@@ -758,8 +748,7 @@
   (`--spacing-1`), which gpui-base does not count: with room for the
   tooltip but not the gap, it stays closer to the trigger where Astryx's
   flips.
-- `TopNav`'s selected item is not announced as the current page (GPUI has
-  no `aria-current`), and its links open with the platform, so `target`,
+- `TopNav`'s links open with the platform, so `target`,
   `rel`, `download` and `as` are not ported. Neither are `NavHeadingMenu`
   and its rows: a `TopNavHeading`'s menu takes any element, such as a
   `List`, and has no arrow keys of its own. A pointer that rests exactly
@@ -784,13 +773,12 @@
   Astryx also presses the first button in a row that has neither, where here
   Tab reaches that button. A disabled row's start and end content fade layer
   by layer, as GPUI has no group opacity: white text on a solid `Badge`
-  there reads fainter than Astryx's. GPUI has no `aria-disabled`, so a
-  disabled row is not announced as such, and rows are siblings in the
+  there reads fainter than Astryx's. Rows are siblings in the
   accessibility tree, placed by their level and position rather than nested
   in groups.
-- `Typeahead` announces how many results it found, but not the highlighted
-  one, and shares `TextInput`'s description gap: Astryx points its input at
-  both. `autofocus` on a field that starts with a value focuses the value,
+- `Typeahead` announces the highlighted result as keys move to it, where
+  Astryx points its input at it, and shares `TextInput`'s description gap.
+  `autofocus` on a field that starts with a value focuses the value,
   where Astryx focuses the text input hidden behind it, which shows no
   focus. A popup of your own (`menu`), the `handleRef` that opens and closes
   it, answers a search gives in parts (`context.update`) and `onKeyDown`

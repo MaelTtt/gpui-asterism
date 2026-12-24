@@ -9,7 +9,11 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, canvas, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::{self, div};
+use crate::{
+    aria::Aria as _,
+    mirror::{self, div},
+};
+use gpui::accesskit::AriaCurrent;
 
 use super::{
     DropdownMenu, DropdownMenuEntry, ElementSize, PopoverAlignment, PopoverPlacement, Text,
@@ -212,8 +216,12 @@ impl RenderOnce for Breadcrumbs {
             c.text_primary
         }
         .hsla();
+        let marked = self.items.iter().any(|item| item.current == Some(true));
+        let last = self.items.len().saturating_sub(1);
         let items = self.items.into_iter().enumerate().map(|(i, item)| {
             let current = item.current == Some(true);
+            // The look of the current page is only for a marked one.
+            let is_page = current || (item.current.is_none() && !marked && i == last);
             let action = !current && (item.href.is_some() || item.on_click.is_some());
             let content = |label_text: AnyElement, icon: Option<AnyElement>| {
                 div()
@@ -252,6 +260,7 @@ impl RenderOnce for Breadcrumbs {
                     .text_color(link_color)
                     .cursor(CursorStyle::PointingHand)
                     .accessibility_label(label)
+                    .when(is_page, |this| this.aria_current(AriaCurrent::Page))
                     .child(content(text, icon))
                     .child(
                         canvas(
@@ -316,12 +325,16 @@ impl RenderOnce for Breadcrumbs {
                     })
                     .into_any_element()
             } else {
-                let text = Text::new(item.label)
+                let text = Text::new(item.label.clone())
                     .role(role)
                     .weight(TextWeight::Semibold)
                     .color(TextColor::Inherit)
                     .into_any_element();
                 content(text, item.start_icon)
+                    .id(item.id)
+                    .role(Role::Label)
+                    .aria_label(item.label)
+                    .when(is_page, |this| this.aria_current(AriaCurrent::Page))
                     .text_color(current_color)
                     .into_any_element()
             };

@@ -17,6 +17,7 @@ use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{
     ElementSize, InputStatus, Spinner, SpinnerSize, Tooltip,
+    copied::announcement_as,
     field::FieldStatusVariant,
     focus::hover_group,
     icon::{Glyph, icon},
@@ -32,6 +33,36 @@ use crate::{
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, FontStack},
 };
+
+/// How near its limit a text is. The counter is read out only as this
+/// changes (`COUNTER_WARNING_THRESHOLD` in `TextArea.tsx`).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CounterZone {
+    Under,
+    Near,
+    Over,
+}
+
+impl CounterZone {
+    fn of(count: usize, limit: usize) -> Self {
+        if count > limit {
+            Self::Over
+        } else if count * 5 >= limit * 4 {
+            Self::Near
+        } else {
+            Self::Under
+        }
+    }
+
+    fn message(self, count: usize, limit: usize, cx: &App) -> Option<SharedString> {
+        let (key, count) = match self {
+            Self::Under => return None,
+            Self::Near => ("@astryx.textArea.charactersRemaining", limit - count),
+            Self::Over => ("@astryx.textArea.charactersOverLimit", count - limit),
+        };
+        Some(translate(cx, key, &[("count", count.into())]))
+    }
+}
 
 /// An Astryx text area: a label and an optional description above a
 /// multi-line text field, with an optional status under it and an optional
@@ -427,6 +458,19 @@ impl RenderOnce for TextArea {
             );
             (label, width, count > limit)
         });
+        let said = self.max_length.and_then(|limit| {
+            let count = f.value.graphemes(true).count();
+            let id = ElementId::NamedChild(Arc::new(f.id.clone()), "counter-said".into());
+            let zone = CounterZone::of(count, limit);
+            let state = window.use_keyed_state(id.clone(), cx, |_, _| (zone, None));
+            state.update(cx, |(last, said), cx| {
+                if std::mem::replace(last, zone) != zone {
+                    *said = zone.message(count, limit, cx);
+                }
+                let text = said.clone()?;
+                Some(announcement_as(id, text, zone == CounterZone::Over))
+            })
+        });
         let group = hover_group("text-area", &f.id);
         let named = |name: &'static str| ElementId::NamedChild(Arc::new(f.id.clone()), name.into());
 
@@ -482,7 +526,7 @@ impl RenderOnce for TextArea {
                                     .child(
                                         Spinner::new(named("spinner"))
                                             .size(SpinnerSize::Sm)
-                                            .decorative(),
+                                            .announced(),
                                     ),
                             )
                         })
@@ -532,6 +576,7 @@ impl RenderOnce for TextArea {
                         ),
                 )
             })
+            .children(said)
             // Chrome's resizer, last so it takes the press over the text.
             .child(
                 div()

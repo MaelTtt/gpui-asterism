@@ -705,6 +705,8 @@ impl RenderOnce for Tokenizer {
             (said, nothing) => said.or(nothing),
         }
         .map(|text| announcement(f.named("said"), text));
+        let option = list.said_option();
+        let option = option.map(|text| announcement(f.named("said-option"), text));
 
         let tokens: Vec<AnyElement> = self
             .value
@@ -1045,6 +1047,7 @@ impl RenderOnce for Tokenizer {
             .children(lane)
             .children(popup)
             .children(said)
+            .children(option)
             .capture_action(erases)
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 // A token's own control has taken the focus by now.

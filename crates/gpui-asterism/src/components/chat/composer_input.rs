@@ -1113,14 +1113,15 @@ impl RenderOnce for ChatComposerInput {
             caret: caret(t.color.accent, cx),
             ..editor_style(&t)
         };
-        let (editor, expanded, searching) = state.update(cx, |state, cx| {
+        let (editor, expanded, searching, option) = state.update(cx, |state, cx| {
             state.sync(props, config, value, window, cx);
             let menu = state.menu.as_ref().filter(|menu| menu.shown());
             let searching = menu
                 .filter(|menu| menu.loading)
                 .and_then(|menu| state.props.triggers.get(menu.query.trigger))
                 .map(|trigger| trigger.searching(cx));
-            (state.editor.clone(), menu.is_some(), searching)
+            let option = menu.and_then(Menu::said);
+            (state.editor.clone(), menu.is_some(), searching, option)
         });
         // ARIA gives a combobox no lines to speak of, so the role with menus
         // is that and not a multi-line text's.
@@ -1218,6 +1219,7 @@ impl RenderOnce for ChatComposerInput {
             .children(
                 searching.map(|text| announcement((self.id.clone(), "searching").into(), text)),
             )
+            .children(option.map(|text| announcement((self.id.clone(), "option").into(), text)))
             .children(menu)
             .map(|mut this| {
                 this.style().refine(&style);

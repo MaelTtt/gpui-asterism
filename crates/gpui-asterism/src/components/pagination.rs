@@ -11,10 +11,12 @@ use gpui::{
 };
 
 use crate::mirror::{self, div};
+use gpui::accesskit::AriaCurrent;
 
 use super::{
     Button, ButtonVariant, ElementSize, EntryErrorBehavior, FieldStatusVariant, NumberInput,
     Selector, Text, TextColor, TextSize,
+    copied::announcement,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     wrapped_text::wrapped_text,
@@ -322,6 +324,8 @@ impl RenderOnce for Pagination {
             move |name: SharedString| ElementId::NamedChild(id.clone(), name)
         };
         let rejected = window.use_keyed_state(named("rejected".into()), cx, |_, _| false);
+        let said = window.use_keyed_state(named("said".into()), cx, |_, _| None::<SharedString>);
+        let change_said = said.clone();
         let dot_focuses: Vec<ControlFocus> = match (self.variant, total) {
             (PaginationVariant::Dots, Some(total)) => (1..=total)
                 .map(|n| {
@@ -346,9 +350,23 @@ impl RenderOnce for Pagination {
         let icon_size = rem * if is_sm { 1.0 } else { 1.25 };
         let on_change = self.on_change.clone();
         let change: Rc<dyn Fn(usize, &mut Window, &mut App)> = Rc::new(move |page, window, cx| {
-            if !disabled && let Some(on_change) = &on_change {
+            if disabled {
+                return;
+            }
+            let current = ("current", page.into());
+            let text = match total {
+                Some(total) => translate(
+                    cx,
+                    "@astryx.pagination.pageOfTotal",
+                    &[current, ("total", total.into())],
+                ),
+                None => translate(cx, "@astryx.pagination.pageAnnounce", &[current]),
+            };
+            change_said.update(cx, |said, _| *said = Some(text));
+            if let Some(on_change) = &on_change {
                 on_change(&page, window, cx);
             }
+            window.refresh();
         });
 
         let has_first_last = match self.variant {
@@ -449,7 +467,9 @@ impl RenderOnce for Pagination {
                                     .variant(ButtonVariant::Ghost)
                                     .size(size)
                                     .disabled(disabled)
-                                    .when(n == page, |this| this.fill(c.neutral))
+                                    .when(n == page, |this| {
+                                        this.fill(c.neutral).current(AriaCurrent::Page)
+                                    })
                                     .on_click(move |_, window, cx| change(n, window, cx))
                                     .into_any_element()
                                 }
@@ -644,6 +664,7 @@ impl RenderOnce for Pagination {
             .clone()
             .unwrap_or_else(|| tr("@astryx.pagination.label", &[]));
         let style = self.style;
+        let said = said.read(cx).clone();
         div()
             .id(self.id)
             .role(Role::Navigation)
@@ -656,6 +677,7 @@ impl RenderOnce for Pagination {
             .font_stack(cx.theme().body_font())
             .children(page_sizes)
             .child(controls)
+            .children(said.map(|text| announcement("page".into(), text)))
             .map(|mut this| {
                 this.style().refine(&style);
                 this

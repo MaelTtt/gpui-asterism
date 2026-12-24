@@ -393,8 +393,10 @@ impl RenderOnce for List {
             .as_ref()
             .map_or(items.len(), |(count, _)| *count);
         let session = self.reorderable.map(|reorderable| {
-            let keys = items.iter().map(|item| item.item_key.clone());
-            Session::new(&self.id, reorderable, keys, window, cx)
+            let rows = items
+                .iter()
+                .map(|item| (item.item_key.clone(), item.label.clone()));
+            Session::new(&self.id, reorderable, rows, window, cx)
         });
         let mut rows = Rows {
             count,

@@ -268,6 +268,10 @@ impl FieldProps {
             label_hidden: self.label_hidden,
             disabled: self.disabled,
             optionality: Optionality::new(self.optional, self.required),
+            said: self
+                .status
+                .as_ref()
+                .and_then(|status| status.said(&self.id)),
             status: self.status.and_then(|status| match variant {
                 FieldStatusVariant::Attached => status.attached(overlap),
                 FieldStatusVariant::Detached => status.detached(),

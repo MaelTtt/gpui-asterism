@@ -18,7 +18,7 @@ use jiff::civil::Time;
 
 use super::{
     ElementSize, EntryErrorBehavior, InputStatus, InputStatusType, Spinner, SpinnerSize, Tooltip,
-    copied::announcement,
+    copied::{announcement, announcement_as},
     field::{FieldStatusVariant, clear_button},
     focus::hover_group,
     form_layout::current_form,
@@ -685,13 +685,13 @@ impl RenderOnce for TimeInput {
                         .child(
                             Spinner::new(named("spinner"))
                                 .size(SpinnerSize::Sm)
-                                .decorative(),
+                                .announced(),
                         ),
                 )
             })
             .children(clear)
             .children(trailing_status)
-            .children(unsaid.map(|message| announcement(named("rejection"), message)))
+            .children(unsaid.map(|message| announcement_as(named("rejection"), message, true)))
             .children(
                 state
                     .read(cx)

@@ -26,6 +26,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::{Aria as _, ControlStates},
     fade::{Fade, shown},
     i18n::{MessageArg, translate},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -505,6 +506,11 @@ impl RenderOnce for Slider {
         ]);
         let is_horizontal = self.orientation.is_horizontal();
         let disabled = self.disabled;
+        let states = ControlStates {
+            disabled,
+            invalid: self.status.as_ref().is_some_and(InputStatus::is_error),
+            ..Default::default()
+        };
         let shows_disabled_message = disabled && self.disabled_message.is_some();
 
         let callbacks = SliderCallbacks {
@@ -859,6 +865,7 @@ impl RenderOnce for Slider {
                     .aria_min_numeric_value(aria_min as f64)
                     .aria_max_numeric_value(aria_max as f64)
                     .aria_orientation(aria_orientation)
+                    .aria(move |node| states.write(node))
                     .when(!disabled && is_range, |this| {
                         this.on_key_down(move |event: &KeyDownEvent, window, cx| {
                             let rtl = LayoutDirection::global(cx).is_rtl();
@@ -1166,6 +1173,10 @@ impl RenderOnce for Slider {
             label_hidden: self.label_hidden,
             disabled,
             optionality: Optionality::new(self.optional, self.required),
+            said: self
+                .status
+                .as_ref()
+                .and_then(|status| status.said(&self.id)),
             status: self.status.and_then(InputStatus::detached),
             width: self.width,
             ..Field::new(self.label)

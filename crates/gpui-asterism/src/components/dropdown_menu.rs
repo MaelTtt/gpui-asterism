@@ -1760,7 +1760,7 @@ impl Build {
                 "spinner".into(),
             ))
             .size(SpinnerSize::Sm)
-            .decorative()
+            .announced()
             .into_any_element()
         } else {
             indicator(Glyph::ChevronRight, true, window, cx)

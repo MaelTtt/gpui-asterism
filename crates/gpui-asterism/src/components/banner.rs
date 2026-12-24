@@ -10,7 +10,7 @@ use gpui::{
     px, rems,
 };
 
-use crate::mirror::div;
+use crate::{aria::Aria as _, mirror::div};
 
 use super::{
     Button, ButtonVariant, ElementSize, Elevation, Tooltip, drop_shadows,
@@ -413,9 +413,15 @@ impl RenderOnce for Banner {
         };
 
         let alert = self.role == Some(Role::Alert);
+        let said = alert.then(|| match &self.description {
+            Some(description) => format!("{} {description}", self.title).into(),
+            None => self.title.clone(),
+        });
         let message = div()
             .id(ElementId::Name(format!("{}-message", self.id).into()))
-            .when(alert, |this| this.role(Role::Alert))
+            .when_some(said, |this, said: SharedString| {
+                this.role(Role::Alert).aria_label(said).aria_live(true)
+            })
             .flex()
             .flex_col()
             .flex_1()

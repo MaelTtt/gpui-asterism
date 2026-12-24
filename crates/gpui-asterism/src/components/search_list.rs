@@ -137,6 +137,8 @@ pub(super) struct SearchList {
     /// The highlighted row, by id, so that it stays on its item when the
     /// list changes around it.
     highlighted: RefCell<Option<SharedString>>,
+    /// Whether the pointer put the highlight there.
+    pointed: Cell<bool>,
     /// Whether to scroll to the highlighted row once it is placed.
     reveal: Cell<bool>,
     scroll: ScrollHandle,
@@ -160,6 +162,7 @@ impl SearchList {
             created: RefCell::default(),
             kept: RefCell::default(),
             highlighted: RefCell::default(),
+            pointed: Cell::default(),
             reveal: Cell::default(),
             scroll: ScrollHandle::new(),
             open: Cell::default(),
@@ -553,7 +556,15 @@ impl SearchList {
     fn highlight_first(&self) {
         let first = self.rows.borrow().first().map(|item| item.id.clone());
         *self.highlighted.borrow_mut() = first;
+        self.pointed.set(false);
         self.reveal.set(false);
+    }
+
+    /// The row Enter picks, to read out as it changes: focus stays in the
+    /// field. The pointer's moves say nothing.
+    pub(super) fn said_option(&self) -> Option<SharedString> {
+        let quiet = self.pointed.get() || !self.is_open();
+        self.choice().filter(|_| !quiet).map(|item| item.label)
     }
 
     /// Where the highlight is in the list.
@@ -567,6 +578,7 @@ impl SearchList {
         let rows = self.rows.borrow();
         if let Some(at) = step(self.highlighted(), motion, rows.len()) {
             *self.highlighted.borrow_mut() = Some(rows[at].id.clone());
+            self.pointed.set(false);
             self.reveal.set(true);
         }
     }
@@ -861,6 +873,7 @@ impl SearchPopup {
                 let id = Some(hovered.clone());
                 if *hover.highlighted.borrow() != id {
                     *hover.highlighted.borrow_mut() = id;
+                    hover.pointed.set(true);
                     window.refresh();
                 }
                 hover.reveal.set(false);

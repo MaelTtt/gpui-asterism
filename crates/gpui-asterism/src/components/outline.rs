@@ -13,7 +13,11 @@ use gpui::{
     px,
 };
 
-use crate::mirror::{self, div};
+use crate::{
+    aria::Aria as _,
+    mirror::{self, div},
+};
+use gpui::accesskit::AriaCurrent;
 
 use super::{astryx_values, focus::ControlFocus, truncate::truncated_line};
 use crate::{
@@ -377,6 +381,7 @@ impl RenderOnce for Outline {
                     .track_focus(&focus.handle)
                     .role(Role::Link)
                     .accessibility_label(item.label.clone())
+                    .when(is_active, |this| this.aria_current(AriaCurrent::Location))
                     .relative()
                     .flex()
                     .items_center()

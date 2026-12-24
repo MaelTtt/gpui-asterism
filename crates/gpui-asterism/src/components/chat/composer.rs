@@ -8,7 +8,7 @@ use gpui::{
     Window, point, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::div;
+use crate::{aria::Aria as _, mirror::div};
 
 use super::{
     ChatComposerInput, ChatComposerInputHandle, ChatDensity, ChatSendButton,
@@ -399,6 +399,7 @@ impl RenderOnce for ChatComposer {
                 .id((self.id.clone(), "status"))
                 .role(role)
                 .aria_label(message.clone())
+                .aria_live(status == ChatComposerStatus::Error)
                 .flex()
                 .items_center()
                 .gap(px(t.space.s2))

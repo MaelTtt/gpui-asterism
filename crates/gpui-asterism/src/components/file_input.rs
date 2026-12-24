@@ -869,6 +869,10 @@ fn wrap(
         label_hidden: field.label_hidden,
         disabled: field.disabled,
         optionality: Optionality::new(field.optional, field.required),
+        said: field
+            .status
+            .as_ref()
+            .and_then(|status| status.said(&field.id)),
         status: field.status.and_then(|status| match variant {
             FieldStatusVariant::Attached => status.attached(overlap),
             FieldStatusVariant::Detached => status.detached(),

@@ -11,7 +11,11 @@ use gpui::{
     StyleRefinement, Styled as _, Window, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::{self, div};
+use crate::{
+    aria::{Aria as _, ControlStates},
+    mirror::{self, div},
+};
+use gpui::accesskit::{AriaCurrent, HasPopup};
 use jiff::civil::{Date, Weekday};
 
 use super::{
@@ -414,6 +418,16 @@ impl RangePanel {
             .apply(mirror::Button::new(("preset", index)))
             .track_focus(&focus.handle)
             .accessibility_label(preset.label.clone())
+            .when(disabled || active, |this| {
+                this.aria(move |node| {
+                    if disabled {
+                        node.set_disabled();
+                    }
+                    if active {
+                        node.set_aria_current(AriaCurrent::True);
+                    }
+                })
+            })
             .relative()
             .flex()
             .w_full()
@@ -596,6 +610,12 @@ impl RenderOnce for DateRangeInput {
         );
         let range_button = {
             let popup = popup.clone();
+            let states = ControlStates {
+                disabled: locked,
+                busy: self.loading,
+                invalid: f.status.as_ref().is_some_and(InputStatus::is_error),
+                ..ControlStates::default()
+            };
             mirror::Button::new(named("trigger"))
                 .track_focus(&trigger)
                 .accessibility_label(name)
@@ -603,6 +623,10 @@ impl RenderOnce for DateRangeInput {
                     this.aria_description(description)
                 })
                 .aria_expanded(open)
+                .aria(move |node| {
+                    states.write(node);
+                    node.set_has_popup(HasPopup::Dialog);
+                })
                 .flex()
                 .flex_1()
                 .min_w_0()
@@ -676,7 +700,7 @@ impl RenderOnce for DateRangeInput {
                     div().flex_none().opacity(0.5).child(
                         Spinner::new(named("spinner"))
                             .size(SpinnerSize::Sm)
-                            .decorative(),
+                            .announced(),
                     ),
                 )
             })

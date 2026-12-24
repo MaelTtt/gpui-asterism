@@ -339,6 +339,10 @@ impl RenderOnce for InputGroup {
             label_hidden: self.label_hidden,
             disabled,
             optionality: Optionality::new(self.optional, self.required),
+            said: self
+                .status
+                .as_ref()
+                .and_then(|status| status.said(&self.id)),
             status: self.status.and_then(InputStatus::detached),
             label_tooltip,
             sizes_column: true,

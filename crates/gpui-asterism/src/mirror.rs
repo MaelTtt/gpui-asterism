@@ -605,6 +605,14 @@ impl<P: InteractiveElement> InteractiveElement for Mirrored<P> {
 }
 
 impl<P: StatefulInteractiveElement> StatefulInteractiveElement for Mirrored<P> {
+    // A radio group keeps this one to run with its own.
+    fn a11y_synthetic_children(
+        self,
+        f: impl FnOnce(&mut gpui::A11ySubtreeBuilder<'_>) + 'static,
+    ) -> Self {
+        self.with(|primitive| primitive.a11y_synthetic_children(f))
+    }
+
     fn active(self, f: impl FnOnce(StyleRefinement) -> StyleRefinement) -> Self {
         self.with(|primitive| primitive.active(f))
     }

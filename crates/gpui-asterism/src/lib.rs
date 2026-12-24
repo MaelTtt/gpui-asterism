@@ -46,6 +46,8 @@ pub extern crate gpui_kit as gpui;
 #[doc = include_str!("../README.md")]
 struct Readme;
 
+#[doc(hidden)]
+pub mod aria;
 pub mod clock;
 pub mod components;
 mod container;

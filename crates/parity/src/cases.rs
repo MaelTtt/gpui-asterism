@@ -1038,6 +1038,8 @@ struct ChatMessageListProps {
     gap: Option<Step>,
     #[serde(default)]
     align: ChatAlignProp,
+    #[serde(default)]
+    is_streaming: bool,
     empty_state: Option<ElementProp>,
 }
 
@@ -1053,6 +1055,7 @@ fn chat_message_list(
         .density(p.density.0)
         .when_some(p.gap, |list, gap| list.gap(gap.0))
         .align_top(matches!(p.align, ChatAlignProp::Top))
+        .streaming(p.is_streaming)
         .when_some(empty, ChatMessageList::empty_state)
         .children(messages)
         .into_any_element())

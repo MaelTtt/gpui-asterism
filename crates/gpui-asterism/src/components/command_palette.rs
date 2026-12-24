@@ -24,11 +24,12 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::{aria::Aria, mirror::div};
 
 use super::{
     Dialog, EnterKeyHint, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, Spinner,
     SpinnerSize,
+    copied::announcement,
     focus::outline,
     icon::{Glyph, icon},
     scroll_chain::{ContainScroll as _, scroll_handle},
@@ -259,6 +260,8 @@ struct PaletteState {
     /// The highlighted item. It is kept by id, so results that arrive while
     /// it is highlighted never move the highlight to another command.
     highlighted: RefCell<Option<SharedString>>,
+    /// Whether the pointer put the highlight there.
+    pointed: Cell<bool>,
     /// Whether to scroll to the highlighted item once it is placed.
     reveal: Cell<bool>,
     scroll: ScrollHandle,
@@ -296,6 +299,7 @@ impl PaletteState {
 
     fn highlight(&self, id: Option<SharedString>, reveal: bool) {
         *self.highlighted.borrow_mut() = id;
+        self.pointed.set(false);
         self.reveal.set(reveal);
     }
 
@@ -576,6 +580,12 @@ impl RenderOnce for Contents {
             ))
         };
 
+        // Focus stays in the input, so the item the keys are on is read out.
+        let option = groups
+            .iter()
+            .flat_map(|(_, items)| items)
+            .find(|item| Some(&item.id) == highlighted.as_ref() && !state.pointed.get())
+            .map(|item| item.label.clone());
         let mut rows: Vec<AnyElement> = Vec::new();
         if count == 0 {
             let empty = if query.is_empty() {
@@ -646,14 +656,12 @@ impl RenderOnce for Contents {
                     .has_divider(true)
                     .padding(0.0)
                     .child(input)
-                    .children(status.map(|status| {
-                        div()
-                            .id((self.id.clone(), "status"))
-                            .role(Role::Status)
-                            .aria_label(status)
-                            .absolute()
-                            .size_0()
-                    })),
+                    .children(
+                        status.map(|text| announcement((self.id.clone(), "status").into(), text)),
+                    )
+                    .children(
+                        option.map(|text| announcement((self.id.clone(), "option").into(), text)),
+                    ),
             )
             .content(
                 LayoutContent::new()
@@ -1192,6 +1200,7 @@ impl RenderOnce for CommandPaletteItem {
             .test_support()
             .role(Role::ListBoxOption)
             .aria_selected(self.selected)
+            .when(self.disabled, Aria::aria_disabled)
             .when_some(self.aria_label, |this, label| this.aria_label(label))
             .relative()
             .flex()
@@ -1219,6 +1228,7 @@ impl RenderOnce for CommandPaletteItem {
                         this.on_mouse_move(move |_, window, _| {
                             if palette.highlighted.borrow().as_ref() != Some(&id) {
                                 palette.highlight(Some(id.clone()), false);
+                                palette.pointed.set(true);
                                 window.refresh();
                             }
                         })

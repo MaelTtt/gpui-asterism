@@ -17,7 +17,11 @@ use gpui::{
     px,
 };
 
-use crate::mirror::{self, Div, div};
+use crate::{
+    aria::Aria as _,
+    mirror::{self, Div, div},
+};
+use gpui::accesskit::{self, AriaCurrent};
 use jiff::civil::{Date, Weekday};
 
 use super::{
@@ -845,6 +849,7 @@ impl Paint {
             .group(DAY_GROUP)
             .p(px(INSET))
             .accessibility_label(self.day_label(date, &parts.label, cx))
+            .when(is_today, |this| this.aria_current(AriaCurrent::Date))
             .track_focus(&focus.handle)
             // The day of another month is there twice with two months.
             .focusable(!outside)
@@ -991,6 +996,9 @@ impl Paint {
             .key_context(GRID_CONTEXT)
             .role(Role::Grid)
             .aria_label(datetime::month_label(first, locale))
+            .when(self.shared.ranges, |this| {
+                this.aria(accesskit::Node::set_multiselectable)
+            })
             .aria_row_count(weeks.len() + 1)
             .aria_column_count(7 + usize::from(self.week_numbers))
             .flex_1()

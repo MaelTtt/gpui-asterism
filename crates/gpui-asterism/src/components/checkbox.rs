@@ -7,7 +7,10 @@ use gpui::{
     base::CheckboxState, canvas, point, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::{self, Div, div};
+use crate::{
+    aria::{Aria as _, ControlStates},
+    mirror::{self, Div, div},
+};
 
 use super::{
     ControlSize, InputStatus, Spinner, SpinnerShade, SpinnerSize, Tooltip,
@@ -217,6 +220,13 @@ impl RenderOnce for Checkbox {
             self.status.as_ref().and_then(InputStatus::message_text),
             self.disabled_message.as_ref().filter(|_| disabled),
         ]);
+        let states = ControlStates {
+            disabled: false,
+            busy: self.loading,
+            required: self.required && !self.optional,
+            read_only: self.read_only,
+            invalid: self.status.as_ref().is_some_and(InputStatus::is_error),
+        };
         // Astryx's `FieldLabel` and description, in a column beside the box.
         let label = (!self.label_hidden).then(|| {
             let rem = f32::from(window.rem_size());
@@ -249,6 +259,7 @@ impl RenderOnce for Checkbox {
             .when_some(description, |this, description| {
                 this.aria_description(description)
             })
+            .aria(move |node| states.write(node))
             .flex()
             .items_center()
             .gap(px(t.space.s2))
@@ -279,6 +290,10 @@ impl RenderOnce for Checkbox {
             }
             None => row.into_any_element(),
         };
+        let said = self
+            .status
+            .as_ref()
+            .and_then(|status| status.said(&self.id));
         let status = self.status.and_then(|status| {
             let message = status.message_text().cloned()?;
             Some(detached_status(
@@ -294,6 +309,7 @@ impl RenderOnce for Checkbox {
             .when_some(self.width, |this, width| this.w(width))
             .child(div().flex().child(row))
             .children(status)
+            .children(said)
     }
 }
 
@@ -364,7 +380,7 @@ pub(crate) fn indicator_pressed_by(
         Spinner::new("spinner")
             .size(SpinnerSize::Sm)
             .shade(SpinnerShade::Inherit)
-            .decorative()
+            .announced()
             .paint(arc.hsla(), track.hsla())
     });
     let border_width = t.size.border_width;

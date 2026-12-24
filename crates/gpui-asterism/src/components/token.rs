@@ -22,6 +22,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::Aria,
     fade::Fade,
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -329,6 +330,7 @@ impl RenderOnce for Token {
                 .overflow_hidden()
                 .type_style(&type_style)
                 .when(!self.label_hidden, |this| this.child(label()))
+                .when(!enabled, Aria::aria_disabled)
                 .when_some(activate.clone(), |this, activate| {
                     this.on_click(move |event, window, cx| activate(event, window, cx))
                 })
@@ -351,6 +353,7 @@ impl RenderOnce for Token {
                 .group(remove_group.clone())
                 .track_focus(&focus.handle)
                 .accessibility_label(name)
+                .when(!enabled, Aria::aria_disabled)
                 .flex_none()
                 .size(px(REMOVE_SIZE + 2.0 * REMOVE_HIT_SLOP))
                 .m(px(-REMOVE_HIT_SLOP))

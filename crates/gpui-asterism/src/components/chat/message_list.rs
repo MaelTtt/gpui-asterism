@@ -3,10 +3,11 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, App, ElementId, Entity, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, Role, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Task, Window, base::TestSupportExt as _, canvas, prelude::FluentBuilder as _, px,
+    Task, Window, accesskit::Live, base::TestSupportExt as _, canvas, prelude::FluentBuilder as _,
+    px,
 };
 
-use crate::mirror::div;
+use crate::{aria::Aria as _, mirror::div};
 
 use super::{ChatDensity, ListContext};
 use crate::{
@@ -32,6 +33,7 @@ pub struct ChatMessageList {
     density: ChatDensity,
     gap: Option<SpacingStep>,
     align_top: bool,
+    streaming: bool,
     empty_state: Option<AnyElement>,
     on_scroll_to_top: Option<LoadOlder>,
     children: Vec<AnyElement>,
@@ -45,6 +47,7 @@ impl ChatMessageList {
             density: ChatDensity::default(),
             gap: None,
             align_top: false,
+            streaming: false,
             empty_state: None,
             on_scroll_to_top: None,
             children: Vec::new(),
@@ -70,6 +73,14 @@ impl ChatMessageList {
     #[must_use]
     pub fn align_top(mut self, align_top: bool) -> Self {
         self.align_top = align_top;
+        self
+    }
+
+    /// A message is still being written: the list tells assistive technology
+    /// that it is busy, so a screen reader may wait for the whole message.
+    #[must_use]
+    pub fn streaming(mut self, streaming: bool) -> Self {
+        self.streaming = streaming;
         self
     }
 
@@ -208,11 +219,17 @@ impl RenderOnce for ChatMessageList {
                         .child(empty_state),
                 )
             });
-        let style = self.style;
+        let (style, streaming) = (self.style, self.streaming);
         let list = div()
             .id(self.id)
             .test_support()
             .role(Role::Log)
+            .aria(move |node| {
+                node.set_live(Live::Polite);
+                if streaming {
+                    node.set_busy();
+                }
+            })
             .track_focus(&focus.handle.clone().tab_stop(true))
             .relative()
             .flex()
@@ -247,12 +264,13 @@ mod tests {
             .density(ChatDensity::Spacious)
             .gap(SpacingStep::S2)
             .align_top(true)
+            .streaming(true)
             .empty_state("No messages")
             .on_scroll_to_top(|_, _| Task::ready(()))
             .child("Hello");
         assert_eq!(list.density, ChatDensity::Spacious);
         assert_eq!(list.gap, Some(SpacingStep::S2));
-        assert!(list.align_top);
+        assert!(list.align_top && list.streaming);
         assert!(list.empty_state.is_some());
         assert!(list.on_scroll_to_top.is_some());
         assert_eq!(list.children.len(), 1);

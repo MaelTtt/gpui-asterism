@@ -13,7 +13,8 @@ use gpui::{
 use crate::mirror::div;
 
 use crate::{
-    components::{Text, TextWeight, astryx_values},
+    aria::Aria as _,
+    components::{Text, TextWeight, astryx_values, copied::announcement},
     i18n,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -114,6 +115,7 @@ pub struct Spinner {
     label: Option<SharedString>,
     aria_label: Option<SharedString>,
     decorative: bool,
+    announced: bool,
     /// Arc and track colors painted as they are, over the shade's.
     paint: Option<(Hsla, Hsla)>,
     style: StyleRefinement,
@@ -128,6 +130,7 @@ impl Spinner {
             label: None,
             aria_label: None,
             decorative: false,
+            announced: false,
             paint: None,
             style: StyleRefinement::default(),
         }
@@ -167,6 +170,14 @@ impl Spinner {
     pub(crate) fn decorative(mut self) -> Self {
         self.decorative = true;
         self
+    }
+
+    /// [`decorative`](Self::decorative), and reads out that the control it
+    /// is in is loading, as Astryx's `useBusyAnnouncement`.
+    #[must_use]
+    pub(crate) fn announced(mut self) -> Self {
+        self.announced = true;
+        self.decorative()
     }
 
     /// Restart the shared spinner phase at zero (used by parity captures
@@ -240,12 +251,18 @@ impl RenderOnce for Spinner {
             |this: crate::mirror::Div| this.flex().flex_none().size(px(box_size)).child(ring);
         let labelled = self.label.is_some();
         let spinner = if self.decorative {
-            refined(ring_box(div()), (!labelled).then_some(&style)).into_any_element()
+            let said = self.announced.then(|| announcement(self.id, name));
+            refined(
+                ring_box(div()).children(said),
+                (!labelled).then_some(&style),
+            )
+            .into_any_element()
         } else {
             refined(
                 gpui::base::Progress::new(self.id)
                     .indeterminate(true)
                     .accessibility_label(name)
+                    .aria_live(false)
                     .child(ring_box(div())),
                 (!labelled).then_some(&style),
             )

@@ -21,6 +21,7 @@ use crate::mirror::div;
 
 use super::{
     ElementSize, InputStatus, InputStatusType, Tooltip, astryx_values,
+    copied::announcement_as,
     field::{FieldStatusVariant, clear_button},
     focus::hover_group,
     icon::{Glyph, IconSlot, current_color_icon, icon},
@@ -803,13 +804,14 @@ impl RenderOnce for NumberInput {
         let caller_error = self.field.status.as_ref().is_some_and(|s| {
             s.status_type() == InputStatusType::Error && s.message_text().is_some()
         });
-        if shown_error.is_some() && !caller_error {
-            self.field.status = Some(InputStatus::error(translate(
-                cx,
-                "@astryx.numberInput.invalidNumber",
-                &[],
-            )));
+        let message = shown_error
+            .is_some()
+            .then(|| translate(cx, "@astryx.numberInput.invalidNumber", &[]));
+        if let Some(message) = message.clone().filter(|_| !caller_error) {
+            self.field.status = Some(InputStatus::error(message));
         }
+        // What no status says out loud: a group draws no status of its members.
+        let unsaid = message.filter(|_| caller_error || member.is_some());
 
         let base = cx.tokens();
         let f = &self.field;
@@ -1076,7 +1078,8 @@ impl RenderOnce for NumberInput {
             })
             .children(clear)
             .children(trailing_status)
-            .children(steppers);
+            .children(steppers)
+            .children(unsaid.map(|message| announcement_as(named("rejection"), message, true)));
 
         let spin = SpinButton::new(&editor)
             .stepper(false)

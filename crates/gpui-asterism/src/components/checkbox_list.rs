@@ -17,7 +17,7 @@ use super::{
     focus::{ControlFocus, hover_group},
     list::RowControl,
 };
-use crate::fade::Fade;
+use crate::{aria::Aria, fade::Fade};
 
 type ChangeHandler = Rc<dyn Fn(&Vec<SharedString>, &mut Window, &mut App)>;
 type CheckHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
@@ -417,6 +417,7 @@ impl RenderOnce for CheckboxList {
             .when_some(description, |this, description| {
                 this.aria_description(description)
             })
+            .when(self.disabled, Aria::aria_disabled)
             .flex()
             .flex_col()
             .child(list);
@@ -431,6 +432,10 @@ impl RenderOnce for CheckboxList {
             .into_any_element(),
             None => group.into_any_element(),
         };
+        let said = self
+            .status
+            .as_ref()
+            .and_then(|status| status.said(&self.id));
         let status = self.status.and_then(|status| {
             let message = status.message_text().cloned()?;
             Some(FieldStatusBox::Detached {
@@ -444,6 +449,7 @@ impl RenderOnce for CheckboxList {
             disabled: self.disabled,
             optionality: Optionality::new(self.optional, self.required),
             status,
+            said,
             width: self.width.map(Into::into),
             ..Field::new(self.label)
         }

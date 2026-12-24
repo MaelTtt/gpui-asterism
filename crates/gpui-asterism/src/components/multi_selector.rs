@@ -14,7 +14,10 @@ use gpui::{
     px,
 };
 
-use crate::mirror::{div, is_rtl};
+use crate::{
+    aria::Aria,
+    mirror::{div, is_rtl},
+};
 
 use super::{
     AstryxValue as _, Badge, ControlSize, ElementSize, InputStatus, PopoverAlignment,
@@ -27,8 +30,9 @@ use super::{
     selector_field::{
         FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening, SelectorState,
         Targets, TriggerBox, TriggerContent, divider_row, empty_row, field, flatten_options,
-        matches_query, named, resolve_status_variant, search_row, section_group, step_highlight,
-        track_open, trailing_icon, trigger_text, trigger_theme_props, typeahead_match,
+        matches_query, named, resolve_status_variant, search_results, search_row, section_group,
+        step_highlight, track_open, trailing_icon, trigger_text, trigger_theme_props,
+        typeahead_match,
     },
     tooltip::entrance,
     truncate::truncated_line,
@@ -570,6 +574,23 @@ fn select_all_state(selected: &[SharedString], options: &[SharedString]) -> Chec
     }
 }
 
+/// What a change of the selection to `selected` says, counted over the
+/// `enabled` options.
+fn said_selection(selected: &[SharedString], enabled: &[SharedString], cx: &App) -> SharedString {
+    let count = enabled.iter().filter(|o| selected.contains(o)).count();
+    if count == 0 {
+        translate(cx, "@astryx.multiSelector.selectionCleared", &[])
+    } else if count == enabled.len() {
+        translate(cx, "@astryx.multiSelector.allSelected", &[])
+    } else {
+        translate(
+            cx,
+            "@astryx.multiSelector.selectionCount",
+            &[("count", count.into()), ("total", enabled.len().into())],
+        )
+    }
+}
+
 /// The text to offer as a new option: the query, when it is no option's
 /// label.
 fn create_query(query: &str, options: &[FlatOption]) -> Option<SharedString> {
@@ -730,6 +751,11 @@ impl RenderOnce for MultiSelector {
         let items = Rc::new(items);
         let actions: Rc<[Action]> = actions.into();
 
+        let enabled: Vec<SharedString> = all
+            .iter()
+            .filter(|option| !option.disabled)
+            .map(|option| option.value.clone())
+            .collect();
         let on_change = self.on_change;
         let choose: Rc<dyn Fn(usize, &mut Window, &mut App)> = {
             let (state, items, actions, value, on_change, on_create) = (
@@ -751,17 +777,31 @@ impl RenderOnce for MultiSelector {
                     *state.query.borrow_mut() = SharedString::default();
                     state.highlighted.set(None);
                 }
+                let next = next_value(&value, action);
+                *state.said.borrow_mut() = Some(match action {
+                    Action::Create(text) => translate(
+                        cx,
+                        "@astryx.multiSelector.optionCreated",
+                        &[("label", text.clone().into())],
+                    ),
+                    Action::Toggle(_) | Action::ToggleAll(_) => said_selection(&next, &enabled, cx),
+                });
                 if let Some(on_change) = &on_change {
-                    on_change(&next_value(&value, action), window, cx);
+                    on_change(&next, window, cx);
                 }
                 window.refresh();
             })
         };
-        let clear: Rc<dyn Fn(&mut Window, &mut App)> = Rc::new(move |window, cx| {
-            if let Some(on_change) = &on_change {
-                on_change(&[], window, cx);
-            }
-        });
+        let clear: Rc<dyn Fn(&mut Window, &mut App)> = {
+            let state = state.clone();
+            Rc::new(move |window, cx| {
+                *state.said.borrow_mut() = Some(said_selection(&[], &[], cx));
+                if let Some(on_change) = &on_change {
+                    on_change(&[], window, cx);
+                }
+                window.refresh();
+            })
+        };
         let highlight: Rc<dyn Fn(Option<usize>, &mut Window)> = {
             let state = state.clone();
             Rc::new(move |index, window| {
@@ -949,6 +989,9 @@ impl RenderOnce for MultiSelector {
             can_open,
             has_value,
             loading: self.loading,
+            said: state.said.borrow().clone(),
+            open,
+            required: self.required && !self.optional,
             leading,
             content,
             clear: clear_button,
@@ -1065,6 +1108,13 @@ impl RenderOnce for MultiSelector {
                     window.defer(cx, move |window, cx| window.focus(&target, cx));
                 }
 
+                let said_results = (searching && !loading)
+                    .then(|| {
+                        let key = "@astryx.multiSelector.resultCount";
+                        search_results(key, &items[lead_count..], &empty_message, cx)
+                    })
+                    .flatten();
+                let said_option = state.key_highlight(&items);
                 let mut rows: Vec<AnyElement> = (0..lead_count)
                     .map(|index| list.lead_row(index).into_any_element())
                     .collect();
@@ -1127,6 +1177,8 @@ impl RenderOnce for MultiSelector {
                     label,
                     search,
                     rows,
+                    results: said_results,
+                    highlighted: said_option,
                     pad_inline: t.space.s1,
                     focus: list_focus,
                     placed,
@@ -1409,6 +1461,7 @@ impl RenderOnce for Row {
             .role(Role::ListBoxOption)
             .aria_label(accessible_name)
             .aria_selected(selected)
+            .when(disabled, Aria::aria_disabled)
             .relative()
             .flex()
             .items_center()

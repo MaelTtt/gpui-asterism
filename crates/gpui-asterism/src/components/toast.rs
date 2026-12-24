@@ -18,12 +18,16 @@ use gpui::{
     px,
 };
 
-use crate::mirror::{div, layered};
+use crate::{
+    aria::Aria as _,
+    mirror::{div, layered},
+};
 
 use super::{
     Button, ButtonVariant, ElementSize, MediaTheme, MediaThemeMode, drop_shadows,
     icon::{Glyph, current_color_icon},
     padding_box,
+    search_list::plain_text,
     wrapped_text::wrapped_content,
 };
 use crate::{
@@ -162,6 +166,8 @@ pub struct Toast {
     id: ElementId,
     kind: ToastType,
     body: AnyElement,
+    /// The body, if it is a plain text.
+    said: Option<SharedString>,
     end_content: Option<AnyElement>,
     auto_hide: Option<bool>,
     auto_hide_duration: Duration,
@@ -187,9 +193,11 @@ pub struct Toast {
 
 impl Toast {
     pub fn new(id: impl Into<ElementId>, body: impl IntoElement) -> Self {
+        let mut body = body.into_any_element();
         Self {
             id: id.into(),
             kind: ToastType::default(),
+            said: plain_text(&mut body),
             body: wrapped_content(body),
             end_content: None,
             auto_hide: None,
@@ -554,10 +562,15 @@ impl RenderOnce for Toast {
             .into_iter()
             .partition(|shadow| shadow.inset);
         let role = if error { Role::Alert } else { Role::Status };
+        let said = self.said;
         let style = self.style;
         let card = div()
             .id(self.id)
-            .when(self.live, |this| this.role(role))
+            .when(self.live, |this| {
+                this.role(role)
+                    .when_some(said, |this, said| this.aria_label(said))
+                    .aria_live(error)
+            })
             .track_focus(&focus)
             // A press on the card itself leaves focus where it is, as on
             // the web, where the card is no focus target.

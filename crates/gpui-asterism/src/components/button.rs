@@ -8,7 +8,11 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::{self, div};
+use crate::{
+    aria::{Aria as _, ControlStates},
+    mirror::{self, div},
+};
+use gpui::accesskit::AriaCurrent;
 
 use super::{
     ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, RowLayer, Spinner, SpinnerShade,
@@ -93,6 +97,7 @@ pub struct Button {
     padding_inline: Option<[f32; 2]>,
     outline_hidden: bool,
     inert: bool,
+    current: Option<AriaCurrent>,
 }
 
 impl Button {
@@ -125,7 +130,16 @@ impl Button {
             padding_inline: None,
             outline_hidden: false,
             inert: false,
+            current: None,
         }
+    }
+
+    /// The current one among its siblings, to assistive technology
+    /// (Pagination's page).
+    #[must_use]
+    pub(crate) fn current(mut self, current: AriaCurrent) -> Self {
+        self.current = Some(current);
+        self
     }
 
     /// Tracks focus with `handle`, so the button's owner can focus it.
@@ -627,6 +641,20 @@ impl RenderOnce for Button {
             })
             .when_some(self.expanded, |this, open| this.aria_expanded(open))
             .when(link.is_some(), |this| this.role(Role::Link))
+            .when(loading || self.inert || self.current.is_some(), |this| {
+                let states = ControlStates {
+                    disabled: self.inert,
+                    busy: loading,
+                    ..ControlStates::default()
+                };
+                let current = self.current;
+                this.aria(move |node| {
+                    states.write(node);
+                    if let Some(current) = current {
+                        node.set_aria_current(current);
+                    }
+                })
+            })
             .when(
                 !busy && (self.on_click.is_some() || self.click_action.is_some() || link.is_some()),
                 |this| {

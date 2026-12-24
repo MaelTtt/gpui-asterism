@@ -28,7 +28,10 @@ use gpui::{
     px, quad,
 };
 
-use crate::mirror::{Div, div};
+use crate::{
+    aria::Aria,
+    mirror::{Div, div},
+};
 
 use super::{
     AstryxValue as _, astryx_values,
@@ -723,6 +726,7 @@ impl RowStyle<'_> {
             .when_some(item.description, |this, text| this.aria_description(text))
             .when(has_children, |this| this.aria_expanded(expanded))
             .when(item.selected, |this| this.aria_selected(true))
+            .when(disabled, Aria::aria_disabled)
             .aria_level(level + 1)
             .aria_position_in_set(position)
             .aria_size_of_set(siblings)

@@ -483,6 +483,8 @@ impl RenderOnce for Typeahead {
             .flatten()
             .or_else(|| list.said())
             .map(|text| announcement(f.named("said"), text));
+        let option = list.said_option();
+        let option = option.map(|text| announcement(f.named("said-option"), text));
 
         // The value is painted over the room of the text, so that the field
         // is as wide with one as without (`tokenOverlay` in `Typeahead.tsx`).
@@ -634,6 +636,7 @@ impl RenderOnce for Typeahead {
             })
             .children(popup)
             .children(said)
+            .children(option)
             .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                 // The field itself never takes focus.
                 window.prevent_default();

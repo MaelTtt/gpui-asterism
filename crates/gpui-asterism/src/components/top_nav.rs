@@ -20,7 +20,11 @@ use gpui::{
     px, relative, size,
 };
 
-use crate::mirror::{self, Div, div, on_layer};
+use crate::{
+    aria::Aria as _,
+    mirror::{self, Div, div, on_layer},
+};
+use gpui::accesskit::AriaCurrent;
 
 use super::{
     Divider, ElementSize, Link, MobileNavToggle, NavIcon, PopoverAlignment, PopoverPlacement,
@@ -781,6 +785,7 @@ impl RenderOnce for TopNavItem {
                 .key_context(INERT)
                 .children(children)
                 .children(ring)
+                .when(selected, |this| this.aria_current(AriaCurrent::Page))
                 .a11y_disabled(true)
                 .into_any_element()
         } else {
@@ -791,6 +796,7 @@ impl RenderOnce for TopNavItem {
                 .put_on(mirror::Button::new(self.id))
                 .when(is_link || !acts, |this| this.role(Role::Link))
                 .accessibility_label(self.label)
+                .when(selected, |this| this.aria_current(AriaCurrent::Page))
                 .track_focus(&focus.handle)
                 .tab_stop(acts)
                 .cursor(CursorStyle::PointingHand)

@@ -13,6 +13,7 @@ use crate::mirror::div;
 
 use super::{
     Spinner, SpinnerSize, astryx_values,
+    copied::announcement_as,
     field::{AttachedStatus, FieldStatusBox, FieldStatusVariant, clear_button},
     focus::hover_group,
     icon::{Glyph, icon},
@@ -77,8 +78,20 @@ impl InputStatus {
         self.status_type
     }
 
+    pub(super) fn is_error(&self) -> bool {
+        self.status_type == InputStatusType::Error
+    }
+
     pub(super) fn message_text(&self) -> Option<&SharedString> {
         self.message.as_ref()
+    }
+
+    /// Reads the message out for the field `id`, an error at once, wherever
+    /// the message is shown (Astryx's `useFieldStatusAnnouncement`).
+    pub(super) fn said(&self, id: &ElementId) -> Option<AnyElement> {
+        let message = self.message.clone().filter(|message| !message.is_empty())?;
+        let id = (id.clone(), "status-said").into();
+        Some(announcement_as(id, message, self.is_error()).into_any_element())
     }
 
     /// The message box attached under a control, if there is a message.
@@ -313,7 +326,7 @@ impl RenderOnce for TextInput {
                         .child(
                             Spinner::new(f.named("spinner"))
                                 .size(SpinnerSize::Sm)
-                                .decorative(),
+                                .announced(),
                         ),
                 )
             })
