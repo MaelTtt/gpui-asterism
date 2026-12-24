@@ -46,7 +46,7 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
 ## How it works
 
 1. `parity/cases/<component>.json` lists cases: Astryx props, an optional
-   `state` (`hover`, `pressed`, `focus`, `contextmenu`), `keys` pressed after the state
+   `state` (`hover`, `pressed`, `focus`, `contextmenu`, `drag`), `keys` pressed after the state
    (by web name, a held key before it as in `Alt+ArrowDown`; `Escape` dismisses a hint that focus opens, `Tab` moves on
    to a control past the first; the web side hides the other cases while it
    shoots one with keys, as a message typing brings up can reach over the
@@ -63,7 +63,8 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    release away from the case, so no click fires. `focus`
    draws the case alone and presses Tab once, as a user tabbing in; the case
    fails if that does not focus it. `contextmenu` right-clicks there
-   (pressed and released), as a user opening a context menu. Unless the case
+   (pressed and released), as a user opening a context menu. `drag` holds a
+   file from outside the window there, without a drop. Unless the case
    is an overlay, what a state would bring up after a delay, such as a
    hovered button's tooltip, is on neither side: GPUI's clock stands still,
    and the web side holds the timers the state starts.
@@ -111,7 +112,10 @@ top-left corner:
   pixels). A vertical rule
   drawn as the one side border of an
   empty box (CodeBlock's gutter divider) is compared as the filled
-  rectangle it paints.
+  rectangle it paints. On the GPUI side, a path that reaches a borderless
+  box's four edges and stays within one thickness of them is that box's
+  border: GPUI's own dashes are not Chrome's, so gpui-asterism strokes a
+  dashed border itself. The screenshots compare the dashes.
 - `shadows`: the cast rect, radii, blur (as a CSS blur radius), color, inset.
   An inset shadow is cast inside the border, from the padding box.
 - `ink`: one rect and color per glyph or icon, in reading order (text lines,

@@ -253,6 +253,8 @@ pub struct Icons {
     pub wrench: Icon,
     /// A chat composer's stop button.
     pub stop: Icon,
+    /// A file field's prompt.
+    pub upload: Icon,
 }
 
 /// An icon as SVG path data on a square view box, painted with the current

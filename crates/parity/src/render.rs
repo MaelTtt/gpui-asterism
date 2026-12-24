@@ -5,23 +5,23 @@
 use std::{
     borrow::Cow,
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     io::BufWriter,
-    path::Path,
+    path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
 };
 
 use gpui::{
-    AtlasKey, AtlasTextureId, AtlasTile, DevicePixels, MonochromeSprite, PlatformAtlas,
+    AtlasKey, AtlasTextureId, AtlasTile, DevicePixels, MonochromeSprite, PathCurve, PlatformAtlas,
     PlatformHeadlessRenderer, Scene, Size, SpriteAnimationId,
 };
 use gpui_asterism::{
     ActiveTheme as _, AnyWindowHandle, AppContext as _, AsterismStyled as _, Bounds, ContentMask,
-    Context, Corners, Edges, HeadlessAppContext, IntoElement, Keystroke, MouseButton,
-    ParentElement as _, Pixels, Point, Quad, Render, Rgba, ScaledPixels, Styled as _, Theme,
-    Window, WindowBounds, WindowOptions, div, point,
+    Context, Corners, Edges, ExternalPaths, FileDropEvent, HeadlessAppContext, InputEvent as _,
+    IntoElement, Keystroke, MouseButton, ParentElement as _, Pixels, Point, Quad, Render, Rgba,
+    ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions, div, point,
     prelude::FluentBuilder as _,
     px, size,
     test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
@@ -842,6 +842,14 @@ fn apply_state(
             window.pointer_down(target, MouseButton::Right, cx);
             window.pointer_up(target, MouseButton::Right, cx);
         }
+        Some(State::Drag) => {
+            let paths = ExternalPaths([PathBuf::from("dragged.txt")].into_iter().collect());
+            let entered = FileDropEvent::Entered {
+                position: target,
+                paths,
+            };
+            window.dispatch_event(entered.to_platform_input(), cx);
+        }
     }
     window.render_frame(cx);
 }
@@ -942,6 +950,10 @@ fn reset_state(window: &mut Window, case: &Case, cx: &mut gpui_asterism::App) {
             window.pointer_up(away, MouseButton::Left, cx);
         }
         Some(State::Focus) => window.blur(cx),
+        Some(State::Drag) => {
+            window.dispatch_event(FileDropEvent::Exited.to_platform_input(), cx);
+            window.pointer_move(away, None, cx);
+        }
     }
     window.render_frame(cx);
 }
@@ -1437,6 +1449,72 @@ fn merge_borders(quads: Vec<(usize, Quad)>) -> Vec<(usize, Quad)> {
     out
 }
 
+/// How thick a border the path of `curves` strokes round `owner`, when that
+/// is what it is: it reaches the box's four edges, and all of it lies within
+/// one thickness of them. GPUI's own dashes are not Chrome's, so a dashed
+/// border is such a path; the screenshots compare its dashes.
+fn stroked_border(path: &Bounds<ScaledPixels>, curves: &[PathCurve], owner: &Quad) -> Option<f32> {
+    let near = |a: ScaledPixels, b: ScaledPixels| (a.0 - b.0).abs() < 0.1;
+    let b = &owner.bounds;
+    let radius = owner.corner_radii.top_left.0;
+    if owner.border_widths != Edges::default()
+        || owner.corner_radii != Corners::all(ScaledPixels(radius))
+        || !near(path.left(), b.left())
+        || !near(path.top(), b.top())
+        || !near(path.right(), b.right())
+        || !near(path.bottom(), b.bottom())
+    {
+        return None;
+    }
+    // How far inside the box's outline a point lies.
+    let depth = |p: Point<f32>| {
+        let center = b.center();
+        let from_corner =
+            |at: f32, center: f32, side: f32| (at - center).abs() - (side / 2.0 - radius);
+        let x = from_corner(p.x, center.x.0, b.size.width.0);
+        let y = from_corner(p.y, center.y.0, b.size.height.0);
+        radius - x.max(y).min(0.0) - x.max(0.0).hypot(y.max(0.0))
+    };
+    let depths = || curves.iter().flat_map(|c| [depth(c.p0), depth(c.p1)]);
+    // A dash's straight sides give its thickness exactly; a corner's are
+    // lines along the curve.
+    let thickness = curves
+        .iter()
+        .flat_map(|c| [c.p0, c.p1])
+        .filter(|p| p.x > b.left().0 + radius && p.x < b.right().0 - radius)
+        .map(depth)
+        .fold(0.0, f32::max);
+    let side = b.size.width.0.min(b.size.height.0);
+    (thickness > 0.0 && thickness < side / 4.0 && depths().all(|d| d > -0.1 && d < thickness + 0.1))
+        .then_some(thickness)
+}
+
+/// Gives the boxes that a path strokes a border round ([`stroked_border`])
+/// that border. Returns the paths' places in the scene.
+fn stroked_borders(scene: &Scene, quads: &mut [(usize, Quad)]) -> HashSet<usize> {
+    let mut found = HashSet::new();
+    for (n, path) in scene.paths.iter().enumerate() {
+        let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
+        path.append_to(&mut paints, &mut curves, &mut tiles);
+        let Some(paint) = paints.first() else {
+            continue;
+        };
+        let Some(color) = paint.color.as_solid() else {
+            continue;
+        };
+        let border = quads.iter_mut().rev().find_map(|(_, quad)| {
+            let thickness = stroked_border(&paint.bounds, &curves, quad)?;
+            Some((quad, thickness))
+        });
+        if let Some((quad, thickness)) = border {
+            quad.border_widths = Edges::all(ScaledPixels(thickness));
+            quad.border_color = color;
+            found.insert(n);
+        }
+    }
+    found
+}
+
 /// What an SVG's sprite inks within its bounds, before the window turns it.
 fn svg_bounds(sprite: &MonochromeSprite, svg_ink: &SvgInk) -> Bounds<ScaledPixels> {
     let tile = (sprite.tile.texture_id.index, sprite.tile.tile_id.0);
@@ -1461,6 +1539,8 @@ struct Painted<'a> {
     scale: f32,
     page: Bounds<ScaledPixels>,
     quads: Vec<(usize, Quad)>,
+    /// The paths that are borders of `quads`.
+    borders: HashSet<usize>,
     /// Opaque boxes and their draw order: a glyph one paints over is
     /// `covered`, as the web capture marks a glyph under an opaque box.
     opaque: Vec<(Bounds<ScaledPixels>, u32)>,
@@ -1502,6 +1582,8 @@ impl<'a> Painted<'a> {
             .map(|q| (q.bounds.intersect(&q.content_mask.bounds), q.order))
             .filter(|(b, _)| !b.is_empty())
             .collect();
+        let mut quads = logical_quads(&scene.quads, &sprites);
+        let borders = stroked_borders(scene, &mut quads);
         Self {
             scene,
             scale,
@@ -1509,7 +1591,8 @@ impl<'a> Painted<'a> {
                 origin: Point::default(),
                 size: size(viewport.width.scale(scale), viewport.height.scale(scale)),
             },
-            quads: logical_quads(&scene.quads, &sprites),
+            quads,
+            borders,
             opaque,
             svg_ink: renderer.offscreen.0.borrow().svg_ink.clone(),
         }
@@ -1523,6 +1606,7 @@ impl<'a> Painted<'a> {
             scale,
             page,
             quads,
+            borders,
             opaque,
             svg_ink,
         } = self;
@@ -1730,6 +1814,9 @@ impl<'a> Painted<'a> {
             );
         }
         for (n, path) in scene.paths.iter().enumerate() {
+            if borders.contains(&n) {
+                continue;
+            }
             let (mut paints, mut curves, mut tiles) = (Vec::new(), Vec::new(), Vec::new());
             path.append_to(&mut paints, &mut curves, &mut tiles);
             // A text area's resize grip is browser chrome on the web side,
@@ -1839,6 +1926,55 @@ mod tests {
             corner_radii: Corners::all(ScaledPixels(radius)),
             ..quad(b, transparent_black())
         }
+    }
+
+    /// The straight pieces of paths through each of `lines`.
+    fn curves(lines: &[&[(f32, f32)]]) -> Vec<PathCurve> {
+        let at = |(x, y): (f32, f32)| point(x, y);
+        lines
+            .iter()
+            .flat_map(|line| line.windows(2))
+            .map(|ends| PathCurve {
+                p0: at(ends[0]),
+                p1: at(ends[1]),
+                a: Point::default(),
+                b: Point::default(),
+                sign: 1.0,
+                pad: 0,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_path_stroked_round_a_box_is_its_border() {
+        let outer = bounds(10.0, 10.0, 100.0, 60.0);
+        let owner = quad(outer, white());
+        // One dash 2px thick on each side.
+        let dashes: [&[(f32, f32)]; 4] = [
+            &[(20.0, 10.0), (26.0, 10.0), (26.0, 12.0), (20.0, 12.0)],
+            &[(110.0, 20.0), (110.0, 26.0), (108.0, 26.0), (108.0, 20.0)],
+            &[(20.0, 70.0), (26.0, 70.0), (26.0, 68.0), (20.0, 68.0)],
+            &[(10.0, 20.0), (10.0, 26.0), (12.0, 26.0), (12.0, 20.0)],
+        ];
+        let round = curves(&dashes);
+        assert_eq!(stroked_border(&outer, &round, &owner), Some(2.0));
+
+        // A box beside it, or one with a border of its own, does not own it.
+        let beside = quad(bounds(10.0, 10.0, 100.0, 61.0), white());
+        assert_eq!(stroked_border(&outer, &round, &beside), None);
+        let bordered = border(outer, 1.0, 0.0);
+        assert_eq!(stroked_border(&outer, &round, &bordered), None);
+        // Square dashes stick out of round corners.
+        let mut rounded = owner;
+        rounded.corner_radii = Corners::all(ScaledPixels(20.0));
+        assert_eq!(stroked_border(&outer, &round, &rounded), None);
+
+        // A drawing as large as the box, or one crossing it, is ink.
+        let cross = curves(&[&[(10.0, 10.0), (110.0, 70.0), (60.0, 40.0)]]);
+        assert_eq!(stroked_border(&outer, &cross, &owner), None);
+        let mut crossed = dashes.to_vec();
+        crossed.push(&[(60.0, 12.0), (60.0, 40.0)]);
+        assert_eq!(stroked_border(&outer, &curves(&crossed), &owner), None);
     }
 
     #[test]

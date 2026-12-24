@@ -502,6 +502,17 @@
         "font-size"
       ]
     },
+    "file-input": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "file-input-icon": {
+      "reads": [
+        "color",
+        "font-size"
+      ]
+    },
     "form-layout": {
       "reads": [
         "--*"

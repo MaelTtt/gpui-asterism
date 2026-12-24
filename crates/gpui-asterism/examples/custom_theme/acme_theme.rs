@@ -15,7 +15,7 @@ use gpui_asterism::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-asterism; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 262, "{}", OUTDATED);
+    assert!(Component::COUNT == 264, "{}", OUTDATED);
     assert!(Component::Badge as usize == 13, "{}", OUTDATED);
     assert!(Component::Button as usize == 27, "{}", OUTDATED);
     assert!(Component::Calendar as usize == 29, "{}", OUTDATED);
@@ -82,21 +82,22 @@ const _: () = {
         "{}",
         OUTDATED
     );
-    assert!(Component::Heading as usize == 106, "{}", OUTDATED);
-    assert!(Component::Item as usize == 113, "{}", OUTDATED);
-    assert!(Component::ProgressBar as usize == 161, "{}", OUTDATED);
-    assert!(Component::ProgressBarFill as usize == 162, "{}", OUTDATED);
-    assert!(Component::Section as usize == 170, "{}", OUTDATED);
-    assert!(Component::SegmentedControl as usize == 171, "{}", OUTDATED);
+    assert!(Component::FileInput as usize == 103, "{}", OUTDATED);
+    assert!(Component::Heading as usize == 108, "{}", OUTDATED);
+    assert!(Component::Item as usize == 115, "{}", OUTDATED);
+    assert!(Component::ProgressBar as usize == 163, "{}", OUTDATED);
+    assert!(Component::ProgressBarFill as usize == 164, "{}", OUTDATED);
+    assert!(Component::Section as usize == 172, "{}", OUTDATED);
+    assert!(Component::SegmentedControl as usize == 173, "{}", OUTDATED);
     assert!(
-        Component::SegmentedControlItem as usize == 172,
+        Component::SegmentedControlItem as usize == 174,
         "{}",
         OUTDATED
     );
-    assert!(Component::Switch as usize == 206, "{}", OUTDATED);
-    assert!(Component::Text as usize == 226, "{}", OUTDATED);
-    assert!(Component::TimeInput as usize == 232, "{}", OUTDATED);
-    assert!(Component::TreeListItem as usize == 254, "{}", OUTDATED);
+    assert!(Component::Switch as usize == 208, "{}", OUTDATED);
+    assert!(Component::Text as usize == 228, "{}", OUTDATED);
+    assert!(Component::TimeInput as usize == 234, "{}", OUTDATED);
+    assert!(Component::TreeListItem as usize == 256, "{}", OUTDATED);
 };
 
 const ACME_ICONS: &Icons = &Icons {
@@ -381,6 +382,19 @@ const ACME_ICONS: &Icons = &Icons {
             join: StrokeJoin::Round,
         },
         paths: &["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z"],
+    },
+    upload: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &[
+            "M12 3v12",
+            "m17 8-5-5-5 5",
+            "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+        ],
     },
 };
 const BADGE_0: &[Declaration] = &[
@@ -929,6 +943,16 @@ const ACME_DATE_TIME_INPUT_TOGGLE_ICON_RULES: &[ComponentRule] = &[
         declarations: DATE_TIME_INPUT_TOGGLE_ICON_1,
     },
 ];
+const ACME_LIGHT_FILE_INPUT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("mode", "dropzone")],
+    state: None,
+    declarations: CARD_1,
+}];
+const ACME_DARK_FILE_INPUT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("mode", "dropzone")],
+    state: None,
+    declarations: CITATION_0,
+}];
 const HEADING_0: &[Declaration] = &[
     Declaration {
         property: Property::FontFamily,
@@ -1495,6 +1519,8 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    ACME_LIGHT_FILE_INPUT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -1758,6 +1784,8 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    ACME_DARK_FILE_INPUT_RULES,
     &[],
     &[],
     &[],

@@ -478,6 +478,16 @@ function dateProps({dateConstraints, presets, ...rest}) {
   };
 }
 
+// A FileInput's `value` is written as its file's name, or a list of them.
+function fileProps({value, ...rest}) {
+  const file = name => new File([], name);
+  return {
+    ...props(rest),
+    value: Array.isArray(value) ? value.map(file) : value == null ? null : file(value),
+    onChange: () => {},
+  };
+}
+
 const DATE_COMPONENTS = new Set(['Calendar', 'DateInput', 'DateRangeInput']);
 
 function caseProps(component, raw) {
@@ -488,6 +498,7 @@ function caseProps(component, raw) {
   if (component === 'ChatComposerInput') {
     return {...raw, triggers: raw.triggers?.map(triggerProps)};
   }
+  if (component === 'FileInput') return fileProps(raw);
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);
   if (component === 'MultiSelector') return multiSelectorProps(raw);

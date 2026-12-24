@@ -35,12 +35,12 @@ use gpui_asterism::{
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
-    FieldStatusPlacement, FieldStatusVariant, FormLayout, FormLayoutDirection, FormOptionality,
-    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
-    HeadingType, HourFormat, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup,
-    InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout,
-    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List, ListDensity,
-    ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign, MarkdownDensity,
+    FieldStatusPlacement, FieldStatusVariant, FileInput, FileInputMode, FormLayout,
+    FormLayoutDirection, FormOptionality, Grid, GridAlign, GridColumns, GridRepeat, GridSpan,
+    GridSpanColumns, HStack, Heading, HeadingType, HourFormat, HoverCard, IconButton, InfoTip,
+    InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign,
+    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Link, List,
+    ListDensity, ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign, MarkdownDensity,
     MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode, MetadataLabelPosition,
     MetadataList, MetadataListColumns, MetadataListItem, MobileNav, MobileNavSide, MoreMenu,
     MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline, OutlineDensity,
@@ -203,6 +203,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TypeaheadProps>("Typeahead", false, typeahead),
     mapping::<TypeaheadItemProps>("TypeaheadItem", false, typeahead_item),
     mapping::<TokenizerProps>("Tokenizer", false, tokenizer),
+    mapping::<FileInputProps>("FileInput", false, file_input),
     mapping::<CommandPaletteProps>("CommandPalette", false, command_palette),
     mapping::<CommandPaletteInputProps>("CommandPaletteInput", false, command_palette_input),
     mapping::<CommandPaletteListProps>("CommandPaletteList", true, command_palette_list),
@@ -5302,6 +5303,71 @@ fn typeahead_item(
         .into_any_element())
 }
 
+/// A FileInput's `value`: its file's name, or a list of them.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum FilesProp {
+    One(String),
+    Several(Vec<String>),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct FileInputProps {
+    label: String,
+    value: Option<FilesProp>,
+    mode: Option<Astryx<FileInputMode>>,
+    #[serde(default)]
+    is_multiple: bool,
+    placeholder: Option<String>,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_loading: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+}
+
+fn file_input(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: FileInputProps = parse(props)?;
+    let files = match p.value {
+        None => Vec::new(),
+        Some(FilesProp::One(name)) => vec![name],
+        Some(FilesProp::Several(names)) => names,
+    };
+    Ok(FileInput::new(id, p.label)
+        .value(files)
+        .multiple(p.is_multiple)
+        .loading(p.is_loading)
+        .disabled(p.is_disabled)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.mode, |field, mode| field.mode(mode.0))
+        .when_some(p.placeholder, FileInput::placeholder)
+        .when_some(p.description, FileInput::description)
+        .when_some(p.label_tooltip, FileInput::label_tooltip)
+        .when_some(p.width, |field, width| field.width(px(width)))
+        .when_some(p.status, |field, status| field.status(status.status()))
+        .when_some(p.status_variant, |field, v| field.status_variant(v.0))
+        .when_some(p.disabled_message, FileInput::disabled_message)
+        .into_any_element())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TokenizerProps {
@@ -9027,22 +9093,23 @@ mod tests {
         CollapsibleGroupType, ControlSize, DateInputFormat, DialogPurpose, DialogVariant,
         DividerVariant, DrawerSide, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation,
         EdgeCompensation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
-        FieldStatusPlacement, FieldStatusVariant, FormLayoutDirection, FormOptionality, GridAlign,
-        HeadingType, HourFormat, InfoTipSize, InputStatusType, ItemAlign, LayoutHeight,
-        ListDensity, ListEdge, ListStyle, MarkdownContentAlign, MarkdownDensity, MarkdownDisplay,
-        MediaThemeMode, MetadataLabelPosition, MetadataListColumns, MobileNavSide,
-        MultiSelectorTriggerDisplay, OutlineDensity, OverlayAlign, OverlayPosition, OverlayScrim,
-        OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
-        PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant,
-        SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
-        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
-        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
-        StepIndicator, StepIndicatorPosition, StepStatus, StepperCollapsedVariant, StepperDensity,
-        SwitchLabelPosition, SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow,
-        TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
-        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
-        TextColor, TextJustify, TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat,
-        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TokenizerOverflowBehavior,
+        FieldStatusPlacement, FieldStatusVariant, FileInputMode, FormLayoutDirection,
+        FormOptionality, GridAlign, HeadingType, HourFormat, InfoTipSize, InputStatusType,
+        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MarkdownContentAlign,
+        MarkdownDensity, MarkdownDisplay, MediaThemeMode, MetadataLabelPosition,
+        MetadataListColumns, MobileNavSide, MultiSelectorTriggerDisplay, OutlineDensity,
+        OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, PaginationSize,
+        PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement, ProgressBarVariant,
+        ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
+        SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
+        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
+        StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
+        StepStatus, StepperCollapsedVariant, StepperDensity, SwitchLabelPosition,
+        SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow, TableDensity,
+        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
+        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
+        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
+        ToastType, ToggleButtonGroupType, TokenColor, TokenizerOverflowBehavior,
         TooltipFocusTrigger, TreeListDensity, TreeListVariant,
     };
     use serde_json::{Map, Value, json};
@@ -9408,6 +9475,8 @@ mod tests {
             ("CheckboxListItem", "align", names::<ItemAlign>()),
             ("FieldStatus", "variant", names::<FieldStatusPlacement>()),
             ("TextInput", "size", names::<ElementSize>()),
+            ("FileInput", "mode", names::<FileInputMode>()),
+            ("FileInput", "statusVariant", names::<FieldStatusVariant>()),
             ("Tokenizer", "size", names::<ElementSize>()),
             ("Tokenizer", "statusVariant", names::<FieldStatusVariant>()),
             (

@@ -2,7 +2,7 @@
 
 # Coverage
 
-160 of 209 Astryx components are ported. For each, the Astryx props its
+161 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -116,6 +116,7 @@ yet:
 | `Typeahead` | `label`, `searchSource`, `value`, `placeholder`, `hasEntriesOnFocus`, `hasClear`, `isDisabled`, `disabledMessage`, `maxMenuItems`, `minQueryLength`, `status`, `statusVariant`, `renderItem`, `isLabelHidden`, `description`, `isRequired`, `isOptional`, `labelTooltip`, `emptySearchText`, `hasAutoFocus`, `size`, `debounceMs`, `width`, `startIcon` | `onChange`, `onChangeQuery`, `onOpenChange`, `onKeyDown`, `menu`, `handleRef`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `TypeaheadItem` | `item`, `icon`, `description`, `isDisabled` | `group` |
 | `Tokenizer` | `label`, `searchSource`, `value`, `placeholder`, `maxEntries`, `hasClear`, `renderToken`, `renderItem`, `isDisabled`, `disabledMessage`, `status`, `statusVariant`, `isLabelHidden`, `description`, `isRequired`, `isOptional`, `labelTooltip`, `hasEntriesOnFocus`, `maxMenuItems`, `menuWidth`, `minQueryLength`, `emptySearchText`, `hasAutoFocus`, `size`, `debounceMs`, `hasCreate`, `startIcon`, `endContent`, `width`, `tokenOverflowBehavior` | `onChange`, `htmlName`, `onChangeQuery`, `handleRef`, `menu`, `onOpenChange`, `onFocus`, `onBlur`, `onKeyDown`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle`, `presentation` |
+| `FileInput` | `label`, `value`, `isMultiple`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `disabledMessage`, `isLoading`, `placeholder`, `mode`, `status`, `statusVariant`, `labelTooltip`, `width` | `onChange`, `changeAction`, `accept`, `maxSize`, `maxFiles`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `CommandPalette` | `isOpen`, `onOpenChange`, `searchSource`, `input`, `footer`, `renderItem`, `emptySearchText`, `emptyBootstrapText`, `value`, `label`, `width`, `maxHeight`, `isInline` | `onValueChange` |
 | `CommandPaletteInput` | `placeholder`, `label`, `hasAutoFocus`, `endContent`, `value` | `onValueChange`, `onChange`, `xstyle` |
 | `CommandPaletteList` | `children`, `label` | `xstyle` |

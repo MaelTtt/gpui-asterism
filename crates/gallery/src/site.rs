@@ -68,6 +68,7 @@ fn category(title: &str) -> &'static str {
         | "DateInput"
         | "DateRangeInput"
         | "DateTimeInput"
+        | "FileInput"
         | "RadioList"
         | "Selector"
         | "MultiSelector"
@@ -129,6 +130,7 @@ fn usage(title: &str) -> String {
         "TimeInput" => "HourFormat, Time, TimeInput".to_owned(),
         "TreeList" => "TreeList, TreeListItem".to_owned(),
         "CommandPalette" => "CommandPalette, SearchableItem".to_owned(),
+        "FileInput" => "FileInput, FileInputMode".to_owned(),
         "Tokenizer" => "SearchableItem, Tokenizer".to_owned(),
         "Typeahead" => "SearchableItem, Typeahead, TypeaheadItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),

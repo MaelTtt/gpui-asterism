@@ -256,6 +256,23 @@ async function caseFonts(client, root, page, i, faces, ink) {
   return {fonts: count(painted), laidOut: count(ids), runFonts};
 }
 
+// Sends `type`, a drag event with a file, to what lies at `pointer` in the
+// case, or at its center.
+async function dragFile(page, i, pointer, type) {
+  await page.evaluate((idx, pt, name) => {
+    const el = document.querySelector(`[data-parity-case="${idx}"]`);
+    el.scrollIntoView({block: 'center', inline: 'nearest'});
+    const r = el.getBoundingClientRect();
+    const [x, y] = pt ?? [r.width / 2, r.height / 2];
+    const at = {clientX: r.left + x, clientY: r.top + y};
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([], 'dragged.txt'));
+    document
+      .elementFromPoint(at.clientX, at.clientY)
+      .dispatchEvent(new DragEvent(name, {bubbles: true, cancelable: true, dataTransfer, ...at}));
+  }, i, pointer, type);
+}
+
 async function applyState(page, i, state, keys = [], pointer = null, clicks = []) {
   const target = `[data-parity-case="${i}"] > *`;
   if (!state && keys.length === 0) return;
@@ -286,6 +303,9 @@ async function applyState(page, i, state, keys = [], pointer = null, clicks = []
     else await page.hover(target);
     await page.mouse.down({button: 'right'});
     await page.mouse.up({button: 'right'});
+  } else if (state === 'drag') {
+    // Chrome moves no mouse while a file is dragged, so nothing is hovered.
+    await dragFile(page, i, pointer, 'dragenter');
   } else if (state === 'focus') {
     await page.keyboard.press('Shift');
     await page.evaluate(sel => {
@@ -320,8 +340,9 @@ async function applyState(page, i, state, keys = [], pointer = null, clicks = []
   await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
-async function resetState(page, state) {
+async function resetState(page, i, state, pointer = null) {
   if (!state) return;
+  if (state === 'drag') await dragFile(page, i, pointer, 'dragleave');
   // Released away from the case, as the GPUI side does, so no click fires.
   // Moving with the button down selects text, which a later case would show.
   await page.mouse.move(0, 0);
@@ -511,7 +532,7 @@ async function capture(page, url, spec, out, combos) {
       }
       const fonts = await caseFonts(client, root, page, i, faces, paint.ink);
       await alone?.evaluate(style => style.remove());
-      await resetState(page, c.state);
+      await resetState(page, i, c.state, c.pointer);
       // Once the pointer has left, which cancels a tooltip about to open.
       if (held) await page.evaluate(() => window.__parityReleaseTimers());
       if (c.reducedMotion) await page.emulateMediaFeatures([]);

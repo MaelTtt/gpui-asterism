@@ -716,8 +716,36 @@ fn write_argument(inner: &str, args: &[(&str, MessageArg)], rules: &Rules, out: 
                 write_pattern(message, args, None, rules, out);
             }
         }
-        (_, MessageArg::Number(n)) => out.push_str(&number(*n, rules)),
+        (_, MessageArg::Number(n)) => {
+            out.push_str(&number_in(*n, &NumberStyle::parse(style), rules));
+        }
         (_, MessageArg::Text(text)) => out.push_str(text),
+    }
+}
+
+/// What a `{n, number, ::skeleton}` asks of the number.
+#[derive(Default)]
+struct NumberStyle {
+    /// Exactly this many decimals (`.0`, `.00`), or at most three.
+    decimals: Option<usize>,
+    /// No digit groups (`group-off`).
+    ungrouped: bool,
+}
+
+impl NumberStyle {
+    /// Reads the parts of an ICU number skeleton that Astryx's messages use.
+    fn parse(style: &str) -> Self {
+        let mut out = Self::default();
+        let Some(skeleton) = style.trim().strip_prefix("::") else {
+            return out;
+        };
+        for part in skeleton.split_whitespace() {
+            match part.strip_prefix('.') {
+                Some(zeros) if zeros.bytes().all(|b| b == b'0') => out.decimals = Some(zeros.len()),
+                _ => out.ungrouped |= part == "group-off",
+            }
+        }
+        out
     }
 }
 
@@ -789,14 +817,23 @@ pub(crate) fn format_number(locale: &str, n: f64) -> String {
 /// groups of three (from `min_grouping` integer digits on), at most three
 /// decimals, and the locale's separators and digits.
 fn number(n: f64, rules: &Rules) -> String {
-    let rounded = (n * 1000.0).round() / 1000.0;
-    let digits = plain_digits(rounded.abs());
+    number_in(n, &NumberStyle::default(), rules)
+}
+
+/// [`number`] with the decimals and grouping `style` asks for.
+fn number_in(n: f64, style: &NumberStyle, rules: &Rules) -> String {
+    let power = 10_f64.powi(style.decimals.unwrap_or(3) as i32);
+    let rounded = (n * power).round() / power;
+    let digits = match style.decimals {
+        Some(decimals) => format!("{:.decimals$}", rounded.abs()),
+        None => plain_digits(rounded.abs()),
+    };
     let (whole, fraction) = digits.split_once('.').unwrap_or((&digits, ""));
     let digit = |c: char| match c.to_digit(10) {
         Some(d) => char::from_u32(rules.zero as u32 + d).unwrap_or(c),
         None => c,
     };
-    let grouped = whole.len() >= 4 && whole.len() >= 3 + rules.min_grouping;
+    let grouped = !style.ungrouped && whole.len() >= 4 && whole.len() >= 3 + rules.min_grouping;
     let mut out = String::new();
     if rounded < 0.0 {
         out.push_str(rules.minus);
@@ -998,6 +1035,13 @@ mod tests {
             "Can't move {label} 'here'"
         );
         assert_eq!(format_english("{n, number}", &n(0.12345)), "0.123");
+        assert_eq!(
+            format_english("{n, number, ::group-off}", &n(1023.0)),
+            "1023"
+        );
+        let decimal = "{n, number, :: .0 group-off}";
+        assert_eq!(format_english(decimal, &n(1023.0)), "1023.0");
+        assert_eq!(format_english(decimal, &n(1.46)), "1.5");
         assert_eq!(format_english("{n}", &n(-1_234_567.0)), "-1,234,567");
         assert_eq!(format_english("{n}", &n(999.0)), "999");
         assert_eq!(format_english("Hi {name}", &[]), "Hi {name}");

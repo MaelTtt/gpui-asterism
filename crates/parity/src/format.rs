@@ -90,6 +90,8 @@ pub(crate) enum State {
     Focus,
     /// A right-click, which opens a context menu.
     ContextMenu,
+    /// A file from outside the window held over it.
+    Drag,
 }
 
 /// One renderer's capture of every case under one theme and mode.

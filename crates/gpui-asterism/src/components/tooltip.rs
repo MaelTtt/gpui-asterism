@@ -19,6 +19,7 @@ use gpui::{
 use super::{
     PopoverAlignment, PopoverPlacement, astryx_values,
     chrome_line::ChromeLine,
+    dashed::dashes,
     drop_shadows,
     focus::is_focus_visible,
     padding_box,
@@ -918,48 +919,6 @@ pub(super) fn content_area_in(
     )
 }
 
-/// The dashes, `(x, length)`, Blink strokes from `left` to `right` with a
-/// `thickness` (whole pixels) line: it starts and ends on whole pixels, and
-/// dashes three times the thickness (twice from 3px) are spaced so that one
-/// ends the line, with gaps as near twice the thickness (once from 3px) as
-/// that allows (`DashEffectFromStrokeStyle` and `SelectBestDashGap` in
-/// Blink's styled_stroke_data.cc). A line too short for two dashes is solid.
-fn dashes(left: f32, right: f32, thickness: f32) -> Vec<(f32, f32)> {
-    let (start, end) = (left.trunc(), right.trunc());
-    let length = end - start;
-    let (dash_ratio, gap_ratio) = if thickness >= 3.0 {
-        (2.0, 1.0)
-    } else {
-        (3.0, 2.0)
-    };
-    let (dash, gap) = (thickness * dash_ratio, thickness * gap_ratio);
-    if length <= 2.0 * dash {
-        return vec![(start, length.max(0.0))];
-    }
-    let (dash, gap) = if length <= 2.0 * dash + gap {
-        let scale = length / (2.0 * dash + gap);
-        (dash * scale, gap * scale)
-    } else {
-        let fewer = ((length + gap) / (dash + gap)).floor();
-        let more = fewer + 1.0;
-        let fewer_gap = (length - fewer * dash) / (fewer - 1.0);
-        let more_gap = (length - more * dash) / (more - 1.0);
-        let gap = if more_gap <= 0.0 || (fewer_gap - gap).abs() < (more_gap - gap).abs() {
-            fewer_gap
-        } else {
-            more_gap
-        };
-        (dash, gap)
-    };
-    let mut out = Vec::new();
-    let mut x = start;
-    while x < end - 1e-3 {
-        out.push((x, dash.min(end - x)));
-        x += dash + gap;
-    }
-    out
-}
-
 /// The columns, `(x, width, coverage)`, that Skia paints for a dash `length`
 /// long from `x`, in device pixels: whole ones, and at each end the part of
 /// one the dash reaches into.
@@ -1018,24 +977,6 @@ fn stroke_rows(y: f32, thickness: f32) -> Vec<(f32, f32, f32)> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn dashes_match_chrome() {
-        // "Hover for details" at 14px, 101.94px wide: 21 dashes 1.9px apart,
-        // as Chrome draws them.
-        let d = dashes(0.0, 101.94, 1.0);
-        assert_eq!(d.len(), 21);
-        assert_eq!(d[0], (0.0, 3.0));
-        assert!((d[1].0 - 4.9).abs() < 1e-4, "{:?}", d[1]);
-        let last = d[20];
-        assert!((last.0 + last.1 - 101.0).abs() < 1e-3, "{last:?}");
-        // At 16px the line is 2px: 6px dashes, 4px gaps.
-        let d = dashes(0.0, 116.5, 2.0);
-        assert_eq!(d.len(), 12);
-        assert!((d[11].0 - 110.0).abs() < 1e-3, "{:?}", d[11]);
-        // Too short for two dashes: solid.
-        assert_eq!(dashes(10.4, 15.9, 1.0), vec![(10.0, 5.0)]);
-    }
 
     #[test]
     fn dashes_fade_into_the_pixels_they_end_in() {

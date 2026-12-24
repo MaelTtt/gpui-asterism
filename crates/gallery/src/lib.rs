@@ -169,6 +169,9 @@ pub struct Gallery {
     /// The Tokenizer examples' values.
     boarding: Vec<SearchableItem>,
     cargo: Vec<SearchableItem>,
+    /// The FileInput examples' values.
+    license: Vec<PathBuf>,
+    logs: Vec<PathBuf>,
     /// The Drawer example: the host shown, whether it is open, its edge
     /// and its scrim.
     drawer_host: usize,
@@ -340,6 +343,8 @@ impl Gallery {
             .map(|(id, name)| SearchableItem::new(id, name))
             .into(),
             cargo: vec![SearchableItem::new("Fragile", "Fragile")],
+            license: vec!["captains-license.pdf".into()],
+            logs: Vec::new(),
             drawer_host: 0,
             drawer_open: false,
             drawer_start: false,
@@ -1655,6 +1660,48 @@ impl Render for Gallery {
                     InputGroup::new("boarding-row", "In a group")
                         .child(boards(grouped, cx))
                         .child(Button::new("boarding-send", "Notify")),
+                )
+        });
+        let file_inputs = shown.has("FileInput").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    FileInput::new("license", "Captain's license")
+                        .description("A PDF or a picture, up to 5 MB.")
+                        .accept(".pdf,image/*")
+                        .max_size(5 * 1024 * 1024)
+                        .value(self.license.clone())
+                        .on_change(cx.listener(|this, files: &[PathBuf], _, cx| {
+                            this.license = files.to_vec();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    FileInput::new("logs", "Ship's logs")
+                        .description("Up to three text files.")
+                        .mode(FileInputMode::Dropzone)
+                        .placeholder("Drop files here, or press to choose")
+                        .multiple(true)
+                        .accept("text/*,.log")
+                        .max_files(3)
+                        .value(self.logs.clone())
+                        .on_change(cx.listener(|this, files: &[PathBuf], _, cx| {
+                            this.logs = files.to_vec();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    FileInput::new("manifest", "Cargo manifest")
+                        .value(["manifest-q3.csv"])
+                        .loading(true),
+                )
+                .child(
+                    FileInput::new("permit", "Harbor permit")
+                        .required(true)
+                        .status(InputStatus::error("Add the permit to dock")),
                 )
         });
         let input_groups = shown.has("InputGroup").then(|| {
@@ -5831,6 +5878,11 @@ impl Render for Gallery {
                 "Tokenizer",
                 "Type to search and Enter to add; each item is a token, on as many lines as they take, on one until the field has focus, or on one that scrolls in a group.",
                 tokenizers,
+            ),
+            Demo::new(
+                "FileInput",
+                "Press to open the system's file dialog, or drop files on the dashed area; files of the wrong type or size are left out and named under the field.",
+                file_inputs,
             ),
             Demo::new(
                 "FormLayout",

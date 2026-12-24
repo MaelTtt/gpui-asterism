@@ -42,6 +42,7 @@ pub(crate) enum Glyph {
     CheckDouble,
     Wrench,
     Stop,
+    Upload,
 }
 
 impl Glyph {
@@ -75,6 +76,7 @@ impl Glyph {
             "checkDouble" => Self::CheckDouble,
             "wrench" => Self::Wrench,
             "stop" => Self::Stop,
+            "upload" => Self::Upload,
             _ => return None,
         })
     }
@@ -109,6 +111,7 @@ impl Glyph {
             Self::CheckDouble => &icons.check_double,
             Self::Wrench => &icons.wrench,
             Self::Stop => &icons.stop,
+            Self::Upload => &icons.upload,
         }
     }
 }

@@ -224,6 +224,10 @@ pub enum Component {
     FieldStatus,
     /// `field-status-icon`
     FieldStatusIcon,
+    /// `file-input`
+    FileInput,
+    /// `file-input-icon`
+    FileInputIcon,
     /// `form-layout`
     FormLayout,
     /// `grid`
@@ -546,7 +550,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 262;
+    pub const COUNT: usize = 264;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -653,6 +657,8 @@ impl Component {
         Self::FieldLabel,
         Self::FieldStatus,
         Self::FieldStatusIcon,
+        Self::FileInput,
+        Self::FileInputIcon,
         Self::FormLayout,
         Self::Grid,
         Self::GridSpan,
@@ -921,6 +927,8 @@ impl Component {
             Self::FieldLabel => "field-label",
             Self::FieldStatus => "field-status",
             Self::FieldStatusIcon => "field-status-icon",
+            Self::FileInput => "file-input",
+            Self::FileInputIcon => "file-input-icon",
             Self::FormLayout => "form-layout",
             Self::Grid => "grid",
             Self::GridSpan => "grid-span",
@@ -4173,8 +4181,19 @@ const DEFAULT_ICONS: &Icons = &Icons {
         paint: IconPaint::Fill { even_odd: false },
         paths: &["M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2z"],
     },
+    upload: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 1.5,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &["M12 16V4m0 0L7 9m5-5l5 5M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"],
+    },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -5859,6 +5878,19 @@ const BUTTER_ICONS: &Icons = &Icons {
         },
         paths: &["M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z"],
     },
+    upload: Icon {
+        view_box: 24.0,
+        paint: IconPaint::Stroke {
+            width: 2.0,
+            cap: StrokeCap::Round,
+            join: StrokeJoin::Round,
+        },
+        paths: &[
+            "M12 3v12",
+            "m17 8-5-5-5 5",
+            "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4",
+        ],
+    },
 };
 const APP_SHELL_0: &[Declaration] = &[
     Declaration {
@@ -6648,6 +6680,30 @@ const BUTTER_FIELD_STATUS_RULES: &[ComponentRule] = &[
         when: &[("type", "error")],
         state: None,
         declarations: BADGE_5,
+    },
+];
+const BUTTER_LIGHT_FILE_INPUT_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("mode", "dropzone")],
+        state: None,
+        declarations: CITATION_0,
+    },
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: APP_SHELL_0,
+    },
+];
+const BUTTER_DARK_FILE_INPUT_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("mode", "dropzone")],
+        state: None,
+        declarations: CITATION_1,
+    },
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: APP_SHELL_1,
     },
 ];
 const HEADING_0: &[Declaration] = &[
@@ -7488,6 +7544,8 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     BUTTER_FIELD_STATUS_RULES,
     &[],
+    BUTTER_LIGHT_FILE_INPUT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -7751,6 +7809,8 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_FIELD_STATUS_RULES,
+    &[],
+    BUTTER_DARK_FILE_INPUT_RULES,
     &[],
     &[],
     &[],
@@ -9576,6 +9636,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -9769,6 +9831,8 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_DARK_CARD_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -11944,6 +12008,8 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    GOTHIC_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -13522,6 +13588,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -13715,6 +13783,8 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_DARK_CARD_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -15257,6 +15327,16 @@ const NEUTRAL_DARK_CITATION_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: CITATION_2,
 }];
+const NEUTRAL_LIGHT_FILE_INPUT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("mode", "dropzone")],
+    state: None,
+    declarations: CARD_31,
+}];
+const NEUTRAL_DARK_FILE_INPUT_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("mode", "dropzone")],
+    state: None,
+    declarations: CITATION_2,
+}];
 const NEUTRAL_LIGHT_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
@@ -15495,6 +15575,8 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    NEUTRAL_LIGHT_FILE_INPUT_RULES,
     &[],
     &[],
     &[],
@@ -15759,6 +15841,8 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    NEUTRAL_DARK_FILE_INPUT_RULES,
     &[],
     &[],
     &[],
@@ -17862,6 +17946,8 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -18122,6 +18208,8 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     STONE_FIELD_STATUS_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -19707,6 +19795,30 @@ const Y2K_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
     state: None,
     declarations: BANNER_9,
 }];
+const Y2K_LIGHT_FILE_INPUT_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("mode", "dropzone")],
+        state: None,
+        declarations: CITATION_3,
+    },
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: APP_SHELL_3,
+    },
+];
+const Y2K_DARK_FILE_INPUT_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("mode", "dropzone")],
+        state: None,
+        declarations: CITATION_4,
+    },
+    ComponentRule {
+        when: &[],
+        state: None,
+        declarations: APP_SHELL_4,
+    },
+];
 const Y2K_LIGHT_ITEM_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("selected", "selected")],
     state: None,
@@ -20032,6 +20144,8 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_LIGHT_FILE_INPUT_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -20295,6 +20409,8 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     Y2K_FIELD_RULES,
     &[],
     &[],
+    &[],
+    Y2K_DARK_FILE_INPUT_RULES,
     &[],
     &[],
     &[],
@@ -21738,6 +21854,41 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ("@astryx.field.labelTooltip", "About {label}"),
     ("@astryx.field.optional", "Optional"),
     ("@astryx.field.required", "Required"),
+    ("@astryx.fileInput.clearLabel", "Clear {label}"),
+    ("@astryx.fileInput.dropHint", "Drop files here"),
+    (
+        "@astryx.fileInput.errorInvalidType",
+        "\"{fileName}\" is not an accepted file type",
+    ),
+    (
+        "@astryx.fileInput.errorMaxFiles",
+        "Maximum {maxFiles} files allowed",
+    ),
+    (
+        "@astryx.fileInput.errorMaxSize",
+        "\"{fileName}\" exceeds {maxSize} limit",
+    ),
+    (
+        "@astryx.fileInput.fileSelected",
+        "1 file selected: {fileName}",
+    ),
+    (
+        "@astryx.fileInput.fileSize.bytes",
+        "{size, number, ::group-off} B",
+    ),
+    (
+        "@astryx.fileInput.fileSize.kilobytes",
+        "{size, number, :: .0 group-off} KB",
+    ),
+    (
+        "@astryx.fileInput.fileSize.megabytes",
+        "{size, number, :: .0 group-off} MB",
+    ),
+    ("@astryx.fileInput.filesSelected", "{count} files selected"),
+    ("@astryx.fileInput.placeholder", "Choose file"),
+    ("@astryx.fileInput.placeholderMultiple", "Choose files"),
+    ("@astryx.fileInput.required", "Required"),
+    ("@astryx.fileInput.triggerWithFiles", "{label}, {fileNames}"),
     ("@astryx.infoTip.label", "More information"),
     ("@astryx.input.readOnly", "Read only"),
     ("@astryx.input.statusButton.error", "Error details"),
@@ -22265,6 +22416,28 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Oor {label}"),
             ("@astryx.field.optional", "Opsioneel"),
             ("@astryx.field.required", "Verpligtend"),
+            ("@astryx.fileInput.clearLabel", "Vee {label} uit"),
+            ("@astryx.fileInput.dropHint", "Laat lêers hier val"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "\"{fileName}\" is nie 'n aanvaarde lêertipe nie",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Hoogstens {maxFiles} lêers word toegelaat",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "\"{fileName}\" oorskry die {maxSize}-limiet",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 lêer gekies: {fileName}",
+            ),
+            ("@astryx.fileInput.filesSelected", "{count} lêers gekies"),
+            ("@astryx.fileInput.placeholder", "Kies lêer"),
+            ("@astryx.fileInput.placeholderMultiple", "Kies lêers"),
+            ("@astryx.fileInput.required", "Verpligtend"),
             ("@astryx.infoTip.label", "Meer inligting"),
             ("@astryx.input.readOnly", "Slegs lees"),
             ("@astryx.input.statusButton.error", "Foutbesonderhede"),
@@ -22798,6 +22971,44 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "حول {label}"),
             ("@astryx.field.optional", "اختياري"),
             ("@astryx.field.required", "مطلوب"),
+            ("@astryx.fileInput.clearLabel", "مسح {label}"),
+            ("@astryx.fileInput.dropHint", "أفل\u{650}ت الملفات هنا"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "\"{fileName}\" ليس من أنواع الملفات المقبولة",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "الحد الأقصى المسموح به للملفات هو {maxFiles}",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "يتجاوز \"{fileName}\" الحد الأقصى للحجم البالغ {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "تم تحديد ملف واحد: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.fileSize.bytes",
+                "{size, number, ::group-off} ب",
+            ),
+            (
+                "@astryx.fileInput.fileSize.kilobytes",
+                "{size, number, :: .0 group-off} ك.ب",
+            ),
+            (
+                "@astryx.fileInput.fileSize.megabytes",
+                "{size, number, :: .0 group-off} م.ب",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "تم تحديد {count} من الملفات",
+            ),
+            ("@astryx.fileInput.placeholder", "اختر ملف\u{64b}ا"),
+            ("@astryx.fileInput.placeholderMultiple", "اختر ملفات"),
+            ("@astryx.fileInput.required", "مطلوب"),
+            ("@astryx.fileInput.triggerWithFiles", "{label}، {fileNames}"),
             ("@astryx.infoTip.label", "معلومات إضافية"),
             ("@astryx.input.readOnly", "للقراءة فقط"),
             ("@astryx.input.statusButton.error", "تفاصيل الخطأ"),
@@ -23326,6 +23537,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Sobre {label}"),
             ("@astryx.field.optional", "Opcional"),
             ("@astryx.field.required", "Obligatori"),
+            ("@astryx.fileInput.clearLabel", "Esborra {label}"),
+            ("@astryx.fileInput.dropHint", "Deixa anar els fitxers aquí"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "«{fileName}» no és un tipus de fitxer admès",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Es permeten {maxFiles} fitxers com a màxim",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "«{fileName}» supera el límit de {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 fitxer seleccionat: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} fitxers seleccionats",
+            ),
+            ("@astryx.fileInput.placeholder", "Tria un fitxer"),
+            ("@astryx.fileInput.placeholderMultiple", "Tria fitxers"),
+            ("@astryx.fileInput.required", "Obligatori"),
             ("@astryx.infoTip.label", "Més informació"),
             ("@astryx.input.readOnly", "Només de lectura"),
             ("@astryx.input.statusButton.error", "Detalls de l’error"),
@@ -23909,6 +24145,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "O položce {label}"),
             ("@astryx.field.optional", "Volitelné"),
             ("@astryx.field.required", "Povinné"),
+            ("@astryx.fileInput.clearLabel", "Vymazat {label}"),
+            ("@astryx.fileInput.dropHint", "Přetáhněte soubory sem"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Soubor „{fileName}“ není podporovaného typu",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Maximální počet souborů: {maxFiles}",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "„{fileName}“ překračuje limit {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "Vybrán 1 soubor: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "Počet vybraných souborů: {count}",
+            ),
+            ("@astryx.fileInput.placeholder", "Vyberte soubor"),
+            ("@astryx.fileInput.placeholderMultiple", "Vyberte soubory"),
+            ("@astryx.fileInput.required", "Povinné"),
             ("@astryx.infoTip.label", "Další informace"),
             ("@astryx.input.readOnly", "Jen pro čtení"),
             ("@astryx.input.statusButton.error", "Podrobnosti chyby"),
@@ -24450,6 +24711,25 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Om {label}"),
             ("@astryx.field.optional", "Valgfri"),
             ("@astryx.field.required", "Påkrævet"),
+            ("@astryx.fileInput.clearLabel", "Ryd {label}"),
+            ("@astryx.fileInput.dropHint", "Slip filer her"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "»{fileName}« er ikke en tilladt filtype",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Højst {maxFiles} filer tilladt",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "»{fileName}« overskrider grænsen på {maxSize}",
+            ),
+            ("@astryx.fileInput.fileSelected", "1 fil valgt: {fileName}"),
+            ("@astryx.fileInput.filesSelected", "{count} filer valgt"),
+            ("@astryx.fileInput.placeholder", "Vælg fil"),
+            ("@astryx.fileInput.placeholderMultiple", "Vælg filer"),
+            ("@astryx.fileInput.required", "Påkrævet"),
             ("@astryx.infoTip.label", "Mere information"),
             ("@astryx.input.readOnly", "Skrivebeskyttet"),
             ("@astryx.input.statusButton.error", "Fejldetaljer"),
@@ -24971,6 +25251,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.errorFallback", "Ungültiger Wert"),
             ("@astryx.field.labelTooltip", "Info zu {label}"),
             ("@astryx.field.required", "Erforderlich"),
+            ("@astryx.fileInput.clearLabel", "{label} löschen"),
+            ("@astryx.fileInput.dropHint", "Dateien hier ablegen"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "„{fileName}“ ist kein zulässiger Dateityp",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Maximal {maxFiles} Dateien zulässig",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "„{fileName}“ überschreitet die Größenbeschränkung von {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 Datei ausgewählt: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} Dateien ausgewählt",
+            ),
+            ("@astryx.fileInput.placeholder", "Datei auswählen"),
+            ("@astryx.fileInput.placeholderMultiple", "Dateien auswählen"),
+            ("@astryx.fileInput.required", "Erforderlich"),
             ("@astryx.infoTip.label", "Weitere Informationen"),
             ("@astryx.input.readOnly", "Schreibgeschützt"),
             ("@astryx.input.statusButton.error", "Fehlerdetails"),
@@ -25550,6 +25855,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.field.optional", "Προαιρετικό"),
             ("@astryx.field.required", "Υποχρεωτικό"),
+            ("@astryx.fileInput.clearLabel", "Απαλοιφή {label}"),
+            ("@astryx.fileInput.dropHint", "Αποθέστε αρχεία εδώ"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Το αρχείο «{fileName}» δεν είναι αποδεκτού τύπου",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Επιτρέπονται έως {maxFiles} αρχεία",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "Το αρχείο «{fileName}» υπερβαίνει το όριο των {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "Επιλέχθηκε 1 αρχείο: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "Επιλέχθηκαν {count} αρχεία",
+            ),
+            ("@astryx.fileInput.placeholder", "Επιλογή αρχείου"),
+            ("@astryx.fileInput.placeholderMultiple", "Επιλογή αρχείων"),
+            ("@astryx.fileInput.required", "Υποχρεωτικό"),
             ("@astryx.infoTip.label", "Περισσότερες πληροφορίες"),
             ("@astryx.input.readOnly", "Μόνο για ανάγνωση"),
             ("@astryx.input.statusButton.error", "Λεπτομέρειες σφάλματος"),
@@ -26144,6 +26474,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Acerca de {label}"),
             ("@astryx.field.optional", "Opcional"),
             ("@astryx.field.required", "Obligatorio"),
+            ("@astryx.fileInput.clearLabel", "Borrar {label}"),
+            ("@astryx.fileInput.dropHint", "Suelta los archivos aquí"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "El archivo «{fileName}» no es de un tipo aceptado",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Se permiten como máximo {maxFiles} archivos",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "El archivo «{fileName}» supera el límite de {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 archivo seleccionado: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} archivos seleccionados",
+            ),
+            ("@astryx.fileInput.placeholder", "Elegir archivo"),
+            ("@astryx.fileInput.placeholderMultiple", "Elegir archivos"),
+            ("@astryx.fileInput.required", "Obligatorio"),
             ("@astryx.infoTip.label", "Más información"),
             ("@astryx.input.readOnly", "Solo lectura"),
             ("@astryx.input.statusButton.error", "Detalles del error"),
@@ -26727,6 +27082,47 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "درباره {label}"),
             ("@astryx.field.optional", "اختیاری"),
             ("@astryx.field.required", "الزامی"),
+            ("@astryx.fileInput.clearLabel", "پاک کردن {label}"),
+            (
+                "@astryx.fileInput.dropHint",
+                "فایل\u{200c}ها را اینجا رها کنید",
+            ),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "نوع فایل «{fileName}» مجاز نیست",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "حداکثر {maxFiles} فایل مجاز است",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "حجم «{fileName}» بیشتر از حد مجاز {maxSize} است",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "یک فایل انتخاب شد: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.fileSize.bytes",
+                "{size, number, ::group-off} بایت",
+            ),
+            (
+                "@astryx.fileInput.fileSize.kilobytes",
+                "{size, number, :: .0 group-off} کیلوبایت",
+            ),
+            (
+                "@astryx.fileInput.fileSize.megabytes",
+                "{size, number, :: .0 group-off} مگابایت",
+            ),
+            ("@astryx.fileInput.filesSelected", "{count} فایل انتخاب شد"),
+            ("@astryx.fileInput.placeholder", "انتخاب فایل"),
+            (
+                "@astryx.fileInput.placeholderMultiple",
+                "انتخاب فایل\u{200c}ها",
+            ),
+            ("@astryx.fileInput.required", "الزامی"),
+            ("@astryx.fileInput.triggerWithFiles", "{label}، {fileNames}"),
             ("@astryx.infoTip.label", "اطلاعات بیشتر"),
             ("@astryx.input.readOnly", "فقط خواندنی"),
             ("@astryx.input.statusButton.error", "جزئیات خطا"),
@@ -27278,6 +27674,39 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Tietoja kentästä {label}"),
             ("@astryx.field.optional", "Valinnainen"),
             ("@astryx.field.required", "Pakollinen"),
+            ("@astryx.fileInput.clearLabel", "Tyhjennä {label}"),
+            ("@astryx.fileInput.dropHint", "Pudota tiedostot tähän"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Tiedoston ”{fileName}” tyyppiä ei hyväksytä",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Enintään {maxFiles} tiedostoa sallitaan",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "Tiedosto ”{fileName}” ylittää kokorajan {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 tiedosto valittu: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.fileSize.kilobytes",
+                "{size, number, :: .0 group-off} kt",
+            ),
+            (
+                "@astryx.fileInput.fileSize.megabytes",
+                "{size, number, :: .0 group-off} Mt",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} tiedostoa valittu",
+            ),
+            ("@astryx.fileInput.placeholder", "Valitse tiedosto"),
+            ("@astryx.fileInput.placeholderMultiple", "Valitse tiedostot"),
+            ("@astryx.fileInput.required", "Pakollinen"),
             ("@astryx.infoTip.label", "Lisätietoja"),
             ("@astryx.input.readOnly", "Vain luku"),
             ("@astryx.input.statusButton.error", "Virheen tiedot"),
@@ -27844,6 +28273,46 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "À propos de {label}"),
             ("@astryx.field.optional", "Facultatif"),
             ("@astryx.field.required", "Obligatoire"),
+            ("@astryx.fileInput.clearLabel", "Effacer {label}"),
+            ("@astryx.fileInput.dropHint", "Déposez les fichiers ici"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Le type de fichier de « {fileName} » n’est pas accepté",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Maximum de {maxFiles} fichiers autorisés",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "« {fileName} » dépasse la limite de {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 fichier sélectionné : {fileName}",
+            ),
+            (
+                "@astryx.fileInput.fileSize.bytes",
+                "{size, number, ::group-off} o",
+            ),
+            (
+                "@astryx.fileInput.fileSize.kilobytes",
+                "{size, number, :: .0 group-off} Ko",
+            ),
+            (
+                "@astryx.fileInput.fileSize.megabytes",
+                "{size, number, :: .0 group-off} Mo",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} fichiers sélectionnés",
+            ),
+            ("@astryx.fileInput.placeholder", "Choisir un fichier"),
+            (
+                "@astryx.fileInput.placeholderMultiple",
+                "Choisir des fichiers",
+            ),
+            ("@astryx.fileInput.required", "Obligatoire"),
             ("@astryx.infoTip.label", "Plus d’informations"),
             ("@astryx.input.readOnly", "Lecture seule"),
             ("@astryx.input.statusButton.error", "Détails de l’erreur"),
@@ -28411,6 +28880,28 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "אודות {label}"),
             ("@astryx.field.optional", "רשות"),
             ("@astryx.field.required", "חובה"),
+            ("@astryx.fileInput.clearLabel", "ניקוי {label}"),
+            ("@astryx.fileInput.dropHint", "שחררו קבצים כאן"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "סוג הקובץ של \"{fileName}\" אינו נתמך",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "ניתן לבחור עד {maxFiles} קבצים",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "\"{fileName}\" חורג ממגבלת הגודל של {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "נבחר קובץ אחד: {fileName}",
+            ),
+            ("@astryx.fileInput.filesSelected", "נבחרו {count} קבצים"),
+            ("@astryx.fileInput.placeholder", "בחירת קובץ"),
+            ("@astryx.fileInput.placeholderMultiple", "בחירת קבצים"),
+            ("@astryx.fileInput.required", "חובה"),
             ("@astryx.infoTip.label", "מידע נוסף"),
             ("@astryx.input.readOnly", "לקריאה בלבד"),
             ("@astryx.input.statusButton.error", "פרטי השגיאה"),
@@ -28938,6 +29429,34 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Tudnivalók: {label}"),
             ("@astryx.field.optional", "Nem kötelező"),
             ("@astryx.field.required", "Kötelező"),
+            ("@astryx.fileInput.clearLabel", "{label} törlése"),
+            ("@astryx.fileInput.dropHint", "Húzza ide a fájlokat"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "A(z) „{fileName}” nem elfogadott fájltípus",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Legfeljebb {maxFiles} fájl engedélyezett",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "A(z) „{fileName}” mérete meghaladja a(z) {maxSize} korlátot",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 fájl kiválasztva: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} fájl kiválasztva",
+            ),
+            ("@astryx.fileInput.placeholder", "Válasszon fájlt"),
+            (
+                "@astryx.fileInput.placeholderMultiple",
+                "Válasszon fájlokat",
+            ),
+            ("@astryx.fileInput.required", "Kötelező"),
             ("@astryx.infoTip.label", "További információ"),
             ("@astryx.input.readOnly", "Csak olvasható"),
             ("@astryx.input.statusButton.error", "Hiba részletei"),
@@ -29505,6 +30024,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Informazioni su {label}"),
             ("@astryx.field.optional", "Facoltativo"),
             ("@astryx.field.required", "Obbligatorio"),
+            ("@astryx.fileInput.clearLabel", "Cancella {label}"),
+            ("@astryx.fileInput.dropHint", "Rilascia i file qui"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Il tipo di file di “{fileName}” non è accettato",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Sono consentiti al massimo {maxFiles} file",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "“{fileName}” supera il limite di {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 file selezionato: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} file selezionati",
+            ),
+            ("@astryx.fileInput.placeholder", "Scegli un file"),
+            ("@astryx.fileInput.placeholderMultiple", "Scegli i file"),
+            ("@astryx.fileInput.required", "Obbligatorio"),
             ("@astryx.infoTip.label", "Ulteriori informazioni"),
             ("@astryx.input.readOnly", "Sola lettura"),
             ("@astryx.input.statusButton.error", "Dettagli dell’errore"),
@@ -30092,6 +30636,32 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "{label} について"),
             ("@astryx.field.optional", "任意"),
             ("@astryx.field.required", "必須"),
+            ("@astryx.fileInput.clearLabel", "{label} をクリア"),
+            ("@astryx.fileInput.dropHint", "ここにファイルをドロップ"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "「{fileName}」は対応していないファイル形式です",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "ファイルは最大 {maxFiles} 件まで選択できます",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "「{fileName}」はサイズ上限 {maxSize} を超えています",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 件のファイルを選択しました: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} 件のファイルを選択しました",
+            ),
+            ("@astryx.fileInput.placeholder", "ファイルを選択"),
+            ("@astryx.fileInput.placeholderMultiple", "ファイルを選択"),
+            ("@astryx.fileInput.required", "必須"),
+            ("@astryx.fileInput.triggerWithFiles", "{label}、{fileNames}"),
             ("@astryx.infoTip.label", "詳細情報"),
             ("@astryx.input.readOnly", "読み取り専用"),
             ("@astryx.input.statusButton.error", "エラーの詳細"),
@@ -30641,6 +31211,28 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "{label} 정보"),
             ("@astryx.field.optional", "선택 사항"),
             ("@astryx.field.required", "필수"),
+            ("@astryx.fileInput.clearLabel", "{label} 지우기"),
+            ("@astryx.fileInput.dropHint", "여기에 파일을 놓으세요"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "\"{fileName}\"은(는) 허용되지 않는 파일 형식입니다",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "파일은 최대 {maxFiles}개까지 허용됩니다",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "\"{fileName}\"이(가) {maxSize} 제한을 초과합니다",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "파일 1개 선택됨: {fileName}",
+            ),
+            ("@astryx.fileInput.filesSelected", "파일 {count}개 선택됨"),
+            ("@astryx.fileInput.placeholder", "파일 선택"),
+            ("@astryx.fileInput.placeholderMultiple", "파일 선택"),
+            ("@astryx.fileInput.required", "필수"),
             ("@astryx.infoTip.label", "자세한 정보"),
             ("@astryx.input.readOnly", "읽기 전용"),
             ("@astryx.input.statusButton.error", "오류 세부 정보"),
@@ -31158,6 +31750,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Over {label}"),
             ("@astryx.field.optional", "Optioneel"),
             ("@astryx.field.required", "Verplicht"),
+            ("@astryx.fileInput.clearLabel", "{label} wissen"),
+            ("@astryx.fileInput.dropHint", "Zet bestanden hier neer"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "“{fileName}” is geen toegestaan bestandstype",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Maximaal {maxFiles} bestanden toegestaan",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "“{fileName}” overschrijdt de limiet van {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 bestand geselecteerd: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} bestanden geselecteerd",
+            ),
+            ("@astryx.fileInput.placeholder", "Bestand kiezen"),
+            ("@astryx.fileInput.placeholderMultiple", "Bestanden kiezen"),
+            ("@astryx.fileInput.required", "Verplicht"),
             ("@astryx.infoTip.label", "Meer informatie"),
             ("@astryx.input.readOnly", "Alleen-lezen"),
             ("@astryx.input.statusButton.error", "Foutdetails"),
@@ -31686,6 +32303,25 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Om {label}"),
             ("@astryx.field.optional", "Valgfritt"),
             ("@astryx.field.required", "Påkrevd"),
+            ("@astryx.fileInput.clearLabel", "Fjern {label}"),
+            ("@astryx.fileInput.dropHint", "Slipp filer her"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "«{fileName}» har ikke en tillatt filtype",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Maksimalt {maxFiles} filer tillatt",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "«{fileName}» overskrider grensen på {maxSize}",
+            ),
+            ("@astryx.fileInput.fileSelected", "1 fil valgt: {fileName}"),
+            ("@astryx.fileInput.filesSelected", "{count} filer valgt"),
+            ("@astryx.fileInput.placeholder", "Velg fil"),
+            ("@astryx.fileInput.placeholderMultiple", "Velg filer"),
+            ("@astryx.fileInput.required", "Påkrevd"),
             ("@astryx.infoTip.label", "Mer informasjon"),
             ("@astryx.input.readOnly", "Skrivebeskyttet"),
             ("@astryx.input.statusButton.error", "Feildetaljer"),
@@ -32212,6 +32848,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Informacje: {label}"),
             ("@astryx.field.optional", "Opcjonalne"),
             ("@astryx.field.required", "Wymagane"),
+            ("@astryx.fileInput.clearLabel", "Wyczyść {label}"),
+            ("@astryx.fileInput.dropHint", "Upuść pliki tutaj"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Plik „{fileName}” ma niedozwolony typ",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Maksymalna liczba plików: {maxFiles}",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "Plik „{fileName}” przekracza limit {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "Wybrano 1 plik: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "Liczba wybranych plików: {count}",
+            ),
+            ("@astryx.fileInput.placeholder", "Wybierz plik"),
+            ("@astryx.fileInput.placeholderMultiple", "Wybierz pliki"),
+            ("@astryx.fileInput.required", "Wymagane"),
             ("@astryx.infoTip.label", "Więcej informacji"),
             ("@astryx.input.readOnly", "Tylko do odczytu"),
             ("@astryx.input.statusButton.error", "Szczegóły błędu"),
@@ -32774,6 +33435,47 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "⟦Àƀóúţ {label}⟧"),
             ("@astryx.field.optional", "⟦Óþţíóñàł⟧"),
             ("@astryx.field.required", "⟦Řéɋúířéð⟧"),
+            ("@astryx.fileInput.clearLabel", "⟦Çłéàř {label}⟧"),
+            ("@astryx.fileInput.dropHint", "⟦Ðřóþ ƒíłéš ĥéřé⟧"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "⟦\"{fileName}\" íš ñóţ àñ àççéþţéð ƒíłé ţýþé⟧",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "⟦Ṁàẋíɱúɱ {maxFiles} ƒíłéš àłłóŵéð⟧",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "⟦\"{fileName}\" éẋçééðš {maxSize} łíɱíţ⟧",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "⟦1 ƒíłé šéłéçţéð: {fileName}⟧",
+            ),
+            (
+                "@astryx.fileInput.fileSize.bytes",
+                "⟦{size, number, ::group-off} Ɓ⟧",
+            ),
+            (
+                "@astryx.fileInput.fileSize.kilobytes",
+                "⟦{size, number, :: .0 group-off} ĶƁ⟧",
+            ),
+            (
+                "@astryx.fileInput.fileSize.megabytes",
+                "⟦{size, number, :: .0 group-off} ṀƁ⟧",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "⟦{count} ƒíłéš šéłéçţéð⟧",
+            ),
+            ("@astryx.fileInput.placeholder", "⟦Çĥóóšé ƒíłé⟧"),
+            ("@astryx.fileInput.placeholderMultiple", "⟦Çĥóóšé ƒíłéš⟧"),
+            ("@astryx.fileInput.required", "⟦Řéɋúířéð⟧"),
+            (
+                "@astryx.fileInput.triggerWithFiles",
+                "⟦{label}, {fileNames}⟧",
+            ),
             ("@astryx.infoTip.label", "⟦Ṁóřé íñƒóřɱàţíóñ⟧"),
             ("@astryx.input.readOnly", "⟦Řéàð óñłý⟧"),
             ("@astryx.input.statusButton.error", "⟦Éřřóř ðéţàíłš⟧"),
@@ -33325,6 +34027,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Sobre {label}"),
             ("@astryx.field.optional", "Opcional"),
             ("@astryx.field.required", "Obrigatório"),
+            ("@astryx.fileInput.clearLabel", "Limpar {label}"),
+            ("@astryx.fileInput.dropHint", "Solte os arquivos aqui"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "O tipo de arquivo de \"{fileName}\" não é aceito",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Máximo de {maxFiles} arquivos permitidos",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "\"{fileName}\" excede o limite de {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 arquivo selecionado: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} arquivos selecionados",
+            ),
+            ("@astryx.fileInput.placeholder", "Escolher arquivo"),
+            ("@astryx.fileInput.placeholderMultiple", "Escolher arquivos"),
+            ("@astryx.fileInput.required", "Obrigatório"),
             ("@astryx.infoTip.label", "Mais informações"),
             ("@astryx.input.readOnly", "Somente leitura"),
             ("@astryx.input.statusButton.error", "Detalhes do erro"),
@@ -33900,6 +34627,34 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Acerca de {label}"),
             ("@astryx.field.optional", "Opcional"),
             ("@astryx.field.required", "Obrigatório"),
+            ("@astryx.fileInput.clearLabel", "Limpar {label}"),
+            ("@astryx.fileInput.dropHint", "Largue os ficheiros aqui"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "O tipo de ficheiro de \"{fileName}\" não é aceite",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Máximo de {maxFiles} ficheiros permitidos",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "\"{fileName}\" excede o limite de {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 ficheiro selecionado: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} ficheiros selecionados",
+            ),
+            ("@astryx.fileInput.placeholder", "Escolher ficheiro"),
+            (
+                "@astryx.fileInput.placeholderMultiple",
+                "Escolher ficheiros",
+            ),
+            ("@astryx.fileInput.required", "Obrigatório"),
             ("@astryx.infoTip.label", "Mais informações"),
             ("@astryx.input.readOnly", "Só de leitura"),
             ("@astryx.input.statusButton.error", "Detalhes do erro"),
@@ -34479,6 +35234,31 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Despre {label}"),
             ("@astryx.field.optional", "Opțional"),
             ("@astryx.field.required", "Obligatoriu"),
+            ("@astryx.fileInput.clearLabel", "Șterge {label}"),
+            ("@astryx.fileInput.dropHint", "Plasează fișierele aici"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Tipul fișierului „{fileName}” nu este acceptat",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Sunt permise maximum {maxFiles} fișiere",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "„{fileName}” depășește limita de {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 fișier selectat: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "{count} fișiere selectate",
+            ),
+            ("@astryx.fileInput.placeholder", "Alege un fișier"),
+            ("@astryx.fileInput.placeholderMultiple", "Alege fișiere"),
+            ("@astryx.fileInput.required", "Obligatoriu"),
             ("@astryx.infoTip.label", "Mai multe informații"),
             ("@astryx.input.readOnly", "Doar în citire"),
             ("@astryx.input.statusButton.error", "Detalii eroare"),
@@ -35042,6 +35822,40 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "О поле «{label}»"),
             ("@astryx.field.optional", "Необязательно"),
             ("@astryx.field.required", "Обязательно"),
+            ("@astryx.fileInput.clearLabel", "Очистить {label}"),
+            ("@astryx.fileInput.dropHint", "Перетащите файлы сюда"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Тип файла «{fileName}» не поддерживается",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Можно выбрать не более {maxFiles} файлов",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "Размер файла «{fileName}» превышает ограничение {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "Выбран 1 файл: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.fileSize.bytes",
+                "{size, number, ::group-off} Б",
+            ),
+            (
+                "@astryx.fileInput.fileSize.kilobytes",
+                "{size, number, :: .0 group-off} КБ",
+            ),
+            (
+                "@astryx.fileInput.fileSize.megabytes",
+                "{size, number, :: .0 group-off} МБ",
+            ),
+            ("@astryx.fileInput.filesSelected", "Выбрано файлов: {count}"),
+            ("@astryx.fileInput.placeholder", "Выберите файл"),
+            ("@astryx.fileInput.placeholderMultiple", "Выберите файлы"),
+            ("@astryx.fileInput.required", "Обязательно"),
             ("@astryx.infoTip.label", "Подробнее"),
             ("@astryx.input.readOnly", "Только для чтения"),
             ("@astryx.input.statusButton.error", "Сведения об ошибке"),
@@ -35609,6 +36423,46 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "О пољу „{label}“"),
             ("@astryx.field.optional", "Опционо"),
             ("@astryx.field.required", "Обавезно"),
+            ("@astryx.fileInput.clearLabel", "Обриши {label}"),
+            ("@astryx.fileInput.dropHint", "Превуците датотеке овде"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Тип датотеке „{fileName}“ није дозвољен",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Дозвољено је највише {maxFiles} датотека",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "Датотека „{fileName}“ премашује ограничење од {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "Изабрана је 1 датотека: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.fileSize.bytes",
+                "{size, number, ::group-off} Б",
+            ),
+            (
+                "@astryx.fileInput.fileSize.kilobytes",
+                "{size, number, :: .0 group-off} КБ",
+            ),
+            (
+                "@astryx.fileInput.fileSize.megabytes",
+                "{size, number, :: .0 group-off} МБ",
+            ),
+            (
+                "@astryx.fileInput.filesSelected",
+                "Изабрано је {count} датотека",
+            ),
+            ("@astryx.fileInput.placeholder", "Изаберите датотеку"),
+            (
+                "@astryx.fileInput.placeholderMultiple",
+                "Изаберите датотеке",
+            ),
+            ("@astryx.fileInput.required", "Обавезно"),
             ("@astryx.infoTip.label", "Више информација"),
             ("@astryx.input.readOnly", "Само за читање"),
             ("@astryx.input.statusButton.error", "Детаљи грешке"),
@@ -36153,6 +37007,25 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Om {label}"),
             ("@astryx.field.optional", "Valfritt"),
             ("@astryx.field.required", "Obligatoriskt"),
+            ("@astryx.fileInput.clearLabel", "Rensa {label}"),
+            ("@astryx.fileInput.dropHint", "Släpp filer här"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "”{fileName}” är inte en tillåten filtyp",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Högst {maxFiles} filer tillåts",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "”{fileName}” överskrider gränsen på {maxSize}",
+            ),
+            ("@astryx.fileInput.fileSelected", "1 fil vald: {fileName}"),
+            ("@astryx.fileInput.filesSelected", "{count} filer valda"),
+            ("@astryx.fileInput.placeholder", "Välj fil"),
+            ("@astryx.fileInput.placeholderMultiple", "Välj filer"),
+            ("@astryx.fileInput.required", "Obligatoriskt"),
             ("@astryx.infoTip.label", "Mer information"),
             ("@astryx.input.readOnly", "Skrivskyddad"),
             ("@astryx.input.statusButton.error", "Feldetaljer"),
@@ -36698,6 +37571,28 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "{label} hakkında"),
             ("@astryx.field.optional", "İsteğe bağlı"),
             ("@astryx.field.required", "Zorunlu"),
+            ("@astryx.fileInput.clearLabel", "{label} temizle"),
+            ("@astryx.fileInput.dropHint", "Dosyaları buraya bırakın"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "\"{fileName}\" kabul edilen bir dosya türü değil",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "En fazla {maxFiles} dosyaya izin verilir",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "\"{fileName}\" {maxSize} sınırını aşıyor",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "1 dosya seçildi: {fileName}",
+            ),
+            ("@astryx.fileInput.filesSelected", "{count} dosya seçildi"),
+            ("@astryx.fileInput.placeholder", "Dosya seçin"),
+            ("@astryx.fileInput.placeholderMultiple", "Dosyaları seçin"),
+            ("@astryx.fileInput.required", "Zorunlu"),
             ("@astryx.infoTip.label", "Daha fazla bilgi"),
             ("@astryx.input.readOnly", "Salt okunur"),
             ("@astryx.input.statusButton.error", "Hata ayrıntıları"),
@@ -37247,6 +38142,40 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Про поле «{label}»"),
             ("@astryx.field.optional", "Необов’язково"),
             ("@astryx.field.required", "Обов’язково"),
+            ("@astryx.fileInput.clearLabel", "Очистити {label}"),
+            ("@astryx.fileInput.dropHint", "Перетягніть файли сюди"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "Файл «{fileName}» має непідтримуваний тип",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Максимальна кількість файлів: {maxFiles}",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "Розмір файлу «{fileName}» перевищує ліміт {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "Вибрано 1 файл: {fileName}",
+            ),
+            (
+                "@astryx.fileInput.fileSize.bytes",
+                "{size, number, ::group-off} Б",
+            ),
+            (
+                "@astryx.fileInput.fileSize.kilobytes",
+                "{size, number, :: .0 group-off} КБ",
+            ),
+            (
+                "@astryx.fileInput.fileSize.megabytes",
+                "{size, number, :: .0 group-off} МБ",
+            ),
+            ("@astryx.fileInput.filesSelected", "Вибрано файлів: {count}"),
+            ("@astryx.fileInput.placeholder", "Виберіть файл"),
+            ("@astryx.fileInput.placeholderMultiple", "Виберіть файли"),
+            ("@astryx.fileInput.required", "Обов’язково"),
             ("@astryx.infoTip.label", "Докладніше"),
             ("@astryx.input.readOnly", "Лише для читання"),
             ("@astryx.input.statusButton.error", "Деталі помилки"),
@@ -37792,6 +38721,28 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "Thông tin về {label}"),
             ("@astryx.field.optional", "Tùy chọn"),
             ("@astryx.field.required", "Bắt buộc"),
+            ("@astryx.fileInput.clearLabel", "Xóa {label}"),
+            ("@astryx.fileInput.dropHint", "Thả tệp vào đây"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "\"{fileName}\" không thuộc loại tệp được chấp nhận",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "Cho phép tối đa {maxFiles} tệp",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "\"{fileName}\" vượt quá giới hạn {maxSize}",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "Đã chọn 1 tệp: {fileName}",
+            ),
+            ("@astryx.fileInput.filesSelected", "Đã chọn {count} tệp"),
+            ("@astryx.fileInput.placeholder", "Chọn tệp"),
+            ("@astryx.fileInput.placeholderMultiple", "Chọn các tệp"),
+            ("@astryx.fileInput.required", "Bắt buộc"),
             ("@astryx.infoTip.label", "Thêm thông tin"),
             ("@astryx.input.readOnly", "Chỉ đọc"),
             ("@astryx.input.statusButton.error", "Chi tiết lỗi"),
@@ -38292,6 +39243,29 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "关于 {label}"),
             ("@astryx.field.optional", "可选"),
             ("@astryx.field.required", "必填"),
+            ("@astryx.fileInput.clearLabel", "清除 {label}"),
+            ("@astryx.fileInput.dropHint", "将文件拖放到此处"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "“{fileName}”不是受支持的文件类型",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "最多允许 {maxFiles} 个文件",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "“{fileName}”超出 {maxSize} 限制",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "已选择 1 个文件：{fileName}",
+            ),
+            ("@astryx.fileInput.filesSelected", "已选择 {count} 个文件"),
+            ("@astryx.fileInput.placeholder", "选择文件"),
+            ("@astryx.fileInput.placeholderMultiple", "选择文件"),
+            ("@astryx.fileInput.required", "必填"),
+            ("@astryx.fileInput.triggerWithFiles", "{label}，{fileNames}"),
             ("@astryx.infoTip.label", "更多信息"),
             ("@astryx.input.readOnly", "只读"),
             ("@astryx.input.statusButton.error", "错误详情"),
@@ -38771,6 +39745,29 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ("@astryx.field.labelTooltip", "關於 {label}"),
             ("@astryx.field.optional", "選填"),
             ("@astryx.field.required", "必填"),
+            ("@astryx.fileInput.clearLabel", "清除 {label}"),
+            ("@astryx.fileInput.dropHint", "將檔案拖放到此處"),
+            (
+                "@astryx.fileInput.errorInvalidType",
+                "「{fileName}」不是支援的檔案類型",
+            ),
+            (
+                "@astryx.fileInput.errorMaxFiles",
+                "最多允許 {maxFiles} 個檔案",
+            ),
+            (
+                "@astryx.fileInput.errorMaxSize",
+                "「{fileName}」超出 {maxSize} 限制",
+            ),
+            (
+                "@astryx.fileInput.fileSelected",
+                "已選取 1 個檔案：{fileName}",
+            ),
+            ("@astryx.fileInput.filesSelected", "已選取 {count} 個檔案"),
+            ("@astryx.fileInput.placeholder", "選擇檔案"),
+            ("@astryx.fileInput.placeholderMultiple", "選擇檔案"),
+            ("@astryx.fileInput.required", "必填"),
+            ("@astryx.fileInput.triggerWithFiles", "{label}，{fileNames}"),
             ("@astryx.infoTip.label", "更多資訊"),
             ("@astryx.input.readOnly", "唯讀"),
             ("@astryx.input.statusButton.error", "錯誤詳細資料"),

@@ -789,3 +789,15 @@
   a translucent one would not match. A disabled one that overflows there is
   not a tab stop of its own, where Astryx lets the keyboard scroll it; the
   pointer does.
+- `FileInput` holds paths, where a browser holds the files themselves. The
+  system's dialog lists every file, as GPUI's gives it no filter: `accept` is
+  checked on what it returns. A file's MIME type comes from its extension,
+  as in a browser, but by a table of common ones, not the system's. It posts
+  no form value (`htmlName`), has no `changeAction`, and a pick that holds
+  too many files for a field of one keeps, and announces, the first.
+  Disabled with an attached status, its lower half lies faded over the
+  status's color and its upper half over the page's. GPUI has no group
+  opacity, and the color that stands for it counts on one backdrop, the
+  page's, so what is drawn in the lower half differs under a strong status
+  color, as Butter's, Gothic's or y2k's (listed in
+  `parity/expected-failures.json`).

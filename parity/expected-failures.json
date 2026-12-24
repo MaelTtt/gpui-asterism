@@ -215,5 +215,61 @@
       "<svg> icon ink right: web 208, gpui 198 (-10.00)",
       "pixels: 3758 screenshot pixels differ by up to 238 (allowed 100); see the diff image"
     ]
+  },
+  {
+    "component": "FileInput",
+    "case": "error-disabled",
+    "captures": [
+      "butter-light"
+    ],
+    "reason": "GPUI has no group opacity: the disabled field's lower half is faded over the status's color, where the color standing for the group counts on the page's (docs/known-gaps.md, FileInput)",
+    "findings": [
+      "pixels: 1440 screenshot pixels differ by up to 82 (allowed 100); see the diff image"
+    ]
+  },
+  {
+    "component": "FileInput",
+    "case": "error-disabled",
+    "captures": [
+      "butter-dark"
+    ],
+    "reason": "GPUI has no group opacity: the disabled field's lower half is faded over the status's color, where the color standing for the group counts on the page's (docs/known-gaps.md, FileInput)",
+    "findings": [
+      "pixels: 1422 screenshot pixels differ by up to 73 (allowed 100); see the diff image"
+    ]
+  },
+  {
+    "component": "FileInput",
+    "case": "error-disabled",
+    "captures": [
+      "gothic-light",
+      "gothic-dark"
+    ],
+    "reason": "GPUI has no group opacity: the disabled field's lower half is faded over the status's color, where the color standing for the group counts on the page's (docs/known-gaps.md, FileInput)",
+    "findings": [
+      "pixels: 1368 screenshot pixels differ by up to 75 (allowed 100); see the diff image"
+    ]
+  },
+  {
+    "component": "FileInput",
+    "case": "error-disabled",
+    "captures": [
+      "y2k-dark"
+    ],
+    "reason": "GPUI has no group opacity: the disabled field's lower half is faded over the status's color, where the color standing for the group counts on the page's (docs/known-gaps.md, FileInput)",
+    "findings": [
+      "pixels: 1484 screenshot pixels differ by up to 87 (allowed 100); see the diff image"
+    ]
+  },
+  {
+    "component": "FileInput",
+    "case": "error-disabled",
+    "captures": [
+      "neutral-dark"
+    ],
+    "reason": "GPUI has no group opacity: the disabled field's lower half is faded over the status's color, where the color standing for the group counts on the page's (docs/known-gaps.md, FileInput)",
+    "findings": [
+      "text \"Choosefile\" screenshot ink right: web 103.49999, gpui 105 (+1.50)"
+    ]
   }
 ]
