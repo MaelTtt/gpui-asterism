@@ -9,7 +9,7 @@ use gpui::{
     prelude::FluentBuilder as _, px, relative, size,
 };
 
-use crate::mirror::div;
+use crate::mirror::{self, div};
 
 use super::{ChatDensity, ChatMessageSender, ListContext, MessageContext, layout::LastMessage};
 use crate::{
@@ -231,6 +231,8 @@ impl Element for MessageRow {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
+        let content = std::mem::replace(&mut self.content, gpui::Empty.into_any_element());
+        self.content = mirror::child(content);
         let content = self.content.request_layout(window, cx);
         let offset = if self.named.get() {
             self.name_height
@@ -240,7 +242,7 @@ impl Element for MessageRow {
         let mut avatar = self
             .avatar
             .take()
-            .map(|avatar| avatar.mt(offset).into_any_element());
+            .map(|avatar| mirror::child(avatar.mt(offset).into_any_element()));
         let ids = avatar
             .as_mut()
             .map(|avatar| avatar.request_layout(window, cx))
@@ -268,15 +270,17 @@ impl Element for MessageRow {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         avatar: &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
     ) {
-        if let Some(avatar) = avatar {
-            avatar.prepaint(window, cx);
-        }
-        self.content.prepaint(window, cx);
+        mirror::inside(bounds, || {
+            if let Some(avatar) = avatar {
+                avatar.prepaint(window, cx);
+            }
+            self.content.prepaint(window, cx);
+        });
     }
 
     fn paint(

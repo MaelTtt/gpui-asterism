@@ -15,14 +15,14 @@ use gpui::{
     px, relative,
 };
 
-use crate::mirror::div;
+use crate::mirror::{self, div, is_rtl};
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, Checkbox, ControlSize, ElementSize, EmptyState,
     astryx_values,
     chrome_line::ChromeLine,
     focus::{ControlFocus, hover_group, is_focus_visible},
-    icon::{Glyph, current_color_icon, icon},
+    icon::{Glyph, current_color_icon, disclosure_chevron, icon},
     scroll_chain::ContainScroll as _,
     selection::selected_text,
     snap_border_width,
@@ -35,7 +35,7 @@ use super::{
     text::plain_text,
     truncate::{line_width, truncated_line},
     virtual_rows::VirtualRows,
-    wrapped_text::{exact_text, wrapped_text},
+    wrapped_text::{exact_text, wrapped_content, wrapped_text},
 };
 use crate::{
     AsterismStyled as _, container, i18n,
@@ -2349,6 +2349,20 @@ struct ResizeDrag {
     widths: Vec<f32>,
 }
 
+impl ResizeDrag {
+    /// The columns' widths with the pointer at `x`.
+    fn widths_at(&self, x: Pixels) -> Vec<f32> {
+        self.gesture
+            .widths((f32::from(x) - self.start) * inline_sign())
+    }
+}
+
+/// Which way along x a column grows: its end is on the left when the table
+/// lies right to left (`getRTLMultiplier`).
+fn inline_sign() -> f32 {
+    if is_rtl() { -1.0 } else { 1.0 }
+}
+
 /// The table's and its columns' widths as last laid out, which a resize
 /// starts from. `widths` are the resizable columns' rendered widths under
 /// their keys; `fixed_widths` are the rendered widths of every track no
@@ -2538,8 +2552,8 @@ fn render_resize_handle(
             };
             let current = || keys.current(&key).unwrap_or(0.0);
             let delta = match event.keystroke.key.as_str() {
-                "right" => step,
-                "left" => -step,
+                "right" => inline_sign() * step,
+                "left" => -inline_sign() * step,
                 "home" => min - current(),
                 "end" if max.is_finite() => max - current(),
                 "end" => {
@@ -2747,9 +2761,7 @@ fn render_resize_overlay(
                         let Some(drag) = s.drag.as_mut() else {
                             return;
                         };
-                        let widths = drag
-                            .gesture
-                            .widths(f32::from(event.position.x) - drag.start);
+                        let widths = drag.widths_at(event.position.x);
                         if widths != drag.widths {
                             drag.widths = widths;
                             cx.notify();
@@ -2763,9 +2775,7 @@ fn render_resize_overlay(
                     let ended = plan.state.update(cx, |s, cx| {
                         let drag = s.drag.take()?;
                         cx.notify();
-                        let widths = drag
-                            .gesture
-                            .widths(f32::from(event.position.x) - drag.start);
+                        let widths = drag.widths_at(event.position.x);
                         Some((drag.gesture, widths))
                     });
                     if let Some((gesture, widths)) = ended {
@@ -3143,7 +3153,7 @@ fn render_header_cell(
         .pr(px(pad_r))
         .child(inner);
 
-    let cell = base_table::TableHead::new(id, col_idx + 1)
+    let cell = mirror::TableHead::new(id, col_idx + 1)
         .flex()
         .flex_col()
         .justify_center()
@@ -3198,7 +3208,7 @@ fn render_data_cell(
             ctx.auto_layout,
         ));
 
-    let cell = base_table::TableCell::new(id, col_idx + 1)
+    let cell = mirror::TableCell::new(id, col_idx + 1)
         .flex()
         .flex_col()
         .overflow_hidden()
@@ -3249,7 +3259,7 @@ fn render_utility_cell(
         .children(content);
 
     if is_header {
-        let cell = base_table::TableHead::new(id, col_idx + 1)
+        let cell = mirror::TableHead::new(id, col_idx + 1)
             .flex()
             .flex_col()
             .justify_center()
@@ -3262,7 +3272,7 @@ fn render_utility_cell(
             .child(body);
         ctx.apply_track(cell, col_idx, 1).into_any_element()
     } else {
-        let cell = base_table::TableCell::new(id, col_idx + 1)
+        let cell = mirror::TableCell::new(id, col_idx + 1)
             .flex()
             .flex_col()
             .items_center()
@@ -3373,11 +3383,7 @@ fn render_group_header(
                 }
             }
         })
-        .child(current_color_icon(
-            Glyph::ChevronRight.of(icons),
-            GROUP_CHEVRON_SIZE,
-            degrees,
-        ))
+        .child(disclosure_chevron(icons, GROUP_CHEVRON_SIZE, degrees))
         .children(focus.ring(t, t.focus.outline_color, 0.0, 0.0));
 
     let content = match &ctx.group_header {
@@ -3400,7 +3406,7 @@ fn render_group_header(
     let custom = ctx.group_header.is_some();
 
     let cell_id: ElementId = (row_id.clone(), SharedString::from("group-cell")).into();
-    let cell = base_table::TableCell::new(cell_id, 1)
+    let cell = mirror::TableCell::new(cell_id, 1)
         .w_full()
         .min_w_0()
         .pt(px(pad_t))
@@ -3449,7 +3455,7 @@ fn render_group_header(
     .inset_0();
 
     let [c_tl, c_tr, c_br, c_bl] = row_corners;
-    base_table::TableRow::new(row_id, aria_row_index)
+    mirror::TableRow::new(row_id, aria_row_index)
         .relative()
         .flex()
         .flex_row()
@@ -3581,11 +3587,7 @@ fn render_tree_toggle(
             cx.stop_propagation();
             on_click(window, cx);
         })
-        .child(current_color_icon(
-            Glyph::ChevronRight.of(icons),
-            ICON_XSM_SIZE,
-            degrees,
-        ))
+        .child(disclosure_chevron(icons, ICON_XSM_SIZE, degrees))
         .children(ring)
         .into_any_element()
 }
@@ -4092,11 +4094,7 @@ fn render_row(
                         }
                     })
                 })
-                .child(current_color_icon(
-                    Glyph::ChevronRight.of(icons),
-                    ICON_XSM_SIZE,
-                    degrees,
-                ))
+                .child(disclosure_chevron(icons, ICON_XSM_SIZE, degrees))
                 .children(focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0));
             Some(btn.into_any_element())
         } else {
@@ -4225,7 +4223,7 @@ fn render_row(
     // When an expanded row has a detail panel below it, the bottom container
     // corners belong to that panel rather than the row itself.
     let (row_br, row_bl) = if has_detail { (0.0, 0.0) } else { (c_br, c_bl) };
-    let row_el = base_table::TableRow::new(row_id.clone(), aria_row_index)
+    let row_el = mirror::TableRow::new(row_id.clone(), aria_row_index)
         .flex()
         .flex_row()
         .w_full()
@@ -4302,7 +4300,7 @@ fn render_row(
             })
             .type_style(&ctx.body_type)
             .text_color(ctx.text_primary.hsla())
-            .child(detail)
+            .child(wrapped_content(detail))
             .into_any_element();
         out.push(detail_el);
     }
@@ -5090,7 +5088,7 @@ impl RenderOnce for Table {
                         .flex_col()
                         .w_full()
                         .child(
-                            base_table::TableRow::new(header_row_id, 1)
+                            mirror::TableRow::new(header_row_id, 1)
                                 .when_some(resize_header_hover, |this, on_hover| {
                                     this.on_hover(on_hover)
                                 })
@@ -5175,21 +5173,18 @@ impl RenderOnce for Table {
                             .flex_col()
                             .w_full()
                             .child(
-                                base_table::TableRow::new(
-                                    empty_row_id,
-                                    if has_header { 2 } else { 1 },
-                                )
-                                .flex()
-                                .flex_row()
-                                .w_full()
-                                .child(
-                                    // Astryx BaseTable.tsx renders emptyState inside a bare
-                                    // `<td colSpan={...}>`, which carries the HTML UA 1px cell padding.
-                                    base_table::TableCell::new(empty_cell_id, 1)
-                                        .w_full()
-                                        .p(px(1.0))
-                                        .child(empty_el),
-                                ),
+                                mirror::TableRow::new(empty_row_id, if has_header { 2 } else { 1 })
+                                    .flex()
+                                    .flex_row()
+                                    .w_full()
+                                    .child(
+                                        // Astryx BaseTable.tsx renders emptyState inside a bare
+                                        // `<td colSpan={...}>`, which carries the HTML UA 1px cell padding.
+                                        mirror::TableCell::new(empty_cell_id, 1)
+                                            .w_full()
+                                            .p(px(1.0))
+                                            .child(empty_el),
+                                    ),
                             )
                             .into_any_element(),
                     );

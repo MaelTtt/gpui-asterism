@@ -4,7 +4,7 @@ use gpui::{
     px, relative,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, turned_corners};
 
 use super::{ChatDensity, ChatMessageSender, MessageContext};
 use crate::{
@@ -214,12 +214,13 @@ impl RenderOnce for ChatMessageBubble {
                         |_, _, _| {},
                         move |bounds, (), window, _| {
                             let [tl, tr, br, bl] = fit(radii, bounds.size).map(px);
-                            window.paint_quad(fill(bounds, background).corner_radii(Corners {
+                            let corners = turned_corners(Corners {
                                 top_left: tl,
                                 top_right: tr,
                                 bottom_right: br,
                                 bottom_left: bl,
-                            }));
+                            });
+                            window.paint_quad(fill(bounds, background).corner_radii(corners));
                         },
                     )
                     .absolute()

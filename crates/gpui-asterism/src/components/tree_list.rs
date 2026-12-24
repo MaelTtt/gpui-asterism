@@ -33,7 +33,7 @@ use crate::mirror::{Div, div};
 use super::{
     AstryxValue as _, astryx_values,
     citation::is_safe_url,
-    icon::{Glyph, current_color_icon},
+    icon::disclosure_chevron,
     selection::selected_text,
     text::plain_text,
     type_to_select::{TypeToSelect, printable_char},
@@ -503,7 +503,6 @@ struct RowStyle<'a> {
     guides: bool,
     /// Whether leaves leave room for the chevron of the rows beside them.
     chevron_column: bool,
-    rtl: bool,
     toggle_label: SharedString,
     ring: &'a Rc<Cell<Option<Bounds<Pixels>>>>,
 }
@@ -571,7 +570,6 @@ impl RowStyle<'_> {
         );
         let t = scoped.clone().unwrap_or_else(|| self.base.clone());
         let c = &t.color;
-        let rtl = self.rtl;
         let disabled = item.disabled;
         let fill = if item.selected {
             c.accent_muted
@@ -607,10 +605,9 @@ impl RowStyle<'_> {
 
         let chevron = has_children.then(|| {
             let ease = t.motion.ease.standard;
-            let collapsed = if rtl { 180.0 } else { 0.0 };
             let turn = motion::transition(
                 (id.clone(), "chevron-turn"),
-                if expanded { 90.0 } else { collapsed },
+                if expanded { 90.0 } else { 0.0 },
                 Transition::new(t.motion.duration.fast).ease(move |p| ease.ease(p)),
                 window,
                 cx,
@@ -628,8 +625,8 @@ impl RowStyle<'_> {
                 .justify_center()
                 .size(px(t.space.s4))
                 .text_color(shown(fade, c.icon_secondary, fill).hsla())
-                .child(current_color_icon(
-                    Glyph::ChevronRight.of(cx.theme().astryx().icons),
+                .child(disclosure_chevron(
+                    cx.theme().astryx().icons,
                     t.space.s4,
                     turn,
                 ))
@@ -896,7 +893,6 @@ impl RenderOnce for TreeList {
             density: self.density,
             guides: self.variant == TreeListVariant::LineGuides,
             chevron_column: rows.iter().any(|row| row.has_children),
-            rtl,
             toggle_label: translate(cx, "@astryx.treeList.toggleChildren", &[]),
             ring: &ring,
         };

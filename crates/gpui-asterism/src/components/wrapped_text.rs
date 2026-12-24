@@ -12,8 +12,8 @@ use icu_segmenter::LineSegmenter;
 use super::{
     decoration::{Decoration, DecorationLine, ShownLine, aligned, paint_decoration},
     truncate::{
-        CutLine, ELLIPSIS, cut, exact_width, joined_index, joins_words, right_to_left,
-        with_joined_words,
+        CutLine, ELLIPSIS, cut, exact_width, joined_index, joins_words, letters_around,
+        right_to_left, with_joined_words,
     },
 };
 use crate::mirror;
@@ -456,16 +456,26 @@ impl Lines {
             .shape_line(text, self.font_size, &[run], None)
     }
 
-    /// Shapes `text`, some of the element's own, as a line.
-    fn shape_part(&self, text: &SharedString, window: &Window) -> ShapedLine {
-        let text = if self.joined {
-            with_joined_words(text)
+    /// Shapes the `row` of `text`, one of the element's own lines, as a line.
+    fn shape_part(&self, text: &SharedString, row: Range<usize>, window: &Window) -> ShapedLine {
+        let around = if self.rtl {
+            letters_around(text, &row)
         } else {
+            [""; 2]
+        };
+        let text = if row == (0..text.len()) {
             text.clone()
+        } else {
+            text[row].to_owned().into()
+        };
+        let text = if self.joined {
+            with_joined_words(&text)
+        } else {
+            text
         };
         let line = self.shape(text, window);
         if self.rtl {
-            right_to_left(line, |text| self.shape(text, window))
+            right_to_left(line, around, |text| self.shape(text, window))
         } else {
             line
         }
@@ -474,7 +484,7 @@ impl Lines {
     fn shaped(&self, window: &Window) -> &[Line] {
         self.shaped.get_or_init(|| {
             let line = |text: SharedString| Line {
-                shaped: self.shape_part(&text, window),
+                shaped: self.shape_part(&text, 0..text.len(), window),
                 text,
                 joined: self.joined,
                 rtl: self.rtl,
@@ -555,7 +565,7 @@ impl Lines {
             {
                 let line = &lines[row.line];
                 let row = if self.rtl {
-                    self.shape_part(&line.text[..row.bytes.end].to_owned().into(), window)
+                    self.shape_part(&line.text, 0..row.bytes.end, window)
                 } else {
                     line.shaped.split_at(line.shaped_index(row.bytes.end)).0
                 };
@@ -632,8 +642,7 @@ impl Lines {
                 let piece = if whole {
                     shaped.clone()
                 } else if self.rtl || cuts_word(&of.text, &row.bytes) {
-                    // A right-to-left line is ordered by what is on it.
-                    self.shape_part(&of.text[row.bytes.clone()].to_owned().into(), window)
+                    self.shape_part(&of.text, row.bytes.clone(), window)
                 } else {
                     let cursor = cursor.get_or_insert_with(|| shaped.cursor());
                     cursor.take_until(of.shaped_index(row.bytes.start));

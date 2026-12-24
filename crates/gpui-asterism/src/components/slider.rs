@@ -14,7 +14,7 @@ use gpui::{
     px, relative,
 };
 
-use crate::mirror::{Div, div};
+use crate::mirror::{Div, div, mirrored};
 
 pub use gpui::base::slider::SliderValue;
 
@@ -953,7 +953,7 @@ impl RenderOnce for Slider {
 
         // Inset travel box (`SliderIndicator` records these exact bounds so
         // pointer coordinates map over `[THUMB_INSET, size - THUMB_INSET]`).
-        let travel_box = SliderIndicator::new(&state)
+        let travel_box = mirrored(SliderIndicator::new(&state))
             .absolute()
             .map(|this| {
                 if is_horizontal {
@@ -977,9 +977,7 @@ impl RenderOnce for Slider {
         let focus_start_for_track = focus_start_handle(self.id.clone(), window, cx);
         let focus_end_for_track = is_range.then(|| focus_end_handle(self.id.clone(), window, cx));
 
-        let track_container = SliderTrack::new(&state)
-            .axis(axis)
-            .disabled(disabled)
+        let track_container = mirrored(SliderTrack::new(&state).axis(axis).disabled(disabled))
             .relative()
             .flex()
             .map(|this| {

@@ -1001,7 +1001,7 @@ impl RenderOnce for TabList {
                         .cursor_pointer()
                         .occlude()
                         .child(current_color_icon(
-                            glyph.of(icons),
+                            glyph.directional().of(icons),
                             f32::from(window.rem_size()),
                             0.0,
                         ))

@@ -8249,7 +8249,9 @@ impl RenderOnce for ResizeHandleCase {
         } else {
             (None, handle)
         };
-        let pane = div()
+        // The frame and the pane are stacks, which turn right to left as the
+        // web's boxes do; a plain `div` stays as it is.
+        let pane = Stack::new()
             .relative()
             .flex_none()
             .map(|pane| {
@@ -8274,9 +8276,8 @@ impl RenderOnce for ResizeHandleCase {
                 .collect()
         };
         let [width, height] = RESIZE_FRAME;
-        div()
-            .flex()
-            .when(!horizontal, |frame| frame.flex_col())
+        Stack::new()
+            .direction(direction)
             .w(px(width))
             .h(px(height))
             .children(parts)

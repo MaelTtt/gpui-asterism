@@ -11969,6 +11969,21 @@ fn resize_handle_steps_with_keyboard_and_collapses(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn right_to_left_a_resize_handle_grows_its_pane_leftward(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    cx.update(|_, cx| gpui_asterism::base::LayoutDirection::Rtl.set_global(cx));
+    settle(cx);
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "left");
+    assert_eq!(state.get().size, 110.0);
+    press(cx, "right");
+    press(cx, "right");
+    assert_eq!(state.get().size, 90.0);
+}
+
+#[gpui::test]
 fn resize_handle_ignores_keys_it_does_not_own(cx: &mut TestAppContext) {
     let state = Rc::new(Cell::new(ResizableState::new(100.0)));
     let cx = mount_resizable(cx, &state, false);
@@ -15848,6 +15863,22 @@ fn markdown_selects_a_word_then_its_line(cx: &mut TestAppContext) {
     assert_eq!(selected(cx), "Plain bolder text");
     click(cx, 290.0, 200.0);
     assert_eq!(selected(cx), "");
+}
+
+#[gpui::test]
+fn hebrew_markdown_starts_at_the_right_and_selects_from_there(cx: &mut TestAppContext) {
+    let cx = mount_markdown(cx, "שלום Rust עולם\n\nEnglish", |markdown| markdown);
+    multi_click(cx, (290.0, 10.0), 2);
+    assert_eq!(selected(cx), "שלום");
+    // Characters are 8.4px wide here, the mark that turns a line included:
+    // past the first word, "Rust" still reads from its left.
+    multi_click(cx, (300.0 - 8.0 * 8.4, 10.0), 2);
+    assert_eq!(selected(cx), "Rust");
+    drag(cx, (299.0, 10.0), (1.0, 10.0));
+    assert_eq!(selected(cx), "שלום Rust עולם");
+    // A block whose text reads the other way starts at the other side.
+    multi_click(cx, (10.0, 42.0), 2);
+    assert_eq!(selected(cx), "English");
 }
 
 #[gpui::test]

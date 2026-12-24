@@ -14,7 +14,7 @@ use gpui::{
     Window, px, relative, size,
 };
 
-use crate::mirror::{Div, div};
+use crate::mirror::{self, Div, div};
 
 use super::{AstryxValue as _, EntryErrorBehavior, astryx_values};
 use crate::{
@@ -134,7 +134,8 @@ impl Element for LabelRow {
         let row = self.grid.add_row();
         for (cell, element) in &mut self.cells {
             let Some(cell) = cell.take() else { continue };
-            let mut cell = cell.row_start(row).into_any_element();
+            // Placed in the grid's box, the one [`LabelRows`] prepaints in.
+            let mut cell = mirror::child(cell.row_start(row).into_any_element());
             let id = cell.request_layout(window, cx);
             self.grid.cells.borrow_mut().push(id);
             *element = Some(cell);
@@ -251,14 +252,16 @@ impl Element for LabelRows {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
+        bounds: Bounds<Pixels>,
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
-        for child in &mut self.children {
-            child.prepaint(window, cx);
-        }
+        mirror::inside(bounds, || {
+            for child in &mut self.children {
+                child.prepaint(window, cx);
+            }
+        });
     }
 
     fn paint(
@@ -376,7 +379,7 @@ impl RenderOnce for FormLayout {
                 let rows = LabelRows {
                     grid: grid.clone(),
                     gap: size(px(t.space.s4), px(t.space.s3)),
-                    children: self.children,
+                    children: self.children.into_iter().map(mirror::child).collect(),
                 };
                 (Some(LabelPlacement::Beside(grid)), rows.into_any_element())
             }

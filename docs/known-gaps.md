@@ -90,12 +90,16 @@
 - Built-in text follows the locale's language but not its direction: an
   Arabic or Hebrew locale does not turn the layout right to left; setting
   gpui-base's `LayoutDirection` does. The components then mirror their rows,
-  insets, borders, corners and text, except in the parts that place their
-  own children (table rows, tabs, Markdown and code blocks, chat rows). What
-  is typed in a one-line field starts at the right, but its line is ordered
+  insets, borders, corners and text; a plain `div()` of an app's own does
+  not, a `Stack` does. What is typed in a one-line field starts at the right, but its line is ordered
   by its first letter, so a final mark stays right of Latin text where a
   browser puts it on the left; gpui-base's multi-line editor (`TextArea`,
-  `ChatComposerInput`) takes no alignment and stays at the left. Over half of
+  `ChatComposerInput`) takes no alignment and stays at the left. An
+  underline runs through the tails of Hebrew and Arabic letters a fallback
+  font draws, whose outlines GPUI does not give; a Hebrew heading in Matcha, whose
+  script font has no Hebrew, comes out in a slightly different weight than
+  Chrome's (cause not established); and parity cannot compare
+  joined Arabic letters, which it measures one by one. Most of
   the components match Astryx on a right-to-left page in every case:
   `cargo xtask parity all --rtl` shows which. Ordinal plural
   categories are English's in every locale (no ported message uses them), and plural and number rules cover Astryx's locales only; any other
@@ -430,8 +434,7 @@
   (`codeLanguages`) and no renderer for math, whose source shows as text. Its
   headings have no ids to link to. A link without a scheme (`/docs`,
   `#usage`) opens nothing unless `on_link_click` handles it. A fence's
-  language is its first word, so `diff-rust` is not drawn as a diff. Text
-  that reads right to left is not laid out from the right. A double click
+  language is its first word, so `diff-rust` is not drawn as a diff. A double click
   selects a run of letters, digits and underscores, where Chrome knows the
   words of languages written without spaces. While streaming, all of the
   text shown so far is read again for each new part, where Astryx keeps the
@@ -517,8 +520,7 @@
   groups of regions sharing a container (`regions`, `shrinkOrder`) and
   the legacy width options are not ported. A collapsing or opening panel
   changes size at once, without Astryx's slide or its velocity-driven
-  release, and the handle does not follow a right-to-left layout. The
-  handle does not build on gpui-base's `resize_handle`, whose grab band is
+  release. The handle does not build on gpui-base's `resize_handle`, whose grab band is
   a fixed 9px: Astryx's is `--spacing-4` wide, capped by the pane, and its
   pill grabs too.
 - Scrollbars are GPUI Kit's, drawn over the content, where Astryx shows the
@@ -559,8 +561,7 @@
   prop). GPUI has no `aria-current` or `aria-disabled`: the current step
   is not announced as such, and a disabled step's button keeps its tab
   stop but does nothing, as Astryx's `aria-disabled` button does, without
-  saying it is disabled. The track's fill and the summary's previous and
-  next buttons do not follow a right-to-left layout.
+  saying it is disabled.
 - A disabled `Switch` leaves the tab order, where Astryx web keeps it
   focusable with `aria-disabled`: GPUI Kit's switch takes a disabled switch
   out of the tab order itself. Its disabled message therefore shows on hover
@@ -587,7 +588,7 @@
   load when the rows' end scrolls into view, and no focus hand-off when the
   last batch removes a focused button. The button centers under the rows
   but does not stay in view while the table scrolls sideways (Astryx makes
-  it sticky). Column resizing reads left to right only; the boundary
+  it sticky). The boundary
   hints do not hide while the table scrolls sideways (Astryx's scroll
   gate) and still take coarse pointers; and a focused separator shows its
   accent line without the browser's own focus outline, which Astryx leaves

@@ -399,7 +399,8 @@ impl RenderOnce for TopNav {
                 .clone();
             nav.child(CenteredBar {
                 regions: [start, center, end]
-                    .map(|region| region.flex_grow(1.0).min_w_0().into_any_element()),
+                    .map(|region| region.flex_grow(1.0).min_w_0().into_any_element())
+                    .map(mirror::child),
                 width,
             })
         };
@@ -528,9 +529,11 @@ impl Element for CenteredBar {
         if last != width && *widest > last.min(width) {
             window.request_animation_frame();
         }
-        for region in &mut self.regions {
-            region.prepaint(window, cx);
-        }
+        mirror::inside(bounds, || {
+            for region in &mut self.regions {
+                region.prepaint(window, cx);
+            }
+        });
     }
 
     fn paint(

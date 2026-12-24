@@ -14,10 +14,10 @@
 use std::cell::Cell;
 
 use gpui::{
-    AbsoluteLength, AnyElement, App, Axis, Bounds, ClickEvent, DefiniteLength, Element, ElementId,
-    FocusHandle, GlobalElementId, InspectorElementId, InteractiveElement, Interactivity,
-    IntoElement, LayoutId, ParentElement, Pixels, SharedString, StatefulInteractiveElement,
-    StyleRefinement, Styled, TextAlign, Window, accesskit,
+    AnyElement, App, Axis, Bounds, ClickEvent, Corners, Element, ElementId, FocusHandle,
+    GlobalElementId, InspectorElementId, InteractiveElement, Interactivity, IntoElement, LayoutId,
+    ParentElement, Pixels, SharedString, StatefulInteractiveElement, StyleRefinement, Styled,
+    TextAlign, TextStyleRefinement, Window, accesskit,
     base::{self, LayoutDirection},
     point, px,
 };
@@ -32,6 +32,9 @@ thread_local! {
     /// Whether a mirrored [`Div`] around the one being laid out has already
     /// turned the inherited text alignment.
     static ALIGNED: Cell<bool> = const { Cell::new(false) };
+    /// Whether what is being built or drawn runs right to left, where it has
+    /// a direction of its own. See [`in_direction`].
+    static OWN: Cell<Option<bool>> = const { Cell::new(None) };
 }
 
 /// Runs `f` with `cell` set to `value`, then restores it.
@@ -52,12 +55,17 @@ fn with<T: Copy, R>(
 ///
 /// [`ActiveTheme::tokens`]: crate::ActiveTheme::tokens
 pub(crate) fn sync(cx: &App) {
-    RTL.set(LayoutDirection::global(cx).is_rtl());
+    RTL.set(direction(cx));
+}
+
+fn direction(cx: &App) -> bool {
+    OWN.get()
+        .unwrap_or_else(|| LayoutDirection::global(cx).is_rtl())
 }
 
 /// The direction at layout. What was built before the change is drawn again.
 fn direction_at_layout(window: &mut Window, cx: &App) -> bool {
-    let rtl = LayoutDirection::global(cx).is_rtl();
+    let rtl = direction(cx);
     if RTL.replace(rtl) != rtl {
         window.on_next_frame(|window, _| window.refresh());
     }
@@ -198,6 +206,45 @@ impl Element for Div {
     }
 }
 
+/// Where `bounds`, laid out left to right inside `within`, goes in the app's
+/// direction: for an element that places its own children.
+pub(crate) fn turned(mut bounds: Bounds<Pixels>, within: Bounds<Pixels>) -> Bounds<Pixels> {
+    if RTL.get() {
+        bounds.origin.x = within.left() + within.right() - bounds.right();
+    }
+    bounds
+}
+
+/// A child of an element that lays its children out itself, which prepaints
+/// them [`inside`] its bounds.
+pub(crate) fn child(element: AnyElement) -> AnyElement {
+    if RTL.get() {
+        Placed(element).into_any()
+    } else {
+        element
+    }
+}
+
+/// Prepaints each [`child`] of an element with `bounds`, in `f`, at its place
+/// in the app's direction.
+pub(crate) fn inside<R>(bounds: Bounds<Pixels>, f: impl FnOnce() -> R) -> R {
+    with(&PARENT, Some(bounds), f)
+}
+
+/// `corners` in the app's direction. See [`turned`].
+pub(crate) fn turned_corners(corners: Corners<Pixels>) -> Corners<Pixels> {
+    if RTL.get() {
+        Corners {
+            top_left: corners.top_right,
+            top_right: corners.top_left,
+            bottom_right: corners.bottom_left,
+            bottom_left: corners.bottom_right,
+        }
+    } else {
+        corners
+    }
+}
+
 pub(crate) fn mirror_corners(style: &mut StyleRefinement) {
     let corners = &mut style.corner_radii;
     std::mem::swap(&mut corners.top_left, &mut corners.top_right);
@@ -213,32 +260,20 @@ fn mirror_margins(style: &mut StyleRefinement) {
     }
 }
 
-/// Turns side borders ahead of layout. The children are laid out from the
-/// left and then turned, so the padding makes up for the difference: they
-/// stay as far from each edge as they were written.
-fn mirror_borders(style: &mut StyleRefinement, rem: Pixels) {
+/// Turns side borders ahead of layout, and returns the widths they then have
+/// on the left and the right. The children turn inside them.
+fn mirror_borders(style: &mut StyleRefinement, rem: Pixels) -> [Pixels; 2] {
     let borders = &mut style.border_widths;
-    let width = |border: Option<AbsoluteLength>| {
-        border.map_or(Pixels::ZERO, |border| border.to_pixels(rem))
-    };
-    let (left, right) = (width(borders.left), width(borders.right));
-    if left == right {
-        return;
-    }
     std::mem::swap(&mut borders.left, &mut borders.right);
-    let padding = &mut style.padding;
-    for (side, more) in [
-        (&mut padding.left, left - right),
-        (&mut padding.right, right - left),
-    ] {
-        match side {
-            None => *side = Some(more.max(Pixels::ZERO).into()),
-            Some(DefiniteLength::Absolute(length)) => {
-                *side = Some((length.to_pixels(rem) + more).max(Pixels::ZERO).into());
-            }
-            Some(DefiniteLength::Fraction(_)) => {}
-        }
-    }
+    [borders.left, borders.right]
+        .map(|border| border.map_or(Pixels::ZERO, |border| border.to_pixels(rem)))
+}
+
+/// `bounds` inside borders of these widths on the left and the right.
+fn inside_borders(mut bounds: Bounds<Pixels>, [left, right]: [Pixels; 2]) -> Bounds<Pixels> {
+    bounds.origin.x += left;
+    bounds.size.width -= left + right;
+    bounds
 }
 
 fn mirror_text_align(style: &mut StyleRefinement) {
@@ -248,6 +283,16 @@ fn mirror_text_align(style: &mut StyleRefinement) {
         None if !ALIGNED.get() => Some(TextAlign::Right),
         align => align,
     };
+}
+
+/// The side the text of an element rendered now is aligned to: that of the
+/// style around it, which nothing has turned yet outside a mirrored [`Div`].
+pub(crate) fn text_align(window: &Window) -> TextAlign {
+    match window.text_style().text_align {
+        TextAlign::Left if RTL.get() && !ALIGNED.get() => TextAlign::Right,
+        TextAlign::Right if RTL.get() && !ALIGNED.get() => TextAlign::Left,
+        align => align,
+    }
 }
 
 /// Lays out what is painted on a layer over the page with `f`. GPUI paints a
@@ -263,6 +308,106 @@ pub(crate) fn layered(element: impl IntoElement) -> AnyElement {
         Layered(element.into_any_element()).into_any()
     } else {
         element.into_any_element()
+    }
+}
+
+/// What `build` returns, left to right whatever the app's direction, as a
+/// `dir="ltr"` element.
+pub(crate) fn left_to_right<E: IntoElement>(build: impl FnOnce() -> E) -> AnyElement {
+    in_direction(false, build)
+}
+
+/// What `build` returns, laid out right to left if `rtl` and left to right if
+/// not, as an element with a `dir` of its own.
+pub(crate) fn in_direction<E: IntoElement>(rtl: bool, build: impl FnOnce() -> E) -> AnyElement {
+    if RTL.get() == rtl {
+        build().into_any_element()
+    } else {
+        InDirection {
+            rtl,
+            child: as_direction(rtl, || build().into_any_element()),
+        }
+        .into_any()
+    }
+}
+
+/// Runs `f`, which builds part of what [`in_direction`] returns.
+pub(crate) fn as_direction<R>(rtl: bool, f: impl FnOnce() -> R) -> R {
+    with(&OWN, Some(rtl), || with(&RTL, rtl, f))
+}
+
+struct InDirection {
+    rtl: bool,
+    child: AnyElement,
+}
+
+impl InDirection {
+    /// Runs `f` in the direction, its text from that side.
+    fn draw<R>(
+        &mut self,
+        window: &mut Window,
+        f: impl FnOnce(&mut AnyElement, &mut Window) -> R,
+    ) -> R {
+        let style = TextStyleRefinement {
+            text_align: Some(if self.rtl {
+                TextAlign::Right
+            } else {
+                TextAlign::Left
+            }),
+            ..TextStyleRefinement::default()
+        };
+        window.with_text_style(Some(style), |window| {
+            as_direction(self.rtl, || f(&mut self.child, window))
+        })
+    }
+}
+
+impl Element for InDirection {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let layout = self.draw(window, |child, window| child.request_layout(window, cx));
+        (layout, ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.draw(window, |child, window| child.prepaint(window, cx));
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.draw(window, |child, window| child.paint(window, cx));
     }
 }
 
@@ -351,8 +496,10 @@ impl Element for Placed {
         cx: &mut App,
     ) {
         // `bounds` has the parent's scroll offset in it, which turns too: a
-        // horizontal offset counts from where the content starts.
-        let shift = PARENT.get().map_or(px(0.0), |parent| {
+        // horizontal offset counts from where the content starts. A parent
+        // drawn left to right, in a page that is not, sets no bounds.
+        let parent = PARENT.get().filter(|_| RTL.get());
+        let shift = parent.map_or(px(0.0), |parent| {
             parent.left() + parent.right() - bounds.left() - bounds.right()
         });
         window.with_element_offset(point(shift, px(0.0)), |window| {
@@ -377,6 +524,12 @@ impl Element for Placed {
 /// A GPUI Base primitive that lays its children out in the app's direction,
 /// as [`Div`] does.
 pub(crate) struct Mirrored<P>(P);
+
+/// `primitive`, one built from more than an id, as a [`Mirrored`] one. Its own
+/// methods are called before.
+pub(crate) fn mirrored<P>(primitive: P) -> Mirrored<P> {
+    Mirrored(primitive)
+}
 
 impl<P> Mirrored<P> {
     #[inline]
@@ -447,7 +600,8 @@ impl<P: IntoElement + Styled + 'static> IntoElement for Mirrored<P> {
 struct Turned<P>(Option<P>);
 
 impl<P: IntoElement + Styled + 'static> Element for Turned<P> {
-    type RequestLayoutState = AnyElement;
+    /// The primitive, and the widths of its side borders once turned.
+    type RequestLayoutState = (AnyElement, [Pixels; 2]);
     type PrepaintState = ();
 
     fn id(&self) -> Option<ElementId> {
@@ -468,16 +622,17 @@ impl<P: IntoElement + Styled + 'static> Element for Turned<P> {
         let mut primitive = self.0.take().expect("an element is laid out once");
         if !direction_at_layout(window, cx) {
             let mut element = primitive.into_any_element();
-            return (element.request_layout(window, cx), element);
+            let layout = element.request_layout(window, cx);
+            return (layout, (element, [Pixels::ZERO; 2]));
         }
         let style = primitive.style();
         mirror_corners(style);
-        mirror_borders(style, window.rem_size());
+        let borders = mirror_borders(style, window.rem_size());
         mirror_margins(style);
         mirror_text_align(style);
         let mut element = primitive.into_any_element();
         let layout = with(&ALIGNED, true, || element.request_layout(window, cx));
-        (layout, element)
+        (layout, (element, borders))
     }
 
     fn prepaint(
@@ -485,12 +640,14 @@ impl<P: IntoElement + Styled + 'static> Element for Turned<P> {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        element: &mut Self::RequestLayoutState,
+        (element, borders): &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
     ) {
         if RTL.get() {
-            with(&PARENT, Some(bounds), || element.prepaint(window, cx));
+            inside(inside_borders(bounds, *borders), || {
+                element.prepaint(window, cx);
+            });
         } else {
             element.prepaint(window, cx);
         }
@@ -501,7 +658,7 @@ impl<P: IntoElement + Styled + 'static> Element for Turned<P> {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        element: &mut Self::RequestLayoutState,
+        (element, _): &mut Self::RequestLayoutState,
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
@@ -605,6 +762,28 @@ mirrored!(Tabs {
     tab_stop(stop: bool);
 });
 
+impl Mirrored<base::TableRow> {
+    pub(crate) fn new(id: impl Into<ElementId>, row_index: usize) -> Self {
+        Self(base::TableRow::new(id, row_index))
+    }
+}
+
+impl Mirrored<base::TableHead> {
+    pub(crate) fn new(id: impl Into<ElementId>, column_index: usize) -> Self {
+        Self(base::TableHead::new(id, column_index))
+    }
+}
+
+impl Mirrored<base::TableCell> {
+    pub(crate) fn new(id: impl Into<ElementId>, column_index: usize) -> Self {
+        Self(base::TableCell::new(id, column_index))
+    }
+}
+
+pub(crate) type TableRow = Mirrored<base::TableRow>;
+pub(crate) type TableHead = Mirrored<base::TableHead>;
+pub(crate) type TableCell = Mirrored<base::TableCell>;
+
 mirrored!(Toolbar {
     axis(axis: Axis);
     disabled(disabled: bool);
@@ -616,35 +795,21 @@ mod tests {
 
     const REM: Pixels = px(16.0);
 
-    /// A style's left and right borders and paddings, in pixels.
-    fn sides(style: &StyleRefinement) -> [Pixels; 4] {
-        let border = |v: Option<AbsoluteLength>| v.map_or(px(0.0), |v| v.to_pixels(REM));
-        let padding =
-            |v: Option<DefiniteLength>| v.map_or(px(0.0), |v| v.to_pixels(REM.into(), REM));
-        [
-            border(style.border_widths.left),
-            border(style.border_widths.right),
-            padding(style.padding.left),
-            padding(style.padding.right),
-        ]
-    }
-
     #[test]
     fn borders_turn_and_the_content_stays_where_it_was_written() {
-        let mut style = StyleRefinement::default()
-            .border_l(px(0.0))
-            .border_r(px(1.0))
-            .pl(px(12.0))
-            .pr(px(8.0));
-        mirror_borders(&mut style, REM);
-        // The children, laid out 12px from the left and then turned, end up
-        // 12px from the right as they were written, the border on the left.
-        assert_eq!(sides(&style), [px(1.0), px(0.0), px(11.0), px(9.0)]);
-
-        let mut even = StyleRefinement::default().border_1().px(px(4.0));
-        let before = sides(&even);
-        mirror_borders(&mut even, REM);
-        assert_eq!(sides(&even), before);
+        let at =
+            |x: f32, width: f32| Bounds::new(point(px(x), px(0.0)), gpui::size(px(width), REM));
+        let mut style = StyleRefinement::default().border_r(px(1.0));
+        let borders = mirror_borders(&mut style, REM);
+        assert_eq!(borders, [px(1.0), px(0.0)]);
+        // A child written 12px from the start of a 100px box, whose border is
+        // at its end: layout puts it past the border, now on the left.
+        let within = inside_borders(at(0.0, 100.0), borders);
+        let placed = with(&RTL, true, || turned(at(13.0, 20.0), within));
+        assert_eq!(placed, at(68.0, 20.0), "12px from the right");
+        // One that fills it keeps clear of the border.
+        let placed = with(&RTL, true, || turned(at(1.0, 99.0), within));
+        assert_eq!(placed, at(1.0, 99.0));
     }
 
     #[test]

@@ -17,7 +17,7 @@ use gpui::{
     prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, is_rtl};
 
 use super::{
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
@@ -250,9 +250,16 @@ impl RenderOnce for ContextMenu {
         let opens = state.opens.get();
         let menu = (opens > 0).then(|| {
             let at = state.point.get();
+            // The point counts from the trigger's left, as Astryx's `left`
+            // does, and the anchor from where the trigger starts.
+            let start = if is_rtl() {
+                state.bounds.get().size.width - at.x - px(1.0)
+            } else {
+                at.x
+            };
             let anchor = Anchor(StyleRefinement::default())
                 .absolute()
-                .left(at.x)
+                .left(start)
                 .top(at.y)
                 .w(px(1.0))
                 .h(px(1.0))

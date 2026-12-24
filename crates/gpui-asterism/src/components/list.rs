@@ -455,7 +455,8 @@ impl RenderOnce for List {
                 .map(|(i, mut item)| {
                     item.row = rows.context(i, window, cx);
                     item.row.reorder = session.as_ref().and_then(|s| s.row(i));
-                    item.into_any_element()
+                    let rtl = item.rtl.unwrap_or_else(mirror::is_rtl);
+                    mirror::in_direction(rtl, || item)
                 })
                 .collect();
             match &session {
@@ -581,6 +582,7 @@ pub struct ListItem {
     selected: bool,
     item_key: Option<SharedString>,
     control: Option<RowControl>,
+    rtl: Option<bool>,
     row: RowContext,
 }
 
@@ -615,8 +617,17 @@ impl ListItem {
             selected: false,
             item_key: None,
             control: None,
+            rtl: None,
             row: RowContext::default(),
         }
+    }
+
+    /// Lays the row out right to left if `rtl` and left to right if not, in
+    /// either page: its `dir`. What it holds is built in that direction.
+    #[must_use]
+    pub(crate) fn direction(mut self, rtl: bool) -> Self {
+        self.rtl = Some(rtl);
+        self
     }
 
     /// Draws `content`, of any height, in place of the label, which still

@@ -23,7 +23,7 @@ use gpui::{
     px, size,
 };
 
-use crate::mirror::{Div, div, layered};
+use crate::mirror::{Div, div, layered, turned};
 
 use super::{
     EnterKeyHint, FieldStatusVariant, GROUP_DISABLED_OPACITY, GroupMember, PopoverAlignment,
@@ -1217,7 +1217,8 @@ impl Element for FittedTokens {
                          window: &mut Window,
                          cx: &mut App| {
             let top = bounds.top() + (bounds.size.height - size.height) / 2.0;
-            element.prepaint_at(point(left, top), window, cx);
+            let place = turned(Bounds::new(point(left, top), size), bounds);
+            element.prepaint_at(place.origin, window, cx);
             left += size.width + self.gap;
         };
         for (token, size) in self.tokens.iter_mut().zip(sizes).take(shown) {

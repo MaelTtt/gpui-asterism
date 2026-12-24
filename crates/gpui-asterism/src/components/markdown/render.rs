@@ -11,11 +11,11 @@ use gpui::{
     Window, img, prelude::FluentBuilder as _, px, size,
 };
 
-use crate::mirror::div;
+use crate::mirror::{as_direction, div, in_direction, is_rtl, text_align};
 
 use super::{
     MarkdownDensity, Settings,
-    ast::{self, Align, Block, Inline, plain_text},
+    ast::{self, Align, Block, Inline, blocks_read_rtl, plain_text, reads_rtl},
     flow::{
         BoxAlign, BoxContent, BoxPiece, Fill, Flow, FlowFont, FlowLink, Piece, Shade, TextPiece,
     },
@@ -71,7 +71,7 @@ impl Prose {
             },
             leading: style.leading,
             color,
-            align: TextAlign::Left,
+            align: side(is_rtl()),
         }
     }
 
@@ -89,8 +89,17 @@ impl Prose {
             },
             leading: line_height / size,
             color: style.color,
-            align: style.text_align,
+            align: text_align(window),
         }
+    }
+}
+
+/// The side text starts at.
+fn side(rtl: bool) -> TextAlign {
+    if rtl {
+        TextAlign::Right
+    } else {
+        TextAlign::Left
     }
 }
 
@@ -118,6 +127,8 @@ pub(super) struct Renderer<'a> {
     ids: usize,
     /// How many lists are around the block being drawn.
     list_depth: usize,
+    /// The page's direction, for a block whose text has none.
+    rtl: bool,
     fade: Fade,
 }
 
@@ -130,6 +141,7 @@ impl<'a> Renderer<'a> {
             numbers: HashMap::new(),
             ids: 0,
             list_depth: 0,
+            rtl: is_rtl(),
         }
     }
 
@@ -359,10 +371,30 @@ impl<'a> Renderer<'a> {
                     .w_full()
                     .min_w_0()
                     .when(gap > 0.0, |this| this.mt(px(gap)))
-                    .child(self.block(block, color, cx))
+                    .child(in_direction(self.reads_rtl(block), || {
+                        self.block(block, color, cx)
+                    }))
                     .into_any_element()
             })
             .collect()
+    }
+
+    /// Whether `block` lays out right to left: prose by its own text, else as
+    /// the page does (Astryx's `blockDirection`), and the others as the block
+    /// they are in.
+    fn reads_rtl(&self, block: &Block) -> bool {
+        match block {
+            Block::Paragraph(content) | Block::Heading { content, .. } => {
+                reads_rtl(content).unwrap_or(self.rtl)
+            }
+            Block::Quote(blocks) => blocks_read_rtl(blocks).unwrap_or(self.rtl),
+            Block::Code { .. }
+            | Block::Math(_)
+            | Block::List(_)
+            | Block::Table(_)
+            | Block::Rule
+            | Block::Image { .. } => is_rtl(),
+        }
     }
 
     /// The space above and below a block, from `Markdown.tsx`'s
@@ -502,8 +534,10 @@ impl<'a> Renderer<'a> {
                     if item.checked == Some(true) {
                         checked.push(value.clone());
                     }
+                    let rtl = blocks_read_rtl(&item.blocks).unwrap_or(self.rtl);
                     CheckboxListItem::new(value, item_label(item).unwrap_or_default())
-                        .content(self.item_content(item, cx))
+                        .direction(rtl)
+                        .content(as_direction(rtl, || self.item_content(item, cx)))
                 })
                 .collect();
             CheckboxList::new(id, task_list)
@@ -538,9 +572,11 @@ impl<'a> Renderer<'a> {
                         .label_hidden(true)
                         .read_only(true)
                 });
-                let content = self.item_content(item, cx);
+                let rtl = blocks_read_rtl(&item.blocks).unwrap_or(self.rtl);
+                let content = as_direction(rtl, || self.item_content(item, cx));
                 out = out.item(
                     ListItem::new(self.id("item"), label.unwrap_or_default())
+                        .direction(rtl)
                         .content(content)
                         .when_some(task, ListItem::task),
                 );
@@ -587,12 +623,16 @@ impl<'a> Renderer<'a> {
                 .iter()
                 .enumerate()
                 .map(|(ix, cell)| {
+                    let rtl = reads_rtl(cell).unwrap_or(self.rtl);
+                    // An explicit side is the table's, whatever the cell's
+                    // own direction.
                     let align = match table.align.get(ix).copied().flatten() {
-                        None | Some(Align::Left) => TextAlign::Left,
+                        None => side(rtl),
+                        Some(Align::Left) => side(is_rtl()),
                         Some(Align::Center) => TextAlign::Center,
-                        Some(Align::Right) => TextAlign::Right,
+                        Some(Align::Right) => side(!is_rtl()),
                     };
-                    self.flow(cell, prose, cx).align(align)
+                    as_direction(rtl, || self.flow(cell, prose, cx)).align(align)
                 })
                 .collect()
         };

@@ -28,6 +28,9 @@
     {"name": "table-wrapping", "width": 360, "children": "| Component | What it is for |\n| --- | --- |\n| Markdown | Draws a source with the type and the components of the theme |\n| Table | Rows |"},
     {"name": "image-refused", "width": 480, "children": "Text with ![a photo](javascript:x) in it.\n\n![One photo alone](javascript:x)\n\nAfter it."},
     {"name": "streaming", "width": 480, "reducedMotion": true, "props": {"isStreaming": true}, "children": "## Half written\n\nSome text with **bold** words.\n\n- One item\n- Another with **bold that is not clo"},
-    {"name": "table-scrolling", "width": 300, "children": "| Identifier | Another long header | Description |\n| --- | --- | --- |\n| `very_long_identifier` | A value | Text of some length here |"}
+    {"name": "table-scrolling", "width": 300, "children": "| Identifier | Another long header | Description |\n| --- | --- | --- |\n| `very_long_identifier` | A value | Text of some length here |"},
+    {"name": "hebrew", "width": 300, "children": "פסקה עם **הדגשה**, `code` ו-[עמוד](https://example.com) בתוך טקסט ארוך מספיק לשתי שורות.\n\nAn English paragraph with שלום in it.\n\n123."},
+    {"name": "hebrew-blocks", "width": 300, "children": "> ציטוט בעברית.\n\n- פריט ראשון\n- Second item\n\n1. פריט ממוספר\n2. Numbered item\n\n- [x] משימה"},
+    {"name": "hebrew-table", "width": 360, "children": "| שם | Role | Count |\n| --- | :--- | ---: |\n| אליס | קוראת | 12 |\n| Bob | Tests | שבע |"}
   ]
 }

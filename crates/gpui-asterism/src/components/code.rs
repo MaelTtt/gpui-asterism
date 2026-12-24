@@ -4,7 +4,7 @@ use gpui::{
     StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, left_to_right};
 
 use super::wrapped_text::wrapped_text;
 use crate::{
@@ -108,7 +108,8 @@ impl RenderOnce for Code {
                 CodeColor::Secondary => this.text_color(c.text_secondary.hsla()),
                 CodeColor::Inherit => this,
             })
-            .child(wrapped_text(self.text));
+            // Astryx's `dir="ltr"`: code reads left to right in every page.
+            .child(left_to_right(|| wrapped_text(self.text)));
         root.style().refine(&self.style);
         scope(scoped, root)
     }

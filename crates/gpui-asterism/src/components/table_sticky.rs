@@ -12,6 +12,7 @@ use gpui::{
 };
 
 use super::table::css_ease;
+use crate::mirror::{is_rtl, turned, turned_corners};
 
 /// The soft shadow a pinned run casts over the scrolled columns
 /// (`useTableStickyColumns.tsx`: `SHADOW_WIDTH`).
@@ -157,9 +158,10 @@ pub(super) struct RowCells {
     pub corners: [f32; 4],
 }
 
+/// All of it left to right: [`turned`] as it paints.
 pub(super) struct RowPrepaint {
     hitbox: Option<Hitbox>,
-    /// Where the row's fill goes, from left to right.
+    /// Where the row's fill goes, from its start to its end.
     fills: Vec<Bounds<Pixels>>,
     /// Each pinned cell's bounds as shown, by cell index.
     pinned: Vec<(usize, Bounds<Pixels>)>,
@@ -267,9 +269,16 @@ impl Element for RowCells {
             .hover_fill
             .map(|_| window.insert_hitbox(bounds, HitboxBehavior::Normal));
         let mut laid: Vec<Bounds<Pixels>> = Vec::new();
-        if self.sticky.is_some() || self.column_border > 0.0 {
+        if self.sticky.is_some() || self.column_border > 0.0 || is_rtl() {
             laid.extend(ids.iter().map(|id| window.layout_bounds(*id)));
         }
+        // How far each cell moves from where it was laid out to its place in
+        // the app's direction.
+        let turns: Vec<Pixels> = laid
+            .iter()
+            .map(|cell| turned(*cell, bounds).left() - cell.left())
+            .collect();
+        let turn = |index: usize| turns.get(index).copied().unwrap_or(px(0.0));
         let filled = self.fill.is_some() || self.hover_fill.is_some();
         let fills = |laid: &[Bounds<Pixels>]| {
             if !filled {
@@ -285,8 +294,10 @@ impl Element for RowCells {
         };
         let Some(sticky) = self.sticky.clone() else {
             let fills = fills(&laid);
-            for cell in &mut self.cells {
-                cell.prepaint(window, cx);
+            for (index, cell) in self.cells.iter_mut().enumerate() {
+                window.with_element_offset(point(turn(index), px(0.0)), |window| {
+                    cell.prepaint(window, cx);
+                });
             }
             return RowPrepaint {
                 hitbox,
@@ -301,8 +312,9 @@ impl Element for RowCells {
         // The scroll area records its bounds before its content prepaints.
         let viewport = sticky.scroll.bounds();
         let has_viewport = viewport.size.width > px(0.0);
-        // Sticky offsets: a start cell keeps to the area's left edge, an end
-        // cell to its right edge, once the row passes them.
+        let viewport = turned(viewport, bounds);
+        // Sticky offsets: a start cell keeps to the area's start edge, an end
+        // cell to its end edge, once the row passes them.
         let shift_start = if has_viewport {
             (viewport.left() - bounds.left()).max(px(0.0))
         } else {
@@ -334,12 +346,15 @@ impl Element for RowCells {
 
         let far = px(1.0e6);
         let between = |start: Option<Pixels>| ContentMask {
-            bounds: Bounds::from_corners(
-                point(start.unwrap_or(bounds.left() - far), bounds.top() - far),
-                point(
-                    end_edge.unwrap_or(bounds.right() + far),
-                    bounds.bottom() + far,
+            bounds: turned(
+                Bounds::from_corners(
+                    point(start.unwrap_or(bounds.left() - far), bounds.top() - far),
+                    point(
+                        end_edge.unwrap_or(bounds.right() + far),
+                        bounds.bottom() + far,
+                    ),
                 ),
+                bounds,
             ),
         };
         let clip = between(start_edge);
@@ -349,7 +364,9 @@ impl Element for RowCells {
         window.with_content_mask(Some(clip), |window| {
             for index in 0..count {
                 if !self.is_pinned(index) {
-                    self.cells[index].prepaint(window, cx);
+                    window.with_element_offset(point(turn(index), px(0.0)), |window| {
+                        self.cells[index].prepaint(window, cx);
+                    });
                 }
             }
         });
@@ -361,7 +378,8 @@ impl Element for RowCells {
             } else {
                 continue;
             };
-            window.with_element_offset(point(shift, px(0.0)), |window| {
+            let shift = if is_rtl() { -shift } else { shift };
+            window.with_element_offset(point(turn(index) + shift, px(0.0)), |window| {
                 cell.prepaint(window, cx);
             });
         }
@@ -408,12 +426,14 @@ impl Element for RowCells {
             let last = state.fills.len().saturating_sub(1);
             for (index, part) in state.fills.iter().enumerate() {
                 let at = |edge: bool, radius: Pixels| if edge { radius } else { px(0.0) };
-                window.paint_quad(fill(*part, color).corner_radii(Corners {
-                    top_left: at(index == 0, tl),
-                    top_right: at(index == last, tr),
-                    bottom_right: at(index == last, br),
-                    bottom_left: at(index == 0, bl),
-                }));
+                window.paint_quad(
+                    fill(turned(*part, bounds), color).corner_radii(turned_corners(Corners {
+                        top_left: at(index == 0, tl),
+                        top_right: at(index == last, tr),
+                        bottom_right: at(index == last, br),
+                        bottom_left: at(index == 0, bl),
+                    })),
+                );
             }
         }
         let Some(sticky) = self.sticky.clone() else {
@@ -435,14 +455,14 @@ impl Element for RowCells {
             };
             let first = index == 0;
             let last = index + 1 == count;
-            let radii = Corners {
+            let radii = turned_corners(Corners {
                 top_left: if first { tl } else { px(0.0) },
                 top_right: if last { tr } else { px(0.0) },
                 bottom_right: if last { br } else { px(0.0) },
                 bottom_left: if first { bl } else { px(0.0) },
-            };
+            });
             // Across, the cell's background and its layer keep to the padding
-            // box, inside the column divider the cell draws on its right.
+            // box, inside the column divider the cell draws at its end.
             let inner = if last {
                 px(0.0)
             } else {
@@ -452,6 +472,11 @@ impl Element for RowCells {
                 cell.origin,
                 size((cell.size.width - inner).max(px(0.0)), cell.size.height),
             );
+            let divider = Bounds::from_corners(
+                point(layer.right(), cell.bottom() - px(self.bottom_border)),
+                cell.bottom_right(),
+            );
+            let [cell, layer, divider] = [cell, layer, divider].map(|part| turned(part, bounds));
             // The cell's own background, under its row's divider.
             window.paint_quad(fill(layer, sticky.base).corner_radii(radii));
             // Without a fill the layer only redraws the cell's divider over
@@ -493,12 +518,7 @@ impl Element for RowCells {
             });
             // The end of the cell's column divider, beside the layer's.
             if inner > px(0.0) && self.bottom_border > 0.0 {
-                let corner = ContentMask {
-                    bounds: Bounds::from_corners(
-                        point(layer.right(), cell.bottom() - px(self.bottom_border)),
-                        cell.bottom_right(),
-                    ),
-                };
+                let corner = ContentMask { bounds: divider };
                 window.with_content_mask(Some(corner), |window| {
                     window.paint_quad(fill(cell, sticky.border));
                 });
@@ -517,10 +537,12 @@ impl Element for RowCells {
                 a: color.a * opacity,
                 ..color
             };
+            let strip =
+                Bounds::from_corners(point(left, top), point(left + px(SHADOW_WIDTH), bottom));
             window.paint_quad(fill(
-                Bounds::from_corners(point(left, top), point(left + px(SHADOW_WIDTH), bottom)),
+                turned(strip, bounds),
                 linear_gradient(
-                    angle,
+                    if is_rtl() { 360.0 - angle } else { angle },
                     linear_color_stop(color, 0.0),
                     linear_color_stop(color.opacity(0.0), 1.0),
                 ),

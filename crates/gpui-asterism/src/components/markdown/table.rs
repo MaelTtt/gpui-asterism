@@ -11,6 +11,7 @@ use gpui::{
 };
 
 use super::flow::{Flow, FlowFont, Measured};
+use crate::mirror::{is_rtl, turned};
 
 pub(super) struct Grid {
     pub id: ElementId,
@@ -230,9 +231,10 @@ impl Element for Grid {
                             id: ("cell", c).into(),
                             role,
                             size: size(cell_width, height),
-                            children: vec![(at, cell.into_any_element())],
+                            children: vec![(at, room, cell.into_any_element())],
                         };
-                        (point(half + edges.x[c], 0.0), cell.into_any_element())
+                        let at = point(half + edges.x[c], 0.0);
+                        (at, cell_width, cell.into_any_element())
                     })
                     .collect();
                 let row = Placed {
@@ -241,10 +243,10 @@ impl Element for Grid {
                     size: size(width, height),
                     children: cells,
                 };
-                (point(0.0, snapped(top)), row.into_any_element())
+                (point(0.0, snapped(top)), width, row.into_any_element())
             })
             .collect();
-        let rows = place(rows, bounds.origin, window, cx);
+        let rows = place(rows, bounds, window, cx);
         (edges, rows)
     }
 
@@ -289,12 +291,21 @@ impl Element for Grid {
                         size(px(edges.x[c + 1] - left), px(edges.y[r + 1] - top)),
                     );
                     let none = px(0.0);
+                    let after = if c + 1 < cells.len() { border } else { none };
                     let widths = gpui::Edges {
                         top: none,
-                        right: if c + 1 < cells.len() { border } else { none },
+                        right: if is_rtl() { none } else { after },
                         bottom: if r + 1 < count { border } else { none },
-                        left: none,
+                        left: if is_rtl() { after } else { none },
                     };
+                    let mut area = turned(area, bounds);
+                    if is_rtl() {
+                        // Chrome draws the line between two cells on the
+                        // same side of the middle in both directions.
+                        let right = area.right() + if c > 0 { border } else { none };
+                        area.origin.x += border;
+                        area.size.width = right - area.left();
+                    }
                     window.paint_quad(outlined(area, widths));
                 }
             }
@@ -302,19 +313,22 @@ impl Element for Grid {
     }
 }
 
-/// Lays `children` out at their places from `origin`, unrounded.
+/// Lays `children` out at their places inside `within`, unrounded, each in
+/// room of a width.
 fn place(
-    children: Vec<(Point<f32>, AnyElement)>,
-    origin: Point<Pixels>,
+    children: Vec<(Point<f32>, f32, AnyElement)>,
+    within: Bounds<Pixels>,
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<AnyElement> {
     children
         .into_iter()
-        .map(|(at, mut child)| {
+        .map(|(at, width, mut child)| {
             let room = size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
-            child.layout_as_root(room, window, cx);
-            child.prepaint_at(origin + at.map(px), window, cx);
+            let height = child.layout_as_root(room, window, cx).height;
+            let area = Bounds::new(within.origin + at.map(px), size(px(width), height));
+            let place = turned(area, within);
+            child.prepaint_at(place.origin, window, cx);
             child
         })
         .collect()
@@ -325,7 +339,7 @@ struct Placed {
     id: ElementId,
     role: Role,
     size: Size<f32>,
-    children: Vec<(Point<f32>, AnyElement)>,
+    children: Vec<(Point<f32>, f32, AnyElement)>,
 }
 
 impl Element for Placed {
@@ -367,12 +381,7 @@ impl Element for Placed {
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
-        place(
-            std::mem::take(&mut self.children),
-            bounds.origin,
-            window,
-            cx,
-        )
+        place(std::mem::take(&mut self.children), bounds, window, cx)
     }
 
     fn paint(

@@ -5,6 +5,7 @@ use gpui::{
 
 use crate::mirror::div;
 
+use super::wrapped_text::wrapped_content;
 use crate::{
     AsterismStyled as _,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -76,7 +77,7 @@ impl RenderOnce for Blockquote {
             .type_style(&t.text.body)
             .font_weight(FontWeight(t.font.weight.normal))
             .text_color(t.color.text_secondary.hsla())
-            .children(self.children)
+            .children(self.children.into_iter().map(wrapped_content))
             .when_some(self.cite, |this, cite| {
                 this.child(
                     div()
@@ -84,7 +85,7 @@ impl RenderOnce for Blockquote {
                         .mt(px(t.space.s2))
                         .text_size(px(supporting.size))
                         .line_height(px(supporting.line_height()))
-                        .child(cite),
+                        .child(wrapped_content(cite)),
                 )
             });
         root.style().refine(&self.style);

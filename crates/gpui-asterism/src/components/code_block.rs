@@ -14,7 +14,7 @@ use gpui::{
     px, size,
 };
 
-use crate::mirror::{self, Div, div};
+use crate::mirror::{self, Div, div, is_rtl, left_to_right};
 use gpui_kit::base::SelectableText;
 
 use super::{
@@ -23,7 +23,7 @@ use super::{
     code_tokens::{TokenKind, tokenize},
     copied::{Copied, announcement},
     focus::ControlFocus,
-    icon::{Glyph, current_color_icon},
+    icon::{Glyph, current_color_icon, disclosure_chevron},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -341,9 +341,11 @@ impl Highlighted {
 }
 
 /// Where the gutter's line numbers end and its divider stands, from the
-/// code's left edge.
+/// code's left edge, or from its right one in a page that runs right to left:
+/// the code itself runs left to right in any page.
 #[derive(Clone, Copy)]
 struct Gutter {
+    rtl: bool,
     numbers_end: f32,
     divider: f32,
     divider_width: f32,
@@ -417,7 +419,11 @@ impl Lines {
                 let line = window
                     .text_system()
                     .shape_line(text, font_size, &[run], None);
-                let x = bounds.left() + px(gutter.numbers_end) - line.width();
+                let x = if gutter.rtl {
+                    bounds.right() - px(gutter.numbers_end)
+                } else {
+                    bounds.left() + px(gutter.numbers_end) - line.width()
+                };
                 let _ = line.paint(
                     point(x, line_top),
                     line_height,
@@ -429,9 +435,14 @@ impl Lines {
             }
         }
         if let Some(gutter) = &self.gutter {
+            let x = if gutter.rtl {
+                bounds.right() - px(gutter.divider + gutter.divider_width)
+            } else {
+                bounds.left() + px(gutter.divider)
+            };
             window.paint_quad(fill(
                 Bounds::new(
-                    point(bounds.left() + px(gutter.divider), bounds.top()),
+                    point(x, bounds.top()),
                     size(px(gutter.divider_width), bounds.size.height),
                 ),
                 gutter.divider_color.hsla(),
@@ -521,6 +532,7 @@ impl RenderOnce for CodeBlock {
             let digits = last_number.to_string().len() as f32;
             let numbers_end = t.space.s4 + digits * digit;
             Gutter {
+                rtl: is_rtl(),
                 numbers_end,
                 divider: numbers_end + t.space.s3,
                 divider_width: border,
@@ -528,9 +540,14 @@ impl RenderOnce for CodeBlock {
                 divider_color: t.color.border,
             }
         });
-        let left = gutter.map_or(t.space.s4, |gutter| {
+        let beside_gutter = gutter.map_or(t.space.s4, |gutter| {
             gutter.divider + gutter.divider_width + t.space.s4
         });
+        let [right, left] = if is_rtl() {
+            [beside_gutter, t.space.s4]
+        } else {
+            [t.space.s4, beside_gutter]
+        };
         // Under a header without a divider, the code moves up into its space.
         let top = if has_header && gutter.is_none() {
             t.space.s3 - t.space.s2
@@ -544,32 +561,34 @@ impl RenderOnce for CodeBlock {
             marked: self.highlight_lines,
             mark: t.color.accent_muted,
             gutter,
-            padding: [top, t.space.s4, left],
+            padding: [top, right, left],
         });
-        let content = div()
-            .relative()
-            .flex_1()
-            .pt(px(top))
-            .pb(px(t.space.s3))
-            .pr(px(t.space.s4))
-            .pl(px(left))
-            .font_stack(&code_font)
-            .type_style(&type_style)
-            .text_color(t.color.syntax_variable.hsla())
-            .cursor_text()
-            .children(lines.map(|lines| {
-                canvas(
-                    |_, _, _| {},
-                    move |bounds, (), window, cx| lines.paint(bounds, window, cx),
+        let content = || {
+            div()
+                .relative()
+                .flex_1()
+                .pt(px(top))
+                .pb(px(t.space.s3))
+                .pr(px(right))
+                .pl(px(left))
+                .font_stack(&code_font)
+                .type_style(&type_style)
+                .text_color(t.color.syntax_variable.hsla())
+                .cursor_text()
+                .children(lines.map(|lines| {
+                    canvas(
+                        |_, _, _| {},
+                        move |bounds, (), window, cx| lines.paint(bounds, window, cx),
+                    )
+                    .absolute()
+                    .inset_0()
+                }))
+                .child(
+                    SelectableText::new("code", code)
+                        .highlights(colors)
+                        .in_paint_order(),
                 )
-                .absolute()
-                .inset_0()
-            }))
-            .child(
-                SelectableText::new("code", code)
-                    .highlights(colors)
-                    .in_paint_order(),
-            );
+        };
 
         let label = language
             .clone()
@@ -584,7 +603,8 @@ impl RenderOnce for CodeBlock {
             .flex_auto()
             .min_w_0()
             .min_h_0()
-            .child(
+            // Code scrolls and wraps left to right in every page.
+            .child(left_to_right(|| {
                 ScrollableArea::new(child("viewport"), label)
                     .axis(if self.wrapped {
                         ScrollAxis::Block
@@ -593,8 +613,8 @@ impl RenderOnce for CodeBlock {
                     })
                     .ring_inside([if has_header { 0.0 } else { corner }, corner])
                     .when_some(self.max_height, ScrollableArea::max_height)
-                    .child(content),
-            );
+                    .child(content())
+            }));
         let viewport = match &collapse {
             Some(collapse) => collapse.body(viewport),
             None => viewport,
@@ -697,7 +717,7 @@ impl RenderOnce for CodeBlock {
                                 window,
                                 cx,
                             );
-                            let chevron = Glyph::ChevronRight.of(cx.theme().astryx().icons);
+                            let icons = cx.theme().astryx().icons;
                             mirror::Button::new(id)
                                 .track_focus(&focus.handle)
                                 .relative()
@@ -723,7 +743,7 @@ impl RenderOnce for CodeBlock {
                                         .size(px(CHEVRON_BOX))
                                         .mr(px(t.space.s1))
                                         .text_color(t.color.syntax_comment.hsla())
-                                        .child(current_color_icon(chevron, CHEVRON, turn)),
+                                        .child(disclosure_chevron(icons, CHEVRON, turn)),
                                 )
                                 .child(title)
                                 .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))

@@ -37,6 +37,8 @@ gpui_platform = { version = "=0.3.0", default-features = false }
 fontconfig = "0.11.0"
 # Astryx counts a text area's characters as grapheme clusters.
 unicode-segmentation = "1.13.3"
+# The order of Markdown's mixed text (UAX #9).
+unicode-bidi = "0.3.18"
 # Where Markdown's mixed text may wrap (UAX #14).
 unicode-linebreak = "0.1.5"
 # Code highlighting; GPUI already links it.

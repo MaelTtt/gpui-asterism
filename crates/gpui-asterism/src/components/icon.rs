@@ -174,6 +174,23 @@ pub(crate) fn current_color_icon(icon: &'static Icon, size: f32, degrees: f32) -
     painted(icon, size, None, degrees)
 }
 
+/// The chevron of what opens under its heading: it points along the reading
+/// direction while closed, at 0 `degrees`, and down once open, at 90
+/// (`scaleX(-1) rotate()` right to left).
+pub(crate) fn disclosure_chevron(
+    icons: &'static Icons,
+    size: f32,
+    degrees: f32,
+) -> impl IntoElement {
+    let degrees = if crate::mirror::is_rtl() {
+        -degrees
+    } else {
+        degrees
+    };
+    let chevron = Glyph::ChevronRight.directional();
+    current_color_icon(chevron.of(icons), size, degrees)
+}
+
 fn painted(icon: &'static Icon, size: f32, color: Option<Hsla>, degrees: f32) -> impl IntoElement {
     canvas(
         |_, _, _| {},

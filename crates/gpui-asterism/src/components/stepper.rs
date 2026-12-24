@@ -697,7 +697,7 @@ impl RenderOnce for Stepper {
                     shared.named(name.into()),
                     label.clone(),
                     // An md Button's icons are "sm" (`iconSizeByButtonSize`).
-                    current_color_icon(glyph.of(icons), shared.rem, 0.0),
+                    current_color_icon(glyph.directional().of(icons), shared.rem, 0.0),
                 )
                 .variant(ButtonVariant::Ghost)
                 .tooltip(label)

@@ -18,7 +18,7 @@ use gpui::{
     base::TestSupportExt as _, canvas, prelude::FluentBuilder as _, px, relative,
 };
 
-use crate::mirror::div;
+use crate::mirror::{div, is_rtl};
 
 use super::{
     astryx_values,
@@ -603,7 +603,17 @@ impl RenderOnce for ResizeHandle {
         let size = self.region.size();
         let dragging = state.read(cx).drag.is_some();
         let focused = focus.is_focused(window);
-        let side = self.side();
+        let rtl = is_rtl();
+        // Dragging or pressing an arrow toward the pane's end grows it, which
+        // is leftward when it lies right to left.
+        let reversed = self.reversed != (horizontal && rtl);
+        // Astryx moves the pill off the line by a physical translate, so its
+        // side stays the same right to left.
+        let side = match self.side() {
+            PillPlacement::Start if horizontal && rtl => PillPlacement::End,
+            PillPlacement::End if horizontal && rtl => PillPlacement::Start,
+            side => side,
+        };
         let (s1, s4, s8) = (t.space.s1, t.space.s4, t.space.s8);
         let border = t.color.border.hsla();
         let emphasized = t.color.border_emphasized.hsla();
@@ -708,12 +718,13 @@ impl RenderOnce for ResizeHandle {
                 } else {
                     // Astryx's offset pill has no inline inset, so it starts
                     // where a flex container centering it would put it, and
-                    // its translate takes half its length off that again.
+                    // its translate takes half its length off that again,
+                    // to the left in either direction.
                     this.top(px(along))
                         .h(px(span))
                         .w(px(pill_length))
                         .left(relative(0.5))
-                        .ml(px(-pill_length))
+                        .ml(px(if rtl { 0.0 } else { -pill_length }))
                 }
             })
             .opacity(if shown { 1.0 } else { 0.0 })
@@ -764,7 +775,6 @@ impl RenderOnce for ResizeHandle {
         let follow = dragging.then(|| {
             let state = state.clone();
             let region = self.region.clone();
-            let reversed = self.reversed;
             canvas(
                 |_, _, _| {},
                 move |_, (), window, _| {
@@ -847,7 +857,7 @@ impl RenderOnce for ResizeHandle {
             visible: is_focus_visible(&focus, window),
         }
         .ring(&t, t.focus.outline_color, 0.0, 0.0);
-        let keys = (self.region.clone(), self.reversed);
+        let keys = (self.region.clone(), reversed);
 
         div()
             .id(ElementId::NamedChild(root, "resize-handle".into()))

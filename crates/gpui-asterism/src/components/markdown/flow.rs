@@ -19,6 +19,7 @@ use gpui::{
 
 use crate::mirror::{self, div};
 use gpui_kit::base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
+use unicode_bidi::{BidiInfo, Level};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use crate::{
@@ -27,8 +28,8 @@ use crate::{
         decoration::{DecorationLine, ShownLine, Stroke},
         focus::ControlFocus,
         line_break::break_opportunities,
-        truncate::{joined_index, joins_words, with_joined_words},
-        wrapped_text::cuts_word,
+        truncate::{joined_index, joins_words, put_in_order, right_to_left, with_joined_words},
+        wrapped_text::{cuts_word, runs_right_to_left},
     },
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -131,6 +132,7 @@ pub(super) struct Flow {
     pieces: Vec<Piece>,
     links: Vec<FlowLink>,
     align: TextAlign,
+    rtl: bool,
     /// Its text for assistive technology.
     name: SharedString,
     measured: Option<(Rc<Measured>, Vec<BoxContent>)>,
@@ -162,6 +164,7 @@ impl Flow {
             pieces,
             links,
             align: TextAlign::Left,
+            rtl: mirror::is_rtl(),
             measured: None,
             room: None,
         }
@@ -217,6 +220,8 @@ fn layout_unit(length: f32, scale: f32) -> f32 {
 struct Item {
     /// Its bytes of the flow's text.
     range: Range<usize>,
+    /// How deep its text is in turned text, odd where it runs right to left.
+    level: Level,
     link: Option<usize>,
     kind: ItemKind,
 }
@@ -225,7 +230,11 @@ enum ItemKind {
     Text {
         piece: TextPiece,
         parts: Vec<TextPart>,
-        /// Where each byte of its text starts, and where the text ends.
+        /// Whether it starts and ends the piece, some of which may run the
+        /// other way.
+        ends: [bool; 2],
+        /// Where each byte of its text starts, and where the text ends, from
+        /// the side it starts at.
         starts: Vec<f32>,
         /// Whether its lines are shaped [`with_joined_words`].
         joined: bool,
@@ -269,10 +278,14 @@ enum BoxAlignment {
 }
 
 impl Item {
-    fn padding(&self) -> f32 {
+    /// The padding before its first character and after its last.
+    fn padding(&self) -> [f32; 2] {
         match &self.kind {
-            ItemKind::Text { piece, .. } => piece.fill.map_or(0.0, |fill| fill.padding),
-            ItemKind::Box { .. } => 0.0,
+            ItemKind::Text { piece, ends, .. } => {
+                let padding = piece.fill.map_or(0.0, |fill| fill.padding);
+                ends.map(|end| if end { padding } else { 0.0 })
+            }
+            ItemKind::Box { .. } => [0.0; 2],
         }
     }
 
@@ -301,9 +314,18 @@ impl Item {
             ItemKind::Text { starts, .. } => {
                 let text =
                     starts[range.end - self.range.start] - starts[range.start - self.range.start];
-                let ends = u8::from(range.start == self.range.start)
-                    + u8::from(range.end == self.range.end);
-                text + f32::from(ends) * self.padding()
+                let [before, after] = self.padding();
+                let before = if range.start == self.range.start {
+                    before
+                } else {
+                    0.0
+                };
+                let after = if range.end == self.range.end {
+                    after
+                } else {
+                    0.0
+                };
+                text + before + after
             }
             ItemKind::Box { .. } => self.box_size(room).width,
         }
@@ -349,6 +371,7 @@ struct Row {
     height: f32,
     /// From the row's top.
     baseline: f32,
+    /// From left to right.
     fragments: Vec<Fragment>,
 }
 
@@ -373,6 +396,7 @@ pub(super) struct Measured {
     strut: Metrics,
     breaks: Vec<usize>,
     align: TextAlign,
+    rtl: bool,
     /// The window's scale factor.
     scale: f32,
 }
@@ -492,7 +516,6 @@ impl Measured {
             let width = self.row_width(&range, room);
             let mut above = self.strut.above;
             let mut below = self.strut.below;
-            let mut x = 0.0;
             let mut fragments = Vec::new();
             for (item, part) in self.covered(range.clone()) {
                 let (over, under) = self.items[item].reach(room);
@@ -510,11 +533,16 @@ impl Measured {
                     fragments.push(Fragment {
                         item,
                         range: seen,
-                        x,
+                        x: 0.0,
                         width,
                     });
                 }
-                x += width;
+            }
+            put_in_order(&mut fragments, |fragment| self.items[fragment.item].level);
+            let mut x = 0.0;
+            for fragment in &mut fragments {
+                fragment.x = x;
+                x += fragment.width;
             }
             let height = layout_unit(above + below, self.scale);
             out.rows.push(Row {
@@ -536,31 +564,51 @@ impl Measured {
                     TextAlign::Center => (room - width) / 2.0,
                     TextAlign::Right => room - width,
                 };
+                // What does not fit reaches past the side text ends at.
+                let shift = if self.rtl {
+                    shift.min(room - width)
+                } else {
+                    shift.max(0.0)
+                };
                 for fragment in &mut row.fragments {
-                    fragment.x += shift.max(0.0);
+                    fragment.x += shift;
                 }
             }
         }
         out
     }
 
-    /// The left edge of the byte `at` of `fragment`'s text, from the flow's.
+    /// Where the byte `at` of `fragment`'s text starts, from the flow's left
+    /// edge: at its right where the text runs right to left.
     fn x_of(&self, fragment: &Fragment, at: usize) -> f32 {
         let item = &self.items[fragment.item];
-        match &item.kind {
+        let passed = match &item.kind {
             ItemKind::Text { starts, .. } => {
                 let from = fragment.range.start;
                 let padding = if from == item.range.start {
-                    item.padding()
+                    item.padding()[0]
                 } else {
                     0.0
                 };
-                fragment.x + padding + starts[at - item.range.start]
-                    - starts[from - item.range.start]
+                padding + starts[at - item.range.start] - starts[from - item.range.start]
             }
-            ItemKind::Box { .. } if at > fragment.range.start => fragment.x + fragment.width,
-            ItemKind::Box { .. } => fragment.x,
+            ItemKind::Box { .. } if at > fragment.range.start => fragment.width,
+            ItemKind::Box { .. } => 0.0,
+        };
+        if item.level.is_rtl() {
+            fragment.x + fragment.width - passed
+        } else {
+            fragment.x + passed
         }
+    }
+
+    /// The left and right edges of `range` of `fragment`'s text.
+    fn edges_of(&self, fragment: &Fragment, range: &Range<usize>) -> [f32; 2] {
+        let (start, end) = (
+            self.x_of(fragment, range.start),
+            self.x_of(fragment, range.end),
+        );
+        [start.min(end), start.max(end)]
     }
 
     /// The place in the text nearest to `at`, from the flow's corner.
@@ -569,7 +617,7 @@ impl Measured {
     }
 
     /// The start of the first character of the row at `at` that has `at`
-    /// before its `edge`, given its left and right.
+    /// before its `edge`, given where it starts and ends.
     fn offset_where(&self, rows: &[Row], at: Point<f32>, edge: fn(f32, f32) -> f32) -> usize {
         // A click's own selection starts and ends exactly at a row's top.
         let y = at.y + 0.01;
@@ -583,19 +631,25 @@ impl Measured {
             if at.x >= fragment.x + fragment.width {
                 continue;
             }
+            let rtl = self.items[fragment.item].level.is_rtl();
             let text = &self.text[fragment.range.clone()];
-            let mut left = self.x_of(fragment, fragment.range.start);
+            let mut from = self.x_of(fragment, fragment.range.start);
             for (ix, grapheme) in text.grapheme_indices(true) {
                 let start = fragment.range.start + ix;
-                let right = self.x_of(fragment, start + grapheme.len());
-                if at.x < edge(left, right) {
+                let to = self.x_of(fragment, start + grapheme.len());
+                let edge = edge(from, to);
+                if if rtl { at.x > edge } else { at.x < edge } {
                     return start;
                 }
-                left = right;
+                from = to;
             }
             return fragment.range.end;
         }
-        row.range.end
+        if self.rtl {
+            row.range.start
+        } else {
+            row.range.end
+        }
     }
 
     /// The text `range` covers as it is copied: each box as its own text.
@@ -696,6 +750,42 @@ fn unjoined(text: &str, starts: &[f32]) -> Vec<f32> {
     out
 }
 
+/// The [`byte_starts`] of a `line` that runs right to left, from its right.
+fn byte_starts_from_right(line: &ShapedLine) -> Vec<f32> {
+    let width = f32::from(line.width());
+    let mut lefts = vec![f32::NAN; line.text.len()];
+    for glyph in line.runs.iter().flat_map(|run| run.glyphs.iter()) {
+        if let Some(left) = lefts.get_mut(glyph.index) {
+            let x = f32::from(glyph.position.x);
+            *left = if left.is_nan() { x } else { left.min(x) };
+        }
+    }
+    // A character starts where the one before it ends.
+    let mut starts = Vec::with_capacity(lefts.len() + 1);
+    let mut end = 0.0;
+    for left in lefts {
+        starts.push(end);
+        if !left.is_nan() {
+            end = width - left;
+        }
+    }
+    starts.push(width);
+    starts
+}
+
+/// `text` in the runs that `levels`, of each of its bytes, make of it.
+fn runs_of(text: &str, levels: &[Level]) -> Vec<(Range<usize>, Level)> {
+    let mut start = 0;
+    levels[..text.len()]
+        .chunk_by(|a, b| a == b)
+        .map(|run| {
+            let range = start..start + run.len();
+            start = range.end;
+            (range, run[0])
+        })
+        .collect()
+}
+
 /// What a flow keeps from its layout to its painting.
 pub(super) struct FlowLayout {
     measured: Rc<Measured>,
@@ -726,8 +816,40 @@ pub(super) struct FlowPrepaint {
 }
 
 impl Flow {
+    /// The level of each byte of its text, or `None` where all of it runs
+    /// left to right.
+    fn levels(&self) -> Option<Vec<Level>> {
+        let turned = |piece: &Piece| match piece {
+            Piece::Text(piece) => runs_right_to_left(&piece.text),
+            Piece::Box(_) | Piece::Break => false,
+        };
+        if !self.rtl && !self.pieces.iter().any(turned) {
+            return None;
+        }
+        let mut text = String::new();
+        let mut after_space = true;
+        for piece in &self.pieces {
+            match piece {
+                Piece::Break => {
+                    text.push('\n');
+                    after_space = true;
+                }
+                Piece::Text(piece) => {
+                    text.push_str(&collapse_spaces(&piece.text, &mut after_space));
+                }
+                Piece::Box(_) => {
+                    text.push(OBJECT);
+                    after_space = false;
+                }
+            }
+        }
+        let base = if self.rtl { Level::rtl() } else { Level::ltr() };
+        Some(BidiInfo::new(&text, Some(base)).levels)
+    }
+
     fn measure(&mut self, window: &mut Window, cx: &mut App) -> (Measured, Vec<BoxContent>) {
         let strut = Metrics::new(&self.font, window);
+        let levels = self.levels();
         let mut text = String::new();
         let mut items = Vec::new();
         let mut boxes = Vec::new();
@@ -765,46 +887,55 @@ impl Flow {
                         continue;
                     }
                     text.push_str(&shown);
-                    let joined = shown.contains(' ')
+                    let joins = shown.contains(' ')
                         && joins_words(&text_run(0, &piece.font, piece.color), window, cx);
-                    let shaped = if joined {
-                        with_joined_words(&shown)
-                    } else {
-                        SharedString::from(shown.clone())
+                    let metrics = Metrics::new(&piece.font, window);
+                    let runs = match &levels {
+                        Some(levels) => runs_of(&shown, &levels[start..]),
+                        None => vec![(0..shown.len(), Level::ltr())],
                     };
-                    let parts: Vec<TextPart> = ranges
-                        .into_iter()
-                        .map(|(range, opacity)| {
-                            let color = piece.color.opacity(opacity);
-                            let run = text_run(shaped.len(), &piece.font, color);
-                            let line = window.text_system().shape_line(
-                                shaped.clone(),
-                                px(piece.font.size),
-                                &[run],
-                                None,
-                            );
-                            TextPart {
-                                range,
-                                opacity,
-                                line,
-                            }
-                        })
-                        .collect();
-                    let mut starts = byte_starts(&parts[0].line);
-                    if joined {
-                        starts = unjoined(&shown, &starts);
+                    for (run, level) in runs {
+                        let text = &shown[run.clone()];
+                        let joined = joins && !level.is_rtl();
+                        let shaped = if joined {
+                            with_joined_words(text)
+                        } else {
+                            SharedString::from(text.to_owned())
+                        };
+                        let parts: Vec<TextPart> = ranges
+                            .iter()
+                            .filter_map(|(range, opacity)| {
+                                let range = range.start.max(run.start)..range.end.min(run.end);
+                                let color = piece.color.opacity(*opacity);
+                                (!range.is_empty()).then(|| TextPart {
+                                    range: range.start - run.start..range.end - run.start,
+                                    opacity: *opacity,
+                                    line: shape(shaped.clone(), &piece.font, color, level, window),
+                                })
+                            })
+                            .collect();
+                        let mut starts = if level.is_rtl() {
+                            byte_starts_from_right(&parts[0].line)
+                        } else {
+                            byte_starts(&parts[0].line)
+                        };
+                        if joined {
+                            starts = unjoined(text, &starts);
+                        }
+                        items.push(Item {
+                            range: start + run.start..start + run.end,
+                            level,
+                            link: piece.link,
+                            kind: ItemKind::Text {
+                                starts,
+                                joined,
+                                parts,
+                                ends: [run.start == 0, run.end == shown.len()],
+                                metrics,
+                                piece: piece.clone(),
+                            },
+                        });
                     }
-                    items.push(Item {
-                        range: start..text.len(),
-                        link: piece.link,
-                        kind: ItemKind::Text {
-                            starts,
-                            joined,
-                            parts,
-                            metrics: Metrics::new(&piece.font, window),
-                            piece,
-                        },
-                    });
                 }
                 Piece::Box(mut piece) => {
                     text.push(OBJECT);
@@ -837,6 +968,7 @@ impl Flow {
                     };
                     items.push(Item {
                         range: start..text.len(),
+                        level: levels.as_ref().map_or(Level::ltr(), |levels| levels[start]),
                         link: piece.link,
                         kind: ItemKind::Box {
                             index: boxes.len(),
@@ -858,6 +990,7 @@ impl Flow {
                 strut,
                 breaks,
                 align: self.align,
+                rtl: self.rtl,
                 scale: window.scale_factor(),
             },
             boxes,
@@ -1071,7 +1204,7 @@ impl Element for Flow {
                         ));
                     }
                     ItemKind::Text { piece, .. } if visible => {
-                        let left = measured.x_of(fragment, fragment.range.start);
+                        let [left, _] = measured.edges_of(fragment, &fragment.range);
                         let origin = point(bounds.left() + px(left), top);
                         let text = SharedString::from(&measured.text[fragment.range.clone()]);
                         let layout = text_layout(&text, piece, row.height, origin, window, cx);
@@ -1194,6 +1327,28 @@ fn text_run(len: usize, font: &FlowFont, color: Hsla) -> TextRun {
     }
 }
 
+/// `text`, all at `level`, on one line.
+fn shape(
+    text: SharedString,
+    font: &FlowFont,
+    color: Hsla,
+    level: Level,
+    window: &Window,
+) -> ShapedLine {
+    let shape = |text: SharedString| {
+        let run = text_run(text.len(), font, color);
+        window
+            .text_system()
+            .shape_line(text, px(font.size), &[run], None)
+    };
+    let line = shape(text);
+    if level.is_rtl() {
+        right_to_left(line, [""; 2], shape)
+    } else {
+        line
+    }
+}
+
 /// `text`, all on the row, laid out for the window's selection to hit-test.
 fn text_layout(
     text: &SharedString,
@@ -1285,15 +1440,24 @@ fn select_unit_on_clicks(
 fn paint_fills(measured: &Measured, row: &Row, origin: Point<Pixels>, window: &mut Window) {
     for fragment in &row.fragments {
         let item = &measured.items[fragment.item];
-        let ItemKind::Text { piece, metrics, .. } = &item.kind else {
+        let ItemKind::Text {
+            piece,
+            metrics,
+            ends,
+            ..
+        } = &item.kind
+        else {
             continue;
         };
         let Some(fill) = piece.fill else {
             continue;
         };
         let round = |rounds: bool| px(if rounds { fill.radius } else { 0.0 });
-        let left = round(fragment.range.start == item.range.start);
-        let right = round(fragment.range.end == item.range.end);
+        let mut left = round(ends[0] && fragment.range.start == item.range.start);
+        let mut right = round(ends[1] && fragment.range.end == item.range.end);
+        if item.level.is_rtl() {
+            std::mem::swap(&mut left, &mut right);
+        }
         window.paint_quad(gpui::quad(
             Bounds::new(
                 origin + point(px(fragment.x), px(row.top + row.baseline - metrics.ascent)),
@@ -1322,16 +1486,32 @@ fn paint_selection(
     cx: &App,
 ) {
     let color = gpui_kit::base::Theme::global(cx).tokens.colors.selection;
-    let mut ends: Option<(f32, f32)> = None;
+    // What is selected in text of both directions can show in several places.
+    let mut areas: Vec<[f32; 2]> = Vec::new();
     for fragment in &row.fragments {
         let start = fragment.range.start.max(selected.start);
         let end = fragment.range.end.min(selected.end);
         if start < end {
-            let (left, right) = (measured.x_of(fragment, start), measured.x_of(fragment, end));
-            ends = Some((ends.map_or(left, |ends| ends.0), right));
+            let [mut left, mut right] = measured.edges_of(fragment, &(start..end));
+            // Code's padding is selected with what is on its other side.
+            let mut before = selected.start < fragment.range.start;
+            let mut after = selected.end > fragment.range.end;
+            if measured.items[fragment.item].level.is_rtl() {
+                std::mem::swap(&mut before, &mut after);
+            }
+            if before {
+                left = fragment.x;
+            }
+            if after {
+                right = fragment.x + fragment.width;
+            }
+            match areas.last_mut() {
+                Some(last) if left - last[1] < 0.01 => last[1] = right,
+                _ => areas.push([left, right]),
+            }
         }
     }
-    if let Some((left, right)) = ends {
+    for [left, right] in areas {
         window.paint_quad(gpui::fill(
             Bounds::new(
                 origin + point(px(left), px(row.top)),
@@ -1389,10 +1569,19 @@ fn paint_text(
                 continue;
             }
             // Chrome decorates the characters alone, not the padding of code.
-            let left = measured.x_of(fragment, item.range.start + part.start);
-            let width = measured.x_of(fragment, item.range.start + part.end) - left;
+            let [left, right] = measured.edges_of(
+                fragment,
+                &(item.range.start + part.start..item.range.start + part.end),
+            );
+            let width = right - left;
+            let rtl = item.level.is_rtl();
             let line = if part == (0..text.len()) {
                 line.clone()
+            } else if rtl {
+                // GPUI cuts a line where it would run left to right.
+                let color = piece.color.opacity(*opacity);
+                let part = text[part].to_owned().into();
+                shape(part, &piece.font, color, item.level, window)
             } else if cuts_word(text, &shown) {
                 let color = piece.color.opacity(*opacity);
                 let line = if *joined {
@@ -1427,7 +1616,11 @@ fn paint_text(
                 }
                 let letters = &piece.font.font;
                 let font_id = window.text_system().resolve_font(letters);
-                let shown = ShownLine::new(&line, font_id, px(left), px(width));
+                let shown = if rtl {
+                    ShownLine::right_to_left(&line, font_id, px(left), px(width))
+                } else {
+                    ShownLine::new(&line, font_id, px(left), px(width))
+                };
                 let stroke = Stroke::new(decoration, letters, px(font.size), ascent, window, cx);
                 for color in colors {
                     let origin = point(origin.x, baseline);

@@ -19,7 +19,7 @@ use super::{
     astryx_values,
     chrome_line::ChromeLine,
     focus::ControlFocus,
-    icon::{Glyph, current_color_icon},
+    icon::{Glyph, current_color_icon, disclosure_chevron},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -236,11 +236,7 @@ impl RenderOnce for Collapsible {
         let t = cx.tokens();
         let body = theme.body_font();
         let large = t.text.large;
-        let glyph = if at_start {
-            Glyph::ChevronRight
-        } else {
-            Glyph::ChevronDown
-        };
+        let icons = theme.astryx().icons;
         // The box and glyph take the trigger's type size (`styles.chevron`).
         let chevron = || {
             div()
@@ -251,11 +247,12 @@ impl RenderOnce for Collapsible {
                 .size(px(large.size))
                 .text_color(t.color.icon_secondary.hsla())
                 .when(at_start, |this| this.mr(px(t.space.s2)))
-                .child(current_color_icon(
-                    glyph.of(theme.astryx().icons),
-                    large.size,
-                    turn,
-                ))
+                .child(if at_start {
+                    disclosure_chevron(icons, large.size, turn).into_any_element()
+                } else {
+                    let chevron = Glyph::ChevronDown.of(icons);
+                    current_color_icon(chevron, large.size, turn).into_any_element()
+                })
         };
 
         let label = match self.trigger {

@@ -37,6 +37,7 @@ pub struct CheckboxListItem {
     indeterminate: bool,
     on_check: Option<CheckHandler>,
     align: ItemAlign,
+    rtl: Option<bool>,
 }
 
 impl CheckboxListItem {
@@ -55,7 +56,15 @@ impl CheckboxListItem {
             indeterminate: false,
             on_check: None,
             align: ItemAlign::Center,
+            rtl: None,
         }
+    }
+
+    /// The row's `dir`. See [`ListItem::direction`].
+    #[must_use]
+    pub(crate) fn direction(mut self, rtl: bool) -> Self {
+        self.rtl = Some(rtl);
+        self
     }
 
     /// Draws `content`, of any height, in place of the label, which still
@@ -382,6 +391,7 @@ impl RenderOnce for CheckboxList {
                 .disabled(disabled)
                 .selected(checked && !disabled && !self.read_only)
                 .start_content(checkbox)
+                .when_some(item.rtl, ListItem::direction)
                 .when_some(item.content, ListItem::content)
                 .when_some(item.description, ListItem::description)
                 .when_some(item.end_content, ListItem::end_content)

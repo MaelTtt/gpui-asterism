@@ -1,12 +1,19 @@
 //! One line of text cut with an ellipsis where Chrome cuts it.
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, HashMap},
+    ops::Range,
+    rc::Rc,
+    sync::Arc,
+};
 
 use gpui::{
     App, AvailableSpace, Bounds, Element, ElementId, FontId, Global, GlobalElementId,
     InspectorElementId, LayoutId, LineLayout, Pixels, Point, ShapedGlyph, ShapedGlyphs, ShapedLine,
     ShapedRun, SharedString, Style, TextAlign, TextRun, Window, point, px, relative, size,
 };
+use unicode_bidi::{BidiInfo, Level};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use crate::mirror;
@@ -102,24 +109,148 @@ fn runs_one_way(text: &str) -> bool {
     letter(first) && letter(chars.next_back().or(first)) && !runs_right_to_left(text)
 }
 
-/// `line` as it is where lines run right to left. `shape` shapes a text as
-/// `line` was.
+/// [`RIGHT_TO_LEFT`]'s counterpart.
+const LEFT_TO_RIGHT: &str = "\u{200e}";
+
+/// The marks that stand for what of `text` comes before and after `row` when
+/// it is shaped on its own: each the direction of the nearest letter there.
+/// The browser orders a paragraph before it breaks it into lines, so a full
+/// stop between two sentences stays after the first where that ends a line.
+pub(super) fn letters_around(text: &str, row: &Range<usize>) -> [&'static str; 2] {
+    let mark = |letter: Option<char>| match letter {
+        Some(letter) if !runs_right_to_left(letter.encode_utf8(&mut [0; 4])) => LEFT_TO_RIGHT,
+        _ => "",
+    };
+    [
+        mark(text[..row.start].chars().rfind(|c| c.is_alphabetic())),
+        mark(text[row.end..].chars().find(|c| c.is_alphabetic())),
+    ]
+}
+
+/// `line` as it is where lines run right to left, [between](letters_around)
+/// the text `around` it. `shape` shapes a text as `line` was.
 pub(super) fn right_to_left(
     line: ShapedLine,
+    [before, after]: [&str; 2],
     shape: impl FnOnce(SharedString) -> ShapedLine,
 ) -> ShapedLine {
     if line.text.is_empty() || runs_one_way(&line.text) {
         return line;
     }
-    let marked = shape(format!("{RIGHT_TO_LEFT}{}", line.text).into());
-    // Without the mark, which few fonts have: the one it comes from must not
-    // move the line's baseline.
+    // The spaces that end a line always run its way, whatever comes next.
+    let (shown, spaces) = line.text.split_at(line.text.trim_end().len());
+    let marked = in_visual_order(shape(
+        format!("{RIGHT_TO_LEFT}{before}{shown}{after}{spaces}").into(),
+    ));
+    // Without the marks, which few fonts have: the one they come from must
+    // not move the line's baseline.
+    let start = RIGHT_TO_LEFT.len() + before.len();
     with_glyphs(&line, marked.width(), &marked, |glyph| {
+        let index = glyph.index.checked_sub(start)?;
+        let index = if index < shown.len() {
+            index
+        } else {
+            index
+                .checked_sub(after.len())
+                .filter(|index| *index >= shown.len())?
+        };
         Some(ShapedGlyph {
-            index: glyph.index.checked_sub(RIGHT_TO_LEFT.len())?,
+            index,
             ..glyph.clone()
         })
     })
+}
+
+/// Puts a row's `items` in the order they are seen in, from left to right
+/// (rule L2 of the Unicode Bidirectional Algorithm): each run of items at a
+/// level or deeper turns around, from the deepest level.
+pub(super) fn put_in_order<T>(items: &mut [T], level: impl Fn(&T) -> Level) {
+    let deepest = items.iter().map(|item| level(item).number()).max();
+    for depth in (1..=deepest.unwrap_or(0)).rev() {
+        let turns = |item: &T| level(item).number() >= depth;
+        for run in items.chunk_by_mut(|a, b| turns(a) == turns(b)) {
+            if turns(&run[0]) {
+                run.reverse();
+            }
+        }
+    }
+}
+
+/// Whether `c` only tells the direction of what is around it.
+fn is_direction_mark(c: char) -> bool {
+    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
+/// `line`, which runs right to left, with its characters in order. GPUI
+/// misplaces those of a right-to-left word that come from different fonts: a
+/// full stop, which the page's font has, goes before a Hebrew word, which it
+/// lacks.
+fn in_visual_order(line: ShapedLine) -> ShapedLine {
+    // Each character's glyphs, which are several where marks go on a letter.
+    let mut characters: BTreeMap<usize, Vec<(FontId, ShapedGlyph)>> = BTreeMap::new();
+    for run in &line.runs {
+        for glyph in run.glyphs.iter() {
+            // A mark, which draws nothing, is where the letter beside it is.
+            if !line.text[glyph.index..].starts_with(is_direction_mark) {
+                let glyphs = characters.entry(glyph.index).or_default();
+                glyphs.push((run.font_id, glyph.clone()));
+            }
+        }
+    }
+    let left = |glyphs: &[(FontId, ShapedGlyph)]| {
+        let lefts = glyphs.iter().map(|(_, glyph)| glyph.position.x);
+        lefts.fold(Pixels::MAX, Pixels::min)
+    };
+    let mut lefts: Vec<(usize, Pixels)> = characters
+        .iter()
+        .map(|(index, glyphs)| (*index, left(glyphs)))
+        .collect();
+    let levels = BidiInfo::new(&line.text, Some(Level::rtl())).levels;
+    let mut order: Vec<usize> = characters.keys().copied().collect();
+    put_in_order(&mut order, |index| levels[*index]);
+    lefts.sort_by_key(|(_, x)| *x);
+    if lefts
+        .iter()
+        .map(|(index, _)| *index)
+        .eq(order.iter().copied())
+    {
+        return line;
+    }
+    let ends = lefts.iter().skip(1).map(|(_, x)| *x).chain([line.width()]);
+    let places: HashMap<usize, (Pixels, Pixels)> = lefts
+        .iter()
+        .zip(ends)
+        .map(|((index, x), end)| (*index, (*x, end - *x)))
+        .collect();
+    let mut runs: Vec<(FontId, Vec<ShapedGlyph>)> = Vec::new();
+    let mut x = px(0.0);
+    for index in order {
+        let (from, width) = places[&index];
+        for (font_id, mut glyph) in characters.remove(&index).into_iter().flatten() {
+            glyph.position.x += x - from;
+            match runs.last_mut() {
+                Some((font, glyphs)) if *font == font_id => glyphs.push(glyph),
+                _ => runs.push((font_id, vec![glyph])),
+            }
+        }
+        x += width;
+    }
+    let mut drawn = line.clone();
+    *drawn = Arc::new(LineLayout {
+        font_size: line.font_size,
+        width: line.width(),
+        ascent: line.ascent,
+        descent: line.descent,
+        runs: runs
+            .into_iter()
+            .map(|(font_id, glyphs)| ShapedRun {
+                font_id,
+                glyphs: ShapedGlyphs::from_vec(glyphs),
+            })
+            .collect(),
+        len: line.len(),
+    });
+    drawn
 }
 
 /// `line` drawn `width` wide with the glyphs `keep` makes of those of `of`.
@@ -441,7 +572,7 @@ impl Element for TruncatedLine {
         let rtl = page_rtl && (!self.own_direction || runs_right_to_left(&self.text));
         let (mut line, line_height) = shape(text, window);
         if rtl {
-            line = right_to_left(line, |text| shape(text, window).0);
+            line = right_to_left(line, [""; 2], |text| shape(text, window).0);
         }
         // At most as wide as the room given, so a flex item that may shrink
         // is cut rather than overflowing.
@@ -591,6 +722,27 @@ mod tests {
         ] {
             assert!(!runs_one_way(text), "{text}");
         }
+    }
+
+    #[test]
+    fn a_row_of_both_directions_is_put_in_order() {
+        // "abc" right to left, "12" inside it.
+        let level = |deep: &(char, u8)| Level::new(deep.1).unwrap();
+        let mut row = [('a', 1), ('1', 2), ('2', 2), ('b', 1), ('c', 1)];
+        put_in_order(&mut row, level);
+        assert_eq!(row.map(|(c, _)| c), ['c', 'b', '1', '2', 'a']);
+        let mut row = [('x', 0), ('a', 1), ('b', 1), ('y', 0)];
+        put_in_order(&mut row, level);
+        assert_eq!(row.map(|(c, _)| c), ['x', 'b', 'a', 'y']);
+    }
+
+    #[test]
+    fn a_line_is_ordered_by_the_paragraph_around_it() {
+        let text = "In one place. Then \u{5e9}\u{5dc}\u{5d5}\u{5dd}.";
+        let around = |row: Range<usize>| letters_around(text, &row);
+        assert_eq!(around(0..13), ["", LEFT_TO_RIGHT], "the first sentence");
+        assert_eq!(around(14..18), [LEFT_TO_RIGHT, ""], "before Hebrew");
+        assert_eq!(around(0..text.len()), ["", ""]);
     }
 
     #[test]
