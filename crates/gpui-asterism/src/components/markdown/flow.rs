@@ -10,8 +10,8 @@ use std::{
 
 use gpui::{
     AnyElement, App, AvailableSpace, BorderStyle, Bounds, ClickEvent, Corners, CursorStyle,
-    DispatchPhase, Element, ElementId, Font, GlobalElementId, Hitbox, HitboxBehavior, Hsla,
-    InspectorElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton,
+    DispatchPhase, Element, ElementId, Font, FontWeight, GlobalElementId, Hitbox, HitboxBehavior,
+    Hsla, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton,
     MouseDownEvent, Pixels, Point, Role, ShapedLine, SharedString, Size,
     StatefulInteractiveElement as _, Style, Styled as _, StyledText, Subscription, TextAlign,
     TextLayout, TextRun, TextStyleRefinement, Window, point, px, size,
@@ -31,7 +31,7 @@ use crate::{
         truncate::{joined_index, joins_words, put_in_order, right_to_left, with_joined_words},
         wrapped_text::{cuts_word, runs_right_to_left},
     },
-    theme::{ActiveTheme as _, ColorExt as _},
+    theme::{ActiveTheme as _, ColorExt as _, FontStack},
 };
 
 /// What stands for a box in the flow's text, as Chrome has it when it looks
@@ -896,6 +896,10 @@ impl Flow {
                     };
                     for (run, level) in runs {
                         let text = &shown[run.clone()];
+                        let mut piece = piece.clone();
+                        if level.is_rtl() {
+                            piece.font.font.weight = drawn_weight(&piece.font.font, text, cx);
+                        }
                         let joined = joins && !level.is_rtl();
                         let shaped = if joined {
                             with_joined_words(text)
@@ -932,7 +936,7 @@ impl Flow {
                                 parts,
                                 ends: [run.start == 0, run.end == shown.len()],
                                 metrics,
-                                piece: piece.clone(),
+                                piece,
                             },
                         });
                     }
@@ -1325,6 +1329,19 @@ fn text_run(len: usize, font: &FlowFont, color: Hsla) -> TextRun {
         underline: None,
         strikethrough: None,
     }
+}
+
+/// The weight to ask `font` for so that `text`, in a script it may lack, is
+/// drawn by the fallback family a browser takes ([`FontStack::weight_for`]).
+fn drawn_weight(font: &Font, text: &str, cx: &App) -> FontWeight {
+    let Some(fallbacks) = &font.fallbacks else {
+        return font.weight;
+    };
+    let stack = FontStack {
+        family: font.family.clone(),
+        fallbacks: fallbacks.clone(),
+    };
+    FontWeight(stack.weight_for(text, font.weight.0, cx))
 }
 
 /// `text`, all at `level`, on one line.

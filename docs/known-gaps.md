@@ -54,8 +54,8 @@
   only if that family has a face of the text's exact weight. An arrow in
   medium or semibold Poppins text skips Liberation Sans, which is regular or
   bold, and can come out in a monospace font. `Kbd`, and the arrow of a
-  `TopNavMegaMenuFeaturedCard`'s link, ask for a weight their fallback has;
-  other text an app writes with such characters does not.
+  `TopNavMegaMenuFeaturedCard`'s link, ask for a weight their fallback has,
+  as does text that runs right to left in `Markdown`; other text an app writes with such characters does not.
 - On Linux, GPUI gives a mark on its own no script, where Chrome takes it for
   Latin text. A `«` alone in Fustat (Gothic), which has another one for Latin,
   sits a pixel lower than Chrome's.
