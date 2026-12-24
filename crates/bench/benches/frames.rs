@@ -97,16 +97,42 @@ fn scroll_by(delta: ScrollDelta) -> ScrollEvent {
 /// has its scroll start at a place of its own (`start_apart`).
 fn frames<'a, 'm>(
     window: &mut BenchWindowContext<'a, 'm>,
+    step: impl FnMut(&mut BenchWindowContext<'a, 'm>),
+) {
+    frames_settled(window, |window| window.run_until_idle(), step);
+}
+
+/// [`frames`], where `settle` draws each of the frames before the counted one.
+fn frames_settled<'a, 'm>(
+    window: &mut BenchWindowContext<'a, 'm>,
+    settle: impl Fn(&mut BenchWindowContext<'a, 'm>),
     mut step: impl FnMut(&mut BenchWindowContext<'a, 'm>),
 ) {
     const SETTLE: usize = 8;
     if let Some(pass) = counted_pass() {
         for _ in 0..SETTLE + pass {
             step(window);
-            window.run_until_idle();
+            settle(window);
         }
     }
     window.bench_window(step);
+    // The scenario ends by waiting for the window to go idle, which one with
+    // a skeleton pulsing never does on a machine that takes longer to draw a
+    // frame than the pulse takes to ask for the next.
+    window.update(|_, cx| set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx));
+}
+
+/// Draws one frame. Unlike `run_until_idle`, it returns even when the window
+/// asks for frames faster than they can be drawn.
+fn draw_frame(window: &mut BenchWindowContext<'_, '_>) {
+    // `run_until` waits for work when there is none: this gives it some.
+    window.update(|window, _| window.refresh());
+    // It asks before and after polling a task, then draws and asks again.
+    let mut asked = 0;
+    window.app_context().run_until(|| {
+        asked += 1;
+        (asked > 2).then_some(())
+    });
 }
 
 thread_local! {
@@ -191,7 +217,8 @@ fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
     const APART: Duration = Duration::from_millis(30);
     let counts = counted_pass().is_some();
     let mut drawn = Instant::now();
-    frames(&mut window, |window| {
+    // Spaced out, they last long enough for the overview's skeletons to pulse.
+    frames_settled(&mut window, draw_frame, |window| {
         if counts {
             std::thread::sleep(APART.saturating_sub(drawn.elapsed()));
             drawn = Instant::now();
