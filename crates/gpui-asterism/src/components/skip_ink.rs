@@ -4,7 +4,13 @@
 use std::{borrow::Cow, collections::HashMap, ops::Range, rc::Rc};
 
 use gpui::{App, Font, FontId, FontStyle, Global, GlyphId, Pixels, ScaledPixels, Window, px};
-use ttf_parser::{Face, OutlineBuilder};
+use skrifa::{
+    FontRef, MetadataProvider, OutlineGlyph,
+    attribute::Style,
+    instance::{LocationRef, Size},
+    outline::{DrawSettings, OutlinePen},
+    raw::TableProvider,
+};
 
 /// The widest gap Chrome leaves on each side of a letter, in device pixels
 /// (`kDecorationClipMaxDilation` in text_painter.cc).
@@ -40,7 +46,7 @@ impl Outlines {
         {
             return known.clone();
         }
-        let drawn = |face: &Face<'_>| {
+        let drawn = |face: &FontRef<'_>| {
             draws_with(face, |c| {
                 let advance = window.text_system().advance(font_id, px(1.0), c);
                 advance.ok().map(|advance| advance.width.into())
@@ -95,13 +101,14 @@ impl Outlines {
         let Some(face) = self.0.face() else {
             return Vec::new();
         };
-        let em = f32::from(face.units_per_em());
+        let em = units_per_em(&face);
         let band = -band.end * em..-band.start * em;
+        let outlines = face.outline_glyphs();
         glyphs
             .iter()
             .filter_map(|&(glyph, x)| {
-                let glyph = ttf_parser::GlyphId(u16::try_from(glyph.0).ok()?);
-                let ink = ink_in(&face, glyph, band.clone())?;
+                let outline = outlines.get(skrifa::GlyphId::new(glyph.0))?;
+                let ink = ink_in(&outline, band.clone())?;
                 Some(x + ink.start / em..x + ink.end / em)
             })
             .collect()
@@ -109,24 +116,40 @@ impl Outlines {
 }
 
 impl FontFile {
-    fn face(&self) -> Option<Face<'_>> {
-        Face::parse(&self.data, self.index).ok()
+    fn face(&self) -> Option<FontRef<'_>> {
+        let face = FontRef::from_index(&self.data, self.index).ok()?;
+        (units_per_em(&face) > 0.0).then_some(face)
     }
+}
+
+/// How many of a font's units an em is, or 0 where the font does not say.
+fn units_per_em(face: &FontRef<'_>) -> f32 {
+    face.head().map_or(0.0, |head| head.units_per_em().into())
+}
+
+/// The width of a character in ems, or none where the font lacks it.
+fn advances(face: &FontRef<'_>) -> impl Fn(char) -> Option<f32> {
+    let em = units_per_em(face);
+    let glyphs = face.charmap();
+    let widths = face.glyph_metrics(Size::unscaled(), LocationRef::default());
+    move |c| Some(widths.advance_width(glyphs.map(c)?)? / em)
+}
+
+fn is_slanted(face: &FontRef<'_>) -> bool {
+    // Some italic fonts only say so with their angle.
+    face.attributes().style != Style::Normal
+        || face
+            .post()
+            .is_ok_and(|post| post.italic_angle().to_f64() != 0.0)
 }
 
 /// Whether the letters that go below the line are as wide in `face` as GPUI
 /// draws them, `advance` ems. Two files can hold one family and weight.
-fn draws_with(face: &Face<'_>, advance: impl Fn(char) -> Option<f32>) -> bool {
-    let em = f32::from(face.units_per_em());
-    "gjpqyQ".chars().all(|c| {
-        let own = face
-            .glyph_index(c)
-            .and_then(|glyph| face.glyph_hor_advance(glyph))
-            .map(|advance| f32::from(advance) / em);
-        match (own, advance(c)) {
-            (Some(own), Some(drawn)) => (own - drawn).abs() < 1e-3,
-            (own, drawn) => own.is_none() && drawn.is_none(),
-        }
+fn draws_with(face: &FontRef<'_>, advance: impl Fn(char) -> Option<f32>) -> bool {
+    let own = advances(face);
+    "gjpqyQ".chars().all(|c| match (own(c), advance(c)) {
+        (Some(own), Some(drawn)) => (own - drawn).abs() < 1e-3,
+        (own, drawn) => own.is_none() && drawn.is_none(),
     })
 }
 
@@ -135,16 +158,16 @@ fn draws_with(face: &Face<'_>, advance: impl Fn(char) -> Option<f32>) -> bool {
 fn nearest(
     files: impl IntoIterator<Item = FontFile>,
     font: &Font,
-    drawn: impl Fn(&Face<'_>) -> bool,
+    drawn: impl Fn(&FontRef<'_>) -> bool,
 ) -> Option<FontFile> {
     let slanted = font.style != FontStyle::Normal;
     files
         .into_iter()
         .filter_map(|file| {
             let face = file.face().filter(&drawn)?;
-            let weight = f32::from(face.weight().to_number());
+            let weight = face.attributes().weight.value();
             let off = (weight - font.weight.0).abs().round() as u32;
-            let key = ((face.is_italic() || face.is_oblique()) != slanted, off);
+            let key = (is_slanted(&face) != slanted, off);
             Some((key, file))
         })
         .min_by_key(|(key, _)| *key)
@@ -213,14 +236,17 @@ fn installed(_: &Font) -> impl Iterator<Item = FontFile> + use<> {
 
 /// How far across a glyph reaches within `band`, in font units from the
 /// baseline up.
-fn ink_in(face: &Face<'_>, glyph: ttf_parser::GlyphId, band: Range<f32>) -> Option<Range<f32>> {
+fn ink_in(outline: &OutlineGlyph<'_>, band: Range<f32>) -> Option<Range<f32>> {
     let mut ink = Ink::new(band);
-    face.outline_glyph(glyph, &mut ink)?;
+    let unscaled = DrawSettings::unhinted(Size::unscaled(), LocationRef::default());
+    outline.draw(unscaled, &mut ink).ok()?;
     (ink.span.start < ink.span.end).then_some(ink.span)
 }
 
 struct Ink {
     band: Range<f32>,
+    /// Where the contour drawn began.
+    start: (f32, f32),
     at: (f32, f32),
     span: Range<f32>,
 }
@@ -229,6 +255,7 @@ impl Ink {
     fn new(band: Range<f32>) -> Self {
         Self {
             band,
+            start: (0.0, 0.0),
             at: (0.0, 0.0),
             span: f32::MAX..f32::MIN,
         }
@@ -260,9 +287,10 @@ impl Ink {
     }
 }
 
-impl OutlineBuilder for Ink {
+impl OutlinePen for Ink {
     fn move_to(&mut self, x: f32, y: f32) {
-        self.at = (x, y);
+        self.start = (x, y);
+        self.at = self.start;
     }
 
     fn line_to(&mut self, x: f32, y: f32) {
@@ -316,7 +344,13 @@ impl OutlineBuilder for Ink {
         self.at = (x, y);
     }
 
-    fn close(&mut self) {}
+    /// A contour that ends elsewhere than it began is closed by a line that
+    /// is not drawn on its own.
+    fn close(&mut self) {
+        if self.at != self.start {
+            self.line_to(self.start.0, self.start.1);
+        }
+    }
 }
 
 #[cfg(test)]
@@ -348,11 +382,32 @@ mod tests {
         }
     }
 
+    #[test]
+    fn the_line_that_closes_a_contour_is_covered() {
+        // A triangle whose last side, from (100, -100) back to the start, is
+        // left to `close`.
+        let open = |ink: &mut Ink| {
+            ink.line_to(0.0, -100.0);
+            ink.line_to(100.0, -100.0);
+        };
+        let closed = |ink: &mut Ink| {
+            open(ink);
+            ink.close();
+        };
+        assert_eq!(ink(-60.0..-40.0, open), 0.0..0.0);
+        assert_eq!(ink(-60.0..-40.0, closed), 0.0..60.0);
+    }
+
     #[cfg(feature = "fonts")]
     mod bundled {
         use gpui::{FontWeight, font};
+        use skrifa::string::StringId;
 
         use super::*;
+
+        fn glyph(face: &FontRef<'_>, c: char) -> GlyphId {
+            GlyphId(face.charmap().map(c).unwrap().to_u32())
+        }
 
         fn outlines(font: &Font) -> Outlines {
             Outlines(Rc::new(nearest(bundled(font), font, |_| true).unwrap()))
@@ -364,8 +419,7 @@ mod tests {
             let face = outlines.0.face().unwrap();
             text.chars()
                 .flat_map(|c| {
-                    let glyph = GlyphId(face.glyph_index(c).unwrap().0.into());
-                    let spans = outlines.ink_spans(&[(glyph, 0.0)], band.clone());
+                    let spans = outlines.ink_spans(&[(glyph(&face, c), 0.0)], band.clone());
                     spans.into_iter().map(move |span| (c, span))
                 })
                 .collect()
@@ -392,22 +446,22 @@ mod tests {
             let outlines = outlines(&font("Albert Sans"));
             let face = outlines.0.face().unwrap();
             let bounds = face
-                .glyph_bounding_box(face.glyph_index('p').unwrap())
+                .glyph_metrics(Size::unscaled(), LocationRef::default())
+                .bounds(face.charmap().map('p').unwrap())
                 .unwrap();
-            let em = f32::from(face.units_per_em());
-            let whole = f32::from(bounds.x_max - bounds.x_min) / em;
+            let em = units_per_em(&face);
+            let whole = (bounds.x_max - bounds.x_min) / em;
             let [(_, stem)] = &spans("Albert Sans", "p", UNDERLINE)[..] else {
                 panic!("p crosses it once");
             };
-            assert!(stem.start >= f32::from(bounds.x_min) / em);
+            assert!(stem.start >= bounds.x_min / em);
             assert!(stem.end - stem.start < whole / 3.0, "{stem:?} of {whole}");
         }
 
         #[test]
         fn a_span_moves_with_its_glyph() {
             let outlines = outlines(&font("Albert Sans"));
-            let j = outlines.0.face().unwrap().glyph_index('j').unwrap();
-            let j = GlyphId(j.0.into());
+            let j = glyph(&outlines.0.face().unwrap(), 'j');
             let [first, second] = &outlines.ink_spans(&[(j, 0.0), (j, 2.0)], UNDERLINE)[..] else {
                 panic!("each j crosses it");
             };
@@ -417,21 +471,29 @@ mod tests {
 
         #[test]
         fn a_font_is_read_at_its_weight() {
-            for (weight, read) in [(400.0, 400), (500.0, 500), (700.0, 700), (900.0, 700)] {
+            let weight_of = |face: FontRef<'_>| face.attributes().weight.value();
+            for (weight, read) in [
+                (400.0, 400.0),
+                (500.0, 500.0),
+                (700.0, 700.0),
+                (900.0, 700.0),
+            ] {
                 let font = Font {
                     weight: FontWeight(weight),
                     ..font("Albert Sans")
                 };
                 let outlines = outlines(&font);
-                assert_eq!(outlines.0.face().unwrap().weight().to_number(), read);
+                assert_eq!(weight_of(outlines.0.face().unwrap()), read);
             }
             // Each size of a family has files of its own.
             let name = |family| {
                 let outlines = outlines(&font(family));
-                let names = outlines.0.face().unwrap().names().into_iter();
-                names
-                    .filter_map(|name| name.to_string())
-                    .any(|name| name.starts_with(family))
+                let mut names = outlines
+                    .0
+                    .face()
+                    .unwrap()
+                    .localized_strings(StringId::FULL_NAME);
+                names.any(|name| name.to_string().starts_with(family))
             };
             assert!(name("Fraunces 10pt") && name("Fraunces 42pt"));
         }
@@ -444,17 +506,11 @@ mod tests {
             };
             let outlines = outlines(&bold);
             let face = outlines.0.face().unwrap();
-            let em = f32::from(face.units_per_em());
             // GPUI draws with the bold file, whatever weight is asked for.
-            let drawn = |face_asked: &Face<'_>| {
-                draws_with(face_asked, |c| {
-                    let advance = face.glyph_hor_advance(face.glyph_index(c)?)?;
-                    Some(f32::from(advance) / em)
-                })
-            };
+            let drawn = |face_asked: &FontRef<'_>| draws_with(face_asked, advances(&face));
             let regular = font("Albert Sans");
             let file = nearest(bundled(&regular), &regular, drawn).unwrap();
-            assert_eq!(file.face().unwrap().weight().to_number(), 700);
+            assert_eq!(file.face().unwrap().attributes().weight.value(), 700.0);
             assert!(nearest(bundled(&regular), &regular, |_| false).is_none());
         }
     }

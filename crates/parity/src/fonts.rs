@@ -220,7 +220,10 @@ mod files {
 
     use fontconfig::{FC_FAMILY, FC_FILE, FC_INDEX, Fontconfig, ObjectSet, Pattern, list_fonts};
     use gpui_asterism::{FontId, PlatformTextSystem};
-    use ttf_parser::Face;
+    use skrifa::{
+        FontRef, MetadataProvider,
+        instance::{LocationRef, Size},
+    };
 
     /// A character, with the glyph a face has for it and its advance.
     pub(super) type Probe = (char, Option<(u32, u32)>);
@@ -262,16 +265,26 @@ mod files {
     /// Whether the font `index` of a file has this em square and, for every
     /// character probed, this glyph and advance.
     pub(super) fn has_face(data: &[u8], index: u32, em: u32, probes: &[Probe]) -> bool {
-        Face::parse(data, index).is_ok_and(|face| {
-            u32::from(face.units_per_em()) == em
-                && probes.iter().all(|&(ch, known)| {
-                    let glyph = face.glyph_index(ch);
-                    let own = glyph.and_then(|glyph| {
-                        Some((glyph.0.into(), face.glyph_hor_advance(glyph)?.into()))
-                    });
-                    own == known
-                })
+        FontRef::from_index(data, index).is_ok_and(|face| {
+            units_per_em(&face) == em
+                && probes
+                    .iter()
+                    .all(|probed| probe(&face, probed.0) == *probed)
         })
+    }
+
+    pub(super) fn units_per_em(face: &FontRef<'_>) -> u32 {
+        let metrics = face.metrics(Size::unscaled(), LocationRef::default());
+        metrics.units_per_em.into()
+    }
+
+    pub(super) fn probe(face: &FontRef<'_>, ch: char) -> Probe {
+        let widths = face.glyph_metrics(Size::unscaled(), LocationRef::default());
+        let known = face.charmap().map(ch).and_then(|glyph| {
+            let advance = widths.advance_width(glyph)?;
+            Some((glyph.to_u32(), advance.round() as u32))
+        });
+        (ch, known)
     }
 
     /// The one family among `names`, if they are all the same.
@@ -420,18 +433,13 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_fallback_face_is_told_by_its_file() {
-        use super::files::{Probe, has_face, only};
+        use super::files::{has_face, only, probe, units_per_em};
 
         let file = |family| asterism_fonts::files(family).expect("a bundled family")[0];
         let (outfit, figtree) = (file("Outfit"), file("Figtree"));
-        let face = ttf_parser::Face::parse(outfit, 0).expect("a font");
-        let em = u32::from(face.units_per_em());
-        let probe = |ch| -> Probe {
-            let glyph = face.glyph_index(ch).expect("a glyph");
-            let advance = face.glyph_hor_advance(glyph).expect("an advance");
-            (ch, Some((glyph.0.into(), advance.into())))
-        };
-        let drawn = [probe('W'), probe('i')];
+        let face = skrifa::FontRef::new(outfit).expect("a font");
+        let em = units_per_em(&face);
+        let drawn = [probe(&face, 'W'), probe(&face, 'i')];
         assert!(has_face(outfit, 0, em, &drawn));
         assert!(!has_face(figtree, 0, em, &drawn));
         // Another em square, advance or a character the face lacks.

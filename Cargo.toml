@@ -43,7 +43,7 @@ unicode-linebreak = "0.1.5"
 regex = "1.13"
 # The outlines of the letters underlines go around, which GPUI does not give;
 # GPUI already links it on Linux.
-ttf-parser = { version = "0.25.1", default-features = false, features = ["std"] }
+skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 # Dates: ICU4X fills in the patterns Astryx's `Intl` uses, with CLDR names;
 # jiff resolves time zones.
 icu_calendar = "2.4"

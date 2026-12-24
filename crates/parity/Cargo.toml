@@ -27,7 +27,7 @@ serde_json = "1"
 # comes from cannot be resolved by name.
 [target.'cfg(target_os = "linux")'.dependencies]
 fontconfig = { workspace = true }
-ttf-parser = { workspace = true }
+skrifa = { workspace = true }
 
 [dev-dependencies]
 # `audit::take`: which theme rule properties the components read.

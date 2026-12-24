@@ -463,7 +463,7 @@ dependencies = [
  "jiff 1.1.1",
  "serde",
  "serde_json",
- "ttf-parser",
+ "skrifa 0.44.0",
 ]
 
 [[package]]
@@ -2398,7 +2398,7 @@ dependencies = [
  "jiff 1.1.1",
  "regex",
  "serde_json",
- "ttf-parser",
+ "skrifa 0.44.0",
  "unicode-linebreak",
  "unicode-segmentation",
  "writeable",
