@@ -2,19 +2,33 @@
 //! pointer opens it, and leaving closes what the pointer opened. A press or
 //! a key still opens it for good.
 
-use std::time::{Duration, Instant};
+use std::{
+    cell::Cell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
-use gpui::{App, Context, ElementId, Entity, FocusHandle, Subscription, Task, Window};
+use gpui::{
+    App, Bounds, Context, ElementId, Entity, FocusHandle, Pixels, Point, Subscription, Task,
+    WeakEntity, Window, WindowId,
+};
 
-/// How long after a hover opened the menu a press confirms it rather than
-/// closing it (`DEFAULT_CLICK_GUARD_MS`).
-const CLICK_GUARD: Duration = Duration::from_millis(500);
-/// How long after a close the pointer reaching the trigger does not open the
-/// menu again: one that covered its trigger puts it back under a pointer
-/// that never moved (`REOPEN_SUPPRESS_MS`).
-const REOPEN_SUPPRESS: Duration = Duration::from_millis(300);
+use super::{
+    dropdown_menu::{CLICK_GUARD, REOPEN_SUPPRESS, heading_for},
+    popover::FOCUS_IN_FRAMES,
+};
+
 /// How long the pointer may be away before the menu closes (`hideDelay`).
 const HIDE_DELAY: Duration = Duration::from_millis(200);
+
+type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// The menu open in a window. Opening another closes it, as the web's
+/// `popover="auto"` does.
+#[derive(Clone)]
+struct OpenMenu(WindowId, WeakEntity<MenuHover>);
+
+impl gpui::Global for OpenMenu {}
 
 /// Whether a menu is open, and what the pointer has to do with it.
 pub(super) struct MenuHover {
@@ -25,13 +39,23 @@ pub(super) struct MenuHover {
     closed_at: Option<Instant>,
     over_trigger: bool,
     over_menu: bool,
-    hide: Option<Task<()>>,
+    show_delay: Duration,
+    hide_delay: Duration,
+    /// Opens or closes the menu once its delay has passed.
+    timer: Option<Task<()>>,
     /// Takes Escape while the pointer holds the menu open: focus is
     /// elsewhere, so the menu hears of no key.
     escape: Option<Subscription>,
+    /// Where the menu was last drawn.
+    surface: Option<Bounds<Pixels>>,
+    on_change: Option<OpenChange>,
+    trigger: FocusHandle,
+    menu: FocusHandle,
     /// Focused in place of the menu where a hover opens it and nothing had
     /// focus.
     nowhere: FocusHandle,
+    /// The frames that have tried to move focus into the menu.
+    focus_in: Rc<Cell<u8>>,
 }
 
 impl MenuHover {
@@ -47,15 +71,56 @@ impl MenuHover {
                 closed_at: None,
                 over_trigger: false,
                 over_menu: false,
-                hide: None,
+                show_delay: Duration::ZERO,
+                hide_delay: HIDE_DELAY,
+                timer: None,
                 escape: None,
+                surface: None,
+                on_change: None,
+                trigger: cx.focus_handle(),
+                menu: cx.focus_handle(),
                 nowhere: cx.focus_handle(),
+                focus_in: Rc::new(Cell::new(FOCUS_IN_FRAMES)),
             },
         )
     }
 
+    /// How long the pointer waits before the menu opens and closes, and who
+    /// hears of it.
+    pub(super) fn configure(
+        &mut self,
+        show_delay: Duration,
+        hide_delay: Duration,
+        on_change: Option<OpenChange>,
+    ) {
+        self.show_delay = show_delay;
+        self.hide_delay = hide_delay;
+        self.on_change = on_change;
+    }
+
+    /// Notes where the menu is drawn, for a pointer on its way there.
+    pub(super) fn drawn_at(&mut self, surface: Option<Bounds<Pixels>>) {
+        self.surface = surface;
+    }
+
     pub(super) fn is_open(&self) -> bool {
         self.open
+    }
+
+    /// The focus of the control that opens the menu.
+    pub(super) fn trigger_focus(&self) -> FocusHandle {
+        self.trigger.clone()
+    }
+
+    /// The focus of the menu's own region.
+    pub(super) fn menu_focus(&self) -> FocusHandle {
+        self.menu.clone()
+    }
+
+    /// The frames that have tried to move focus into the menu, up to
+    /// [`FOCUS_IN_FRAMES`]; all of them where focus stays out.
+    pub(super) fn focus_in(&self) -> Rc<Cell<u8>> {
+        self.focus_in.clone()
     }
 
     /// Where focus goes as the menu opens, if not into the menu: a hover
@@ -69,13 +134,17 @@ impl MenuHover {
     pub(super) fn trigger_hovered(
         &mut self,
         over: bool,
-        window: &Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
         self.over_trigger = over;
         if !over {
             self.closed_at = None;
-            self.left(cx);
+            if self.open {
+                self.left(window, cx);
+            } else {
+                self.timer = None;
+            }
             return;
         }
         let now = cx.background_executor().now();
@@ -85,13 +154,74 @@ impl MenuHover {
         if just_closed {
             return;
         }
-        self.hide = None;
-        if !self.open {
-            self.open = true;
-            self.by_hover = true;
-            self.opened_at = Some(now);
-            self.take_escape(window, cx);
-            cx.notify();
+        self.timer = None;
+        if self.open {
+            return;
+        }
+        if self.show_delay.is_zero() {
+            self.open_by_hover(window, cx);
+        } else {
+            self.after(self.show_delay, Self::open_by_hover, window, cx);
+        }
+    }
+
+    fn after(
+        &mut self,
+        delay: Duration,
+        run: impl FnOnce(&mut Self, &mut Window, &mut Context<'_, Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.timer = Some(cx.spawn_in(window, async move |this, cx| {
+            cx.background_executor().timer(delay).await;
+            _ = this.update_in(cx, run);
+        }));
+    }
+
+    fn open_by_hover(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.by_hover = true;
+        self.opened_at = Some(cx.background_executor().now());
+        self.timer = None;
+        self.focus_in.set(FOCUS_IN_FRAMES);
+        self.take_escape(window, cx);
+        self.opened(window, cx);
+    }
+
+    /// Opens the menu for good, with focus in it.
+    fn open_pinned(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.pin();
+        self.focus_in.set(0);
+        self.opened(window, cx);
+    }
+
+    fn opened(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        cx.notify();
+        if self.open {
+            return;
+        }
+        self.open = true;
+        let id = window.window_handle().window_id();
+        let before = cx.try_global::<OpenMenu>().cloned();
+        let this = cx.weak_entity();
+        cx.set_global(OpenMenu(id, this));
+        let other = before
+            .filter(|OpenMenu(window, _)| *window == id)
+            .and_then(|OpenMenu(_, menu)| menu.upgrade())
+            .filter(|menu| *menu != cx.entity());
+        if let Some(other) = other {
+            other.update(cx, |other, cx| {
+                if other.open {
+                    other.close_to_trigger(window, cx);
+                }
+            });
+        }
+        self.report(window, cx);
+    }
+
+    fn report(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if let Some(on_change) = self.on_change.clone() {
+            let open = self.open;
+            window.defer(cx, move |window, cx| on_change(&open, window, cx));
         }
     }
 
@@ -106,67 +236,83 @@ impl MenuHover {
                 return;
             }
             if let Some(this) = this.upgrade() {
-                this.update(cx, |this, cx| this.close(cx));
+                this.update(cx, |this, cx| this.close_to_trigger(window, cx));
                 cx.stop_propagation();
             }
         }));
     }
 
     /// The pointer reached or left the menu.
-    pub(super) fn menu_hovered(&mut self, over: bool, cx: &mut Context<'_, Self>) {
+    pub(super) fn menu_hovered(
+        &mut self,
+        over: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
         self.over_menu = over;
         if over {
-            self.hide = None;
+            self.timer = None;
         } else {
-            self.left(cx);
+            self.left(window, cx);
         }
     }
 
-    fn left(&mut self, cx: &mut Context<'_, Self>) {
+    fn left(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         // The menu may hear of the pointer before the trigger loses it.
         if !self.by_hover || self.over_trigger || self.over_menu {
             return;
         }
-        self.hide = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(HIDE_DELAY).await;
-            _ = this.update(cx, |this, cx| this.close(cx));
-        }));
+        self.hide_from(window.mouse_position(), window, cx);
+    }
+
+    /// Closes the menu once the pointer has been away for the hide delay,
+    /// unless it is still on its way there from `apex`, where it left. One
+    /// that rests where it left closes the menu, where Astryx's stays open.
+    fn hide_from(&mut self, apex: Point<Pixels>, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let hide = move |this: &mut Self, window: &mut Window, cx: &mut Context<'_, Self>| {
+            let pointer = window.mouse_position();
+            let on_its_way = pointer != apex
+                && this
+                    .surface
+                    .is_some_and(|surface| heading_for(pointer, apex, surface));
+            if on_its_way {
+                this.hide_from(apex, window, cx);
+            } else {
+                this.close(window, cx);
+            }
+        };
+        self.after(self.hide_delay, hide, window, cx);
     }
 
     /// The popover opened or closed by itself: a press, a key, or a press
     /// outside it.
-    pub(super) fn changed(&mut self, open: bool, cx: &mut Context<'_, Self>) {
+    pub(super) fn changed(&mut self, open: bool, window: &mut Window, cx: &mut Context<'_, Self>) {
         if open {
-            self.open = true;
-            self.pin();
-            cx.notify();
+            self.open_pinned(window, cx);
         } else if self.over_trigger {
-            self.pressed(cx);
+            self.pressed(window, cx);
         } else {
-            self.close(cx);
+            self.close(window, cx);
         }
     }
 
     /// Enter or Space on the trigger, which always opens the menu for good:
     /// focus is still there only where a hover opened it.
-    pub(super) fn key_pressed(&mut self, cx: &mut Context<'_, Self>) {
-        self.open = true;
-        self.pin();
-        cx.notify();
+    pub(super) fn key_pressed(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.open_pinned(window, cx);
     }
 
     /// A press on the trigger of the open menu, or on what stands for it in
     /// the menu.
-    pub(super) fn pressed(&mut self, cx: &mut Context<'_, Self>) {
+    pub(super) fn pressed(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         let now = cx.background_executor().now();
         let confirms = self
             .opened_at
             .is_some_and(|at| now.duration_since(at) < CLICK_GUARD);
         if confirms {
-            self.pin();
-            cx.notify();
+            self.open_pinned(window, cx);
         } else {
-            self.close(cx);
+            self.close(window, cx);
         }
     }
 
@@ -174,16 +320,27 @@ impl MenuHover {
         self.by_hover = false;
         self.opened_at = None;
         self.closed_at = None;
-        self.hide = None;
+        self.timer = None;
         self.escape = None;
     }
 
-    pub(super) fn close(&mut self, cx: &mut Context<'_, Self>) {
+    pub(super) fn close(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.pin();
-        self.open = false;
         // It is drawn no more, so it hears of no pointer leaving.
         self.over_menu = false;
         self.closed_at = Some(cx.background_executor().now());
         cx.notify();
+        if self.open {
+            self.open = false;
+            self.report(window, cx);
+        }
+    }
+
+    /// Closes the menu, giving the focus it held to its trigger.
+    pub(super) fn close_to_trigger(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.menu.contains_focused(window, cx) {
+            window.focus(&self.trigger, cx);
+        }
+        self.close(window, cx);
     }
 }

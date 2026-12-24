@@ -714,6 +714,20 @@ pub(crate) fn entrance(
     window: &mut Window,
     cx: &mut App,
 ) -> Entrance {
+    let t = cx.tokens();
+    let (duration, step) = (t.motion.duration.fast_max, t.space.s2.min(gap));
+    entrance_over(id, shown, duration, step, window, cx)
+}
+
+/// [`entrance`] over `duration`, sliding `step` pixels.
+pub(crate) fn entrance_over(
+    id: ElementId,
+    shown: bool,
+    duration: Duration,
+    step: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entrance {
     let id = ElementId::NamedChild(Arc::new(id), "entrance".into());
     let seen = window.use_keyed_state(
         ElementId::NamedChild(Arc::new(id.clone()), "seen".into()),
@@ -724,12 +738,7 @@ pub(crate) fn entrance(
         seen.update(cx, |seen, _| *seen = true);
         motion::transition(id.clone(), 0.0, Transition::new(Duration::ZERO), window, cx);
     }
-    let t = cx.tokens();
-    let (duration, ease, step) = (
-        t.motion.duration.fast_max,
-        t.motion.ease.standard,
-        t.space.s2.min(gap),
-    );
+    let ease = cx.tokens().motion.ease.standard;
     let policy = if shown {
         Transition::new(duration).ease(move |p| ease.ease(p))
     } else {

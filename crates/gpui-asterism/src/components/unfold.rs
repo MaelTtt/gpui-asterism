@@ -12,6 +12,8 @@ use crate::theme::ActiveTheme as _;
 /// is out of reach of the pointer, Tab and assistive technology.
 pub(super) struct Unfold {
     shown: f32,
+    /// Whether a fully shown child may draw past its box.
+    spills: bool,
     /// The child's height in the last frame.
     height: Entity<Pixels>,
     child: AnyElement,
@@ -39,13 +41,25 @@ impl Unfold {
             window.use_keyed_state(ElementId::from((id.clone(), "height")), cx, |_, _| px(0.0));
         Self {
             shown,
+            spills: false,
             height,
             child: child.into_any_element(),
         }
     }
 
+    /// Clips the child only while it folds or unfolds, so the focus rings
+    /// around its controls show whole once it is open.
+    pub(super) fn spills_open(mut self) -> Self {
+        self.spills = true;
+        self
+    }
+
     fn closed(&self) -> bool {
         self.shown <= 0.0
+    }
+
+    fn mask(&self, bounds: Bounds<Pixels>) -> Option<ContentMask<Pixels>> {
+        (!self.spills || self.shown < 1.0).then_some(ContentMask { bounds })
     }
 }
 
@@ -94,7 +108,7 @@ impl Element for Unfold {
         let height = window.layout_bounds(*child).size.height;
         self.height.update(cx, |kept, _| *kept = height);
         if !self.closed() {
-            window.with_content_mask(Some(ContentMask { bounds }), |window| {
+            window.with_content_mask(self.mask(bounds), |window| {
                 self.child.prepaint(window, cx);
             });
         }
@@ -111,7 +125,7 @@ impl Element for Unfold {
         cx: &mut App,
     ) {
         if !self.closed() {
-            window.with_content_mask(Some(ContentMask { bounds }), |window| {
+            window.with_content_mask(self.mask(bounds), |window| {
                 self.child.paint(window, cx);
             });
         }

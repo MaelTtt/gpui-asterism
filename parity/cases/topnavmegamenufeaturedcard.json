@@ -1,0 +1,11 @@
+{
+  "component": "TopNavMegaMenuFeaturedCard",
+  "cases": [
+    {"name": "title", "width": 260, "props": {"title": "New this season"}},
+    {"name": "description", "width": 260, "props": {"title": "New this season", "description": "Night arrivals at every berth of the northern coast"}},
+    {"name": "link", "width": 260, "props": {"title": "New this season", "description": "Night arrivals", "linkLabel": "Read the notice", "linkHref": "/notice"},
+      "fuzzy": {"pixels": 30, "maxDelta": 115, "rect": [106, 78, 20, 12], "reason": "Chrome draws the arrow, an inline block of its own, half a device pixel higher than GPUI, which splits its one-pixel shaft over two paler rows"}},
+    {"name": "children", "width": 260, "props": {"title": "New this season"}, "children": {"component": "Text", "props": {"color": "secondary"}, "children": "From the harbor office"}},
+    {"name": "image", "width": 260, "props": {"title": "New this season", "description": "Night arrivals", "imageAlt": "A ship at night", "image": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='280'><rect width='520' height='280' fill='teal'/><rect width='520' height='140' fill='navy'/></svg>"}}
+  ]
+}

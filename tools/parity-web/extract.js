@@ -1183,6 +1183,16 @@ export function extractCase(root) {
         const cell = collapsedCell(el, cs, r, clip);
         own = paintBox(cs, cell?.rect ?? r, opacity, cell?.clip ?? clip, what);
       }
+      // GPUI's side records an image as white ink over its box; the
+      // screenshots compare what it shows.
+      if (el instanceof HTMLImageElement && el.naturalWidth > 0) {
+        const shown = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
+        out.ink.push({
+          rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
+          color: '#FFFFFFFF',
+          what: `${what} image`,
+        });
+      }
       // Chrome draws a decoration inside its element, under the text in it.
       const lines = cs.textDecorationLine;
       const decorationColor = color(cs.textDecorationColor, opacity);

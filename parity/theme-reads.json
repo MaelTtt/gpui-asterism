@@ -1119,16 +1119,39 @@
       ]
     },
     "top-nav-mega-menu": {
-      "reads": []
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "color"
+      ]
     },
     "top-nav-mega-menu-featured-card": {
-      "reads": []
+      "reads": [
+        "--*"
+      ]
     },
     "top-nav-mega-menu-item": {
-      "reads": []
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "color"
+      ]
     },
     "top-nav-menu": {
-      "reads": []
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "color"
+      ]
     },
     "tree-list": {
       "reads": []

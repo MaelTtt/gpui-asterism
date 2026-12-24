@@ -66,7 +66,8 @@ use gpui_asterism::{
     TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Time, TimeInput,
     Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat,
     Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
-    Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading, TopNavItem, TreeList,
+    Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading, TopNavItem, TopNavMegaMenu,
+    TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem, TreeList,
     TreeListDensity, TreeListItem, TreeListVariant, VStack, ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
@@ -219,6 +220,14 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TopNavProps>("TopNav", true, top_nav),
     mapping::<TopNavItemProps>("TopNavItem", true, top_nav_item),
     mapping::<TopNavHeadingProps>("TopNavHeading", false, top_nav_heading),
+    mapping::<TopNavMenuProps>("TopNavMenu", false, top_nav_menu),
+    mapping::<TopNavMegaMenuProps>("TopNavMegaMenu", false, top_nav_mega_menu),
+    mapping::<TopNavMegaMenuItemProps>("TopNavMegaMenuItem", false, top_nav_mega_menu_item),
+    mapping::<TopNavMegaMenuFeaturedCardProps>(
+        "TopNavMegaMenuFeaturedCard",
+        true,
+        top_nav_mega_menu_featured_card,
+    ),
     mapping::<SliderProps>("Slider", false, slider),
     mapping::<ResizeHandleProps>("ResizeHandle", false, resize_handle),
     mapping::<TableProps>("Table", true, table),
@@ -7568,10 +7577,9 @@ fn top_nav_item(
         item = item.on_click(|_, _, _| {});
     }
     if let Some(icon) = p.icon {
-        // Astryx's `Icon`, by the name of one of the theme's own.
-        item = match (icon.component.as_str(), icon.props.get("icon")) {
-            ("Icon", Some(Value::String(name))) => item.icon_named(name),
-            _ => item.icon(icon.build(&id, "icon")?),
+        item = match theme_icon(&icon) {
+            Some(name) => item.icon_named(name),
+            None => item.icon(icon.build(&id, "icon")?),
         };
     }
     Ok(item
@@ -7623,6 +7631,158 @@ fn top_nav_heading(
         heading = heading.menu(menu.build(&id, "menu")?);
     }
     Ok(heading.into_any_element())
+}
+
+/// The name of one of the theme's own icons, where `icon` is Astryx's `Icon`
+/// showing one.
+fn theme_icon(icon: &ElementProp) -> Option<&str> {
+    match (icon.component.as_str(), icon.props.get("icon")) {
+        ("Icon", Some(Value::String(name))) => Some(name),
+        _ => None,
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TopNavMenuItemProp {
+    title: String,
+    description: Option<String>,
+    icon: Option<ElementProp>,
+    href: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TopNavMenuProps {
+    label: String,
+    items: Vec<TopNavMenuItemProp>,
+    delay: Option<u64>,
+    hide_delay: Option<u64>,
+}
+
+fn top_nav_menu(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TopNavMenuProps = parse(props)?;
+    let ms = std::time::Duration::from_millis;
+    let mut menu = TopNavMenu::new(id.clone(), p.label)
+        .when_some(p.delay, |menu, delay| menu.delay(ms(delay)))
+        .when_some(p.hide_delay, |menu, delay| menu.hide_delay(ms(delay)));
+    for (i, item) in p.items.into_iter().enumerate() {
+        let mut row = TopNavMenuItem::new(item.title)
+            .when_some(item.description, TopNavMenuItem::description)
+            .when_some(item.href, TopNavMenuItem::href);
+        if let Some(icon) = item.icon {
+            row = match theme_icon(&icon) {
+                Some(name) => row.icon_named(name),
+                None => row.icon(icon.build(&id, &format!("icon-{i}"))?),
+            };
+        }
+        menu = menu.item(row);
+    }
+    Ok(menu.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TopNavMegaMenuProps {
+    label: String,
+    items: Option<ElementOrListProp>,
+    featured: Option<ElementProp>,
+    delay: Option<u64>,
+    hide_delay: Option<u64>,
+    on_open_change: Option<bool>,
+}
+
+fn top_nav_mega_menu(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TopNavMegaMenuProps = parse(props)?;
+    let ms = std::time::Duration::from_millis;
+    let items = p
+        .items
+        .map_or(Ok(Vec::new()), |items| items.build(&id, "item"))?;
+    let featured = p.featured.map(|f| f.build(&id, "featured")).transpose()?;
+    Ok(TopNavMegaMenu::new(id, p.label)
+        .children(items)
+        .when_some(featured, TopNavMegaMenu::featured)
+        .when_some(p.delay, |menu, delay| menu.delay(ms(delay)))
+        .when_some(p.hide_delay, |menu, delay| menu.hide_delay(ms(delay)))
+        .when(p.on_open_change == Some(true), |menu| {
+            menu.on_open_change(|_, _, _| {})
+        })
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TopNavMegaMenuItemProps {
+    title: String,
+    description: Option<String>,
+    icon: Option<ElementProp>,
+    href: Option<String>,
+    on_click: Option<bool>,
+    has_close_on_select: Option<bool>,
+}
+
+fn top_nav_mega_menu_item(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TopNavMegaMenuItemProps = parse(props)?;
+    let mut item = TopNavMegaMenuItem::new(id.clone(), p.title)
+        .when_some(p.description, TopNavMegaMenuItem::description)
+        .when_some(p.href, TopNavMegaMenuItem::href)
+        .when_some(p.has_close_on_select, TopNavMegaMenuItem::close_on_select)
+        .when(p.on_click == Some(true), |item| item.on_click(|_, _, _| {}));
+    if let Some(icon) = p.icon {
+        item = match theme_icon(&icon) {
+            Some(name) => item.icon_named(name),
+            None => item.icon(icon.build(&id, "icon")?),
+        };
+    }
+    Ok(item.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TopNavMegaMenuFeaturedCardProps {
+    title: String,
+    description: Option<String>,
+    /// An SVG in a `data:` URL, which needs no server on either side.
+    image: Option<String>,
+    image_alt: Option<String>,
+    link_label: Option<String>,
+    link_href: Option<String>,
+}
+
+fn top_nav_mega_menu_featured_card(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TopNavMegaMenuFeaturedCardProps = parse(props)?;
+    let mut card = TopNavMegaMenuFeaturedCard::new(id.clone(), p.title)
+        .when_some(p.description, TopNavMegaMenuFeaturedCard::description)
+        .when_some(p.image_alt, TopNavMegaMenuFeaturedCard::image_alt);
+    if let Some(image) = p.image {
+        let svg = image
+            .strip_prefix("data:image/svg+xml,")
+            .ok_or("image: expected a data:image/svg+xml, URL")?;
+        card = card.image(std::sync::Arc::new(gpui::Image::from_bytes(
+            gpui::ImageFormat::Svg,
+            svg.as_bytes().to_vec(),
+        )));
+    }
+    if let (Some(label), Some(href)) = (p.link_label, p.link_href) {
+        card = card.link(label, href);
+    }
+    Ok(card.children(children.elements(&id)?).into_any_element())
 }
 
 #[derive(Deserialize)]

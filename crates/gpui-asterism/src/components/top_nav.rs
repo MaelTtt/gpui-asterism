@@ -88,6 +88,32 @@ pub(super) enum TopNavMode {
 #[derive(Clone)]
 pub(super) struct SideNavItems(pub Option<Builder>);
 
+/// Where in a [`TopNav`]'s bar its content sits, as Astryx's
+/// `TopNavSlotContext`, for the menus that open from it.
+#[derive(Clone)]
+pub(super) struct NavSlot {
+    /// The side of the bar, which a menu lines up with.
+    pub(super) alignment: PopoverAlignment,
+    /// Where the bar was last drawn.
+    pub(super) bar: Rc<Cell<Option<Bounds<Pixels>>>>,
+}
+
+impl NavSlot {
+    fn publish(
+        bar: &Rc<Cell<Option<Bounds<Pixels>>>>,
+        alignment: PopoverAlignment,
+        content: Vec<AnyElement>,
+    ) -> impl Iterator<Item = AnyElement> {
+        let slot = Self {
+            alignment,
+            bar: bar.clone(),
+        };
+        content
+            .into_iter()
+            .map(move |content| publish_scoped(slot.clone(), content))
+    }
+}
+
 enum Heading {
     Title(SharedString),
     Element(AnyElement),
@@ -295,6 +321,12 @@ impl RenderOnce for TopNav {
         let scoped = scoped_tokens(&base, Component::TopNav, &[], cx);
         let t = scoped.clone().unwrap_or(base);
         let gap = px(t.space.s1);
+        let bar = window
+            .use_keyed_state((self.id.clone(), "bar"), cx, |_, _| {
+                Rc::new(Cell::new(None))
+            })
+            .read(cx)
+            .clone();
         let region = || div().flex().flex_wrap().items_center();
         let start = region()
             .gap(px(t.space.s4))
@@ -303,16 +335,42 @@ impl RenderOnce for TopNav {
                     .map(|heading| div().flex().items_center().min_w_0().child(heading.draw())),
             )
             .when(!self.start_content.is_empty(), |this| {
-                this.child(region().gap(gap).children(self.start_content))
+                this.child(region().gap(gap).children(NavSlot::publish(
+                    &bar,
+                    PopoverAlignment::Start,
+                    self.start_content,
+                )))
             });
-        let end = region().justify_end().gap(gap);
+        let has_end = !self.end_content.is_empty();
+        let end = region().justify_end().gap(gap).children(NavSlot::publish(
+            &bar,
+            PopoverAlignment::End,
+            self.end_content,
+        ));
+        let drawn = bar.clone();
+        let measure = canvas(
+            move |bounds, window, _| {
+                if drawn
+                    .replace(Some(bounds))
+                    .is_some_and(|last| last != bounds)
+                {
+                    // For a menu placed under the bar.
+                    window.request_animation_frame();
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .inset_0();
         let nav = div()
             .id(self.id.clone())
             .test_support()
             .role(Role::Navigation)
             .aria_label(landmark)
+            .relative()
             .w_full()
-            .p(px(t.space.s2));
+            .p(px(t.space.s2))
+            .child(measure);
         let mut nav = if self.center_content.is_empty() {
             // Growing from its content's width is what Astryx's `fit-content`
             // minimum gives a region that grows alone.
@@ -320,13 +378,8 @@ impl RenderOnce for TopNav {
                 .flex_wrap()
                 .items_center()
                 .child(start.flex_grow(1.0).min_w_0().max_w_full())
-                .when(!self.end_content.is_empty(), |this| {
-                    this.child(
-                        end.flex_none()
-                            .ml_auto()
-                            .max_w_full()
-                            .children(self.end_content),
-                    )
+                .when(has_end, |this| {
+                    this.child(end.flex_none().ml_auto().max_w_full())
                 })
         } else {
             let center = div()
@@ -334,13 +387,17 @@ impl RenderOnce for TopNav {
                 .items_center()
                 .justify_center()
                 .gap(gap)
-                .children(self.center_content);
+                .children(NavSlot::publish(
+                    &bar,
+                    PopoverAlignment::Center,
+                    self.center_content,
+                ));
             let width = window
                 .use_keyed_state((self.id, "width"), cx, |_, _| Rc::new(Cell::new(None)))
                 .read(cx)
                 .clone();
             nav.child(CenteredBar {
-                regions: [start, center, end.children(self.end_content)]
+                regions: [start, center, end]
                     .map(|region| region.flex_grow(1.0).min_w_0().into_any_element()),
                 width,
             })
@@ -754,20 +811,20 @@ impl RenderOnce for TopNavItem {
 }
 
 /// What a [`TopNavItem`] looks like at rest, on either of its elements.
-struct Dress<'a> {
-    in_drawer: bool,
-    icon_only: bool,
-    size: ElementSize,
-    label_style: TypeStyle,
-    ink: gpui::Hsla,
-    fill: Option<gpui::Hsla>,
-    frame: ThemedBox,
-    style: StyleRefinement,
-    t: &'a Tokens,
+pub(super) struct Dress<'a> {
+    pub(super) in_drawer: bool,
+    pub(super) icon_only: bool,
+    pub(super) size: ElementSize,
+    pub(super) label_style: TypeStyle,
+    pub(super) ink: gpui::Hsla,
+    pub(super) fill: Option<gpui::Hsla>,
+    pub(super) frame: ThemedBox,
+    pub(super) style: StyleRefinement,
+    pub(super) t: &'a Tokens,
 }
 
 impl Dress<'_> {
-    fn put_on<E: Styled>(&self, element: E) -> E {
+    pub(super) fn put_on<E: Styled>(&self, element: E) -> E {
         let t = self.t;
         let mut element = self
             .frame
@@ -1332,7 +1389,7 @@ impl HeadingMenu {
         let is_open = hover.read(cx).is_open();
         let keeps_focus = hover.read(cx).keeps_focus(window, cx);
 
-        let focus = ControlFocus::new(&(id.clone(), "menu-focus").into(), false, window, cx);
+        let focus = ControlFocus::with_handle(hover.read(cx).trigger_focus(), false, window);
         let heading = lines.heading.clone().unwrap_or_default();
         let has_heading = if lines.heading.is_some() {
             "true"
@@ -1436,15 +1493,7 @@ impl HeadingMenu {
         if !is_open {
             entrance(id.clone(), false, t.space.s1, window, cx);
         }
-        let focus_tries = window
-            .use_keyed_state((id.clone(), "focus-in"), cx, |_, _| Rc::new(Cell::new(0u8)))
-            .read(cx)
-            .clone();
-        if !is_open {
-            focus_tries.set(0);
-        }
-        let focus_again = focus_tries.clone();
-        let takes_focus = keeps_focus.is_none();
+        hover.update(cx, |hover, _| hover.drawn_at(boundary));
         let menu_label = lines
             .heading
             .clone()
@@ -1457,8 +1506,6 @@ impl HeadingMenu {
             lines,
             links,
             menu_label,
-            takes_focus,
-            focus_tries,
             min_width,
             origin: boundary.map(|bounds| bounds.origin),
             menu,
@@ -1472,7 +1519,9 @@ impl HeadingMenu {
             .when_some(keeps_focus, |this, handle| this.track_focus(&handle))
             .on_open_change({
                 let hover = hover.clone();
-                move |open, _, cx| hover.update(cx, |hover, cx| hover.changed(*open, cx))
+                move |open, window, cx| {
+                    hover.update(cx, |hover, cx| hover.changed(*open, window, cx));
+                }
             })
             .trigger_with(move |open, _, _| {
                 let keys = hover.clone();
@@ -1482,9 +1531,8 @@ impl HeadingMenu {
                         hover.update(cx, |hover, cx| hover.trigger_hovered(over, window, cx));
                     })
                     // Before the popover's own, which would close an open menu.
-                    .on_action(move |_: &Confirm, _, cx| {
-                        focus_again.set(0);
-                        keys.update(cx, MenuHover::key_pressed);
+                    .on_action(move |_: &Confirm, window, cx| {
+                        keys.update(cx, |hover, cx| hover.key_pressed(window, cx));
                     })
                     .child(placed.measure_trigger(open))
                     .into_any_element()
@@ -1510,8 +1558,6 @@ struct MenuSurface {
     lines: Lines,
     links: LineLinks,
     menu_label: SharedString,
-    takes_focus: bool,
-    focus_tries: Rc<Cell<u8>>,
     min_width: Pixels,
     /// Where it goes in the window, once it has been measured.
     origin: Option<Point<Pixels>>,
@@ -1520,36 +1566,35 @@ struct MenuSurface {
     placed: Placed,
 }
 
-impl MenuSurface {
-    /// Moves focus to the menu's first control as it opens, or to the menu
-    /// itself, past the heading above it.
-    fn focus_menu(&self, menu: &FocusHandle, window: &mut Window, cx: &mut App) {
-        let tries = self.focus_tries.get();
-        if tries >= FOCUS_IN_FRAMES {
-            return;
-        }
-        self.focus_tries.set(tries + 1);
-        let (menu, tries) = (menu.clone(), self.focus_tries.clone());
-        window.defer(cx, move |window, cx| {
-            if !menu.contains_focused(window, cx) {
-                window.focus(&menu, cx);
-            }
-            focus_first_tab_stop(menu, None, tries, window, cx);
-        });
+/// Moves focus to the first control of the menu's region as it opens, or to
+/// the region itself, never to the button that `close` wraps.
+pub(super) fn focus_menu(
+    region: &FocusHandle,
+    close: Option<FocusHandle>,
+    hover: &Entity<MenuHover>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let tries = hover.read(cx).focus_in();
+    if tries.get() >= FOCUS_IN_FRAMES {
+        return;
     }
+    tries.set(tries.get() + 1);
+    let region = region.clone();
+    window.defer(cx, move |window, cx| {
+        if !region.contains_focused(window, cx) {
+            window.focus(&region, cx);
+        }
+        focus_first_tab_stop(region, close, tries, window, cx);
+    });
 }
 
 impl RenderOnce for MenuSurface {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let entering = entrance(self.id.clone(), true, cx.tokens().space.s1, window, cx);
         let part = |name: &str| ElementId::Name(format!("{}-{name}", self.id).into());
-        let menu_focus = window
-            .use_keyed_state(part("menu-region"), cx, |_, cx| cx.focus_handle())
-            .read(cx)
-            .clone();
-        if self.takes_focus {
-            self.focus_menu(&menu_focus, window, cx);
-        }
+        let menu_focus = self.hover.read(cx).menu_focus();
+        focus_menu(&menu_focus, None, &self.hover, window, cx);
         let focus = ControlFocus::new(&part("close-focus"), false, window, cx);
         let t = cx.tokens();
         let logo = self.logo.as_ref().map(|logo| {
@@ -1582,7 +1627,9 @@ impl RenderOnce for MenuSurface {
             .mb(px(t.space.s2))
             .mx(px(t.space.s1))
             .cursor(CursorStyle::PointingHand)
-            .on_click(move |_, _, cx| press.update(cx, MenuHover::pressed))
+            .on_click(move |_, window, cx| {
+                press.update(cx, |hover, cx| hover.pressed(window, cx));
+            })
             .children(logo)
             .child(lines)
             .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0));
@@ -1609,8 +1656,8 @@ impl RenderOnce for MenuSurface {
             .partition(|shadow| shadow.inset);
         let surface = div()
             .id("surface")
-            .on_hover(move |&over, _, cx| {
-                hover.update(cx, |hover, cx| hover.menu_hovered(over, cx));
+            .on_hover(move |&over, window, cx| {
+                hover.update(cx, |hover, cx| hover.menu_hovered(over, window, cx));
             })
             .relative()
             .flex()
@@ -1646,9 +1693,9 @@ impl RenderOnce for MenuSurface {
 /// Draws a popup's surface exactly at `origin`. GPUI Kit's `Popup` keeps 8px
 /// from the window's edges whatever its boundary, and moves its content by
 /// whole pixels, where a menu that covers its trigger shows the difference.
-struct PinnedLayer {
-    origin: Option<Point<Pixels>>,
-    surface: AnyElement,
+pub(super) struct PinnedLayer {
+    pub(super) origin: Option<Point<Pixels>>,
+    pub(super) surface: AnyElement,
 }
 
 impl Element for PinnedLayer {

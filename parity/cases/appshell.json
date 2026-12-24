@@ -119,6 +119,41 @@
         ],
         "centerContent": {"component": "TopNavItem", "props": {"label": "Tides", "href": "/tides"}}
       }}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-top-nav-menus", "overlay": true, "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg", "isOpen": true},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": {"component": "TopNavHeading", "props": {"heading": "Harbor"}},
+        "startContent": [
+          {"component": "TopNavMenu", "props": {"label": "Products", "items": [{"title": "Analytics", "href": "/analytics"}]}},
+          {"component": "TopNavMegaMenu", "props": {"label": "Services",
+            "items": {"component": "TopNavMegaMenuItem", "props": {"title": "Pilotage", "href": "/pilotage"}}
+          }}
+        ]
+      }}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-top-nav-menu-unfolded", "overlay": true, "clicks": [[700, 60]], "state": "hover", "pointer": [300, 200], "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg", "isOpen": true},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": {"component": "TopNavHeading", "props": {"heading": "Harbor"}},
+        "startContent": [
+          {"component": "TopNavMenu", "props": {"label": "Products", "items": [
+            {"title": "Analytics", "description": "Track traffic", "icon": {"component": "Icon", "props": {"icon": "search"}}, "href": "/analytics"},
+            {"title": "Reports", "href": "/reports"}
+          ]}},
+          {"component": "TopNavItem", "props": {"label": "Crew", "href": "/crew"}}
+        ]
+      }}}, "children": {"component": "Text", "children": "Content"}},
+    {"name": "narrow-top-nav-mega-menu-unfolded", "overlay": true, "clicks": [[700, 60]], "state": "hover", "pointer": [300, 200], "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg", "isOpen": true},
+      "topNav": {"component": "TopNav", "props": {
+        "heading": {"component": "TopNavHeading", "props": {"heading": "Harbor"}},
+        "startContent": [
+          {"component": "TopNavMegaMenu", "props": {"label": "Services",
+            "items": [
+              {"component": "TopNavMegaMenuItem", "props": {"title": "Pilotage", "description": "In every weather", "icon": {"component": "Icon", "props": {"icon": "info"}}, "href": "/pilotage"}},
+              {"component": "TopNavMegaMenuItem", "props": {"title": "Repairs", "href": "/repairs"}}
+            ],
+            "featured": {"component": "TopNavMegaMenuFeaturedCard", "props": {"title": "New this season", "description": "Night arrivals"}}
+          }},
+          {"component": "TopNavItem", "props": {"label": "Crew", "href": "/crew"}}
+        ]
+      }}}, "children": {"component": "Text", "children": "Content"}},
     {"name": "narrow-both-navs-open", "overlay": true, "width": 800, "props": {"style": {"width": 800, "height": 320}, "contentPadding": 4, "mobileNav": {"breakpoint": "lg", "isOpen": true},
       "topNav": {"component": "TopNav", "props": {
         "heading": "Harbor",

@@ -11,7 +11,6 @@ use gpui::{
     px,
 };
 
-use super::unfold::Unfold;
 use crate::{
     AsterismStyled as _,
     components::{
@@ -19,6 +18,7 @@ use crate::{
         focus::ControlFocus,
         icon::{Glyph, current_color_icon},
         truncate::truncated_line,
+        unfold::Unfold,
     },
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},

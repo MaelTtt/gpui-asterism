@@ -104,7 +104,9 @@ fn usage(title: &str) -> String {
         "AppShell" => "AppShell, AppShellBreakpoint, NavIcon, SideNav, SideNavItem, TopNav, \
              TopNavHeading, TopNavItem"
             .to_owned(),
-        "TopNav" => "List, ListItem, NavIcon, TopNav, TopNavHeading, TopNavItem".to_owned(),
+        "TopNav" => "List, ListItem, NavIcon, TopNav, TopNavHeading, TopNavItem, TopNavMegaMenu, \
+             TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem"
+            .to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),

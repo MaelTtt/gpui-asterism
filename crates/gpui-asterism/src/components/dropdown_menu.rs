@@ -61,11 +61,11 @@ const FLYOUT_MIN_WIDTH: f32 = 160.0;
 
 /// How soon after a hovering pointer opens a flyout a click on its row
 /// keeps it open rather than closing it (`useMenuHover.ts`).
-const CLICK_GUARD: Duration = Duration::from_millis(500);
+pub(super) const CLICK_GUARD: Duration = Duration::from_millis(500);
 
 /// How long after a flyout closes a pointer entering its row is ignored
 /// (`useMenuHover.ts`).
-const REOPEN_SUPPRESS: Duration = Duration::from_millis(300);
+pub(super) const REOPEN_SUPPRESS: Duration = Duration::from_millis(300);
 
 /// The menu's key context, under `gpui-base`'s `PopoverContent`.
 const CONTEXT: &str = "DropdownMenu";
@@ -1017,9 +1017,10 @@ struct Flyout {
 }
 
 /// A focusable row, for keyboard navigation.
-struct RowStop {
-    focus: FocusHandle,
-    label: String,
+pub(super) struct RowStop {
+    pub(super) focus: FocusHandle,
+    /// Its text in lowercase, for typeahead.
+    pub(super) label: String,
 }
 
 impl RenderOnce for DropdownMenu {
@@ -1358,7 +1359,7 @@ impl RenderOnce for DropdownMenu {
 }
 /// Where an arrow, Home or End moves focus.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Motion {
+pub(super) enum Motion {
     Next,
     Previous,
     First,
@@ -1367,7 +1368,7 @@ enum Motion {
 
 /// Moves focus between `stops`, as Astryx's `useInternalListFocus`: the
 /// arrows wrap around, and from the menu itself go to the first or last row.
-fn step(stops: &[RowStop], motion: Motion, window: &mut Window, cx: &mut App) {
+pub(super) fn step(stops: &[RowStop], motion: Motion, window: &mut Window, cx: &mut App) {
     let count = stops.len();
     if count == 0 {
         return;
@@ -2087,7 +2088,11 @@ const SAFE_TRIANGLE_PADDING: f32 = 8.0;
 
 /// Whether `point` lies in the triangle from `apex` to the edge of `flyout`
 /// facing it: a pointer there is still heading for the flyout.
-fn heading_for(point: Point<Pixels>, apex: Point<Pixels>, flyout: Bounds<Pixels>) -> bool {
+pub(super) fn heading_for(
+    point: Point<Pixels>,
+    apex: Point<Pixels>,
+    flyout: Bounds<Pixels>,
+) -> bool {
     let f = |p: Point<Pixels>| (f32::from(p.x), f32::from(p.y));
     let (p, a) = (f(point), f(apex));
     let (left, top) = f(flyout.origin);

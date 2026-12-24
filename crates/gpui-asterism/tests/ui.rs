@@ -44,8 +44,9 @@ use gpui_asterism::{
     TableTextOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Thumbnail,
     ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry,
     TimestampTooltipFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, Toolbar,
-    Tooltip, TopNav, TopNavHeading, TopNavItem, TreeList, TreeListItem, VStack, VisualTestContext,
-    Window,
+    Tooltip, TopNav, TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard,
+    TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem, TreeList, TreeListItem, VStack,
+    VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -8073,6 +8074,285 @@ fn links_in_a_top_nav_heading_do_not_open_its_menu(cx: &mut TestAppContext) {
     press_settled(cx, "enter");
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/team"));
     assert!(!is_shown(cx, "Switch port"));
+}
+
+/// A bar with a "Products" menu, a "Services" mega menu and an "After" item.
+/// `presses` counts what is picked, and `changes` each opening and closing
+/// of the mega menu.
+fn nav_menus(
+    presses: &Rc<Cell<usize>>,
+    changes: &Rc<RefCell<Vec<bool>>>,
+) -> impl Fn() -> TopNav + Clone + 'static {
+    let (presses, changes) = (presses.clone(), changes.clone());
+    move || {
+        let changes = changes.clone();
+        let press = |by: usize| {
+            let presses = presses.clone();
+            move |_: &gpui::ClickEvent, _: &mut Window, _: &mut gpui_asterism::App| {
+                presses.set(presses.get() + by);
+            }
+        };
+        TopNav::new("nav")
+            .child(
+                TopNavMenu::new("products", "Products").items([
+                    TopNavMenuItem::new("Analytics").href("https://example.com/analytics"),
+                    TopNavMenuItem::new("Messaging").on_click(press(1)),
+                    TopNavMenuItem::new("Keep")
+                        .on_click(press(10))
+                        .close_on_select(false),
+                ]),
+            )
+            .child(
+                TopNavMegaMenu::new("services", "Services")
+                    .child(TopNavMegaMenuItem::new("pilotage", "Pilotage").on_click(press(100)))
+                    .child(TopNavMegaMenuItem::new("hours", "Opening hours"))
+                    .child(
+                        TopNavMegaMenuItem::new("repairs", "Repairs").href("https://example.com"),
+                    )
+                    .featured(
+                        TopNavMegaMenuFeaturedCard::new("card", "New")
+                            .link("Read on", "https://example.com/new"),
+                    )
+                    .on_open_change(move |open, _, _| changes.borrow_mut().push(*open)),
+            )
+            .child(TopNavItem::new("after", "After").on_click(|_, _, _| {}))
+    }
+}
+
+type NavMenus<'a> = (
+    &'a mut VisualTestContext,
+    Rc<Cell<usize>>,
+    Rc<RefCell<Vec<bool>>>,
+);
+
+fn mount_nav_menus(cx: &mut TestAppContext) -> NavMenus<'_> {
+    let presses = Rc::new(Cell::new(0));
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let nav = nav_menus(&presses, &changes);
+    let cx = mount_in_root(cx, move || nav().into_any_element());
+    cx.simulate_resize(gpui_asterism::size(px(900.0), px(600.0)));
+    activate(cx);
+    // Activating the window puts the test pointer back at its corner after
+    // the first move.
+    hover(cx, NAV_AWAY.0, NAV_AWAY.1);
+    cx.run_until_parked();
+    (cx, presses, changes)
+}
+
+/// Out of reach of the bar and its menus.
+const NAV_AWAY: (f32, f32) = (800.0, 550.0);
+
+/// Moves the pointer onto a menu's trigger and keeps it there for `ms`.
+fn rest_on(cx: &mut VisualTestContext, (x, y): (f32, f32), ms: u64) {
+    hover(cx, x, y);
+    // The menu's delay counts from here, not from when the clock has moved.
+    cx.run_until_parked();
+    wait(cx, ms);
+}
+
+#[gpui::test]
+fn top_nav_menus_open_and_close_with_the_pointer_after_their_delays(cx: &mut TestAppContext) {
+    let (cx, _, changes) = mount_nav_menus(cx);
+    for (trigger, item, hide) in [
+        ("Products", "Analytics", 200),
+        ("Services", "Pilotage", 250),
+    ] {
+        let at = center_of(cx, trigger);
+        rest_on(cx, at, 100);
+        assert!(!is_shown(cx, item), "{trigger} waits");
+        // A pointer passing by opens nothing.
+        hover(cx, NAV_AWAY.0, NAV_AWAY.1);
+        wait(cx, 1000);
+        assert!(!is_shown(cx, item), "{trigger} was only passed over");
+
+        rest_on(cx, at, 160);
+        assert!(is_shown(cx, item), "{trigger} opens");
+        // It stays open under the pointer, and closes a while after it
+        // leaves.
+        let (item_x, item_y) = center_of(cx, item);
+        hover(cx, item_x, item_y);
+        wait(cx, 1000);
+        assert!(is_shown(cx, item));
+        hover(cx, NAV_AWAY.0, NAV_AWAY.1);
+        wait(cx, hide - 20);
+        assert!(is_shown(cx, item), "{trigger} does not close at once");
+        wait(cx, 40);
+        assert!(!is_shown(cx, item), "{trigger} closes");
+        wait(cx, 300);
+    }
+    assert_eq!(*changes.borrow(), [true, false]);
+}
+
+#[gpui::test]
+fn a_pointer_on_its_way_to_a_top_nav_menu_keeps_it_open(cx: &mut TestAppContext) {
+    let (cx, _, _) = mount_nav_menus(cx);
+    let (x, y) = center_of(cx, "Products");
+    rest_on(cx, (x, y), 160);
+    assert!(is_shown(cx, "Keep"));
+    let trigger = cx.update(|window, _| window.find_by_label("Products").bounds());
+    // Out of the trigger's bottom edge, into the gap above the menu.
+    let gap = f32::from(trigger.bottom());
+    hover(cx, x, gap + 1.0);
+    hover(cx, x + 1.0, gap + 2.0);
+    wait(cx, 1000);
+    assert!(is_shown(cx, "Keep"), "it is heading for the menu");
+    hover(cx, NAV_AWAY.0, NAV_AWAY.1);
+    wait(cx, 250);
+    assert!(!is_shown(cx, "Keep"));
+}
+
+#[gpui::test]
+fn a_top_nav_menu_moves_between_its_items_by_keyboard(cx: &mut TestAppContext) {
+    let (cx, presses, _) = mount_nav_menus(cx);
+    let item = |cx: &mut VisualTestContext| focused_of(cx, Role::MenuItem);
+    press_settled(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Products"));
+    press_settled(cx, "enter");
+    assert_eq!(item(cx).as_deref(), Some("Analytics"));
+    for (key, focused) in [
+        ("down", "Messaging"),
+        ("down", "Keep"),
+        ("down", "Analytics"),
+        ("up", "Keep"),
+        ("home", "Analytics"),
+        ("end", "Keep"),
+        ("m", "Messaging"),
+    ] {
+        press_settled(cx, key);
+        assert_eq!(item(cx).as_deref(), Some(focused), "{key}");
+    }
+
+    // A pick closes the menu and gives focus back, unless its item says not
+    // to.
+    press_settled(cx, "enter");
+    assert_eq!(presses.get(), 1);
+    assert!(!is_shown(cx, "Messaging"));
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Products"));
+    press_settled(cx, "space");
+    press_settled(cx, "end");
+    press_settled(cx, "enter");
+    assert_eq!(presses.get(), 11);
+    assert!(is_shown(cx, "Keep"));
+    press_settled(cx, "escape");
+    assert!(!is_shown(cx, "Keep"));
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Products"));
+
+    press_settled(cx, "enter");
+    press_settled(cx, "enter");
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/analytics")
+    );
+    assert!(!is_shown(cx, "Analytics"));
+}
+
+#[gpui::test]
+fn a_top_nav_mega_menu_moves_between_its_controls_by_keyboard(cx: &mut TestAppContext) {
+    let (cx, presses, changes) = mount_nav_menus(cx);
+    let link = |cx: &mut VisualTestContext| focused_of(cx, Role::Link);
+    press_settled(cx, "tab");
+    press_settled(cx, "tab");
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Services"));
+    press_settled(cx, "enter");
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Pilotage"));
+    press_settled(cx, "down");
+    assert_eq!(
+        link(cx).as_deref(),
+        Some("Repairs"),
+        "past the item without an action"
+    );
+    press_settled(cx, "down");
+    assert_eq!(link(cx).as_deref(), Some("Read on"));
+    press_settled(cx, "down");
+    assert_eq!(
+        focused_of(cx, Role::Button).as_deref(),
+        Some("Pilotage"),
+        "around to the first, past the close button"
+    );
+    press_settled(cx, "end");
+    assert_eq!(link(cx).as_deref(), Some("Read on"));
+    press_settled(cx, "home");
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Pilotage"));
+
+    press_settled(cx, "enter");
+    assert_eq!(presses.get(), 100);
+    assert!(!is_shown(cx, "Pilotage"));
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Services"));
+    press_settled(cx, "enter");
+    press_settled(cx, "end");
+    press_settled(cx, "enter");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/new"));
+    assert!(!is_shown(cx, "Pilotage"), "the card's link closes it too");
+    assert_eq!(*changes.borrow(), [true, false, true, false]);
+}
+
+#[gpui::test]
+fn a_mouse_pick_leaves_a_top_nav_menu_open(cx: &mut TestAppContext) {
+    let (cx, presses, _) = mount_nav_menus(cx);
+    for (trigger, item, count) in [("Products", "Messaging", 1), ("Services", "Pilotage", 101)] {
+        click_label(cx, trigger);
+        assert!(is_shown(cx, item), "a press opens {trigger} at once");
+        click_label(cx, item);
+        assert_eq!(presses.get(), count);
+        assert!(is_shown(cx, item));
+    }
+    click(cx, NAV_AWAY.0, NAV_AWAY.1);
+    assert!(!is_shown(cx, "Pilotage"), "a press outside closes it");
+}
+
+#[gpui::test]
+fn opening_a_top_nav_menu_closes_the_one_before(cx: &mut TestAppContext) {
+    let (cx, _, changes) = mount_nav_menus(cx);
+    let services = center_of(cx, "Services");
+    let products = center_of(cx, "Products");
+    click_label(cx, "Products");
+    hover(cx, NAV_AWAY.0, NAV_AWAY.1);
+    wait(cx, 1000);
+    assert!(is_shown(cx, "Analytics"), "a press opened it for good");
+    rest_on(cx, services, 160);
+    assert!(is_shown(cx, "Pilotage"));
+    assert!(!is_shown(cx, "Analytics"));
+    // A menu that has just closed ignores the pointer for a moment.
+    wait(cx, 300);
+    rest_on(cx, products, 160);
+    assert!(is_shown(cx, "Analytics"));
+    assert!(!is_shown(cx, "Pilotage"));
+    assert_eq!(*changes.borrow(), [true, false]);
+}
+
+#[gpui::test]
+fn top_nav_menus_fold_in_a_narrow_shells_drawer(cx: &mut TestAppContext) {
+    let presses = Rc::new(Cell::new(0));
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let nav = nav_menus(&presses, &changes);
+    let cx = mount_in_root(cx, move || {
+        let nav = nav.clone();
+        AppShell::new("shell")
+            .top_nav(move |_, _| nav())
+            .into_any_element()
+    });
+    cx.simulate_resize(gpui_asterism::size(px(500.0), px(600.0)));
+    activate(cx);
+    assert!(!is_shown(cx, "Products"), "the bar has no menus");
+    for (menu, item, count) in [("Products", "Messaging", 1), ("Services", "Pilotage", 101)] {
+        click_label(cx, "Open navigation");
+        wait(cx, 1000);
+        assert!(is_shown(cx, menu) && !is_shown(cx, item));
+        let (x, y) = center_of(cx, menu);
+        hover(cx, x, y);
+        wait(cx, 1000);
+        assert!(!is_shown(cx, item), "hovering {menu} unfolds nothing");
+        click_label(cx, menu);
+        wait(cx, 1000);
+        assert!(is_shown(cx, item), "{menu} unfolds");
+        let expanded = cx.update(|window, _| window.find_by_label(menu).expanded());
+        assert_eq!(expanded, Some(true));
+        click_label(cx, item);
+        assert_eq!(presses.get(), count);
+        wait(cx, 1000);
+        assert!(!is_shown(cx, menu), "a pick closes the drawer");
+    }
+    assert!(changes.borrow().is_empty(), "folding is no opening");
 }
 
 #[gpui::test]
