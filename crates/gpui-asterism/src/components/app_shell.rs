@@ -5,8 +5,8 @@ use std::{cell::Cell, rc::Rc};
 
 use asterism_tokens::{Component, TypeStyle};
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
-    ParentElement, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle,
+    AnyElement, App, ElementId, Empty, FocusHandle, InteractiveElement as _, IntoElement,
+    KeyDownEvent, ParentElement, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::{self, LayoutDirection},
     div, point,
@@ -22,10 +22,11 @@ use super::{
     scrollable_area::key_scroll,
     side_nav::{NavBackground, SideNavMode},
     tabs::advance,
+    top_nav::{SideNavItems, TopNavMode},
 };
 use crate::{
     AsterismStyled as _,
-    container::{self, Container, publish_scoped},
+    container::{self, Container, current_scoped, publish_scoped},
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -95,7 +96,7 @@ impl AppShellBreakpoint {
     }
 }
 
-type Builder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+pub(super) type Builder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
 fn builder<E: IntoElement>(build: impl Fn(&mut Window, &mut App) -> E + 'static) -> Builder {
@@ -106,13 +107,15 @@ fn builder<E: IntoElement>(build: impl Fn(&mut Window, &mut App) -> E + 'static)
 /// navigation across the top, side navigation beside the content, and the
 /// content, which scrolls.
 ///
-/// It fills its parent, typically the window. On a narrow window the side
+/// It fills its parent, typically the window. On a narrow window the
 /// navigation becomes a bar across the top, whose button slides the rest in
-/// over the content.
+/// over the content: the items of the top navigation, then those of the
+/// side one.
 ///
 /// ```no_run
 /// # use gpui_asterism::*;
 /// AppShell::new("app")
+///     .top_nav(|_, _| TopNav::new("top").title("Harbor"))
 ///     .side_nav(|_, _| {
 ///         SideNav::new("nav").child(SideNavItem::new("home", "Home").selected(true))
 ///     })
@@ -124,7 +127,7 @@ pub struct AppShell {
     id: ElementId,
     variant: AppShellVariant,
     banner: Option<AnyElement>,
-    top_nav: Option<AnyElement>,
+    top_nav: Option<Builder>,
     side_nav: Option<Builder>,
     content_padding: f32,
     breakpoint: AppShellBreakpoint,
@@ -170,10 +173,15 @@ impl AppShell {
         self
     }
 
-    /// The navigation across the top.
+    /// Builds the navigation across the top, typically a
+    /// [`TopNav`](super::TopNav). It is a function because a narrow window
+    /// shows its heading in a bar and its items in a drawer.
     #[must_use]
-    pub fn top_nav(mut self, top_nav: impl IntoElement) -> Self {
-        self.top_nav = Some(top_nav.into_any_element());
+    pub fn top_nav<E: IntoElement>(
+        mut self,
+        top_nav: impl Fn(&mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.top_nav = Some(builder(top_nav));
         self
     }
 
@@ -259,6 +267,8 @@ impl AppShell {
             is_mobile: narrow
                 && self.has_mobile_nav
                 && (self.top_nav.is_some() || self.side_nav.is_some()),
+            has_toggle: self.has_mobile_nav_toggle,
+            top_nav_drawer: Rc::default(),
             open: controlled.unwrap_or(own_open),
             set_open: Rc::new(move |open, window, cx| {
                 if controlled.is_none() {
@@ -272,6 +282,30 @@ impl AppShell {
                 }
             }),
             opened_from,
+        }
+    }
+}
+
+/// The drawer of a narrow shell: its top navigation's, holding the side
+/// one's items too, or the side navigation's own under a top bar that is no
+/// [`TopNav`](super::TopNav).
+#[derive(IntoElement)]
+struct ShellDrawer {
+    top_nav: Option<Builder>,
+    side_nav: Option<Builder>,
+}
+
+impl RenderOnce for ShellDrawer {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let in_top_nav =
+            current_scoped::<ShellNav>(cx).is_some_and(|shell| shell.top_nav_drawer.get());
+        match (self.top_nav.filter(|_| in_top_nav), self.side_nav) {
+            (Some(top_nav), side_nav) => {
+                let top_nav = publish_scoped(TopNavMode::Drawer, top_nav(window, cx));
+                publish_scoped(SideNavItems(side_nav), top_nav)
+            }
+            (None, Some(side_nav)) => publish_scoped(SideNavMode::Drawer, side_nav(window, cx)),
+            (None, None) => Empty.into_any_element(),
         }
     }
 }
@@ -450,6 +484,18 @@ impl RenderOnce for AppShell {
             && !narrow;
 
         let has_header = self.banner.is_some() || has_top_nav;
+        // The app's own drawer leaves the top navigation whole.
+        let top_nav_mode =
+            (shell_nav.is_mobile && self.mobile_nav.is_none()).then(|| TopNavMode::Bar {
+                side_nav: self.side_nav.is_some() && self.has_mobile_nav_toggle,
+            });
+        let top_nav = self.top_nav.as_ref().map(|top_nav| {
+            let top_nav = top_nav(window, cx);
+            match top_nav_mode {
+                Some(mode) => publish_scoped(mode, top_nav),
+                None => top_nav,
+            }
+        });
         let header = has_header.then(|| {
             let banner = self
                 .banner
@@ -464,7 +510,7 @@ impl RenderOnce for AppShell {
                         .padding(0.0)
                         .has_divider(dividers && has_top_nav)
                         .children(banner)
-                        .children(self.top_nav),
+                        .children(top_nav),
                 );
             scope(header_scope.clone(), header)
         });
@@ -496,9 +542,12 @@ impl RenderOnce for AppShell {
             scope(header_scope, bar)
         });
         let drawer = shell_nav.is_mobile.then(|| {
-            self.mobile_nav.or_else(|| {
-                let side_nav = self.side_nav.as_ref()?;
-                Some(publish_scoped(SideNavMode::Drawer, side_nav(window, cx)))
+            self.mobile_nav.unwrap_or_else(|| {
+                ShellDrawer {
+                    top_nav: self.top_nav,
+                    side_nav: self.side_nav.clone(),
+                }
+                .into_any_element()
             })
         });
         let panel = self.side_nav.filter(|_| !narrow).map(|side_nav| {
@@ -592,7 +641,8 @@ impl RenderOnce for AppShell {
             // Nothing a container around the shell publishes reaches into it.
             .child(container::publish(Container::default(), layout))
             .child(skip_link)
-            .children(drawer.flatten())
+            // After the bar, which says whose drawer it is.
+            .children(drawer)
             .map(|mut this| {
                 this.style().refine(&style);
                 this
@@ -615,7 +665,7 @@ mod tests {
         let shell = shell
             .variant(AppShellVariant::Section)
             .banner("Maintenance tonight")
-            .top_nav("Top")
+            .top_nav(|_, _| "Top")
             .side_nav(|_, _| "Side")
             .content_padding(16.0)
             .breakpoint(AppShellBreakpoint::None)

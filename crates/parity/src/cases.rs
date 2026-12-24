@@ -66,8 +66,8 @@ use gpui_asterism::{
     TextJustify, TextRole, TextSize, TextWeight, Thumbnail, ThumbnailShowRemoveOn, Time, TimeInput,
     Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat,
     Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
-    Toolbar, Tooltip, TooltipFocusTrigger, TreeList, TreeListDensity, TreeListItem,
-    TreeListVariant, VStack, ViewElement, Weekday, Window, div,
+    Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading, TopNavItem, TreeList,
+    TreeListDensity, TreeListItem, TreeListVariant, VStack, ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -216,6 +216,9 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SideNavSectionProps>("SideNavSection", true, side_nav_section),
     mapping::<SideNavItemProps>("SideNavItem", true, side_nav_item),
     mapping::<SideNavCollapseButtonProps>("SideNavCollapseButton", true, side_nav_collapse_button),
+    mapping::<TopNavProps>("TopNav", true, top_nav),
+    mapping::<TopNavItemProps>("TopNavItem", true, top_nav_item),
+    mapping::<TopNavHeadingProps>("TopNavHeading", false, top_nav_heading),
     mapping::<SliderProps>("Slider", false, slider),
     mapping::<ResizeHandleProps>("ResizeHandle", false, resize_handle),
     mapping::<TableProps>("Table", true, table),
@@ -3467,8 +3470,12 @@ fn nav_icon(
     _: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
+    Ok(typed_nav_icon(props, id)?.into_any_element())
+}
+
+fn typed_nav_icon(props: &Map<String, Value>, id: ElementId) -> Result<NavIcon, String> {
     let p: NavIconProps = parse(props)?;
-    Ok(NavIcon::new(p.icon.build(&id, "icon")?).into_any_element())
+    Ok(NavIcon::new(p.icon.build(&id, "icon")?))
 }
 
 #[derive(Deserialize)]
@@ -7198,12 +7205,19 @@ fn app_shell(
 ) -> Result<AnyElement, String> {
     let p: AppShellProps = parse(props)?;
     let banner = p.banner.map(|b| b.build(&id, "banner")).transpose()?;
-    let top_nav = p.top_nav.map(|n| n.build(&id, "top-nav")).transpose()?;
-    // The shell builds it while it renders, past where an error can go.
-    if let Some(side_nav) = &p.side_nav {
-        side_nav.build(&id, "side-nav")?;
-    }
-    let nav_id = id.clone();
+    // The shell builds them while it renders, past where an error can go.
+    let nav = |nav: Option<ElementProp>, name: &'static str| {
+        nav.map(|nav| {
+            nav.build(&id, name)?;
+            let id = id.clone();
+            Ok::<_, String>(move |_: &mut Window, _: &mut App| {
+                nav.build(&id, name).expect("it was built once already")
+            })
+        })
+        .transpose()
+    };
+    let top_nav = nav(p.top_nav, "top-nav")?;
+    let side_nav = nav(p.side_nav, "side-nav")?;
     let shell = match p.mobile_nav {
         None => AppShell::new(id.clone()),
         Some(ShellMobileNav::Enabled(enabled)) => AppShell::new(id.clone()).has_mobile_nav(enabled),
@@ -7216,13 +7230,7 @@ fn app_shell(
         .variant(p.variant.0)
         .when_some(banner, AppShell::banner)
         .when_some(top_nav, AppShell::top_nav)
-        .when_some(p.side_nav, |shell, side_nav| {
-            shell.side_nav(move |_, _| {
-                side_nav
-                    .build(&nav_id, "side-nav")
-                    .expect("it was built once already")
-            })
-        })
+        .when_some(side_nav, AppShell::side_nav)
         .when_some(
             space_step("contentPadding", p.content_padding)?,
             AppShell::content_padding,
@@ -7481,6 +7489,140 @@ fn side_nav_collapse_button(
         btn = btn.icon(icon);
     }
     Ok(btn.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum HeadingProp {
+    Title(String),
+    Element(ElementProp),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TopNavProps {
+    heading: Option<HeadingProp>,
+    start_content: Option<ElementOrListProp>,
+    center_content: Option<ElementOrListProp>,
+    end_content: Option<ElementOrListProp>,
+    label: Option<String>,
+}
+
+fn top_nav(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TopNavProps = parse(props)?;
+    let build = |content: Option<ElementOrListProp>, name| {
+        content.map_or(Ok(Vec::new()), |content| content.build(&id, name))
+    };
+    let mut nav = TopNav::new(id.clone())
+        .when_some(p.label, TopNav::label)
+        .children(build(p.start_content, "start")?)
+        .children(children.elements(&id)?);
+    nav = match p.heading {
+        None => nav,
+        Some(HeadingProp::Title(title)) => nav.title(title),
+        Some(HeadingProp::Element(heading)) => nav.heading(heading.build(&id, "heading")?),
+    };
+    for content in build(p.center_content, "center")? {
+        nav = nav.center_content(content);
+    }
+    for content in build(p.end_content, "end")? {
+        nav = nav.end_content(content);
+    }
+    Ok(nav.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TopNavItemProps {
+    label: String,
+    icon: Option<ElementProp>,
+    #[serde(default)]
+    is_icon_only: bool,
+    #[serde(default)]
+    is_selected: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    href: Option<String>,
+    on_click: Option<bool>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+}
+
+fn top_nav_item(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TopNavItemProps = parse(props)?;
+    let mut item = TopNavItem::new(id.clone(), p.label)
+        .icon_only(p.is_icon_only)
+        .selected(p.is_selected)
+        .disabled(p.is_disabled)
+        .size(p.size.0)
+        .when_some(p.href, TopNavItem::href);
+    if p.on_click == Some(true) {
+        item = item.on_click(|_, _, _| {});
+    }
+    if let Some(icon) = p.icon {
+        // Astryx's `Icon`, by the name of one of the theme's own.
+        item = match (icon.component.as_str(), icon.props.get("icon")) {
+            ("Icon", Some(Value::String(name))) => item.icon_named(name),
+            _ => item.icon(icon.build(&id, "icon")?),
+        };
+    }
+    Ok(item
+        .children(children.text_or_elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TopNavHeadingProps {
+    logo: Option<ElementProp>,
+    logo_label: Option<String>,
+    heading: Option<String>,
+    heading_href: Option<String>,
+    superheading: Option<String>,
+    superheading_href: Option<String>,
+    subheading: Option<String>,
+    subheading_href: Option<String>,
+    header_end_content: Option<ElementProp>,
+    menu: Option<ElementProp>,
+}
+
+fn top_nav_heading(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TopNavHeadingProps = parse(props)?;
+    let mut heading = TopNavHeading::new(id.clone())
+        .when_some(p.logo_label, TopNavHeading::logo_label)
+        .when_some(p.heading, TopNavHeading::heading)
+        .when_some(p.heading_href, TopNavHeading::heading_href)
+        .when_some(p.superheading, TopNavHeading::superheading)
+        .when_some(p.superheading_href, TopNavHeading::superheading_href)
+        .when_some(p.subheading, TopNavHeading::subheading)
+        .when_some(p.subheading_href, TopNavHeading::subheading_href);
+    if let Some(logo) = p.logo {
+        // A NavIcon stays typed: the heading sets it flush with its edge.
+        heading = if logo.component == "NavIcon" {
+            heading.logo(typed_nav_icon(&logo.props, format!("{id}-logo").into())?)
+        } else {
+            heading.logo(logo.build(&id, "logo")?)
+        };
+    }
+    if let Some(end) = p.header_end_content {
+        heading = heading.header_end_content(end.build(&id, "end")?);
+    }
+    if let Some(menu) = p.menu {
+        heading = heading.menu(menu.build(&id, "menu")?);
+    }
+    Ok(heading.into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -8769,6 +8911,7 @@ mod tests {
             ),
             ("ChatMessage", "density", names::<ChatDensity>()),
             ("AppShell", "variant", names::<AppShellVariant>()),
+            ("TopNavItem", "size", names::<ElementSize>()),
             ("ChatLayout", "density", names::<ChatDensity>()),
             ("ChatMessageList", "density", names::<ChatDensity>()),
             (

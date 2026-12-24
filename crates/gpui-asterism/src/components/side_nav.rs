@@ -22,6 +22,7 @@ use super::{
     icon::{Glyph, current_color_icon, icon as painted_icon},
     mobile_nav::{MobileNav, ShellNav},
     scroll_chain::{ContainScroll as _, scroll_handle},
+    top_nav::TopNavMode,
 };
 use crate::{
     AsterismStyled as _,
@@ -66,6 +67,9 @@ pub(super) enum SideNavMode {
     TopBar,
     /// The rest, in a [`MobileNav`] under its header.
     Drawer,
+    /// The rest without its header, for the drawer of a
+    /// [`TopNav`](super::TopNav).
+    DrawerContent,
 }
 
 #[derive(Clone, Default)]
@@ -485,8 +489,9 @@ impl SideNav {
         scope(scoped, bar)
     }
 
-    /// What its bar leaves out, in the shell's drawer.
-    fn drawer(self, cx: &App) -> AnyElement {
+    /// What its bar leaves out, in the shell's drawer: alone, or under its
+    /// header in a drawer of its own.
+    fn drawer(self, own: bool, cx: &App) -> AnyElement {
         let t = cx.tokens();
         let has_icons = !self.footer_icons.is_empty();
         let footer = (self.footer.is_some() || has_icons).then(|| {
@@ -516,6 +521,9 @@ impl SideNav {
             .chain(self.children)
             .chain(footer)
             .map(|child| publish_scoped(SideNavMode::Drawer, child));
+        if !own {
+            return div().id(self.id).children(children).into_any_element();
+        }
         MobileNav::new(self.id)
             .when_some(self.header, MobileNav::header)
             .children(children)
@@ -527,7 +535,8 @@ impl RenderOnce for SideNav {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         match current_scoped::<SideNavMode>(cx) {
             Some(SideNavMode::TopBar) => return self.top_bar(cx),
-            Some(SideNavMode::Drawer) => return self.drawer(cx),
+            Some(SideNavMode::Drawer) => return self.drawer(true, cx),
+            Some(SideNavMode::DrawerContent) => return self.drawer(false, cx),
             None => {}
         }
         let base = cx.tokens();
@@ -1837,12 +1846,13 @@ fn track_open(open: Entity<bool>) -> impl Fn(&bool, &mut Window, &mut App) + 'st
 /// `on_click`, which in a shell's drawer then closes it, as Astryx's
 /// `useCloseMobileDrawerOnActivate`. A press on a link with the platform's
 /// modifier leaves it open for the next one.
-fn close_drawer_after(
+pub(super) fn close_drawer_after(
     on_click: Option<ClickHandler>,
     is_link: bool,
     cx: &App,
 ) -> Option<ClickHandler> {
-    let in_drawer = current_scoped::<SideNavMode>(cx) == Some(SideNavMode::Drawer);
+    let in_drawer = current_scoped::<SideNavMode>(cx) == Some(SideNavMode::Drawer)
+        || current_scoped::<TopNavMode>(cx) == Some(TopNavMode::Drawer);
     let Some(shell) = current_scoped::<ShellNav>(cx).filter(|_| in_drawer) else {
         return on_click;
     };

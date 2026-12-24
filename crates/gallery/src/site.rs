@@ -77,7 +77,7 @@ fn category(title: &str) -> &'static str {
         | "TimeInput"
         | "InputGroup" => "Form Controls",
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
-        | "Stepper" => "Navigation",
+        | "Stepper" | "TopNav" => "Navigation",
         "Dialog" | "AlertDialog" | "CommandPalette" | "Drawer" | "Overlay" | "Popover"
         | "Tooltip" | "HoverCard" => "Overlay",
         "List" | "MetadataList" | "Table" | "TreeList" => "Table & List",
@@ -101,9 +101,10 @@ fn usage(title: &str) -> String {
         "ChatLayout" => "ChatComposer, ChatLayout, ChatMessage, ChatMessageBubble, \
              ChatMessageList, ChatMessageSender"
             .to_owned(),
-        "AppShell" => {
-            "AppShell, AppShellBreakpoint, SideNav, SideNavHeading, SideNavItem".to_owned()
-        }
+        "AppShell" => "AppShell, AppShellBreakpoint, NavIcon, SideNav, SideNavItem, TopNav, \
+             TopNavHeading, TopNavItem"
+            .to_owned(),
+        "TopNav" => "List, ListItem, NavIcon, TopNav, TopNavHeading, TopNavItem".to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),

@@ -177,6 +177,11 @@ impl ParentElement for MobileNav {
 pub(super) struct ShellNav {
     /// Whether the window is narrow enough for it.
     pub is_mobile: bool,
+    /// Whether the shell shows its own toggle for it.
+    pub has_toggle: bool,
+    /// Set by a [`TopNav`](super::TopNav) in the shell's bar, which then
+    /// draws the drawer too.
+    pub top_nav_drawer: Rc<Cell<bool>>,
     pub open: bool,
     pub set_open: Rc<dyn Fn(bool, &mut Window, &mut App)>,
     /// Where across the window the toggle that opened it was pressed.

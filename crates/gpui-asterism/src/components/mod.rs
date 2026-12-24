@@ -59,6 +59,7 @@ mod list;
 mod list_reorder;
 mod markdown;
 mod media_theme;
+mod menu_hover;
 mod metadata_list;
 mod mobile_nav;
 mod more_menu;
@@ -112,6 +113,7 @@ mod toggle_button;
 mod token;
 mod toolbar;
 mod tooltip;
+mod top_nav;
 mod tree_list;
 mod truncate;
 mod typeahead;
@@ -262,6 +264,7 @@ pub use toggle_button::{ToggleButton, ToggleButtonGroup, ToggleButtonGroupType};
 pub use token::{Token, TokenColor};
 pub use toolbar::Toolbar;
 pub use tooltip::{Tooltip, TooltipFocusTrigger};
+pub use top_nav::{TopNav, TopNavHeading, TopNavItem};
 pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
 
 /// Registers what components need once per app: key bindings.
@@ -277,6 +280,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     selection::init(cx);
     selector_field::init(cx);
     tabs::init(cx);
+    top_nav::init(cx);
     tree_list::init(cx);
 }
 

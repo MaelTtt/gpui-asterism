@@ -2,7 +2,7 @@
 
 # Coverage
 
-150 of 209 Astryx components are ported. For each, the Astryx props its
+153 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -131,6 +131,9 @@ yet:
 | `SideNavSection` | `title`, `subtitle`, `children`, `endContent`, `isHeaderHidden` | `xstyle` |
 | `SideNavItem` | `label`, `icon`, `selectedIcon`, `isSelected`, `isDisabled`, `href`, `onClick`, `endContent`, `actions`, `children`, `collapsible`, `size` | `as` |
 | `SideNavCollapseButton` | `collapsible`, `label`, `size`, `children` | `handleRef` |
+| `TopNav` | `heading`, `startContent`, `children`, `centerContent`, `endContent`, `label` | `xstyle` |
+| `TopNavItem` | `label`, `href`, `onClick`, `isSelected`, `isDisabled`, `isIconOnly`, `size`, `icon`, `children` | `target`, `rel`, `download`, `referrerPolicy`, `as` |
+| `TopNavHeading` | `logo`, `heading`, `headingHref`, `logoLabel`, `superheading`, `superheadingHref`, `subheading`, `subheadingHref`, `headerEndContent`, `menu` | `as`, `xstyle` |
 | `Slider` | `label`, `value`, `min`, `max`, `step`, `orientation`, `valueDisplay`, `marks`, `minStepsBetweenThumbs`, `isDisabled`, `disabledMessage`, `isOptional`, `isRequired`, `isLabelHidden`, `description`, `status`, `labelTooltip`, `width` | `onChange`, `onChangeEnd`, `formatValue`, `htmlName`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `ResizeHandle` | `direction`, `position`, `isReversed`, `isDisabled`, `hasDivider`, `isAlwaysVisible`, `pillPlacement`, `label`, `resizable` | `children`, `xstyle` |
 | `Table` | `data`, `columns`, `idKey`, `density`, `dividers`, `isStriped`, `hasHover`, `verticalAlign`, `textOverflow`, `plugins`, `rowIndexStart`, `rowCount`, `emptyState`, `children` | `virtualization`, `scrollWrapper`, `xstyle` |
