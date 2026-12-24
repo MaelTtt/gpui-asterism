@@ -87,12 +87,11 @@
   content) shares its `ScrollGlide` (`contain_scroll_with`,
   `ScrollGlide::scroll`).
 - Built-in text follows the locale's language but not its direction: an
-  Arabic or Hebrew locale does not turn the layout right to left. Only
-  Dialog, Popover, Tooltip, Slider, `MobileNav` and `AppShell`'s skip link
-  follow gpui-base's `LayoutDirection`; the rest lay out left to right.
-  Ordinal
-  plural categories are English's in every locale (no ported message uses
-  them), and plural and number rules cover Astryx's locales only; any other
+  Arabic or Hebrew locale does not turn the layout right to left. Some
+  components place their layers and read their arrow keys by gpui-base's
+  `LayoutDirection`, but nearly all lay their content out left to right:
+  `cargo xtask parity all --rtl` shows which match. Ordinal plural
+  categories are English's in every locale (no ported message uses them), and plural and number rules cover Astryx's locales only; any other
   language counts as English does.
 
 ## By component

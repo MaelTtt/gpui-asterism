@@ -545,6 +545,11 @@ function caseElement(component, c, i) {
           // over the next case.
           h('div', {style: {width: '100%', paddingBottom: 'var(--radius-chat)'}}, el)
         : el;
+  // As an app laid out right to left sets it: the document's direction, and
+  // the one Astryx reads. The words stay English.
+  const directed = c.rtl
+    ? h(Core.InternationalizationProvider, {locale: 'en', dir: 'rtl'}, placed)
+    : placed;
   return h(
     'div',
     {key: i, 'data-parity-slot': i},
@@ -552,13 +557,14 @@ function caseElement(component, c, i) {
       'div',
       {
         'data-parity-case': i,
+        dir: c.rtl ? 'rtl' : undefined,
         style: {
           display: 'flex',
           alignItems: 'flex-start',
           width: c.width == null ? 'max-content' : `${c.width}px`,
         },
       },
-      placed,
+      directed,
     ),
   );
 }

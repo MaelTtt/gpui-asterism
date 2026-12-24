@@ -11,7 +11,12 @@ cargo xtask parity Badge --theme neutral --mode dark
 cargo xtask parity all                             # every file in parity/cases
 cargo xtask parity RadioList --case horizontal,sm  # render and compare only these cases
 cargo xtask parity Text --fresh                    # recapture the web side
+cargo xtask parity Text --rtl                      # every case laid out right to left
 ```
+
+`--rtl` sets `"rtl": true` on every case (below) and reports in
+`target/parity-rtl`, apart from the usual captures. Few components pass it
+yet, and CI does not run it.
 
 A web capture is reused while nothing it depends on changed: the case file,
 the `tools/parity-web` harness, the `tools` lockfile, the bundled fonts,
@@ -54,7 +59,9 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    made one after the other before a state, for what only shows part-way
    through (the preview of a Calendar's range after its first day),
    `"reducedMotion": true` to capture it with reduced motion (both sides
-   allow motion otherwise), and optional `children`: text, a nested component
+   allow motion otherwise), `"rtl": true` to lay it out right to left (the
+   words stay English, so keep a text's punctuation inside it: a browser
+   moves a final mark to the left and GPUI does not), and optional `children`: text, a nested component
    (`{"component", "props", "children"}`), or a list of them.
 
    `hover` and `pressed` move the pointer to the case's center — or to

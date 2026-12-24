@@ -21,7 +21,9 @@ use gpui_asterism::{
     ActiveTheme as _, AnyWindowHandle, AppContext as _, AsterismStyled as _, Bounds, ContentMask,
     Context, Corners, Edges, ExternalPaths, FileDropEvent, HeadlessAppContext, InputEvent as _,
     IntoElement, Keystroke, MouseButton, ParentElement as _, Pixels, Point, Quad, Render, Rgba,
-    ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions, div, point,
+    ScaledPixels, Styled as _, Theme, Window, WindowBounds, WindowOptions,
+    base::LayoutDirection,
+    div, point,
     prelude::FluentBuilder as _,
     px, size,
     test::{TestEventExt as _, TestQueryExt as _, TestWindowExt as _},
@@ -116,6 +118,8 @@ impl Render for Page {
                                     .flex()
                                     .flex_none()
                                     .items_start()
+                                    // A row starts at the right.
+                                    .when(case.rtl, |this| this.flex_row_reverse())
                                     .when_some(case.width, |this, w| this.w(px(w)))
                                     .child(element),
                             )
@@ -504,8 +508,11 @@ pub(crate) fn render(
     };
 
     // A window holds at most `MAX_PAGE_HEIGHT` of cases, so the flat cases
-    // are spread over pages of `PAGE_CASES`.
-    for chunk in flat.chunks(PAGE_CASES) {
+    // are spread over pages of `PAGE_CASES`. The direction is the app's, so
+    // the cases laid out right to left have pages of their own.
+    let (rtl, ltr): (Vec<usize>, Vec<usize>) = flat.into_iter().partition(|&i| file.cases[i].rtl);
+    for chunk in ltr.chunks(PAGE_CASES).chain(rtl.chunks(PAGE_CASES)) {
+        cx.update(|cx| set_rtl(file.cases[chunk[0]].rtl, cx));
         let height = (chunk.len() as f32 * 160.0 + 100.0).min(MAX_PAGE_HEIGHT);
         let mut page = Win::open(cx, &file.component, page_cases(chunk), height)?;
         let mut fonts = Vec::new();
@@ -587,6 +594,7 @@ pub(crate) fn render(
     if !overlays.is_empty() {
         let page = Win::open(cx, &file.component, page_cases(&overlays), VIEWPORT[1])?;
         for (k, &i) in overlays.iter().enumerate() {
+            cx.update(|cx| set_rtl(file.cases[i].rtl, cx));
             // Left drawn alone, open, for the capture.
             let fonts = page.record_fonts(cx, text_system, k, 2)?;
             let case = &file.cases[i];
@@ -643,6 +651,14 @@ fn shot_end(case: Bounds<Pixels>, [x, y, w, h]: [f32; 4]) -> [f32; 2] {
         f32::from(case.origin.x) + x + w,
         f32::from(case.origin.y) + y + h,
     ]
+}
+
+fn set_rtl(rtl: bool, cx: &mut gpui_asterism::App) {
+    if rtl {
+        LayoutDirection::Rtl.set_global(cx);
+    } else {
+        LayoutDirection::Ltr.set_global(cx);
+    }
 }
 
 /// The web side turns animations off; here a layer's entrance runs on the

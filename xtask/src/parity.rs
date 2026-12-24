@@ -15,12 +15,13 @@ use crate::util::{self, Combos, Result, install_node_tools, list, repo_root};
 /// which is the day before in zones behind it.
 const ZONE: &str = "UTC";
 
-/// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh]`
+/// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh] [--rtl]`
 pub(crate) struct Args {
     component: String,
     combos: Combos,
     cases: Option<String>,
     fresh: bool,
+    rtl: bool,
 }
 
 impl Args {
@@ -29,12 +30,14 @@ impl Args {
         let mut combos = Combos::default();
         let mut cases = None;
         let mut fresh = false;
+        let mut rtl = false;
         while let Some(arg) = parser.next()? {
             match arg {
                 Arg::Long("theme") => combos.themes = Some(list(parser)?),
                 Arg::Long("mode") => combos.modes = Some(list(parser)?),
                 Arg::Long("case") => cases = Some(parser.value()?.string()?),
                 Arg::Long("fresh") => fresh = true,
+                Arg::Long("rtl") => rtl = true,
                 Arg::Value(value) if component.is_none() => component = Some(value.string()?),
                 _ => return Err(arg.unexpected().into()),
             }
@@ -44,12 +47,13 @@ impl Args {
             combos,
             cases,
             fresh,
+            rtl,
         })
     }
 }
 
 /// `cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]
-/// [--case a,b] [--fresh]`
+/// [--case a,b] [--fresh] [--rtl]`
 ///
 /// Captures `parity/cases/<component>.json` with Astryx web in headless
 /// Chrome, then renders the same cases with gpui-asterism headless and compares,
@@ -57,9 +61,15 @@ impl Args {
 /// components take.
 /// Exits non-zero unless every case matches. A web capture is reused while
 /// nothing it depends on changed (see `web_key`); `--fresh` recaptures.
-/// `--case` renders and compares only the named cases.
+/// `--case` renders and compares only the named cases. `--rtl` lays every
+/// case out right to left, and reports in `target/parity-rtl`.
 pub(crate) fn run(args: &Args) -> Result<()> {
     let root = repo_root();
+    let parity = root.join(if args.rtl {
+        "target/parity-rtl"
+    } else {
+        "target/parity"
+    });
     let component = args.component.as_str();
     let combos = args.combos.resolve(&root)?;
     let cases = root.join(format!("parity/cases/{}.json", component.to_lowercase()));
@@ -95,10 +105,10 @@ pub(crate) fn run(args: &Args) -> Result<()> {
         vec![component.to_lowercase()]
     };
     for name in &names {
-        snapshot(&root, name)?;
+        snapshot(&root, &parity, name, args.rtl)?;
     }
     let installed = InstalledFonts::collect(&root)?;
-    let uncaptured = capture_web(&root, &names, &combos, args.fresh, &installed)?;
+    let uncaptured = capture_web(&root, &parity, &names, &combos, args.fresh, &installed)?;
 
     let captured: Vec<&str> = names
         .iter()
@@ -107,7 +117,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
         .collect();
     if !captured.is_empty() {
         let mut gpui = Command::new(parity_binary(&root));
-        gpui.arg(root.join("target/parity"))
+        gpui.arg(&parity)
             .arg(combos.join(","))
             .arg(captured.join(","))
             .env("TZ", ZONE)
@@ -137,12 +147,12 @@ pub(crate) fn run(args: &Args) -> Result<()> {
 /// failure costs only its own.
 fn capture_web(
     root: &Path,
+    parity: &Path,
     names: &[String],
     combos: &[String],
     fresh: bool,
     installed: &InstalledFonts,
 ) -> Result<Vec<String>> {
-    let parity = root.join("target/parity");
     let fonts = [fonts_hash(root)?, installed.hash];
     let mut stale = Vec::new();
     for name in names {
@@ -166,7 +176,7 @@ fn capture_web(
     let mut node = Command::new("node");
     node.arg(root.join("tools/parity-web/run.mjs"))
         .arg("--out")
-        .arg(&parity)
+        .arg(parity)
         .arg("--browsers")
         .arg(browsers().to_string())
         .env("TZ", ZONE)
@@ -329,14 +339,25 @@ fn browsers() -> usize {
     std::thread::available_parallelism().map_or(2, |n| n.get().min(8))
 }
 
-/// Copies `parity/cases/<name>.json` to `target/parity/<name>/cases.json`,
+/// Copies `parity/cases/<name>.json` to `<parity>/<name>/cases.json`,
 /// which both sides read: a case file edited during a run does not reach
 /// one side and not the other, or a parity binary built before the edit.
-fn snapshot(root: &Path, name: &str) -> Result<()> {
+/// `rtl` lays its cases out right to left.
+fn snapshot(root: &Path, parity: &Path, name: &str, rtl: bool) -> Result<()> {
     let from = root.join("parity/cases").join(format!("{name}.json"));
-    let out = root.join("target/parity").join(name);
+    let out = parity.join(name);
+    let error = |e: &dyn std::fmt::Display| format!("{}: {e}", from.display());
     fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    fs::copy(&from, out.join("cases.json")).map_err(|e| format!("{}: {e}", from.display()))?;
+    if !rtl {
+        fs::copy(&from, out.join("cases.json")).map_err(|e| error(&e))?;
+        return Ok(());
+    }
+    let text = fs::read_to_string(&from).map_err(|e| error(&e))?;
+    let mut file: serde_json::Value = serde_json::from_str(&text).map_err(|e| error(&e))?;
+    for case in file["cases"].as_array_mut().into_iter().flatten() {
+        case["rtl"] = true.into();
+    }
+    fs::write(out.join("cases.json"), file.to_string()).map_err(|e| error(&e))?;
     Ok(())
 }
 

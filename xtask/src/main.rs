@@ -8,7 +8,7 @@
 //! - `theme <file>[#export] --out <file.rs> [--check]`: generate Rust from an
 //!   app's own theme, a file calling Astryx's `defineTheme`.
 //! - `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b]
-//!   [--fresh]`: check that a component, or every component with cases,
+//!   [--fresh] [--rtl]`: check that a component, or every component with cases,
 //!   paints what Astryx web paints (see `parity/README.md`).
 //! - `shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]`: screenshots of
 //!   the gallery in each theme and mode, rendered headless.
@@ -42,7 +42,7 @@ const USAGE: &str = "usage: cargo xtask <command>
   export-tokens [--check]          Astryx packages -> tokens.json -> generated.rs
   theme <file>[#export] --out <file.rs> [--check]
                                    an app's own defineTheme file -> Rust
-  parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh]
+  parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh] [--rtl]
   shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]
   bench [name...] [--check | --save]
   astryx [Component]";

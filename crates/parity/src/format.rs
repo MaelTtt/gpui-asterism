@@ -45,6 +45,10 @@ pub(crate) struct Case {
     /// motion); otherwise both sides allow motion.
     #[serde(default, rename = "reducedMotion")]
     pub reduced_motion: bool,
+    /// Laid out right to left: the web case has `dir="rtl"` and Astryx's
+    /// direction set, GPUI Base's `LayoutDirection`.
+    #[serde(default)]
+    pub rtl: bool,
     /// The case opens an overlay (a popover) over the page. It is captured
     /// alone, in a viewport of `VIEWPORT` on both sides, so that no other
     /// case dismisses or covers it; what paints outside the case belongs to
