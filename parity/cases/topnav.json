@@ -251,6 +251,22 @@
         "featured": {"component": "TopNavMegaMenuFeaturedCard", "props": {"title": "New"}}
       }}
     }},
+    {"name": "mega-menu-unequal", "overlay": true, "width": 800, "state": "hover", "pointer": [60, 24], "props": {
+      "startContent": {"component": "TopNavMegaMenu", "props": {"label": "Products", "items": [
+        {"component": "TopNavMegaMenuItem", "props": {"title": "Analytics", "description": "Follow the traffic of every harbor", "href": "/analytics"}},
+        {"component": "TopNavMegaMenuItem", "props": {"title": "Crew", "href": "/crew"}},
+        {"component": "TopNavMegaMenuItem", "props": {"title": "Tides", "description": "High and low", "href": "/tides"}}
+      ]}}
+    }},
+    {"name": "mega-menu-long-word", "overlay": true, "width": 800, "state": "hover", "pointer": [60, 24], "props": {
+      "startContent": {"component": "TopNavMegaMenu", "props": {"label": "Products",
+        "items": [
+          {"component": "TopNavMegaMenuItem", "props": {"title": "Donaudampfschifffahrtsgesellschaft", "description": "Every ship on the river", "href": "/ships"}},
+          {"component": "TopNavMegaMenuItem", "props": {"title": "Crew", "description": "Who is on board, and until when", "href": "/crew"}}
+        ],
+        "featured": {"component": "TopNavMegaMenuFeaturedCard", "props": {"title": "New"}}
+      }}
+    }},
     {"name": "mega-menu-keyboard", "overlay": true, "width": 800, "state": "focus", "keys": ["Enter", "ArrowDown"], "props": {
       "startContent": {"component": "TopNavMegaMenu", "props": {"label": "Products", "items": [
         {"component": "TopNavMegaMenuItem", "props": {"title": "Analytics", "description": "Track and analyze traffic", "href": "/analytics"}},

@@ -42,7 +42,7 @@ use super::{
     top_nav::{Dress, NavSlot, PinnedLayer, TopNavMode, focus_menu},
     typeahead::{Typeahead, printable_char},
     unfold::Unfold,
-    wrapped_text::wrapped_text,
+    wrapped_text::{exact_text, wrapped_text},
 };
 use crate::{
     AsterismStyled as _,
@@ -258,13 +258,13 @@ fn titled(title: SharedString, description: Option<SharedString>, t: &Tokens) ->
             div()
                 .type_style(&strong_label(t))
                 .text_color(t.color.text_primary.hsla())
-                .child(wrapped_text(title)),
+                .child(exact_text(title)),
         )
         .children(description.map(|description| {
             div()
                 .type_style(&supporting(t))
                 .text_color(t.color.text_secondary.hsla())
-                .child(wrapped_text(description))
+                .child(exact_text(description))
         }))
 }
 
@@ -1297,12 +1297,23 @@ fn panel(
     );
     let t = cx.tokens();
     let most = px(PANEL_MAX_WIDTH).min(opened.room.width);
+    let mut items = items;
+    // A column is at least as wide as its longest word. Not with an app's own
+    // elements, as the least width of a GPUI text is its whole line.
+    let own_items = items.iter_mut().all(|item| {
+        item.downcast_mut::<<TopNavMegaMenuItem as IntoElement>::Element>()
+            .is_some()
+    });
     let items = (!items.is_empty()).then(|| {
-        // Not a `Grid`, whose columns keep their text's least width: in GPUI
-        // that is the whole line, where a browser's is the longest word.
         div()
             .grid()
-            .grid_cols(2)
+            .map(|this| {
+                if own_items {
+                    this.grid_cols_min_content(2)
+                } else {
+                    this.grid_cols(2)
+                }
+            })
             .gap(px(t.space.s2))
             .size_full()
             .children(items)
@@ -1400,7 +1411,10 @@ impl PanelColumns {
     /// whole.
     fn arrange(&mut self, window: &mut Window, cx: &mut App) -> (Vec<Point<Pixels>>, Size<Pixels>) {
         let natural = Size::new(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
-        let at = |width: Pixels| Size::new(width.into(), AvailableSpace::MinContent);
+        // A root's size comes rounded to a device pixel. With the half it may
+        // have lost, its text still fits.
+        let lost = px(0.5 / window.scale_factor());
+        let at = move |width: Pixels| Size::new((width + lost).into(), AvailableSpace::MinContent);
         let zero = px(0.0);
         let mut parts: Vec<&mut AnyElement> = self
             .items

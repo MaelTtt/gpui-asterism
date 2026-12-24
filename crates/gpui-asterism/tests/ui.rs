@@ -8429,6 +8429,37 @@ fn a_top_nav_mega_menu_moves_between_its_controls_by_keyboard(cx: &mut TestAppCo
 }
 
 #[gpui::test]
+fn a_mega_menus_column_makes_room_for_its_longest_word(cx: &mut TestAppContext) {
+    // The widths of the two items on the first row.
+    let widths = |cx: &mut TestAppContext, own_text: bool| {
+        let cx = mount_in_root(cx, move || {
+            let menu = TopNavMegaMenu::new("ships", "Ships")
+                .child(
+                    TopNavMegaMenuItem::new("company", "Donaudampfschifffahrtsgesellschaft")
+                        .on_click(|_, _, _| {}),
+                )
+                .child(TopNavMegaMenuItem::new("crew", "Crew").on_click(|_, _, _| {}))
+                .children(own_text.then(|| {
+                    div().child("Every ship on the river, by berth and by tide, for the season")
+                }))
+                .featured(TopNavMegaMenuFeaturedCard::new("card", "New"));
+            TopNav::new("nav").child(menu).into_any_element()
+        });
+        cx.simulate_resize(gpui_asterism::size(px(900.0), px(600.0)));
+        activate(cx);
+        click_label(cx, "Ships");
+        ["Donaudampfschifffahrtsgesellschaft", "Crew"].map(|item| {
+            cx.update(|window, _| f32::from(window.find_by_label(item).bounds().size.width))
+        })
+    };
+    let [company, crew] = widths(cx, false);
+    assert!(company > crew + 10.0, "{company} beside {crew}");
+    // GPUI's own text would take the panel's whole width.
+    let [company, crew] = widths(cx, true);
+    assert!((company - crew).abs() < 1.0, "{company} beside {crew}");
+}
+
+#[gpui::test]
 fn a_mouse_pick_leaves_a_top_nav_menu_open(cx: &mut TestAppContext) {
     let (cx, presses, _) = mount_nav_menus(cx);
     for (trigger, item, count) in [("Products", "Messaging", 1), ("Services", "Pilotage", 101)] {

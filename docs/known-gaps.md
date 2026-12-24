@@ -749,13 +749,11 @@
   `TopNavHeading`'s menu, above. Their links open with the platform, so
   `as` is not ported. A press held on one item and released on another
   picks neither, and a pick with a pen counts as one with the mouse, which
-  leaves the menu open. The columns of a mega menu can get narrower than
-  their longest word: GPUI's smallest width for a text is that of its whole
-  line. The panel's width comes from its content as measured in the frame
-  before, and can be about 2px more than in Chrome, as GPUI rounds the
-  width of each column's text up to a whole pixel. The parity cases avoid
-  most of that, with columns as wide as each other. In a right-to-left layout, a featured card's arrow is "←" where
-  Astryx mirrors "→", and Chrome draws that arrow half a device pixel
+  leaves the menu open. With an app's own elements among its items, the
+  columns of a mega menu stay as wide as each other, and can get narrower
+  than their longest word: GPUI's smallest width for a text is that of its
+  whole line. In a right-to-left layout, a featured card's arrow is "←"
+  where Astryx mirrors "→", and Chrome draws that arrow half a device pixel
   higher at some positions.
 - `TreeList` has no layout animation (`animatedLayout`), and its links open
   with the platform, so `target` is not ported. A label is text, not an
