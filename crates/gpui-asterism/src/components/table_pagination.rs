@@ -5,8 +5,10 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement as _, SharedString, Styled as _, Window,
-    div, prelude::FluentBuilder as _, px,
+    prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{Pagination, PaginationSize, PaginationVariant, astryx_values};
 use crate::{

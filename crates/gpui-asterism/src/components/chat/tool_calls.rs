@@ -2,14 +2,16 @@ use std::rc::Rc;
 
 use asterism_tokens::{Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, CursorStyle, Div, ElementId, InteractiveElement as _, IntoElement,
+    AnyElement, App, CursorStyle, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::motion::{self, Transition},
-    div, font,
+    font,
     prelude::FluentBuilder,
     px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use crate::{
     AsterismStyled as _,
@@ -331,14 +333,14 @@ fn call_name(name: SharedString, window: &Window, cx: &App) -> Div {
         .overflow_hidden()
         .type_style(&style)
         .font_stack(code)
-        .child(truncated_line(name))
+        .child(truncated_line(name).own_direction())
 }
 
 fn call_target(target: SharedString) -> Div {
     let mut this = div()
         .min_w_0()
         .overflow_hidden()
-        .child(truncated_line(target));
+        .child(truncated_line(target).own_direction());
     this.style().flex_shrink = Some(TARGET_SHRINK);
     this
 }
@@ -346,7 +348,7 @@ fn call_target(target: SharedString) -> Div {
 /// A row's look, shared by the heading and the calls. Its text is
 /// secondary, in the body font.
 fn row_style<E: Styled>(row: E, t: &Tokens, cx: &App) -> E {
-    // `base::Button` centers its content.
+    // `mirror::Button` centers its content.
     row.flex()
         .justify_start()
         .items_center()
@@ -476,7 +478,7 @@ fn call_row(
     };
     let hover = t.color.overlay_hover.hsla();
     let turning = chevron(&id, is_open, window, cx).ml_auto();
-    let row = row_style(base::Button::new(button_id), &t, cx)
+    let row = row_style(mirror::Button::new(button_id), &t, cx)
         .track_focus(&focus.handle)
         .relative()
         .rounded(px(radius))
@@ -603,7 +605,7 @@ impl RenderOnce for ChatToolCalls {
         };
         let uncontrolled = self.open.is_none();
         let on_open_change = self.on_open_change;
-        let header = row_style(base::Button::new(button_id.clone()), &t, cx)
+        let header = row_style(mirror::Button::new(button_id.clone()), &t, cx)
             .track_focus(&focus.handle)
             .relative()
             .cursor(CursorStyle::PointingHand)

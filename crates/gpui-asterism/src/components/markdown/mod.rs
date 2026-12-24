@@ -21,8 +21,10 @@ use std::{collections::HashMap, rc::Rc};
 use gpui::{
     App, ElementId, InteractiveElement as _, IntoElement, Length, ParentElement as _,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window, div, px,
+    StyleRefinement, Styled, Window, px,
 };
+
+use crate::mirror::div;
 
 use self::{
     ast::{Block, Inline},

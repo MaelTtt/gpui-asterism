@@ -100,7 +100,7 @@ impl RecordingTextSystem {
         let mut drawn: HashMap<FontId, Vec<char>> = HashMap::new();
         for (text, glyphs) in recorded.iter() {
             for (offset, ch) in text.char_indices() {
-                if ch.is_whitespace() {
+                if !is_visible(ch) {
                     continue;
                 }
                 if let Some(id) = font_at(glyphs, offset) {
@@ -115,7 +115,7 @@ impl RecordingTextSystem {
         let mut metrics = BTreeMap::new();
         for (text, glyphs) in recorded.iter() {
             for (offset, ch) in text.char_indices() {
-                if ch.is_whitespace() {
+                if !is_visible(ch) {
                     continue;
                 }
                 let Some(id) = font_at(glyphs, offset) else {
@@ -183,6 +183,12 @@ impl RecordingTextSystem {
             .collect();
         (format!("{:?}", self.inner.font_metrics(id)), glyphs)
     }
+}
+
+/// Whether a character draws something. A mark that only sets the direction
+/// of the text after it does not, whichever font the shaper found it in.
+fn is_visible(ch: char) -> bool {
+    !ch.is_whitespace() && !matches!(ch, '\u{200e}' | '\u{200f}')
 }
 
 /// Of the characters a face drew, at most this many probe another.
@@ -428,6 +434,16 @@ mod tests {
         );
         // A medium face GPUI drew as regular is not made up.
         assert_eq!(named(&["Mono"], &mono), ["Mono"]);
+    }
+
+    #[test]
+    fn only_what_draws_something_counts_for_its_font() {
+        for ch in ['a', '.', 'ש', '\u{2026}', '⌫'] {
+            assert!(is_visible(ch), "{ch:?}");
+        }
+        for ch in [' ', '\u{a0}', '\u{200e}', '\u{200f}'] {
+            assert!(!is_visible(ch), "{ch:?}");
+        }
     }
 
     #[cfg(target_os = "linux")]

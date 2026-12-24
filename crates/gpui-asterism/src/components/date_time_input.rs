@@ -6,17 +6,18 @@ use std::{rc::Rc, sync::Arc};
 
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
-    Action, App, Context, Div, ElementId, Entity, FocusHandle, Focusable as _,
-    InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, RenderOnce, SharedString,
+    Action, App, Context, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
+    IntoElement, KeyBinding, ParentElement as _, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window,
     base::{
         Popup,
         input::{Enter, Escape, Input, InputState, MoveDown, MoveEnd, MoveHome, MoveUp},
     },
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{Div, div};
 use jiff::civil::{Date, DateTime, Time, Weekday};
 
 use super::{

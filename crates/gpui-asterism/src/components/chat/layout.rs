@@ -9,10 +9,12 @@ use gpui::{
         TestSupportExt as _,
         motion::{self, Transition},
     },
-    canvas, div, point,
+    canvas, point,
     prelude::FluentBuilder as _,
     px, relative,
 };
+
+use crate::mirror::div;
 
 use super::{ChatDensity, follow::Follow};
 use crate::{

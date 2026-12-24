@@ -8,8 +8,10 @@ use gpui::{
     AnyElement, App, DefiniteLength, ElementId, Font, FontStyle, FontWeight, Hsla,
     InteractiveElement as _, IntoElement as _, Length, ParentElement as _, Pixels, Role,
     SharedString, Size, StatefulInteractiveElement as _, Styled as _, StyledImage as _, TextAlign,
-    Window, div, img, prelude::FluentBuilder as _, px, size,
+    Window, img, prelude::FluentBuilder as _, px, size,
 };
+
+use crate::mirror::div;
 
 use super::{
     MarkdownDensity, Settings,
@@ -395,7 +397,7 @@ impl<'a> Renderer<'a> {
     }
 
     /// A box no wider than prose may be.
-    fn prose_box(&self) -> gpui::Div {
+    fn prose_box(&self) -> crate::mirror::Div {
         div()
             .w_full()
             .min_w_0()

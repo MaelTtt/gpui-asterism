@@ -4,8 +4,10 @@ use asterism_tokens::{CubicBezier, TypeStyle};
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
     Refineable as _, RenderOnce, Role, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Window, div, prelude::FluentBuilder as _, px,
+    Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{ChatMessageSender, MessageContext};
 use crate::{

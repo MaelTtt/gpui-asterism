@@ -5,8 +5,10 @@ use std::rc::Rc;
 use gpui::{
     App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce,
     Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Window,
-    base::CheckboxState, div, prelude::FluentBuilder as _,
+    base::CheckboxState, prelude::FluentBuilder as _,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     ControlSize, InputStatus, ItemAlign, List, ListDensity, ListEdge, ListItem, Tooltip,
@@ -350,7 +352,7 @@ impl RenderOnce for CheckboxList {
             let row_focus = ControlFocus::new(&checkbox_id, unfocusable, window, cx);
             let item_description =
                 described_by([item.description.as_ref(), disabled_reason.as_ref()]);
-            let checkbox = gpui::base::Checkbox::new(checkbox_id)
+            let checkbox = mirror::Checkbox::new(checkbox_id)
                 .group(group.clone())
                 .state(state)
                 .disabled(unfocusable)

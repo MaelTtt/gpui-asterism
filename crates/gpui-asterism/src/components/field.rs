@@ -1,15 +1,17 @@
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement, Length,
-    MouseButton, ParentElement as _, SharedString, Styled as _, Window, div,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, Length,
+    MouseButton, ParentElement as _, SharedString, Styled as _, Window,
     prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, InfoTip, InputStatusType, astryx_values,
     form_layout::{FormOptionality, LabelPlacement, current_form, label_row},
     icon::{Glyph, current_color_icon, icon},
-    wrapped_text::{exact_text, wrapped_text},
+    wrapped_text::{WrappedText, exact_text, wrapped_text},
 };
 use crate::{
     AsterismStyled as _,
@@ -245,11 +247,8 @@ impl Field {
             (None, info_tip)
         };
         let label = (!self.label_hidden).then(|| {
-            let text: fn(SharedString) -> AnyElement = if beside {
-                |text| exact_text(text).into_any_element()
-            } else {
-                |text| wrapped_text(text).into_any_element()
-            };
+            let text: fn(SharedString) -> WrappedText =
+                if beside { exact_text } else { wrapped_text };
             let label = field_label(
                 self.label,
                 self.disabled,
@@ -375,8 +374,7 @@ pub(crate) fn marked_field_label(
     icon: Option<AnyElement>,
     cx: &App,
 ) -> Div {
-    let text = |text| wrapped_text(text).into_any_element();
-    field_label(label, disabled, optionality, icon, text, cx)
+    field_label(label, disabled, optionality, icon, wrapped_text, cx)
 }
 
 /// [`marked_field_label`], its texts drawn by `text`.
@@ -385,7 +383,7 @@ fn field_label(
     disabled: bool,
     optionality: Optionality,
     icon: Option<AnyElement>,
-    text: impl Fn(SharedString) -> AnyElement,
+    text: impl Fn(SharedString) -> WrappedText,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
@@ -395,7 +393,7 @@ fn field_label(
     } else {
         t.color.text_secondary
     };
-    let label = text(label);
+    let label = text(label).own_direction();
     let marker = optionality
         .under(current_form(cx).default_optionality)
         .text(cx)
@@ -436,7 +434,7 @@ pub(crate) fn supporting_text(text: SharedString, t: &Tokens, cx: &App) -> Div {
         .type_style(&t.text.supporting)
         .font_weight(FontWeight(t.font.weight.normal))
         .text_color(t.color.text_secondary.hsla())
-        .child(wrapped_text(text))
+        .child(wrapped_text(text).own_direction())
 }
 
 pub(crate) fn attached_status(status: AttachedStatus, cx: &App) -> Div {
@@ -469,7 +467,7 @@ pub(crate) fn attached_status(status: AttachedStatus, cx: &App) -> Div {
         .font_stack(cx.theme().body_font())
         .type_style(&t.text.supporting)
         .font_weight(FontWeight(t.font.weight.normal))
-        .child(wrapped_text(status.message))
+        .child(wrapped_text(status.message).own_direction())
 }
 
 /// Astryx's detached `FieldStatus`: a rounded box with the status icon,
@@ -522,5 +520,10 @@ pub(crate) fn detached_status(
                 .text_color(icon_color.hsla())
                 .child(current_color_icon(glyph.of(icons), icon_size, 0.0)),
         )
-        .child(div().flex_1().min_w_0().child(wrapped_text(message)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(wrapped_text(message).own_direction()),
+        )
 }

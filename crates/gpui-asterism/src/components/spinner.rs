@@ -7,8 +7,10 @@ use gpui::{
     App, Bounds, Element, ElementId, Global, GlobalElementId, Hsla, InspectorElementId,
     IntoElement, LayoutId, LineCap, LineJoin, ParentElement, PathBuilder, PathStyle, Pixels, Point,
     Refineable as _, RenderOnce, SharedString, StrokeOptions, StyleRefinement, Styled, Svg,
-    TimedTransformation, Transformation, Window, div, point, px, svg,
+    TimedTransformation, Transformation, Window, point, px, svg,
 };
+
+use crate::mirror::div;
 
 use crate::{
     components::{Text, TextWeight, astryx_values},
@@ -234,7 +236,8 @@ impl RenderOnce for Spinner {
             .flex_none()
             .size(px(box_size)),
         };
-        let ring_box = |this: gpui::Div| this.flex().flex_none().size(px(box_size)).child(ring);
+        let ring_box =
+            |this: crate::mirror::Div| this.flex().flex_none().size(px(box_size)).child(ring);
         let labelled = self.label.is_some();
         let spinner = if self.decorative {
             refined(ring_box(div()), (!labelled).then_some(&style)).into_any_element()

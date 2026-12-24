@@ -12,10 +12,12 @@ use gpui::{
         POPUP_PRIORITY, layer_priority,
         motion::{self, Transition},
     },
-    deferred, div, point,
+    deferred, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     Kbd, PopoverAlignment, PopoverPlacement,

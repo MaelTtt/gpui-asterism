@@ -7,10 +7,12 @@ use gpui::{
     ParentElement as _, PathBuilder, Pixels, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled as _, TextRun, Window,
     base::input::{IndentInline, OutdentInline, Paste, Textarea, TextareaState},
-    canvas, div, point,
+    canvas, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{

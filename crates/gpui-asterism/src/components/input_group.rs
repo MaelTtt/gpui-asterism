@@ -7,14 +7,16 @@ use asterism_tokens::{Component, Property};
 use gpui::{
     AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
     InteractiveElement as _, IntoElement, LayoutId, ParentElement, Pixels, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, Styled, Window, canvas, div,
+    SharedString, StatefulInteractiveElement as _, Styled, Window, canvas,
     prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{
     AstryxValue as _, ElementSize, InputStatus,
     field::{Field, Optionality},
-    wrapped_text::wrapped_content,
+    wrapped_text::own_direction_content,
 };
 use crate::{
     AsterismStyled as _,
@@ -399,7 +401,7 @@ impl RenderOnce for InputGroupText {
                 Some(member) => member.place(this, border_width, false),
                 None => this,
             })
-            .children(self.children.into_iter().map(wrapped_content));
+            .children(self.children.into_iter().map(own_direction_content));
         scope(scoped, cell)
     }
 }

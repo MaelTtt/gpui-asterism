@@ -8,6 +8,8 @@ use gpui::{
     Subscription, Window, prelude::FluentBuilder as _, px,
 };
 
+use crate::mirror;
+
 use super::{
     Tooltip, astryx_values,
     focus::is_focus_visible,
@@ -161,7 +163,7 @@ impl RenderOnce for InfoTip {
         let outset = t.focus.outline_offset + t.focus.outline_width;
         let info = Glyph::Info.of(cx.theme().astryx().icons);
 
-        let button = gpui::base::Button::new((self.id.clone(), "button"))
+        let button = mirror::Button::new((self.id.clone(), "button"))
             .track_focus(&focus)
             .accessibility_label(label)
             .aria_expanded(pinned)
@@ -185,7 +187,7 @@ impl RenderOnce for InfoTip {
             .child(current_color_icon(info, side, 0.0))
             .when(focus_visible, |this| {
                 this.child(
-                    gpui::div()
+                    crate::mirror::div()
                         .absolute()
                         .top(px(-outset))
                         .left(px(-outset))
@@ -214,7 +216,7 @@ impl RenderOnce for InfoTip {
             }))
             .trigger_style(sizing);
         if hidden && !focus_visible {
-            gpui::div()
+            crate::mirror::div()
                 .absolute()
                 .size_0()
                 .overflow_hidden()

@@ -14,8 +14,10 @@ use gpui::{
     InspectorElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton,
     MouseDownEvent, Pixels, Point, Role, ShapedLine, SharedString, Size,
     StatefulInteractiveElement as _, Style, Styled as _, StyledText, Subscription, TextAlign,
-    TextLayout, TextRun, TextStyleRefinement, Window, base, div, point, px, size,
+    TextLayout, TextRun, TextStyleRefinement, Window, point, px, size,
 };
+
+use crate::mirror::{self, div};
 use gpui_kit::base::{TextSelectionHandle, TextSelectionRegistration, TextSelectionRun};
 use unicode_segmentation::UnicodeSegmentation as _;
 
@@ -888,7 +890,7 @@ impl Flow {
             for (part, area) in areas.into_iter().enumerate() {
                 let on_click = link.on_click.clone();
                 let mut button = if part == 0 {
-                    base::Button::new(id.clone())
+                    mirror::Button::new(id.clone())
                         .track_focus(&focus.handle)
                         .role(Role::Link)
                         .accessibility_label(link.name.clone())

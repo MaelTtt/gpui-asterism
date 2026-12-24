@@ -6,9 +6,10 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, App, Bounds, ElementId, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, Pixels, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Task, Window, base::TestSupportExt as _, div, point, prelude::FluentBuilder as _,
-    px,
+    Styled as _, Task, Window, base::TestSupportExt as _, point, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{
     ChatComposerToken,

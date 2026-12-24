@@ -3,9 +3,11 @@
 
 use asterism_tokens::{Color, ColorTokens};
 use gpui::{
-    Div, InteractiveElement as _, ParentElement as _, SharedString,
-    StatefulInteractiveElement as _, Styled as _, div, prelude::FluentBuilder as _, px,
+    InteractiveElement as _, ParentElement as _, SharedString, StatefulInteractiveElement as _,
+    Styled as _, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{Div, div};
 
 use crate::{fade::Fade, theme::ColorExt as _};
 

@@ -5,14 +5,15 @@ use std::{cell::Cell, rc::Rc};
 
 use asterism_tokens::{Component, Tokens};
 use gpui::{
-    Action, AnyElement, App, Context, Div, ElementId, Entity, FocusHandle, InteractiveElement as _,
+    Action, AnyElement, App, Context, ElementId, Entity, FocusHandle, InteractiveElement as _,
     IntoElement, KeyBinding, KeyContext, ParentElement as _, Role, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, Subscription, Window,
     base::{DeferredPopover, FocusTrapElement as _, GlobalState, Popup, actions::Cancel},
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     PopoverAlignment, PopoverPlacement, drop_shadows,
@@ -209,7 +210,7 @@ impl CalendarPopup {
             "@astryx.dateInput.openCalendar"
         };
         let popup = self.clone();
-        gpui::base::Button::new(named(id, "toggle"))
+        mirror::Button::new(named(id, "toggle"))
             .track_focus(&focus.handle)
             .tab_stop(tab_stop)
             .accessibility_label(translate(cx, label, &[]))

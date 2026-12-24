@@ -4,8 +4,10 @@ use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, CursorStyle, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ObjectFit, ParentElement as _, RenderOnce, Role, SharedString, Styled as _, StyledImage as _,
-    Window, base, div, img, prelude::FluentBuilder as _, px,
+    Window, img, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, astryx_values, focus::ControlFocus, truncate::truncated_line,
@@ -146,7 +148,7 @@ impl RenderOnce for Citation {
         let theme = cx.theme();
         let hover_bg = c.overlay_hover.hsla();
         let line_height = t.text.supporting.line_height();
-        let shell = base::Button::new(self.id.clone())
+        let shell = mirror::Button::new(self.id.clone())
             .when_some(focus.as_ref(), |this, focus| {
                 this.track_focus(&focus.handle)
             })

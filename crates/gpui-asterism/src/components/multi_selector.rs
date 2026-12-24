@@ -10,10 +10,11 @@ use gpui::{
     MouseButton, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window,
     base::{CheckboxState, actions::Confirm},
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     AstryxValue as _, Badge, ControlSize, ElementSize, InputStatus, PopoverAlignment,

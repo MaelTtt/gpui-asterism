@@ -12,10 +12,12 @@ use gpui::{
         AlertDialog as BaseAlertDialog, LayoutDirection, layer_priority,
         motion::{self, Transition},
     },
-    div, point,
+    point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     Button, ButtonVariant, Heading, LayoutHeader, Text, TextColor, drop_shadows, focus,

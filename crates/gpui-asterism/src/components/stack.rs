@@ -3,10 +3,12 @@
 
 use asterism_tokens::{SpaceTokens, Tokens};
 use gpui::{
-    AnyElement, App, Axis, Div, ElementId, InteractiveElement as _, IntoElement, ParentElement,
+    AnyElement, App, Axis, ElementId, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    div, prelude::FluentBuilder as _, px,
+    prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{
     astryx_values,

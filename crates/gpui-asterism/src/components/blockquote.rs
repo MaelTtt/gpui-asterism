@@ -1,7 +1,9 @@
 use gpui::{
     AnyElement, App, FontWeight, IntoElement, ParentElement, Refineable as _, RenderOnce,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use crate::{
     AsterismStyled as _,

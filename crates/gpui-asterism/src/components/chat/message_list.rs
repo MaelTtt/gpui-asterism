@@ -3,8 +3,10 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, App, ElementId, Entity, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, Role, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Task, Window, base::TestSupportExt as _, canvas, div, prelude::FluentBuilder as _, px,
+    Task, Window, base::TestSupportExt as _, canvas, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{ChatDensity, ListContext};
 use crate::{

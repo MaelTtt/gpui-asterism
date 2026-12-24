@@ -7,12 +7,14 @@ use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, Hsla, ImageSource, ImgResourceLoader,
     InteractiveElement as _, IntoElement, MouseButton, ObjectFit, ParentElement as _,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, StyledImage as _, Window, base,
+    StyleRefinement, Styled, StyledImage as _, Window,
     base::motion::{self, Transition},
-    div, img,
+    img,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     Button, ButtonVariant, ElementSize, Skeleton, SkeletonRadius, Spinner, SpinnerShade,
@@ -295,7 +297,7 @@ impl RenderOnce for Thumbnail {
         let content: AnyElement = if self.on_click.is_some() {
             let on_click = self.on_click.clone().filter(|_| interactive);
             let remove_pressed = remove_pressed.clone();
-            base::Button::new(child_id("open"))
+            mirror::Button::new(child_id("open"))
                 .track_focus(&open_focus.handle)
                 .size_full()
                 .rounded(px(radius))

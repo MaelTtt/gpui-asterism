@@ -1,7 +1,9 @@
 use gpui::{
-    App, Div, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
+    StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{Div, div};
 
 use super::wrapped_text::wrapped_text;
 use crate::{

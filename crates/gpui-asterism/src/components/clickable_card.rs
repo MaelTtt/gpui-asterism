@@ -6,9 +6,11 @@ use asterism_tokens::{Component, Property};
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement, Refineable as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base, div,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
+    px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, Card, CardVariant, Elevation, card::Pressable, citation::is_safe_url,
@@ -166,7 +168,7 @@ impl RenderOnce for ClickableCard {
         // The card's tab stop, which assistive technology names and
         // announces as a button, or a link with an `href` (Astryx's
         // visually hidden `<button>` or `<a>`).
-        let action = base::Button::new((self.id.clone(), "action"))
+        let action = mirror::Button::new((self.id.clone(), "action"))
             .track_focus(&focus.handle)
             .absolute()
             .top_0()

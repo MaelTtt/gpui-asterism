@@ -8,14 +8,16 @@ use asterism_tokens::{
     Color, Component, Icon, IconPaint, StrokeCap, StrokeJoin, Tokens, TypeStyle,
 };
 use gpui::{
-    AnyElement, App, Axis, CursorStyle, Div, ElementId, InteractiveElement as _, IntoElement,
+    AnyElement, App, Axis, CursorStyle, ElementId, InteractiveElement as _, IntoElement,
     ParentElement, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, base,
+    Window,
     base::motion::{self, Transition},
-    canvas, div,
+    canvas,
     prelude::FluentBuilder as _,
     px, relative,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     AstryxValue as _, ButtonVariant, IconButton, astryx_values,
@@ -916,7 +918,7 @@ fn render_step(
                     (t.color.overlay_hover.hsla(), t.color.overlay_pressed.hsla());
                 let radius = t.radius.element;
                 let inner = style(div().size_full());
-                base::Button::new(button_id.clone())
+                mirror::Button::new(button_id.clone())
                     .track_focus(&focus.handle)
                     .accessibility_label(button_label.clone())
                     .relative()

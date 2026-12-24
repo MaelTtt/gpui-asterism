@@ -20,10 +20,12 @@ use gpui::{
             OutdentInline,
         },
     },
-    div, point,
+    point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{

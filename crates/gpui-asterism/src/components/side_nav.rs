@@ -10,11 +10,12 @@ use gpui::{
     MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled, Window,
-    base::{self, Popover, TestSupportExt as _},
-    div,
+    base::{Popover, TestSupportExt as _},
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, Link, PopoverPlacement, TextColor,
@@ -902,7 +903,7 @@ impl RenderOnce for SideNavHeading {
                     cx,
                 );
                 let on_click = self.on_heading_click;
-                let mut btn = base::Button::new(id.clone())
+                let mut btn = mirror::Button::new(id.clone())
                     .role(Role::Link)
                     .accessibility_label(self.heading)
                     .track_focus(&focus.handle)
@@ -962,7 +963,7 @@ impl RenderOnce for SideNavHeading {
                     .anchor(Anchor::BottomLeft)
                     .offset(px(s1))
                     .trigger(
-                        base::Button::new(ElementId::Name(format!("{id}-trigger").into()))
+                        mirror::Button::new(ElementId::Name(format!("{id}-trigger").into()))
                             .accessibility_label(self.heading)
                             .aria_expanded(*open.read(cx))
                             .track_focus(&focus.handle)
@@ -994,7 +995,7 @@ impl RenderOnce for SideNavHeading {
                             .shadow(shadows(cx.tokens().shadow.high))
                             .p(px(pad))
                             .child(
-                                base::Button::new("popover-heading")
+                                mirror::Button::new("popover-heading")
                                     .accessibility_label(heading.clone())
                                     .flex()
                                     .items_center()
@@ -1159,7 +1160,7 @@ impl RenderOnce for SideNavHeading {
                         })
                         .into_any_element()
                 } else if let Some(href) = heading_href {
-                    let mut btn = base::Button::new(link_id)
+                    let mut btn = mirror::Button::new(link_id)
                         .role(Role::Link)
                         .accessibility_label(self.heading.clone())
                         .relative()
@@ -1263,7 +1264,7 @@ impl RenderOnce for SideNavHeading {
                 cx,
             );
 
-            let chevron_btn = base::Button::new(ElementId::Name(format!("{id}-menu").into()))
+            let chevron_btn = mirror::Button::new(ElementId::Name(format!("{id}-menu").into()))
                 .accessibility_label(open_menu_label)
                 .aria_expanded(*open.read(cx))
                 .track_focus(&focus.handle)
@@ -1328,7 +1329,7 @@ impl RenderOnce for SideNavHeading {
                         .shadow(shadows(cx.tokens().shadow.high))
                         .p(px(s1))
                         .child(
-                            base::Button::new("popover-heading")
+                            mirror::Button::new("popover-heading")
                                 .accessibility_label(heading.clone())
                                 .flex()
                                 .items_center()
@@ -1430,7 +1431,7 @@ impl RenderOnce for SideNavHeading {
                     .min_h(px(t.space.s8))
                     .px(px(t.space.s2))
                     .child(
-                        base::Button::new(id.clone())
+                        mirror::Button::new(id.clone())
                             .role(Role::Link)
                             .accessibility_label(name)
                             .track_focus(&focus.handle)
@@ -1456,7 +1457,7 @@ impl RenderOnce for SideNavHeading {
                 root.style().refine(&self.style);
                 return scope(scoped, root);
             }
-            let mut link = base::Button::new(id.clone())
+            let mut link = mirror::Button::new(id.clone())
                 .role(Role::Link)
                 .accessibility_label(name)
                 .track_focus(&focus.handle)
@@ -1955,7 +1956,7 @@ impl RenderOnce for SideNavItem {
                 let text_secondary = t.color.text_secondary.hsla();
 
                 let open = popover_open(&id, window, cx);
-                let trigger = base::Button::new(ElementId::Name(format!("{id}-trigger").into()))
+                let trigger = mirror::Button::new(ElementId::Name(format!("{id}-trigger").into()))
                     .accessibility_label(self.label)
                     .aria_expanded(*open.read(cx))
                     .track_focus(&focus.handle)
@@ -2031,7 +2032,7 @@ impl RenderOnce for SideNavItem {
             );
             let href = self.href;
             let on_click = self.on_click;
-            let leaf = base::Button::new(id.clone())
+            let leaf = mirror::Button::new(id.clone())
                 .when(href.is_some(), |b| b.role(Role::Link))
                 .accessibility_label(self.label.clone())
                 .track_focus(&focus.handle)
@@ -2157,7 +2158,7 @@ impl RenderOnce for SideNavItem {
                 )
             });
 
-            let primary = base::Button::new(id.clone())
+            let primary = mirror::Button::new(id.clone())
                 .when(is_link, |b| b.role(Role::Link))
                 .accessibility_label(self.label.clone())
                 .when(row_toggles, |b| b.aria_expanded(!is_item_collapsed))
@@ -2207,7 +2208,7 @@ impl RenderOnce for SideNavItem {
                     &[("label", self.label.clone().into())],
                 );
                 let toggle_btn_cb = toggle_item.clone();
-                base::Button::new(ElementId::Name(format!("{id}-expand").into()))
+                mirror::Button::new(ElementId::Name(format!("{id}-expand").into()))
                     .accessibility_label(toggle_label)
                     .aria_expanded(!is_item_collapsed)
                     .track_focus(&ef.handle)
@@ -2276,7 +2277,7 @@ impl RenderOnce for SideNavItem {
                 })
                 .into_any_element()
         } else {
-            base::Button::new(id.clone())
+            mirror::Button::new(id.clone())
                 .when(is_link, |b| b.role(Role::Link))
                 .accessibility_label(self.label.clone())
                 .when(row_toggles, |b| b.aria_expanded(!is_item_collapsed))

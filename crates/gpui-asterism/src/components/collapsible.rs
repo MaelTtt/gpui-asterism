@@ -7,12 +7,13 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, App, CursorStyle, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    base,
     base::motion::{self, Transition},
-    div, font,
+    font,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     astryx_values,
@@ -305,7 +306,7 @@ impl RenderOnce for Collapsible {
             CollapsibleDensity::Balanced => t.space.s2,
             CollapsibleDensity::Spacious => t.space.s3,
         });
-        let trigger = base::Button::new((self.id.clone(), "trigger"))
+        let trigger = mirror::Button::new((self.id.clone(), "trigger"))
             .track_focus(&focus.handle)
             .disabled(self.disabled)
             .relative()

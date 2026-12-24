@@ -2,8 +2,10 @@ use asterism_tokens::{Color, Component, Property};
 use gpui::{
     AnyElement, App, BoxShadow, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled, Window, div, point, prelude::FluentBuilder as _, px,
+    Styled, Window, point, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{Elevation, drop_shadows, padding_box, snap_border_width};
 use crate::{

@@ -19,10 +19,12 @@ use gpui::{
         actions::{SelectDown, SelectFirst, SelectLast, SelectUp},
         input::{Input, InputState},
     },
-    canvas, div, point,
+    canvas, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     Dialog, EnterKeyHint, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, Spinner,

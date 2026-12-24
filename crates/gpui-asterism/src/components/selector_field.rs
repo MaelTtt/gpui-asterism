@@ -9,17 +9,18 @@ use std::{
 
 use asterism_tokens::{Color, Component, ComponentStyle, Property, Tokens};
 use gpui::{
-    AnyElement, App, Div, ElementId, FocusHandle, Focusable as _, FontWeight,
-    InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, MouseButton,
-    ParentElement as _, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    AnyElement, App, ElementId, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _,
+    IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement as _, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window,
     base::{
         actions::{Cancel, SelectDown, SelectFirst, SelectLast, SelectUp},
         input::{Input, InputState},
     },
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     AstryxValue as _, Divider, ElementSize, EnterKeyHint, InputStatus, InputStatusType,
@@ -484,7 +485,7 @@ impl TriggerBox<'_> {
             let (_, line, _) = trigger_metrics(SelectorVariant::Input, size, t, themed, rem);
             size_el.max(line + 2.0 * t.size.border_width)
         };
-        let button = gpui::base::Button::new(named(id, "trigger"))
+        let button = mirror::Button::new(named(id, "trigger"))
             .role(Role::ComboBox)
             .track_focus(&focus.handle)
             .accessibility_label(self.label)

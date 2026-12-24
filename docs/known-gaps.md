@@ -74,7 +74,8 @@
   Astryx leaves it to the browser: Chrome marks it in its own blue. Parity
   has no field with selected text for that reason.
 - Text the components draw wraps and centers as Chrome's does. Right-to-left
-  text, and any text an app gives GPUI itself, wraps as GPUI does: a word
+  text in a left-to-right layout, and any text an app gives GPUI itself,
+  wraps as GPUI does: a word
   that fills a line up to the space after it goes to the next line, and a
   centered line sits half a space left, as GPUI counts the space it broke at.
 - GPUI scrolls every container under the pointer and jumps three lines
@@ -87,10 +88,14 @@
   content) shares its `ScrollGlide` (`contain_scroll_with`,
   `ScrollGlide::scroll`).
 - Built-in text follows the locale's language but not its direction: an
-  Arabic or Hebrew locale does not turn the layout right to left. Some
-  components place their layers and read their arrow keys by gpui-base's
-  `LayoutDirection`, but nearly all lay their content out left to right:
-  `cargo xtask parity all --rtl` shows which match. Ordinal plural
+  Arabic or Hebrew locale does not turn the layout right to left; setting
+  gpui-base's `LayoutDirection` does. The components then mirror their rows,
+  insets, corners and text, except in the text fields (what is typed
+  stays at the left), the parts that place their own children
+  (table rows, tabs, Markdown and code blocks, chat rows) and the borders of
+  a button or tab that differ between its left and right. Under half of the
+  components match Astryx on a right-to-left page in every case:
+  `cargo xtask parity all --rtl` shows which. Ordinal plural
   categories are English's in every locale (no ported message uses them), and plural and number rules cover Astryx's locales only; any other
   language counts as English does.
 

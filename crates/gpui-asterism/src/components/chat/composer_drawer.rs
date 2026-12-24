@@ -4,12 +4,12 @@ use asterism_tokens::{Component, Property};
 use gpui::{
     AnyElement, App, CursorStyle, ElementId, IntoElement, ParentElement, Refineable as _,
     RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    base,
     base::motion::{self, Transition},
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, div};
 
 use crate::{
     components::{
@@ -205,7 +205,7 @@ impl RenderOnce for ChatComposerDrawer {
             };
             let uncontrolled = self.collapsed.is_none();
             let on_collapsed_change = self.on_collapsed_change;
-            let toggle = base::Button::new(button_id)
+            let toggle = mirror::Button::new(button_id)
                 .track_focus(&focus.handle)
                 .on_hover(move |&over, _, cx| {
                     hovered.update(cx, |state, cx| {

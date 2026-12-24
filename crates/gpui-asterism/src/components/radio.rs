@@ -2,10 +2,12 @@ use asterism_tokens::Component;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Axis, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    AnyElement, App, Axis, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    StyleRefinement, Styled as _, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     AstryxValue as _, ControlSize, InputStatus, Tooltip,
@@ -299,7 +301,7 @@ impl RenderOnce for RadioList {
                 let value = item.value;
                 let item_description =
                     described_by([item.description.as_ref(), disabled_reason.as_ref()]);
-                gpui::base::Radio::new(id)
+                mirror::Radio::new(id)
                     .group(group.clone())
                     .checked(checked)
                     .disabled(disabled)
@@ -375,7 +377,7 @@ impl RenderOnce for RadioList {
             .label_tooltip
             .map(|help| ((self.id.clone(), "label-tooltip").into(), help));
         let id = self.id.clone();
-        let group = gpui::base::RadioGroup::new(self.id)
+        let group = mirror::RadioGroup::new(self.id)
             .axis(self.orientation)
             .aria_label(self.label.clone())
             .when_some(description, |this, description| {

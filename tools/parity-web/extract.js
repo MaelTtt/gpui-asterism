@@ -723,6 +723,29 @@ export function extractCase(root) {
     return {run: runs++, width: Math.round(width * 10000) / 10000, ...recorded(lost)};
   }
 
+  // Where an ellipsis cuts a line of a right-to-left box: on its left. Chrome
+  // reports the whole run and the part it paints, which end at the same
+  // right edge; runs beside each other (the full stop of a Latin sentence)
+  // do not.
+  function leftCut(rects) {
+    const whole = r => rects.some(w => Math.abs(w.right - r.right) < 0.01 && w.left < r.left - 0.01);
+    return rects.find(whole)?.left ?? null;
+  }
+
+  const isRtl = cs => cs.direction === 'rtl';
+
+  // Whether a cut leaves `r` out.
+  function isCut(r, {end, rtl}) {
+    return rtl ? r.left < end - 0.01 : r.right > end + 0.01;
+  }
+
+  // Where the ellipsis of a line of `cs` cut at `end` starts.
+  function ellipsisLeft({end, rtl}, cs) {
+    if (!rtl) return end;
+    setTextFont(cs);
+    return end - textCtx.measureText('\u2026').width;
+  }
+
   // Where `text-overflow: ellipsis` cuts the line `node` is on, and the text
   // node the ellipsis follows. The line's text may be spread over inline
   // elements (a list's names, each in a `<bdi>`), and the cut may fall
@@ -743,18 +766,33 @@ export function extractCase(root) {
     }
     const top = texts[0]?.rects[0].top;
     if (!texts.every(({rects}) => rects.every(r => Math.abs(r.top - top) < 0.01))) return null;
+    const rtl = isRtl(cs);
     for (const {node: last, rects} of texts) {
+      if (rtl) {
+        const end = leftCut(rects);
+        if (end != null) return {end, last, rtl};
+        continue;
+      }
       const end = Math.min(...rects.map(r => r.right));
-      if (Math.max(...rects.map(r => r.right)) > end + 0.01) return {end, last};
+      if (Math.max(...rects.map(r => r.right)) > end + 0.01) return {end, last, rtl};
     }
     if (texts.length < 2) return null;
     const box = holder.getBoundingClientRect();
+    if (rtl) {
+      const edge = box.left + px(cs.borderLeftWidth) + px(cs.paddingLeft);
+      const left = ({rects}) => Math.min(...rects.map(r => r.left));
+      if (left(texts.at(-1)) >= edge - 0.01) return null;
+      setTextFont(cs);
+      const room = edge + textCtx.measureText('\u2026').width;
+      const last = texts.filter(text => left(text) >= room - 0.01).at(-1);
+      return last ? {end: left(last), last: last.node, rtl} : null;
+    }
     const edge = box.right - px(cs.borderRightWidth) - px(cs.paddingRight);
     if (texts.at(-1).rects[0].right <= edge + 0.01) return null;
     setTextFont(cs);
     const room = edge - textCtx.measureText('\u2026').width;
     const last = texts.filter(({rects}) => rects[0].right <= room + 0.01).at(-1);
-    return last ? {end: last.rects[0].right, last: last.node} : null;
+    return last ? {end: last.rects[0].right, last: last.node, rtl} : null;
   }
 
   // Those of a text's `lines` that `-webkit-line-clamp` on `owner` shows.
@@ -778,9 +816,10 @@ export function extractCase(root) {
     const last = shown.length ? Math.max(...shown.map(r => r.top)) : null;
     if (last == null || !lines.some(r => r.top > last + 0.01)) return null;
     const same = shown.filter(r => Math.abs(r.top - last) < 0.01);
+    if (isRtl(getComputedStyle(owner))) return {top: last, end: leftCut(same), rtl: true};
     const end = Math.min(...same.map(r => r.right));
     const cut = same.length > 1 && Math.max(...same.map(r => r.right)) > end + 0.01;
-    return {top: last, end: cut ? end : null};
+    return {top: last, end: cut ? end : null, rtl: false};
   }
 
   // Where `node`'s text is painted, a rect for each line: not what an
@@ -789,12 +828,15 @@ export function extractCase(root) {
     const range = document.createRange();
     range.selectNodeContents(node);
     const lines = [...range.getClientRects()].filter(r => r.width > 0);
-    const until = (r, right) => ({left: r.left, right: Math.min(r.right, right)});
+    const within = (r, {end, rtl}) =>
+      rtl ? {left: Math.max(r.left, end), right: r.right} : {left: r.left, right: Math.min(r.right, end)};
+    const shows = r => r.right > r.left;
     const cut = ellipsisCut(node);
-    if (cut) return lines.map(r => until(r, cut.end)).filter(r => r.right > r.left);
+    if (cut) return lines.map(r => within(r, cut)).filter(shows);
     const clamp = clampCut(node.parentElement, lines);
-    const end = r => (clamp?.end != null && r.top >= clamp.top - 0.01 ? clamp.end : Infinity);
-    return clampedLines(node.parentElement, lines).map(r => until(r, end(r)));
+    return clampedLines(node.parentElement, lines)
+      .map(r => (clamp?.end != null && r.top >= clamp.top - 0.01 ? within(r, clamp) : r))
+      .filter(shows);
   }
 
   function visitText(node, cs, opacity, clip) {
@@ -835,8 +877,7 @@ export function extractCase(root) {
     // run and, on the same line, the part it paints, which ends where the
     // ellipsis starts. The characters past it are not painted.
     const cutLine = ellipsisCut(node);
-    const limit = cutLine?.end ?? Infinity;
-    const clampLine = limit === Infinity ? clampCut(node.parentElement, lines) : null;
+    const clampLine = cutLine ? null : clampCut(node.parentElement, lines);
     const joined = isJoined(cs);
     let word = null;
     const endWord = (cut = false) => {
@@ -863,16 +904,18 @@ export function extractCase(root) {
       range.setStart(node, at);
       range.setEnd(node, at + ch.length);
       const r = [...range.getClientRects()].find(r => r.width > 0 || r.height > 0);
-      if (r && r.right > limit + 0.01) {
+      // What a cut on the left hides comes first in a left-to-right text.
+      if (r && cutLine && isCut(r, cutLine)) {
         endWord(true);
+        if (cutLine.rtl) continue;
         break;
       }
       if (r && clampLine && Math.abs(r.top - clampLine.top) < 0.01) {
-        if (clampLine.end != null && r.right > clampLine.end + 0.01) {
+        if (clampLine.end != null && isCut(r, clampLine)) {
           endWord(true);
           continue;
         }
-        clampLine.after = r.right;
+        clampLine.after = clampLine.rtl ? Math.min(r.left, clampLine.after ?? Infinity) : r.right;
       }
       if (r) {
         const drawn = transformed(ch, cs.textTransform);
@@ -893,9 +936,13 @@ export function extractCase(root) {
       }
     }
     endWord();
-    if (cutLine?.last === node) pushGlyph('\u2026', {left: limit, top: lines[0].top}, {ellipsis: true, lost});
+    if (cutLine?.last === node) {
+      pushGlyph('\u2026', {left: ellipsisLeft(cutLine, cs), top: lines[0].top}, {ellipsis: true, lost});
+    }
     if (clampLine) {
-      pushGlyph('\u2026', {left: clampLine.end ?? clampLine.after, top: clampLine.top}, {ellipsis: true, lost: clampLine.lost});
+      const {after, rtl, top} = clampLine;
+      const left = ellipsisLeft({end: clampLine.end ?? after, rtl}, cs);
+      pushGlyph('\u2026', {left, top}, {ellipsis: true, lost: clampLine.lost});
     }
     // `lost`: see above. `ahead`: the characters from this one on, for the
     // ligatures it may start. `whole`: the word an ellipsis cut `ch` from,

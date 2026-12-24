@@ -7,8 +7,10 @@ use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, LineCap,
     LineJoin, ObjectFit, ParentElement, PathBuilder, PathStyle, Refineable as _, RenderOnce, Role,
     SharedString, StatefulInteractiveElement as _, StrokeOptions, StyleRefinement, Styled,
-    StyledImage as _, Window, canvas, div, img, point, prelude::FluentBuilder as _, px,
+    StyledImage as _, Window, canvas, img, point, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{Tooltip, focus::ControlFocus, icon::current_color_icon, wrapped_text::wrapped_text};
@@ -784,7 +786,7 @@ impl RenderOnce for Avatar {
         let avatar = if interactive {
             let on_click = self.on_click;
             let focus = focus.expect("an interactive avatar is focusable");
-            gpui::base::Button::new(self.id)
+            mirror::Button::new(self.id)
                 .relative()
                 .flex()
                 .flex_none()

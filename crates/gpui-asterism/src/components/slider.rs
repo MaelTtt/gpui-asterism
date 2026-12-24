@@ -1,19 +1,20 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    App, AppContext as _, Axis, Context, Div, ElementId, Entity, InteractiveElement as _,
-    IntoElement, KeyDownEvent, Length, MouseButton, MouseDownEvent, Orientation,
-    ParentElement as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, Subscription, Window,
+    App, AppContext as _, Axis, Context, ElementId, Entity, InteractiveElement as _, IntoElement,
+    KeyDownEvent, Length, MouseButton, MouseDownEvent, Orientation, ParentElement as _, RenderOnce,
+    Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
+    Subscription, Window,
     base::{
         AxisExt as _, LayoutDirection, SliderIndicator, SliderThumb, SliderTrack,
         TestSupportExt as _,
         slider::{SliderEvent, SliderState},
     },
-    div,
     prelude::FluentBuilder as _,
     px, relative,
 };
+
+use crate::mirror::{Div, div};
 
 pub use gpui::base::slider::SliderValue;
 

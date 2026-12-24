@@ -15,10 +15,12 @@ use gpui::{
         LayoutDirection, layer_priority,
         motion::{self, Transition},
     },
-    deferred, div, point,
+    deferred, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, Heading, astryx_values,
@@ -444,11 +446,19 @@ impl RenderOnce for MobileNav {
             .top_0()
             .h(viewport.height)
             .w(width)
+            // The window's sides, but its own start and end.
             .map(|this| {
                 if on_right {
-                    this.right(offset).border_l(px(border))
+                    this.right(offset)
                 } else {
-                    this.left(offset).border_r(px(border))
+                    this.left(offset)
+                }
+            })
+            .map(|this| {
+                if at_start {
+                    this.border_r(px(border))
+                } else {
+                    this.border_l(px(border))
                 }
             })
             .border_color(border_color)
@@ -487,7 +497,8 @@ impl RenderOnce for MobileNav {
         // Sliding out: drawn over the page without holding it.
         deferred(
             anchored().position(point(px(0.0), px(0.0))).child(
-                div()
+                // The panel is already on its side of the window.
+                gpui::div()
                     .relative()
                     .w(viewport.width)
                     .h(viewport.height)

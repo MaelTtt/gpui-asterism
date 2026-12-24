@@ -7,9 +7,11 @@ use asterism_tokens::{Component, Property};
 use gpui::{
     AccessibleAction, AnyElement, App, Axis, CursorStyle, ElementId, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base, div,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
+    px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, Card, CardVariant, Elevation, astryx_values,
@@ -246,7 +248,7 @@ impl RenderOnce for SelectableCard {
         // group, so arrow keys still reach it, as Astryx's `aria-disabled`.
         let input_id = ElementId::from((self.id.clone(), "input"));
         let input = if radio {
-            base::Radio::new(input_id)
+            mirror::Radio::new(input_id)
                 .checked(selected)
                 .track_focus(&focus.handle)
                 .accessibility_label(self.label.clone())
@@ -280,7 +282,7 @@ impl RenderOnce for SelectableCard {
                 .overflow_hidden()
                 .into_any_element()
         } else {
-            base::Checkbox::new(input_id)
+            mirror::Checkbox::new(input_id)
                 .checked(selected)
                 .track_focus(&focus.handle)
                 .accessibility_label(self.label.clone())
@@ -549,7 +551,7 @@ impl RenderOnce for SelectableCardGroup {
         };
         layout.refine(&self.style);
         let control = if radio {
-            let mut group = base::RadioGroup::new(self.id.clone())
+            let mut group = mirror::RadioGroup::new(self.id.clone())
                 .axis(self.orientation)
                 .aria_label(self.label.clone())
                 .children(self.children);

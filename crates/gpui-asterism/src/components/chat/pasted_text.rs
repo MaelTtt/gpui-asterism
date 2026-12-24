@@ -2,9 +2,11 @@ use std::rc::Rc;
 
 use gpui::{
     App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use asterism_tokens::Color;
 

@@ -4,8 +4,10 @@ use std::{sync::Arc, time::Duration};
 
 use gpui::{
     App, ClipboardItem, ElementId, Entity, InteractiveElement as _, IntoElement, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window,
 };
+
+use crate::mirror::div;
 
 /// Astryx's `COPY_FEEDBACK_MS`: how long a copy button shows its check.
 const COPY_FEEDBACK: Duration = Duration::from_millis(1500);

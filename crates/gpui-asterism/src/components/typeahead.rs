@@ -13,10 +13,11 @@ use gpui::{
     IntoElement, KeyDownEvent, MouseButton, ParentElement as _, RenderOnce, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window,
     base::input::{Input, InputState},
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     EnterKeyHint, FieldStatusVariant, PopoverAlignment, PopoverPlacement, Spinner, SpinnerSize,

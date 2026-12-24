@@ -8,8 +8,10 @@ use asterism_tokens::{Component, Property, TypeStyle};
 use gpui::{
     App, BoxShadow, ClickEvent, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _,
-    Window, canvas, div, point, prelude::FluentBuilder as _, px,
+    Window, canvas, point, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     Avatar, AvatarGroup, AvatarGroupOverflow, ElementSize, StatusDot, StatusDotVariant, Tooltip,
@@ -424,7 +426,7 @@ impl RenderOnce for CommentPin {
         });
 
         let enabled = !self.disabled;
-        let pin = gpui::base::Button::new(self.id.clone())
+        let pin = mirror::Button::new(self.id.clone())
             .track_focus(&focus.handle)
             .accessibility_label(self.label.clone())
             .relative()

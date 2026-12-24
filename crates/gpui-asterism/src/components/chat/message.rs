@@ -5,9 +5,11 @@ use gpui::{
     AlignItems, AnyElement, App, Bounds, Display, Element, ElementId, FlexDirection,
     GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
     ParentElement, Pixels, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Style, StyleRefinement, Styled, Window, div,
+    StatefulInteractiveElement as _, Style, StyleRefinement, Styled, Window,
     prelude::FluentBuilder as _, px, relative, size,
 };
+
+use crate::mirror::div;
 
 use super::{ChatDensity, ChatMessageSender, ListContext, MessageContext, layout::LastMessage};
 use crate::{
@@ -136,7 +138,7 @@ impl RenderOnce for ChatMessage {
             density,
             named: named.clone(),
         };
-        let align = move |this: gpui::Div| match sender {
+        let align = move |this: crate::mirror::Div| match sender {
             ChatMessageSender::User => this.items_end(),
             ChatMessageSender::Assistant => this.items_start(),
             ChatMessageSender::System => this.items_center(),
@@ -201,7 +203,7 @@ impl RenderOnce for ChatMessage {
 /// bubble when that one has a name above it, which is only known once the
 /// content has rendered: so the content is laid out first.
 struct MessageRow {
-    avatar: Option<gpui::Div>,
+    avatar: Option<crate::mirror::Div>,
     content: AnyElement,
     reversed: bool,
     centered: bool,

@@ -11,10 +11,12 @@ use gpui::{
         TestSupportExt as _, layer_priority,
         motion::{self, Transition},
     },
-    canvas, deferred, div, point,
+    canvas, deferred, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     PopoverAlignment, PopoverPlacement, astryx_values,

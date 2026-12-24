@@ -11,7 +11,7 @@ use std::{
 
 use asterism_tokens::{Color, CubicBezier, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, ContentMask, Div, Element, ElementId, Entity, FocusHandle,
+    AnyElement, App, Bounds, ClickEvent, ContentMask, Element, ElementId, Entity, FocusHandle,
     Font, FontFeatures, FontStyle, FontWeight, GlobalElementId, InspectorElementId,
     InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId, MouseButton,
     MouseDownEvent, NoAction, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role,
@@ -21,10 +21,12 @@ use gpui::{
         DeferredPopover, GlobalState, Popup,
         actions::{Cancel, SelectDown, SelectFirst, SelectLast, SelectUp},
     },
-    canvas, div, fill, linear_color_stop, linear_gradient, point,
+    canvas, fill, linear_color_stop, linear_gradient, point,
     prelude::FluentBuilder as _,
     px, size,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     ElementSize, PopoverAlignment, PopoverPlacement, astryx_values,
@@ -789,7 +791,7 @@ impl RenderOnce for TabList {
                             tab.icon
                         };
                         let value = tab.value;
-                        gpui::base::Tab::new(id.clone())
+                        mirror::Tab::new(id.clone())
                             .selected(is_selected)
                             .disabled(tab.disabled)
                             .accessibility_label(tab.label)
@@ -901,7 +903,7 @@ impl RenderOnce for TabList {
                 }
             })
             .collect();
-        let tab_strip = gpui::base::Tabs::new(self.id.clone())
+        let tab_strip = mirror::Tabs::new(self.id.clone())
             .aria_label(label)
             .capture_key_down(hint.on_key_down())
             .flex()
@@ -1222,7 +1224,7 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
     .inset_0()
     .when_some(placed.boundary, Popup::boundary)
     .when_some(content, Popup::content);
-    gpui::base::Tab::new(id.clone())
+    mirror::Tab::new(id.clone())
         .selected(selected)
         .accessibility_label(name)
         .set_position(position.0, position.1)
@@ -1394,7 +1396,7 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
                     close(window, cx);
                 }
             };
-            gpui::base::Button::new(named(format!("option-{k}-row")))
+            mirror::Button::new(named(format!("option-{k}-row")))
                 .role(Role::MenuItemRadio)
                 .track_focus(&focus.handle)
                 // Options are reached with the arrow keys, never Tab.

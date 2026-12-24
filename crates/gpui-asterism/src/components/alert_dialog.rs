@@ -3,8 +3,10 @@ use std::{rc::Rc, sync::Arc};
 use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, IntoElement, ParentElement as _, Pixels, RenderOnce,
-    SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    SharedString, Styled as _, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{
     Button, ButtonVariant, Dialog, DialogPurpose, Layout, LayoutContent, LayoutFooter,

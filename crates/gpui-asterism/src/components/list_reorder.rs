@@ -18,10 +18,12 @@ use gpui::{
         Toggle,
         motion::{self, Transition},
     },
-    canvas, div, fill, point,
+    canvas, fill, point,
     prelude::FluentBuilder as _,
     px, size,
 };
+
+use crate::mirror::div;
 
 use super::{
     ItemAlign, Kbd, PopoverAlignment, PopoverPlacement,

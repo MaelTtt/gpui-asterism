@@ -6,11 +6,13 @@ use std::{rc::Rc, sync::Arc};
 
 use asterism_tokens::{Component, Icons, Tokens};
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, base::actions::Confirm, div,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
+    MouseButton, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, base::actions::Confirm,
     prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{
     AstryxValue as _, ElementSize, InputStatus, PopoverAlignment, PopoverPlacement, astryx_values,

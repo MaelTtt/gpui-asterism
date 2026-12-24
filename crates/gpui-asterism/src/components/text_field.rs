@@ -6,15 +6,17 @@ use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use asterism_tokens::{Color, ComponentStyle, Icons, Property, Tokens};
 use gpui::{
-    AnyElement, App, AppContext as _, Autocapitalize, BoxShadow, Context, Div, Edges, ElementId,
-    Entity, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
+    AnyElement, App, AppContext as _, Autocapitalize, BoxShadow, Context, Edges, ElementId, Entity,
+    EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, SharedString, StyleRefinement, Styled as _, Subscription,
     TextInputAction, Window,
     base::input::{InputAccessibility, InputEditorStyle, InputEvent, InputState, TextareaState},
-    div, point,
+    point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{
     AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, Tooltip,

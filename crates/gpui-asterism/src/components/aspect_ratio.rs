@@ -1,7 +1,9 @@
 use gpui::{
     AnyElement, App, IntoElement, ParentElement, Refineable as _, RenderOnce, StyleRefinement,
-    Styled, Window, div, prelude::FluentBuilder as _,
+    Styled, Window, prelude::FluentBuilder as _,
 };
+
+use crate::mirror::div;
 
 use super::astryx_values;
 

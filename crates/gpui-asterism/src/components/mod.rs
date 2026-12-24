@@ -509,9 +509,9 @@ pub(crate) fn snap_border_width(width: f32, scale_factor: f32) -> f32 {
 /// its `border_width`, as CSS rounds the padding box. CSS casts inset shadows
 /// inside the border; GPUI casts them from the border box, under the border,
 /// so they go on this box instead.
-pub(crate) fn padding_box(border_width: f32, corners: [f32; 4]) -> gpui::Div {
+pub(crate) fn padding_box(border_width: f32, corners: [f32; 4]) -> crate::mirror::Div {
     let [tl, tr, br, bl] = corners.map(|r| px((r - border_width).max(0.0)));
-    gpui::div()
+    crate::mirror::div()
         .absolute()
         .inset_0()
         .rounded_tl(tl)

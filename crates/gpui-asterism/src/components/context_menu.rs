@@ -13,9 +13,11 @@ use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, Bounds, ElementId, InteractiveElement as _, IntoElement, KeyBinding,
     MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Refineable as _, RenderOnce,
-    SharedString, StyleRefinement, Styled, Window, actions, canvas, div, point,
+    SharedString, StyleRefinement, Styled, Window, actions, canvas, point,
     prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{
     DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,

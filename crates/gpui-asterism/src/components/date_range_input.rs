@@ -8,9 +8,10 @@ use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, Window, base::LayoutDirection, div, prelude::FluentBuilder as _,
-    px,
+    StyleRefinement, Styled as _, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 use jiff::civil::{Date, Weekday};
 
 use super::{
@@ -410,7 +411,7 @@ impl RangePanel {
         let ring = focus.ring_edges(t, t.focus.outline_color, frame.corners, [frame.border.0; 4]);
         let control = self.control.clone();
         frame
-            .apply(gpui::base::Button::new(("preset", index)))
+            .apply(mirror::Button::new(("preset", index)))
             .track_focus(&focus.handle)
             .accessibility_label(preset.label.clone())
             .relative()
@@ -465,7 +466,6 @@ impl RenderOnce for RangePanel {
         let presets_width = self.presets_width(&t, window, cx);
         let width = presets_width + self.calendar.month_width(&t);
         let stacked = px(width) > viewport.width - px(edge);
-        let rtl = LayoutDirection::global(cx).is_rtl();
         let border = t.size.border_width;
         let themed = t.component(Component::DateRangeInputPresets, &[]);
         let fill = themed.color(Property::BackgroundColor, t.color.text_primary);
@@ -497,20 +497,18 @@ impl RenderOnce for RangePanel {
                 this.w(px(presets_width)).whitespace_nowrap()
             })
             .border_color(line.hsla())
-            .map(|this| match (stacked, rtl) {
-                (true, _) => this.border_b(px(border)),
-                (false, false) => this.border_r(px(border)),
-                (false, true) => this.border_l(px(border)),
+            .map(|this| {
+                if stacked {
+                    this.border_b(px(border))
+                } else {
+                    this.border_r(px(border))
+                }
             })
             .when_some(fill, |this, fill| this.bg(fill.hsla()))
             .children(buttons);
         let content = div()
             .flex()
-            .map(|this| match (stacked, rtl) {
-                (true, _) => this.flex_col(),
-                (false, false) => this,
-                (false, true) => this.flex_row_reverse(),
-            })
+            .when(stacked, |this| this.flex_col())
             .child(presets)
             .child(self.calendar)
             .into_any_element();
@@ -598,7 +596,7 @@ impl RenderOnce for DateRangeInput {
         );
         let range_button = {
             let popup = popup.clone();
-            gpui::base::Button::new(named("trigger"))
+            mirror::Button::new(named("trigger"))
                 .track_focus(&trigger)
                 .accessibility_label(name)
                 .when_some(description, |this, description| {

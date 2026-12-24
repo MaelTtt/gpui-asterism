@@ -9,10 +9,11 @@ use gpui::{
     IntoElement, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled as _, Subscription, Window,
     base::input::{Input, InputState, MoveDown, MoveUp},
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 use jiff::civil::Time;
 
 use super::{

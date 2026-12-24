@@ -1,11 +1,13 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, ElementId, Hsla, InteractiveElement as _, IntoElement, LineCap, LineJoin,
+    AnyElement, App, ElementId, Hsla, InteractiveElement as _, IntoElement, LineCap, LineJoin,
     ParentElement as _, PathBuilder, PathStyle, Pixels, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StrokeOptions, StyleRefinement, Styled as _, Window,
-    base::CheckboxState, canvas, div, point, prelude::FluentBuilder as _, px,
+    base::CheckboxState, canvas, point, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     ControlSize, InputStatus, Spinner, SpinnerShade, SpinnerSize, Tooltip,
@@ -238,7 +240,7 @@ impl RenderOnce for Checkbox {
                 })
         });
 
-        let row = gpui::base::Checkbox::new(self.id.clone())
+        let row = mirror::Checkbox::new(self.id.clone())
             .group(group.clone())
             .state(state)
             .disabled(disabled)

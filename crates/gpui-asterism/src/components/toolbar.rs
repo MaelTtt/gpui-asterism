@@ -4,10 +4,12 @@
 use std::any::Any;
 
 use gpui::{
-    AnyElement, App, Axis, Div, ElementId, IntoElement, ParentElement as _, Refineable as _,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    div, prelude::FluentBuilder as _, px,
+    AnyElement, App, Axis, ElementId, IntoElement, ParentElement as _, Refineable as _, RenderOnce,
+    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
+    prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     Button, ElementSize, IconButton, Section, SectionDivider, SectionVariant, Tab, TabList,
@@ -269,7 +271,7 @@ impl RenderOnce for Toolbar {
             }
         }
 
-        let row = gpui::base::Toolbar::new(self.id)
+        let row = mirror::Toolbar::new(self.id)
             .axis(self.orientation)
             .aria_label(self.label)
             .flex()

@@ -6,9 +6,11 @@ use asterism_tokens::TypeStyle;
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, FocusHandle, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Refineable as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base, div,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
+    px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     ElementSize, astryx_values,
@@ -282,14 +284,16 @@ impl RenderOnce for Token {
         };
         let label = || {
             if clips {
-                return div().flex_none().child(exact_line(self.label.clone()));
+                return div()
+                    .flex_none()
+                    .child(exact_line(self.label.clone()).own_direction());
             }
             div()
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(truncated_line(self.label.clone()))
+                .child(truncated_line(self.label.clone()).own_direction())
         };
 
         // An action or link token: its label sits in the control that takes
@@ -313,7 +317,7 @@ impl RenderOnce for Token {
             ) as ClickHandler
         });
         let action = focus.as_ref().map(|focus| {
-            base::Button::new((self.id.clone(), "action"))
+            mirror::Button::new((self.id.clone(), "action"))
                 .track_focus(&focus.handle)
                 .accessibility_label(self.name.clone().unwrap_or_else(|| self.label.clone()))
                 .when(self.href.is_some(), |this| this.role(gpui::Role::Link))
@@ -343,7 +347,7 @@ impl RenderOnce for Token {
             // The button's box is its hit area; the 16px circle inside it
             // is what shows, takes the button's own hover and press, and
             // rings.
-            base::Button::new(id)
+            mirror::Button::new(id)
                 .group(remove_group.clone())
                 .track_focus(&focus.handle)
                 .accessibility_label(name)

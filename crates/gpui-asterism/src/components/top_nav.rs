@@ -9,18 +9,18 @@ use std::{
 
 use asterism_tokens::{Component, Property, Tokens, TypeStyle};
 use gpui::{
-    Anchor, AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Div, Element,
-    ElementId, Entity, FlexWrap, FocusHandle, GlobalElementId, InspectorElementId,
-    InteractiveElement, IntoElement, KeyBinding, LayoutId, MouseButton, NoAction, ParentElement,
-    Pixels, Point, Refineable as _, RenderOnce, Role, SharedString, Size,
-    StatefulInteractiveElement, Style, StyleRefinement, Styled, Window,
-    base::{
-        self, A11yDisabledExt as _, LayoutDirection, Popover, TestSupportExt as _, actions::Confirm,
-    },
-    canvas, div,
+    Anchor, AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Element, ElementId,
+    Entity, FlexWrap, FocusHandle, GlobalElementId, InspectorElementId, InteractiveElement,
+    IntoElement, KeyBinding, LayoutId, MouseButton, NoAction, ParentElement, Pixels, Point,
+    Refineable as _, RenderOnce, Role, SharedString, Size, StatefulInteractiveElement, Style,
+    StyleRefinement, Styled, Window,
+    base::{A11yDisabledExt as _, LayoutDirection, Popover, TestSupportExt as _, actions::Confirm},
+    canvas,
     prelude::FluentBuilder as _,
     px, relative, size,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     Divider, ElementSize, Link, MobileNavToggle, NavIcon, PopoverAlignment, PopoverPlacement,
@@ -245,7 +245,7 @@ impl TopNav {
                 Heading::Title(title) => div()
                     .min_w_0()
                     .overflow_hidden()
-                    .child(truncated_line(title))
+                    .child(truncated_line(title).own_direction())
                     .into_any_element(),
                 Heading::Element(element) => element,
             })
@@ -764,7 +764,7 @@ impl RenderOnce for TopNavItem {
         let is_link = self.href.is_some();
         let children = icon.into_iter().chain(content);
         let item = if disabled {
-            // Not `base::Button::disabled`, which leaves the tab order.
+            // Not `mirror::Button::disabled`, which leaves the tab order.
             let role = if !is_link && self.on_click.is_some() {
                 Role::Button
             } else {
@@ -785,7 +785,7 @@ impl RenderOnce for TopNavItem {
             let on_click = close_drawer_after(self.on_click, is_link, cx);
             let href = self.href.filter(|href| is_safe_url(href));
             dress
-                .put_on(base::Button::new(self.id))
+                .put_on(mirror::Button::new(self.id))
                 .when(is_link || !acts, |this| this.role(Role::Link))
                 .accessibility_label(self.label)
                 .track_focus(&focus.handle)
@@ -1120,8 +1120,8 @@ fn line_link(id: &ElementId, name: &str, text: SharedString, href: SharedString)
 }
 
 /// An unstyled link to `href`.
-fn link_button(id: ElementId, href: SharedString, focus: &ControlFocus) -> base::Button {
-    base::Button::new(id)
+fn link_button(id: ElementId, href: SharedString, focus: &ControlFocus) -> mirror::Button {
+    mirror::Button::new(id)
         .role(Role::Link)
         .track_focus(&focus.handle)
         .relative()
@@ -1406,7 +1406,7 @@ impl HeadingMenu {
             ],
         );
         let overlay = t.color.overlay_hover.hsla();
-        let button = base::Button::new((id.clone(), "menu"))
+        let button = mirror::Button::new((id.clone(), "menu"))
             .accessibility_label(button_label)
             .aria_expanded(is_open)
             .track_focus(&focus.handle)
@@ -1614,7 +1614,7 @@ impl RenderOnce for MenuSurface {
             .column(&part("menu"), self.links, Some(arrow), window, cx);
         let (hover, press) = (self.hover.clone(), self.hover);
         // Closes the menu, as pressing the heading again does.
-        let heading = base::Button::new(part("close"))
+        let heading = mirror::Button::new(part("close"))
             .accessibility_label(self.lines.name())
             .track_focus(&focus.handle)
             .relative()

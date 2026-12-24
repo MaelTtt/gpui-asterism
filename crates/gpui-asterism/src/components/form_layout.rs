@@ -8,11 +8,13 @@ use std::{
 
 use asterism_tokens::Component;
 use gpui::{
-    AlignItems, AnyElement, App, Bounds, Display, Div, Element, ElementId, GlobalElementId,
+    AlignItems, AnyElement, App, Bounds, Display, Element, ElementId, GlobalElementId,
     GridLocation, GridPlacement, GridTemplate, GridTemplateMinSize, InspectorElementId,
     IntoElement, LayoutId, ParentElement, Pixels, Position, RenderOnce, Size, Style, Styled as _,
-    Window, div, px, relative, size,
+    Window, px, relative, size,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{AstryxValue as _, EntryErrorBehavior, astryx_values};
 use crate::{

@@ -8,8 +8,10 @@ use std::rc::Rc;
 use asterism_tokens::Tokens;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
-    SharedString, Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    SharedString, Styled as _, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{
     Button, ButtonVariant, ElementSize, MultiSelector, NumberInput, Popover, PopoverAlignment,

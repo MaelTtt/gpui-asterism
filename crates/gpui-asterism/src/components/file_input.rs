@@ -8,12 +8,14 @@ use std::{
 
 use asterism_tokens::{Color, Component, Property, Tokens};
 use gpui::{
-    AnyElement, App, AppContext as _, BoxShadow, DispatchPhase, Div, DragMoveEvent, ElementId,
-    Entity, ExternalPaths, FocusHandle, HitboxBehavior, InteractiveElement as _, IntoElement,
-    MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement as _, PathPromptOptions, Pixels,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, base,
-    canvas, div, point, prelude::FluentBuilder as _, px,
+    AnyElement, App, AppContext as _, BoxShadow, DispatchPhase, DragMoveEvent, ElementId, Entity,
+    ExternalPaths, FocusHandle, HitboxBehavior, InteractiveElement as _, IntoElement, MouseButton,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, PathPromptOptions, Pixels, RenderOnce,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, canvas, point,
+    prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     AstryxValue as _, InputStatus, InputStatusType, Spinner, SpinnerSize, astryx_values,
@@ -744,7 +746,7 @@ impl RenderOnce for FileInput {
             self.disabled_message.as_ref().filter(|_| disabled),
         ]);
         // Under the content, so that a press anywhere on the field is its.
-        let trigger = base::Button::new(f.id.clone())
+        let trigger = mirror::Button::new(f.id.clone())
             .track_focus(&focus)
             .accessibility_label(label)
             .when_some(description, |this, description| {

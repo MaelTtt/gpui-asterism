@@ -6,9 +6,11 @@ use asterism_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, Axis, Bounds, ElementId, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, Refineable as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, div, fill, point,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, fill, point,
     prelude::FluentBuilder as _, px, size,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, ElementSize, astryx_values, drop_shadows,
@@ -421,7 +423,7 @@ impl RenderOnce for SegmentedControl {
                 let on_change = self.on_change.clone();
                 let value = item.value;
                 let corners = [radius; 4];
-                let segment = gpui::base::Radio::new(id)
+                let segment = mirror::Radio::new(id)
                     .checked(is_selected)
                     .disabled(disabled)
                     .track_focus(&focus.handle)
@@ -483,7 +485,7 @@ impl RenderOnce for SegmentedControl {
                             div()
                                 .min_w_0()
                                 .overflow_hidden()
-                                .child(truncated_line(item.label)),
+                                .child(truncated_line(item.label).own_direction()),
                         )
                     })
                     .children(focus.ring(&t, t.focus.outline_color, radius, 0.0))
@@ -540,7 +542,7 @@ impl RenderOnce for SegmentedControl {
         } else {
             StyleRefinement::default()
         };
-        let control = gpui::base::RadioGroup::new(self.id)
+        let control = mirror::RadioGroup::new(self.id)
             .axis(Axis::Horizontal)
             .aria_label(self.label)
             .when_some(disabled_reason, |this, reason| {

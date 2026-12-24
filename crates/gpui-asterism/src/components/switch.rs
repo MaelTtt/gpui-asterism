@@ -4,8 +4,10 @@ use std::rc::Rc;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
-    Window, div, prelude::FluentBuilder as _, px,
+    Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, ControlSize, InfoTip, InputStatus, Spinner, SpinnerSize, Tooltip,
@@ -292,7 +294,7 @@ impl RenderOnce for Switch {
             self.status.as_ref().and_then(InputStatus::message_text),
             self.disabled_message.as_ref().filter(|_| disabled),
         ]);
-        let control = gpui::base::Switch::new(self.id.clone())
+        let control = mirror::Switch::new(self.id.clone())
             .checked(self.checked)
             .disabled(disabled)
             .track_focus(&focus.handle)

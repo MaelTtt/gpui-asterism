@@ -6,10 +6,12 @@ use gpui::{
     ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::motion::{self, Transition},
-    div, ease_in_out,
+    ease_in_out,
     prelude::FluentBuilder as _,
     px, relative,
 };
+
+use crate::mirror::div;
 
 use super::wrapped_text::wrapped_text;
 use crate::{

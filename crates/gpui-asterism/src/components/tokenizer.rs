@@ -9,7 +9,7 @@ use std::{
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, Corners, Div, Element, ElementId, Entity, FocusHandle,
+    AnyElement, App, AvailableSpace, Bounds, Corners, Element, ElementId, Entity, FocusHandle,
     Focusable as _, FontWeight, GlobalElementId, InspectorElementId, InteractiveElement as _,
     IntoElement, LayoutId, MouseButton, ParentElement as _, Pixels, RenderOnce, Role, ScrollHandle,
     SharedString, StatefulInteractiveElement as _, Style, Styled as _, Window,
@@ -18,10 +18,12 @@ use gpui::{
         input::{Backspace, Input, InputState},
         layer_priority,
     },
-    canvas, deferred, div, fill, font, linear_color_stop, linear_gradient, point,
+    canvas, deferred, fill, font, linear_color_stop, linear_gradient, point,
     prelude::FluentBuilder as _,
     px, size,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{
     EnterKeyHint, FieldStatusVariant, GROUP_DISABLED_OPACITY, GroupMember, PopoverAlignment,

@@ -11,8 +11,12 @@ use icu_segmenter::LineSegmenter;
 
 use super::{
     decoration::{Decoration, DecorationLine, ShownLine, aligned, paint_decoration},
-    truncate::{CutLine, ELLIPSIS, cut, exact_width, joined_index, joins_words, with_joined_words},
+    truncate::{
+        CutLine, ELLIPSIS, cut, exact_width, joined_index, joins_words, right_to_left,
+        with_joined_words,
+    },
 };
+use crate::mirror;
 
 /// Chrome lays out in 64ths of a device pixel (`LayoutUnit` in Blink).
 pub(super) fn layout_unit(scale: f32) -> Pixels {
@@ -37,6 +41,7 @@ pub(crate) fn wrapped_text(text: impl Into<SharedString>) -> WrappedText {
         text: text.into(),
         max_lines: None,
         fit: Fit::Rounded,
+        own_direction: false,
         decoration: None,
     }
 }
@@ -63,14 +68,28 @@ pub(crate) fn exact_text(text: impl Into<SharedString>) -> WrappedText {
 
 /// An app's `content`, wrapped as [`wrapped_text`] when it is plain text.
 pub(crate) fn wrapped_content(content: impl IntoElement) -> AnyElement {
+    content_text(content, |text| text)
+}
+
+/// [`wrapped_content`], its text in its
+/// [own direction](WrappedText::own_direction).
+pub(crate) fn own_direction_content(content: impl IntoElement) -> AnyElement {
+    content_text(content, WrappedText::own_direction)
+}
+
+fn content_text(
+    content: impl IntoElement,
+    with: impl FnOnce(WrappedText) -> WrappedText,
+) -> AnyElement {
     let mut content = content.into_any_element();
-    if let Some(text) = content.downcast_mut::<SharedString>() {
-        return wrapped_text(text.clone()).into_any_element();
-    }
-    if let Some(text) = content.downcast_mut::<&'static str>() {
-        return wrapped_text(*text).into_any_element();
-    }
-    content
+    let text = if let Some(text) = content.downcast_mut::<SharedString>() {
+        text.clone()
+    } else if let Some(text) = content.downcast_mut::<&'static str>() {
+        SharedString::from(*text)
+    } else {
+        return content;
+    };
+    with(wrapped_text(text)).into_any_element()
 }
 
 /// [`wrapped_text`] with CSS's `-webkit-line-clamp`: when it takes more than
@@ -94,17 +113,26 @@ pub(crate) fn shown_lines(
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<ShownLine> {
-    Lines::new(text.clone(), None, window, cx).shown(size, window)
+    Lines::new(text.clone(), None, mirror::is_rtl(), window, cx).shown(size, window)
 }
 
 pub(crate) struct WrappedText {
     text: SharedString,
     max_lines: Option<usize>,
     fit: Fit,
+    own_direction: bool,
     decoration: Option<Decoration>,
 }
 
 impl WrappedText {
+    /// Astryx's `withTextDirection`: a text without a right-to-left letter
+    /// runs left to right on a right-to-left page too, so its full stop
+    /// stays after its last word. It keeps the page's alignment.
+    pub(crate) fn own_direction(mut self) -> Self {
+        self.own_direction = true;
+        self
+    }
+
     pub(crate) fn decoration(mut self, decoration: Option<Decoration>) -> Self {
         self.decoration = decoration;
         self
@@ -134,6 +162,8 @@ pub(crate) struct Lines {
     scale: f32,
     /// Whether it is shaped [`with_joined_words`].
     joined: bool,
+    /// Whether its lines run right to left.
+    rtl: bool,
     /// The text's lines before wrapping, shaped when it is first measured or
     /// painted: text in a hidden element never is.
     shaped: OnceCell<Vec<Line>>,
@@ -146,8 +176,11 @@ struct Line {
     /// two here.
     shaped: ShapedLine,
     joined: bool,
+    /// Whether it runs right to left.
+    rtl: bool,
     /// Where each cluster of glyphs starts, in the text and across the line,
-    /// in text order.
+    /// in text order. A right-to-left line's are as if they followed each
+    /// other in that order.
     clusters: OnceCell<Vec<(usize, Pixels)>>,
 }
 
@@ -176,6 +209,7 @@ impl PartialEq for Lines {
             && self.max_lines == other.max_lines
             && self.wraps == other.wraps
             && self.scale == other.scale
+            && self.rtl == other.rtl
     }
 }
 
@@ -189,6 +223,9 @@ impl Line {
                 .flat_map(|run| run.glyphs.iter())
                 .map(|glyph| (glyph.index, glyph.position.x))
                 .collect();
+            if self.rtl {
+                clusters = in_text_order(clusters, self.shaped.width());
+            }
             clusters.dedup_by_key(|(index, _)| *index);
             if self.joined {
                 unjoin(&self.text, &mut clusters);
@@ -220,6 +257,25 @@ impl Line {
     }
 }
 
+/// `clusters`, each a byte of the text and where it is drawn across a line
+/// `width` wide, moved to where they would be if they were drawn in the order
+/// of the text.
+fn in_text_order(mut clusters: Vec<(usize, Pixels)>, width: Pixels) -> Vec<(usize, Pixels)> {
+    clusters.sort_by_key(|(_, x)| *x);
+    let mut right = width;
+    for (_, x) in clusters.iter_mut().rev() {
+        let left = std::mem::replace(&mut right, *x);
+        *x = left - *x;
+    }
+    clusters.sort_by_key(|(index, _)| *index);
+    let mut start = Pixels::ZERO;
+    for (_, x) in &mut clusters {
+        let advance = std::mem::replace(x, start);
+        start += advance;
+    }
+    clusters
+}
+
 /// Moves `clusters`, in order, from the bytes of `text`
 /// [`with_joined_words`] to its own.
 fn unjoin(text: &str, clusters: &mut [(usize, Pixels)]) {
@@ -239,7 +295,7 @@ fn unjoin(text: &str, clusters: &mut [(usize, Pixels)]) {
 
 /// Whether some of `text` may run right to left: it has a character of a
 /// block Unicode gives those scripts, or a mark that turns text around.
-fn runs_right_to_left(text: &str) -> bool {
+pub(super) fn runs_right_to_left(text: &str) -> bool {
     !text.is_ascii()
         && text.chars().any(|c| {
             matches!(c,
@@ -364,7 +420,13 @@ fn break_rows(
 }
 
 impl Lines {
-    fn new(text: SharedString, max_lines: Option<usize>, window: &Window, cx: &mut App) -> Self {
+    fn new(
+        text: SharedString,
+        max_lines: Option<usize>,
+        rtl: bool,
+        window: &Window,
+        cx: &mut App,
+    ) -> Self {
         let style = window.text_style();
         let rem = window.rem_size();
         let font_size = style.font_size.to_pixels(rem);
@@ -378,6 +440,7 @@ impl Lines {
             max_lines,
             wraps: style.white_space == WhiteSpace::Normal,
             scale: window.scale_factor(),
+            rtl,
             run,
             shaped: OnceCell::new(),
         }
@@ -393,16 +456,28 @@ impl Lines {
             .shape_line(text, self.font_size, &[run], None)
     }
 
+    /// Shapes `text`, some of the element's own, as a line.
+    fn shape_part(&self, text: &SharedString, window: &Window) -> ShapedLine {
+        let text = if self.joined {
+            with_joined_words(text)
+        } else {
+            text.clone()
+        };
+        let line = self.shape(text, window);
+        if self.rtl {
+            right_to_left(line, |text| self.shape(text, window))
+        } else {
+            line
+        }
+    }
+
     fn shaped(&self, window: &Window) -> &[Line] {
         self.shaped.get_or_init(|| {
             let line = |text: SharedString| Line {
-                shaped: if self.joined {
-                    self.shape(with_joined_words(&text), window)
-                } else {
-                    self.shape(text.clone(), window)
-                },
+                shaped: self.shape_part(&text, window),
                 text,
                 joined: self.joined,
+                rtl: self.rtl,
                 clusters: OnceCell::new(),
             };
             if self.text.contains('\n') {
@@ -452,6 +527,9 @@ impl Lines {
     /// The last line shown of text cut by `max_lines`.
     fn cut_line(&self, row: &ShapedLine, width: Option<Pixels>, window: &Window) -> CutLine {
         let ellipsis = self.shape(ELLIPSIS.into(), window);
+        if self.rtl {
+            return CutLine::right_to_left(row, width, ellipsis);
+        }
         let end = match width {
             Some(width) if row.width() + ellipsis.width() > width => {
                 cut(&row.text, width, ellipsis.width(), |ix| row.x_for_index(ix))
@@ -476,7 +554,11 @@ impl Lines {
                 && let Some(row) = rows.shown.last()
             {
                 let line = &lines[row.line];
-                let (row, _) = line.shaped.split_at(line.shaped_index(row.bytes.end));
+                let row = if self.rtl {
+                    self.shape_part(&line.text[..row.bytes.end].to_owned().into(), window)
+                } else {
+                    line.shaped.split_at(line.shaped_index(row.bytes.end)).0
+                };
                 natural = natural.max(self.cut_line(&row, None, window).width());
             }
             (natural, rows.shown.len())
@@ -549,14 +631,9 @@ impl Lines {
                 let whole = row.bytes == (0..of.text.len());
                 let piece = if whole {
                     shaped.clone()
-                } else if cuts_word(&of.text, &row.bytes) {
-                    let text = &of.text[row.bytes.clone()];
-                    let text = if of.joined {
-                        with_joined_words(text)
-                    } else {
-                        text.to_owned().into()
-                    };
-                    self.shape(text, window)
+                } else if self.rtl || cuts_word(&of.text, &row.bytes) {
+                    // A right-to-left line is ordered by what is on it.
+                    self.shape_part(&of.text[row.bytes.clone()].to_owned().into(), window)
                 } else {
                     let cursor = cursor.get_or_insert_with(|| shaped.cursor());
                     cursor.take_until(of.shaped_index(row.bytes.start));
@@ -580,7 +657,11 @@ impl Lines {
                 let left = aligned(align, piece.width(), room);
                 let bytes = trimmed(&line.text, row.bytes.clone());
                 let width = line.x(bytes.end) - line.x(bytes.start);
-                ShownLine::new(piece, self.font_id, left, width)
+                if self.rtl {
+                    ShownLine::right_to_left(piece, self.font_id, left, width)
+                } else {
+                    ShownLine::new(piece, self.font_id, left, width)
+                }
             });
         });
         shown
@@ -639,7 +720,7 @@ impl Element for WrappedText {
     ) -> (LayoutId, Self::RequestLayoutState) {
         let style = window.text_style();
         let truncated = style.text_overflow.is_some() || style.line_clamp.is_some();
-        if truncated || runs_right_to_left(&self.text) {
+        if truncated || (!mirror::is_rtl() && runs_right_to_left(&self.text)) {
             let clamp = self.max_lines.map(|max_lines| TextStyleRefinement {
                 line_clamp: Some(max_lines),
                 text_overflow: Some(TextOverflow::Truncate(ELLIPSIS.into())),
@@ -650,7 +731,14 @@ impl Element for WrappedText {
             });
             return (layout, WrappedLayout::Gpui(state));
         }
-        let lines = Rc::new(Lines::new(self.text.clone(), self.max_lines, window, cx));
+        let rtl = mirror::is_rtl() && (!self.own_direction || runs_right_to_left(&self.text));
+        let lines = Rc::new(Lines::new(
+            self.text.clone(),
+            self.max_lines,
+            rtl,
+            window,
+            cx,
+        ));
         let measured = lines.clone();
         let fit = self.fit;
         let style = if fit == Fit::ExactLine {
@@ -827,6 +915,16 @@ mod tests {
             let expected: Vec<_> = text.char_indices().map(|(at, _)| at).collect();
             assert_eq!(at, expected, "{text:?}");
         }
+    }
+
+    #[test]
+    fn a_right_to_left_line_is_measured_in_the_order_of_its_text() {
+        // "ab." drawn as ".ab": the full stop 5px wide, "a" 10px, "b" 20px.
+        let drawn = vec![(2, px(0.0)), (0, px(5.0)), (1, px(15.0))];
+        assert_eq!(
+            in_text_order(drawn, px(35.0)),
+            [(0, px(0.0)), (1, px(10.0)), (2, px(30.0))]
+        );
     }
 
     #[test]

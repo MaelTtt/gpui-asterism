@@ -1,8 +1,10 @@
 use asterism_tokens::{Color, Component, ComponentStyle, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, IntoElement, ParentElement as _, Refineable as _,
-    RenderOnce, SharedString, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
+    AnyElement, App, ElementId, FontWeight, IntoElement, ParentElement as _, Refineable as _,
+    RenderOnce, SharedString, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
 };
+
+use crate::mirror::{Div, div};
 use gpui_kit::base::SelectableText;
 
 use crate::{

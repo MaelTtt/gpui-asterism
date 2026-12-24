@@ -9,10 +9,12 @@ use gpui::{
     ParentElement, Pixels, Point, RenderOnce, Role, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, Styled, Window,
     base::{ScrollbarAxis, TestSupportExt as _},
-    div, point,
+    point,
     prelude::FluentBuilder as _,
     px, relative,
 };
+
+use crate::mirror::div;
 
 use super::{
     AstryxValue as _, SpacingStep, astryx_values, focus::ControlFocus, scroll_bar::ScrollBar,

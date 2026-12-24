@@ -3,8 +3,10 @@ use std::{ops::Range, rc::Rc};
 use asterism_tokens::Color;
 use gpui::{
     AnyElement, App, ElementId, IntoElement, ParentElement as _, RenderOnce, SharedString,
-    Styled as _, Window, div,
+    Styled as _, Window,
 };
+
+use crate::mirror::div;
 
 use crate::{
     components::{

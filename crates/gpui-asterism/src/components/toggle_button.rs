@@ -6,8 +6,10 @@ use std::{rc::Rc, sync::Arc};
 use gpui::{
     AnyElement, App, Axis, ElementId, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Task, Window, div, prelude::FluentBuilder as _, px,
+    StyleRefinement, Styled, Task, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{Button, ButtonVariant, ElementSize, Elevation, astryx_values};
 use crate::{

@@ -10,10 +10,11 @@ use gpui::{
         IndentInline, InlineTokenContext, InputAccessibility, InputEditorStyle, InputEvent,
         OutdentInline, Paste, Textarea, TextareaState,
     },
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     ChatComposerToken,

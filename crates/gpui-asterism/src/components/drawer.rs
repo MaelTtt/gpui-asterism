@@ -17,10 +17,12 @@ use gpui::{
         active_focus_trap, layer_priority,
         motion::{self, Transition},
     },
-    deferred, div, point,
+    deferred, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     DialogHeader, DialogPurpose, EdgeCompensation, astryx_values,
@@ -335,7 +337,8 @@ impl RenderOnce for Drawer {
         });
 
         let rtl = LayoutDirection::global(cx).is_rtl();
-        let on_right = (side == DrawerSide::End) != rtl;
+        let at_end = side == DrawerSide::End;
+        let on_right = at_end != rtl;
         let border = super::snap_border_width(t.size.border_width, window.scale_factor());
         // Off the window by its own width when closed, as Astryx's
         // `translateX(100%)`.
@@ -355,11 +358,19 @@ impl RenderOnce for Drawer {
             .top_0()
             .h(viewport.height)
             .w(width)
+            // The window's sides, but its own start and end.
             .map(|this| {
                 if on_right {
-                    this.right(offset).border_l(px(border))
+                    this.right(offset)
                 } else {
-                    this.left(offset).border_r(px(border))
+                    this.left(offset)
+                }
+            })
+            .map(|this| {
+                if at_end {
+                    this.border_l(px(border))
+                } else {
+                    this.border_r(px(border))
                 }
             })
             .border_color(t.color.border.hsla())
@@ -377,8 +388,8 @@ impl RenderOnce for Drawer {
                         .absolute()
                         .top_0()
                         .bottom_0()
-                        .left(px(if on_right { -border } else { 0.0 }))
-                        .right(px(if on_right { 0.0 } else { -border }))
+                        .left(px(if at_end { -border } else { 0.0 }))
+                        .right(px(if at_end { 0.0 } else { -border }))
                         .child(drop_shadows(outset, [0.0; 4], 0.0)),
                 )
             })
@@ -464,7 +475,8 @@ impl RenderOnce for Drawer {
         let panel = scope(scoped, panel);
         deferred(
             anchored().position(point(px(0.0), px(0.0))).child(
-                div()
+                // The panel is already on its side of the window.
+                gpui::div()
                     .relative()
                     .w(viewport.width)
                     .h(viewport.height)

@@ -1,8 +1,10 @@
 use gpui::{
     AnyElement, App, Corners, IntoElement, Length, ParentElement, Pixels, Refineable as _,
-    RenderOnce, Size, StyleRefinement, Styled, Window, canvas, div, fill,
-    prelude::FluentBuilder as _, px, relative,
+    RenderOnce, Size, StyleRefinement, Styled, Window, canvas, fill, prelude::FluentBuilder as _,
+    px, relative,
 };
+
+use crate::mirror::div;
 
 use super::{ChatDensity, ChatMessageSender, MessageContext};
 use crate::{
@@ -228,7 +230,7 @@ impl RenderOnce for ChatMessageBubble {
             .type_style(&t.text.body)
             .text_color(t.color.text_primary.hsla())
             .children(self.children.into_iter().map(wrapped_content));
-        let place = |this: gpui::Div| match sender {
+        let place = |this: crate::mirror::Div| match sender {
             ChatMessageSender::User => this.justify_end(),
             ChatMessageSender::Assistant => this.justify_start(),
             ChatMessageSender::System => this.justify_center(),
@@ -260,7 +262,7 @@ impl RenderOnce for ChatMessageBubble {
         // A name and metadata sit closer to the bubble than its message's
         // parts do to each other.
         let pull = px(-t.space.s1_5);
-        let align = |this: gpui::Div| match sender {
+        let align = |this: crate::mirror::Div| match sender {
             ChatMessageSender::User => this.items_end(),
             ChatMessageSender::Assistant => this.items_start(),
             ChatMessageSender::System => this.items_center(),

@@ -6,9 +6,10 @@ use asterism_tokens::{Color, Component, Property};
 use gpui::{
     App, ClickEvent, CursorStyle, ElementId, Hitbox, HitboxBehavior, InteractiveElement as _,
     IntoElement, ParentElement as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, base, canvas,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror;
 
 use super::{
     AstryxValue as _, Text, TextColor, TextRole, TextSize, TextWeight, Tooltip,
@@ -300,7 +301,7 @@ impl RenderOnce for Link {
             }
             color
         };
-        let link = base::Button::new(self.id.clone())
+        let link = mirror::Button::new(self.id.clone())
             .track_focus(&focus.handle)
             .disabled(self.disabled)
             .relative()

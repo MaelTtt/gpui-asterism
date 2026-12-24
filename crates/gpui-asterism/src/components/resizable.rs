@@ -15,8 +15,10 @@ use gpui::{
     IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
     Orientation, ParentElement as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, WeakFocusHandle, Window, WindowId,
-    base::TestSupportExt as _, canvas, div, prelude::FluentBuilder as _, px, relative,
+    base::TestSupportExt as _, canvas, prelude::FluentBuilder as _, px, relative,
 };
+
+use crate::mirror::div;
 
 use super::{
     astryx_values,

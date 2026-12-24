@@ -6,9 +6,10 @@ use std::{cell::RefCell, rc::Rc, sync::Arc};
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, Hitbox, HitboxBehavior,
     InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, base, canvas, div,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, Styled as _, Window, canvas, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     DropdownMenu, DropdownMenuEntry, ElementSize, PopoverAlignment, PopoverPlacement, Text,
@@ -241,7 +242,7 @@ impl RenderOnce for Breadcrumbs {
                         hitbox.as_ref().is_some_and(|it| it.is_hovered(window))
                     })
                     .into_any_element();
-                base::Button::new(id)
+                mirror::Button::new(id)
                     .track_focus(&focus.handle)
                     .relative()
                     .flex()

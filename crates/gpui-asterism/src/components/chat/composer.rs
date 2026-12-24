@@ -5,8 +5,10 @@ use gpui::{
     AnyElement, App, BoxShadow, CursorStyle, ElementId, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Refineable as _,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Window, div, point, prelude::FluentBuilder as _, px,
+    Window, point, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{
     ChatComposerInput, ChatComposerInputHandle, ChatDensity, ChatSendButton,

@@ -4,9 +4,10 @@
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
     AbsoluteLength, AnyElement, App, DefiniteLength, IntoElement, Length, ParentElement,
-    Refineable as _, RenderOnce, StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _,
-    px,
+    Refineable as _, RenderOnce, StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use crate::{
     components::{AstryxValue as _, astryx_values},

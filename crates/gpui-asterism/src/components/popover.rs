@@ -2,12 +2,14 @@ use std::{cell::Cell, rc::Rc};
 
 use asterism_tokens::Component;
 use gpui::{
-    Anchor, AnyElement, App, Bounds, Div, Element, ElementId, Entity, FocusHandle, Focusable as _,
+    Anchor, AnyElement, App, Bounds, Element, ElementId, Entity, FocusHandle, Focusable as _,
     GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
     ParentElement as _, Pixels, Point, RenderOnce, SharedString, Size, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, div,
-    point, prelude::FluentBuilder as _, px, relative,
+    StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, point,
+    prelude::FluentBuilder as _, px, relative,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{
     Button, ButtonVariant, drop_shadows,

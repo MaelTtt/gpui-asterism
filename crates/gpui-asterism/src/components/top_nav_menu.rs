@@ -8,10 +8,10 @@ use std::{cell::Cell, rc::Rc, time::Duration};
 
 use asterism_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Div, Element, ElementId,
-    Entity, FocusHandle, FontWeight, GlobalElementId, HighlightStyle, ImageSource,
-    InspectorElementId, InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId,
-    ObjectFit, ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, SharedString, Size,
+    AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Element, ElementId, Entity,
+    FocusHandle, FontWeight, GlobalElementId, HighlightStyle, ImageSource, InspectorElementId,
+    InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId, ObjectFit,
+    ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, SharedString, Size,
     StatefulInteractiveElement as _, Style, StyleRefinement, Styled, StyledImage as _, StyledText,
     Window,
     base::{
@@ -19,10 +19,12 @@ use gpui::{
         actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
         motion::{self, Transition},
     },
-    div, img,
+    img,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     ElementSize, PopoverAlignment, PopoverPlacement, ThemedBox,
@@ -393,7 +395,7 @@ impl Trigger {
         let fill = look.fill.or(is_open.then_some(t.color.overlay_hover));
         let mut button = look
             .frame
-            .apply(base::Button::new((id.clone(), "button")))
+            .apply(mirror::Button::new((id.clone(), "button")))
             .accessibility_label(label.clone())
             .aria_expanded(is_open)
             .track_focus(&focus.handle)
@@ -623,7 +625,7 @@ fn drawer_section(
         cx,
     );
     let arrow = chevron(&id, is_open, look.t.text.label.size, window, cx);
-    let mut header = drawer_row(&look, base::Button::new((id.clone(), "header")))
+    let mut header = drawer_row(&look, mirror::Button::new((id.clone(), "header")))
         .justify_between()
         .accessibility_label(label.clone())
         .aria_expanded(is_open)
@@ -647,7 +649,7 @@ fn drawer_section(
 }
 
 /// A row of the drawer, as a `TopNavItem` there.
-fn drawer_row(look: &Look, row: base::Button) -> base::Button {
+fn drawer_row(look: &Look, row: mirror::Button) -> mirror::Button {
     let t = &look.t;
     let (hover, pressed) = (look.hover.hsla(), look.pressed.hsla());
     Dress {
@@ -686,7 +688,7 @@ struct DrawerItem {
 }
 
 impl DrawerItem {
-    fn draw(self, look: &Look, window: &mut Window, cx: &mut App) -> base::Button {
+    fn draw(self, look: &Look, window: &mut Window, cx: &mut App) -> mirror::Button {
         let t = look.t.clone();
         let focus = ControlFocus::new(&(self.id.clone(), "focus").into(), false, window, cx);
         let is_link = self.href.is_some() || !self.button;
@@ -696,7 +698,7 @@ impl DrawerItem {
             is_link,
             cx,
         );
-        drawer_row(look, base::Button::new(self.id))
+        drawer_row(look, mirror::Button::new(self.id))
             .pl(px(t.space.s6))
             .when(is_link, |this| this.role(Role::Link))
             .accessibility_label(item_name(&self.title, self.description.as_ref()))
@@ -1003,7 +1005,7 @@ fn menu(
             let closes = item.close_on_select;
             let hover = opened.hover.clone();
             let run = activate(item.on_click, item.href);
-            base::Button::new(ElementId::Name(format!("{}-item-{i}", opened.id).into()))
+            mirror::Button::new(ElementId::Name(format!("{}-item-{i}", opened.id).into()))
                 .role(Role::MenuItem)
                 .accessibility_label(item_name(&item.title, item.description.as_ref()))
                 .track_focus(&focus.handle)
@@ -1169,14 +1171,9 @@ impl TopNavMegaMenu {
     fn drawer(self, window: &mut Window, cx: &mut App) -> AnyElement {
         let t = cx.tokens();
         let featured = self.featured.map(|featured| {
-            featured_box(featured, &t).mt(px(t.space.s2)).map(|this| {
-                let inset = px(t.space.s6);
-                if LayoutDirection::global(cx).is_rtl() {
-                    this.mr(inset)
-                } else {
-                    this.ml(inset)
-                }
-            })
+            featured_box(featured, &t)
+                .mt(px(t.space.s2))
+                .ml(px(t.space.s6))
         });
         let items = div()
             .flex()
@@ -1714,7 +1711,7 @@ impl RenderOnce for TopNavMegaMenuItem {
         let focus = ControlFocus::new(&(self.id.clone(), "focus").into(), false, window, cx);
         let close = current_scoped::<ClosePanel>(cx).filter(|_| self.close_on_select);
         let run = activate(self.on_click, self.href);
-        let mut item = panel_row(&look, base::Button::new(self.id))
+        let mut item = panel_row(&look, mirror::Button::new(self.id))
             .accessibility_label(name)
             .when(is_link, |this| this.role(Role::Link))
             .track_focus(&focus.handle)
@@ -1865,7 +1862,7 @@ impl RenderOnce for TopNavMegaMenuFeaturedCard {
             } else {
                 "→"
             };
-            base::Button::new(id)
+            mirror::Button::new(id)
                 .role(Role::Link)
                 .accessibility_label(label.clone())
                 .track_focus(&focus.handle)

@@ -10,10 +10,12 @@ use gpui::{
     base as base_table,
     base::TestSupportExt as _,
     base::motion::{self, Transition},
-    canvas, div, fill, point,
+    canvas, fill, point,
     prelude::FluentBuilder as _,
     px, relative,
 };
+
+use crate::mirror::div;
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, Checkbox, ControlSize, ElementSize, EmptyState,
@@ -2198,12 +2200,11 @@ fn render_cell_content(
                         TableColumnAlign::Center => this.justify_center(),
                         TableColumnAlign::End => this.justify_end(),
                     })
-                    .child(
-                        div()
-                            .min_w_0()
-                            .overflow_hidden()
-                            .child(truncated_line(text)),
-                    )
+                    .child(div().min_w_0().overflow_hidden().child(if is_header {
+                        truncated_line(text).own_direction()
+                    } else {
+                        truncated_line(text)
+                    }))
                     .into_any_element()
             } else {
                 div()
@@ -2945,10 +2946,13 @@ fn render_header_cell(
                     div()
                         .min_w_0()
                         .overflow_hidden()
-                        .child(truncated_line(text))
+                        .child(truncated_line(text).own_direction())
                         .into_any_element()
                 } else {
-                    div().min_w_0().child(exact_text(text)).into_any_element()
+                    div()
+                        .min_w_0()
+                        .child(exact_text(text).own_direction())
+                        .into_any_element()
                 }
             }
             CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
@@ -3040,9 +3044,12 @@ fn render_header_cell(
             CellContent::Text(text) if ctx.text_overflow == TableTextOverflow::Truncate => div()
                 .min_w_0()
                 .overflow_hidden()
-                .child(truncated_line(text))
+                .child(truncated_line(text).own_direction())
                 .into_any_element(),
-            CellContent::Text(text) => div().min_w_0().child(exact_text(text)).into_any_element(),
+            CellContent::Text(text) => div()
+                .min_w_0()
+                .child(exact_text(text).own_direction())
+                .into_any_element(),
             CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
         }
     } else if lead.is_some() {

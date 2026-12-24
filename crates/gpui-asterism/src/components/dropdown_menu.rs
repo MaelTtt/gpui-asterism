@@ -17,7 +17,7 @@ use std::{
 
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Div, ElementId, FocusHandle, FontWeight,
+    AnyElement, App, Bounds, ClickEvent, ElementId, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
     NoAction, ParentElement as _, Pixels, Point, Refineable as _, RenderOnce, Role, ScrollHandle,
     SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Task,
@@ -28,10 +28,12 @@ use gpui::{
             Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectLeft, SelectRight, SelectUp,
         },
     },
-    canvas, div,
+    canvas,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     Button, ControlSize, Divider, ElementSize, PopoverAlignment, PopoverPlacement, Spinner,
@@ -2664,12 +2666,13 @@ impl RenderOnce for MenuRow {
             RowKind::Radio(_) => Role::MenuItemRadio,
         };
         let rem = f32::from(window.rem_size());
-        let row_fade = |element: gpui::Div| element.when(disabled, |this| this.opacity(0.5));
-        let dim = |element: gpui::Div| element.when(disabled, |this| this.opacity(0.25));
+        let row_fade =
+            |element: crate::mirror::Div| element.when(disabled, |this| this.opacity(0.5));
+        let dim = |element: crate::mirror::Div| element.when(disabled, |this| this.opacity(0.25));
         let pressed = c.overlay_pressed.hsla();
 
         div().group(group).w_full().child(
-            gpui::base::Button::new(id)
+            mirror::Button::new(id)
                 .role(role)
                 .track_focus(&handle)
                 // Rows are reached with the arrow keys, never Tab.

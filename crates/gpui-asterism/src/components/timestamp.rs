@@ -8,9 +8,11 @@ use std::{
 
 use gpui::{
     App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, div,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window,
     prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 use jiff::tz::TimeZone;
 
 use super::{

@@ -5,14 +5,16 @@ use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc};
 
 use asterism_tokens::{Color, Component, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, CursorStyle, Div, ElementId, Font, FontStyle, FontWeight,
-    HighlightStyle, InteractiveElement as _, IntoElement, Length, ParentElement as _, Pixels,
-    RenderOnce, SharedString, StatefulInteractiveElement as _, Styled as _, Window, base,
+    AnyElement, App, Bounds, CursorStyle, ElementId, Font, FontStyle, FontWeight, HighlightStyle,
+    InteractiveElement as _, IntoElement, Length, ParentElement as _, Pixels, RenderOnce,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     base::motion::{self, Transition},
-    canvas, div, fill, point,
+    canvas, fill, point,
     prelude::FluentBuilder as _,
     px, size,
 };
+
+use crate::mirror::{self, Div, div};
 use gpui_kit::base::SelectableText;
 
 use super::{
@@ -696,7 +698,7 @@ impl RenderOnce for CodeBlock {
                                 cx,
                             );
                             let chevron = Glyph::ChevronRight.of(cx.theme().astryx().icons);
-                            base::Button::new(id)
+                            mirror::Button::new(id)
                                 .track_focus(&focus.handle)
                                 .relative()
                                 .flex()

@@ -6,9 +6,11 @@ use std::{rc::Rc, sync::Arc};
 use gpui::{
     AnyElement, App, Axis, ElementId, Empty, FontWeight, InteractiveElement as _, IntoElement,
     ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
+    px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     Button, ButtonVariant, ElementSize, EntryErrorBehavior, FieldStatusVariant, NumberInput,
@@ -475,7 +477,7 @@ impl RenderOnce for Pagination {
                     let id = named(format!("dot-{n}").into());
                     let active = n == page;
                     let change = change.clone();
-                    gpui::base::Radio::new(id)
+                    mirror::Radio::new(id)
                         .checked(active)
                         .disabled(disabled)
                         .track_focus(&focus.handle)
@@ -494,7 +496,7 @@ impl RenderOnce for Pagination {
                         .on_change(move |_, _, window, cx| change(n, window, cx))
                         .children(focus.ring(&t, t.focus.outline_color, f32::from(dot) / 2.0, 0.0))
                 });
-                gpui::base::RadioGroup::new(named("dots".into()))
+                mirror::RadioGroup::new(named("dots".into()))
                     .axis(Axis::Horizontal)
                     .aria_label(tr("@astryx.pagination.pageIndicators", &[]))
                     .flex()

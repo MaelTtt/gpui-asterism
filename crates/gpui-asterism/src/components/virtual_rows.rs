@@ -6,8 +6,10 @@ use std::{cell::Cell, ops::Range, panic::Location, rc::Rc};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId,
     InspectorElementId, IntoElement as _, LayoutId, ParentElement as _, Pixels, Size, Style,
-    Styled as _, Window, div, point, prelude::FluentBuilder as _, px, size,
+    Styled as _, Window, point, prelude::FluentBuilder as _, px, size,
 };
+
+use crate::mirror::div;
 
 use crate::container::Inherited;
 

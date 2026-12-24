@@ -7,12 +7,13 @@ use asterism_tokens::TypeStyle;
 use gpui::{
     App, CursorStyle, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
     Point, RenderOnce, Role, ScrollHandle, SharedString, Size, StatefulInteractiveElement as _,
-    Styled as _, Window, base,
+    Styled as _, Window,
     base::motion::{self, Transition},
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{astryx_values, focus::ControlFocus, truncate::truncated_line};
 use crate::{
@@ -372,7 +373,7 @@ impl RenderOnce for Outline {
             let navigation = shared.clone();
             let (item_id, target) = (item.id.clone(), item.target);
             div().child(
-                base::Button::new(link_id)
+                mirror::Button::new(link_id)
                     .track_focus(&focus.handle)
                     .role(Role::Link)
                     .accessibility_label(item.label.clone())
@@ -399,7 +400,7 @@ impl RenderOnce for Outline {
                         div()
                             .min_w_0()
                             .overflow_hidden()
-                            .child(truncated_line(item.label.clone())),
+                            .child(truncated_line(item.label.clone()).own_direction()),
                     )
                     .children(focus.ring(&t, t.focus.outline_color, radius, 0.0)),
             )

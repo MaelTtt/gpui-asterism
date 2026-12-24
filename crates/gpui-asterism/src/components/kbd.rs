@@ -1,8 +1,10 @@
 use gpui::{
     App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Refineable as _,
     RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Window, div, prelude::FluentBuilder as _, px,
+    Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::wrapped_text::exact_line;
 use crate::{

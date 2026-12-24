@@ -6,8 +6,10 @@ use asterism_tokens::{Component, CubicBezier, Property};
 use gpui::{
     Animation, AnimationExt as _, AnyElement, App, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, div, prelude::FluentBuilder as _, px,
+    Styled as _, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{AstryxValue as _, Tooltip, astryx_values};
 use crate::theme::{ActiveTheme as _, ColorExt as _};

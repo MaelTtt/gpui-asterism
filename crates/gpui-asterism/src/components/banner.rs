@@ -6,10 +6,11 @@ use gpui::{
     ParentElement, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, WeakFocusHandle, Window,
     base::motion::{self, Transition},
-    div,
     prelude::FluentBuilder as _,
     px, rems,
 };
+
+use crate::mirror::div;
 
 use super::{
     Button, ButtonVariant, ElementSize, Elevation, Tooltip, drop_shadows,

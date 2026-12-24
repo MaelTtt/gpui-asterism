@@ -7,10 +7,12 @@ use gpui::{
     AnyElement, App, ElementId, Hsla, InteractiveElement as _, IntoElement, ParentElement as _,
     Pixels, RenderOnce, StatefulInteractiveElement as _, Styled as _, Window,
     base::motion::{self, Transition},
-    canvas, div, hsla,
+    canvas, hsla,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{AstryxValue as _, MediaTheme, MediaThemeMode, astryx_values};
 use crate::{

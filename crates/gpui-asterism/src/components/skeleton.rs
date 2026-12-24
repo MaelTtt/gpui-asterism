@@ -5,8 +5,10 @@ use std::time::{Duration, Instant};
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
     App, ElementId, Entity, Global, IntoElement, Length, Pixels, RenderOnce, Styled as _, Task,
-    Window, div, px, relative,
+    Window, px, relative,
 };
+
+use crate::mirror::div;
 
 use super::astryx_values;
 use crate::theme::{ActiveTheme as _, ColorExt as _};

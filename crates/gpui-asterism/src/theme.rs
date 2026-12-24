@@ -965,6 +965,7 @@ impl ActiveTheme for App {
     }
 
     fn tokens(&self) -> Rc<Tokens> {
+        crate::mirror::sync(self);
         crate::scope::current(self).unwrap_or_else(|| self.theme().tokens())
     }
 }

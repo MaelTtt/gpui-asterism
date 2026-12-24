@@ -9,9 +9,11 @@ use gpui::{
     Font, FontFeatures, FontStyle, FontWeight, GlobalElementId, HitboxBehavior, InspectorElementId,
     InteractiveElement as _, IntoElement, LayoutId, LineLayout, MouseDownEvent, MouseUpEvent,
     ParentElement as _, Pixels, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement, StyleRefinement, Styled, TextRun, Window, canvas, div, point,
+    StatefulInteractiveElement, StyleRefinement, Styled, TextRun, Window, canvas, point,
     prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, astryx_values,
@@ -993,7 +995,7 @@ impl RenderOnce for ListItem {
         let href = self.href;
         let is_link = href.is_some();
         layout
-            .apply(gpui::base::Button::new(self.id), &t, cx)
+            .apply(mirror::Button::new(self.id), &t, cx)
             .track_focus(&focus.handle)
             .disabled(disabled)
             .when(is_link, |this| this.role(Role::Link))
@@ -1104,7 +1106,7 @@ fn insets(
 /// label's first line (Astryx's `firstLineSlot` strut). Taffy takes a box's
 /// baseline from its first child, and the bottom of a box without one, so
 /// the strut's bottom meets the bottom of the label's first line.
-pub(super) fn strut(line: f32) -> gpui::Div {
+pub(super) fn strut(line: f32) -> crate::mirror::Div {
     div().flex_none().w_0().h(px(line))
 }
 
@@ -1114,7 +1116,7 @@ pub(super) fn strut(line: f32) -> gpui::Div {
 fn marker(marker: Marker, t: &Tokens, line: f32, baseline: Option<f32>, cx: &App) -> AnyElement {
     let first_line = baseline.is_some();
     let color = t.color.text_primary.hsla();
-    let place = |this: gpui::Div| {
+    let place = |this: crate::mirror::Div| {
         if first_line {
             this.self_baseline()
         } else {

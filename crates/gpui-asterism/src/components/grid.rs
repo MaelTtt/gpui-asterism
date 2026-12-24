@@ -3,10 +3,12 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, DefiniteLength, Div, ElementId, IntoElement, Length, ParentElement,
-    Refineable as _, RenderOnce, StyleRefinement, Styled, Window, canvas, div,
-    prelude::FluentBuilder, px,
+    AnyElement, App, DefiniteLength, ElementId, IntoElement, Length, ParentElement,
+    Refineable as _, RenderOnce, StyleRefinement, Styled, Window, canvas, prelude::FluentBuilder,
+    px,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{SpacingStep, astryx_values};
 use crate::theme::ActiveTheme as _;

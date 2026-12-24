@@ -9,15 +9,15 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
 use asterism_tokens::{Color, Component, Property, ShadowLayer, Tokens};
 use gpui::{
-    Action, AnyElement, App, Div, ElementId, Entity, FocusHandle, FontWeight,
-    InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Refineable as _,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Window,
+    Action, AnyElement, App, ElementId, Entity, FocusHandle, FontWeight, InteractiveElement as _,
+    IntoElement, KeyBinding, ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::{LayoutDirection, TestSupportExt as _, actions::Cancel},
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::{self, Div, div};
 use jiff::civil::{Date, Weekday};
 
 use super::{
@@ -620,7 +620,6 @@ struct Paint {
     outside_days: bool,
     week_numbers: bool,
     variable_rows: bool,
-    rtl: bool,
 }
 
 /// How a theme paints a band.
@@ -659,20 +658,16 @@ impl Paint {
     fn band(&self, style: BandStyle, caps: BandCaps) -> Div {
         let radius = |capped: bool| if capped { self.tokens.radius.full } else { 0.0 };
         let inset = |capped: bool| px(if capped { INSET } else { 0.0 });
-        let (left, right) = if self.rtl {
-            (caps.end, caps.start)
-        } else {
-            (caps.start, caps.end)
-        };
+        let BandCaps { start, end } = caps;
         let [tl, tr, br, bl] = style
             .corners
-            .unwrap_or_else(|| [left, right, right, left].map(radius));
+            .unwrap_or_else(|| [start, end, end, start].map(radius));
         div()
             .absolute()
             .top(px(INSET))
             .bottom(px(INSET))
-            .left(inset(left))
-            .right(inset(right))
+            .left(inset(start))
+            .right(inset(end))
             .rounded_tl(px(tl))
             .rounded_tr(px(tr))
             .rounded_br(px(br))
@@ -846,7 +841,7 @@ impl Paint {
             .children(ring);
         let shared = self.shared.clone();
         let hovered = shared.clone();
-        let button = gpui::base::Button::new(parts.id.clone())
+        let button = mirror::Button::new(parts.id.clone())
             .group(DAY_GROUP)
             .p(px(INSET))
             .accessibility_label(self.day_label(date, &parts.label, cx))
@@ -863,7 +858,7 @@ impl Paint {
                 this.on_hover(move |over, _, cx| hovered.hover(date, *over, cx))
             })
             .child(circle);
-        self.cell(column)
+        self.cell()
             .id(("day", column))
             .role(Role::GridCell)
             .aria_column_index(column + 1)
@@ -877,17 +872,14 @@ impl Paint {
             .into_any_element()
     }
 
-    /// An empty cell in a column of the week's days.
-    fn cell(&self, column: usize) -> Div {
+    /// An empty cell of a week.
+    fn cell(&self) -> Div {
         div()
             .relative()
             .flex()
             .items_center()
             .justify_center()
             .min_h(px(self.tokens.size.element_md))
-            .when(self.rtl, |this| {
-                this.row_start(1).col_start(7 - column as i16)
-            })
     }
 
     /// A row of a month: its week number's cell, then its seven days'.
@@ -897,7 +889,6 @@ impl Paint {
             .role(Role::Row)
             .aria_row_index(index + 1)
             .flex()
-            .when(self.rtl, Styled::flex_row_reverse)
             .children(number)
             .child(
                 div()
@@ -918,7 +909,7 @@ impl Paint {
             .map(|column| {
                 let start = self.shared.week_start.to_sunday_zero_offset() as usize;
                 let name = SharedString::from(names[(start + column) % 7]);
-                self.cell(column)
+                self.cell()
                     .id(("weekday", column))
                     .role(Role::ColumnHeader)
                     .aria_label(name.clone())
@@ -983,7 +974,7 @@ impl Paint {
                             self.day(week, &allowed, column, parts, tab_stop, window, cx)
                         }
                         _ => self
-                            .cell(column)
+                            .cell()
                             .id(("day", column))
                             .role(Role::GridCell)
                             .aria_column_index(column + 1)
@@ -1189,7 +1180,6 @@ impl RenderOnce for Calendar {
             outside_days: self.outside_days,
             week_numbers: self.week_numbers,
             variable_rows: self.variable_rows,
-            rtl,
         };
         let panes: Vec<AnyElement> = months
             .iter()
@@ -1276,7 +1266,6 @@ impl RenderOnce for Calendar {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .when(rtl, Styled::flex_row_reverse)
                     .gap(px(t.space.s2))
                     .mb(px(t.space.s2))
                     .child(previous)
@@ -1292,14 +1281,7 @@ impl RenderOnce for Calendar {
                     )
                     .child(next),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .when(rtl, Styled::flex_row_reverse)
-                    .gap(px(t.space.s4))
-                    .children(panes),
-            )
+            .child(div().flex().flex_wrap().gap(px(t.space.s4)).children(panes))
             .when_some(message, |this, message| {
                 this.child(announcement(
                     ElementId::NamedChild(Arc::new(self.id), "calendar".into()),

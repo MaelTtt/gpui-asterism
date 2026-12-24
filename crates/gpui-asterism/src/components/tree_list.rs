@@ -14,7 +14,7 @@ use std::{
 
 use asterism_tokens::{Color, Component, Tokens};
 use gpui::{
-    AnyElement, App, BorderStyle, Bounds, ClickEvent, Div, ElementId, FocusHandle, FontWeight,
+    AnyElement, App, BorderStyle, Bounds, ClickEvent, ElementId, FocusHandle, FontWeight,
     InteractiveElement as _, IntoElement, KeyBinding, MouseButton, ParentElement as _, Pixels,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled, Window,
@@ -23,10 +23,12 @@ use gpui::{
         actions::{SelectDown, SelectFirst, SelectLast, SelectLeft, SelectRight, SelectUp},
         motion::{self, Transition},
     },
-    canvas, div,
+    canvas,
     prelude::FluentBuilder as _,
     px, quad,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{
     AstryxValue as _, astryx_values,
@@ -517,13 +519,7 @@ impl RowStyle<'_> {
                 .absolute()
                 .top_0()
                 .bottom(px(bottom))
-                .map(|this| {
-                    if self.rtl {
-                        this.right(offset)
-                    } else {
-                        this.left(offset)
-                    }
-                })
+                .left(offset)
                 .w(px(GUIDE_WIDTH))
                 .rounded(px(GUIDE_WIDTH))
                 .bg(t.color.border_emphasized.hsla())
@@ -666,7 +662,6 @@ impl RowStyle<'_> {
             .flex_col()
             .flex_1()
             .min_w_0()
-            .when(rtl, Styled::text_right)
             .child(
                 div()
                     .text_color(shown(fade, c.text_primary, fill).hsla())
@@ -707,13 +702,7 @@ impl RowStyle<'_> {
             .min_w_0()
             .items_center()
             .gap(px(t.space.s2))
-            .map(|this| {
-                if rtl {
-                    this.flex_row_reverse().pr(px(indent))
-                } else {
-                    this.pl(px(indent))
-                }
-            })
+            .pl(px(indent))
             .children(chevron)
             .children(item.start_content.map(&slot))
             .child(label)

@@ -1,4 +1,6 @@
-use gpui::{AnyElement, App, IntoElement, ParentElement, RenderOnce, Styled, Window, div, px};
+use gpui::{AnyElement, App, IntoElement, ParentElement, RenderOnce, Styled, Window, px};
+
+use crate::mirror::div;
 
 use crate::theme::{ActiveTheme as _, ColorExt as _};
 

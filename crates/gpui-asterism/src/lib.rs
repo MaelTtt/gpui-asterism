@@ -52,6 +52,7 @@ mod container;
 mod datetime;
 mod fade;
 pub mod i18n;
+mod mirror;
 mod scope;
 mod styled;
 pub mod theme;

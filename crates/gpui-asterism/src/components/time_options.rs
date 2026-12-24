@@ -10,10 +10,12 @@ use gpui::{
     MouseButton, ParentElement as _, Pixels, Role, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window,
     base::{DeferredPopover, GlobalState},
-    canvas, div, point,
+    canvas, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 use jiff::civil::Time;
 
 use super::{

@@ -1,17 +1,19 @@
 //! One line of text cut with an ellipsis where Chrome cuts it.
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
 use gpui::{
     App, AvailableSpace, Bounds, Element, ElementId, FontId, Global, GlobalElementId,
-    InspectorElementId, LayoutId, Pixels, Point, ShapedLine, SharedString, Style, TextAlign,
-    TextRun, Window, px, relative, size,
+    InspectorElementId, LayoutId, LineLayout, Pixels, Point, ShapedGlyph, ShapedGlyphs, ShapedLine,
+    ShapedRun, SharedString, Style, TextAlign, TextRun, Window, point, px, relative, size,
 };
 use unicode_segmentation::UnicodeSegmentation as _;
 
+use crate::mirror;
+
 use super::{
     decoration::{Decoration, DecorationLine, ShownLine, aligned, paint_decoration},
-    wrapped_text::{layout_unit, layout_width},
+    wrapped_text::{layout_unit, layout_width, runs_right_to_left},
 };
 
 pub(super) const ELLIPSIS: &str = "\u{2026}";
@@ -30,25 +32,38 @@ pub(crate) fn truncated_line(text: impl Into<SharedString>) -> TruncatedLine {
     };
     TruncatedLine {
         text,
+        own_direction: false,
         decoration: None,
     }
 }
 
 pub(crate) struct TruncatedLine {
     text: SharedString,
+    own_direction: bool,
     decoration: Option<Decoration>,
 }
 
 impl TruncatedLine {
+    /// Astryx's `cutTextDirection` on a right-to-left page: a text without a
+    /// right-to-left letter runs left to right, so it is cut at its end.
+    pub(crate) fn own_direction(mut self) -> Self {
+        self.own_direction = true;
+        self
+    }
+
     pub(crate) fn decoration(mut self, decoration: Option<Decoration>) -> Self {
         self.decoration = decoration;
         self
     }
 
     /// Where the text drawn as `line` ends, before the spaces it ends with.
-    fn shown_width(&self, line: &ShapedLine) -> Pixels {
+    fn shown_width(&self, line: &ShapedLine, rtl: bool) -> Pixels {
         // Each is as many bytes in `line` as one of the spaces drawn.
         let spaces = self.text.len() - self.text.trim_end_matches(' ').len();
+        if rtl {
+            let left = starts(line).get(spaces).copied();
+            return line.width() - left.unwrap_or(line.width());
+        }
         let space = line.text.chars().next_back().map_or(0, char::len_utf8);
         line.x_for_index(line.text.len() - spaces * space)
     }
@@ -74,14 +89,110 @@ pub(super) fn cut(
         .map_or(0, |(_, ix)| ix)
 }
 
-/// A line cut short, and the ellipsis after it. The two are shaped apart, as
-/// in Chrome: the letters keep the shapes they have in the whole text, which
-/// in a connected script differ at the end of a word.
+/// A mark without a width that makes the line it starts run right to left,
+/// whatever its letters: the full stop of "Saved." is then on its left.
+const RIGHT_TO_LEFT: &str = "\u{200f}";
+
+/// Whether `text` is drawn alike in a line that runs either way: one run of
+/// left-to-right letters, which spaces, digits and signs inside it join.
+fn runs_one_way(text: &str) -> bool {
+    let letter = |c: Option<char>| c.is_some_and(char::is_alphabetic);
+    let mut chars = text.chars();
+    let first = chars.next();
+    letter(first) && letter(chars.next_back().or(first)) && !runs_right_to_left(text)
+}
+
+/// `line` as it is where lines run right to left. `shape` shapes a text as
+/// `line` was.
+pub(super) fn right_to_left(
+    line: ShapedLine,
+    shape: impl FnOnce(SharedString) -> ShapedLine,
+) -> ShapedLine {
+    if line.text.is_empty() || runs_one_way(&line.text) {
+        return line;
+    }
+    let marked = shape(format!("{RIGHT_TO_LEFT}{}", line.text).into());
+    // Without the mark, which few fonts have: the one it comes from must not
+    // move the line's baseline.
+    with_glyphs(&line, marked.width(), &marked, |glyph| {
+        Some(ShapedGlyph {
+            index: glyph.index.checked_sub(RIGHT_TO_LEFT.len())?,
+            ..glyph.clone()
+        })
+    })
+}
+
+/// `line` drawn `width` wide with the glyphs `keep` makes of those of `of`.
+fn with_glyphs(
+    line: &ShapedLine,
+    width: Pixels,
+    of: &ShapedLine,
+    keep: impl Fn(&ShapedGlyph) -> Option<ShapedGlyph>,
+) -> ShapedLine {
+    let runs = of
+        .runs
+        .iter()
+        .map(|run| ShapedRun {
+            font_id: run.font_id,
+            glyphs: ShapedGlyphs::from_vec(run.glyphs.iter().filter_map(&keep).collect()),
+        })
+        .collect();
+    let mut drawn = line.clone();
+    *drawn = Arc::new(LineLayout {
+        font_size: line.font_size,
+        width,
+        ascent: line.ascent,
+        descent: line.descent,
+        runs,
+        len: line.len(),
+    });
+    drawn
+}
+
+/// Where each character of `line` starts, from its left.
+fn starts(line: &ShapedLine) -> Vec<Pixels> {
+    let mut starts: Vec<(Pixels, usize)> = line
+        .runs
+        .iter()
+        .flat_map(|run| run.glyphs.iter())
+        .map(|glyph| (glyph.position.x, glyph.index))
+        .collect();
+    starts.sort_by_key(|(x, _)| *x);
+    starts.dedup_by_key(|(_, index)| *index);
+    starts.into_iter().map(|(x, _)| x).collect()
+}
+
+/// Where a right-to-left line cut to `width` now starts, from its left:
+/// [`cut`] from the other side. `starts` are its characters'.
+fn cut_left(starts: &[Pixels], line: Pixels, width: Pixels, ellipsis: Pixels) -> Pixels {
+    starts
+        .iter()
+        .copied()
+        .find(|x| line - *x + ellipsis <= width)
+        .or(starts.last().copied())
+        .unwrap_or(Pixels::ZERO)
+}
+
+/// What `line` shows from `left` on.
+fn from_left(line: &ShapedLine, left: Pixels) -> ShapedLine {
+    with_glyphs(line, line.width() - left, line, |glyph| {
+        (glyph.position.x >= left).then(|| ShapedGlyph {
+            position: point(glyph.position.x - left, glyph.position.y),
+            ..glyph.clone()
+        })
+    })
+}
+
+/// A line cut short, and the ellipsis after it: on its left where the line
+/// runs right to left. The two are shaped apart, as in Chrome: the letters
+/// keep the shapes they have in the whole text, which in a connected script
+/// differ at the end of a word.
 pub(super) struct CutLine {
     line: ShapedLine,
     /// The width of the line before the cut.
     whole: Pixels,
     ellipsis: ShapedLine,
+    rtl: bool,
 }
 
 impl CutLine {
@@ -90,6 +201,28 @@ impl CutLine {
             line: whole.split_at(end).0,
             whole: whole.width(),
             ellipsis,
+            rtl: false,
+        }
+    }
+
+    /// The right-to-left line `whole`, cut where it is wider than `width`.
+    pub(super) fn right_to_left(
+        whole: &ShapedLine,
+        width: Option<Pixels>,
+        ellipsis: ShapedLine,
+    ) -> Self {
+        let line = match width {
+            Some(width) if whole.width() + ellipsis.width() > width => {
+                let left = cut_left(&starts(whole), whole.width(), width, ellipsis.width());
+                from_left(whole, left)
+            }
+            _ => whole.clone(),
+        };
+        Self {
+            line,
+            whole: whole.width(),
+            ellipsis,
+            rtl: true,
         }
     }
 
@@ -107,19 +240,29 @@ impl CutLine {
         cx: &mut App,
     ) {
         origin.x += self.left(align, width);
-        for line in [&self.line, &self.ellipsis] {
+        let ellipsis = if self.rtl {
+            -self.ellipsis.width()
+        } else {
+            self.line.width()
+        };
+        for (line, x) in [(&self.line, Pixels::ZERO), (&self.ellipsis, ellipsis)] {
+            let origin = point(origin.x + x, origin.y);
             _ = line.paint(origin, line_height, TextAlign::Left, None, window, cx);
-            origin.x += line.width();
         }
     }
 
-    /// Where it starts in a box `width` wide: Chrome aligns the line, then
-    /// cuts it, and the ellipsis may end past the box.
+    /// Where its text starts in a box `width` wide: Chrome aligns the line,
+    /// then cuts it, and the ellipsis may end past the box.
     fn left(&self, align: TextAlign, width: Pixels) -> Pixels {
-        aligned(align, self.whole, width)
+        let left = aligned(align, self.whole, width);
+        if self.rtl {
+            left + self.whole - self.line.width()
+        } else {
+            left
+        }
     }
 
-    /// The text before the ellipsis, in a box `width` wide.
+    /// The text beside the ellipsis, in a box `width` wide.
     pub(super) fn shown(&self, font_id: FontId, align: TextAlign, width: Pixels) -> ShownLine {
         let left = self.left(align, width);
         ShownLine::new(&self.line, font_id, left, self.line.width())
@@ -249,6 +392,7 @@ pub(super) fn exact_width(width: Pixels, height: Pixels) -> Style {
 pub(crate) struct TruncatedLayout {
     line: ShapedLine,
     line_height: Pixels,
+    rtl: bool,
     given: Rc<RefCell<Vec<(Pixels, Pixels)>>>,
 }
 
@@ -293,7 +437,12 @@ impl Element for TruncatedLine {
         } else {
             self.text.clone()
         };
-        let (line, line_height) = shape(text, window);
+        let page_rtl = mirror::is_rtl();
+        let rtl = page_rtl && (!self.own_direction || runs_right_to_left(&self.text));
+        let (mut line, line_height) = shape(text, window);
+        if rtl {
+            line = right_to_left(line, |text| shape(text, window).0);
+        }
         // At most as wide as the room given, so a flex item that may shrink
         // is cut rather than overflowing.
         let width = layout_width(line.width(), window.scale_factor());
@@ -304,7 +453,12 @@ impl Element for TruncatedLine {
         // width and flatten a cut line.
         style.max_size = size(relative(1.0).into(), line_height.into());
         // Across its box, where the text's alignment places it.
-        if window.text_style().text_align != TextAlign::Left {
+        let start = if page_rtl {
+            TextAlign::Right
+        } else {
+            TextAlign::Left
+        };
+        if window.text_style().text_align != start {
             style.aspect_ratio = None;
             style.size = size(relative(1.0).into(), line_height.into());
         }
@@ -320,6 +474,7 @@ impl Element for TruncatedLine {
         let state = TruncatedLayout {
             line,
             line_height,
+            rtl,
             given,
         };
         (layout, state)
@@ -354,12 +509,21 @@ impl Element for TruncatedLine {
         let cut_line =
             (line.width() > layout_width(width, scale) + layout_unit(scale)).then(|| {
                 let (ellipsis, _) = shape(ELLIPSIS.into(), window);
+                if state.rtl {
+                    return CutLine::right_to_left(line, Some(width), ellipsis);
+                }
                 let end = cut(&line.text, width, ellipsis.width(), |ix| {
                     line.x_for_index(ix)
                 });
                 CutLine::new(line, end, ellipsis)
             });
-        // Text too wide for its box starts at its left.
+        // Text too wide for its box starts at its left, or at its right
+        // where it runs right to left.
+        let start = if state.rtl {
+            TextAlign::Right
+        } else {
+            TextAlign::Left
+        };
         let left = match &cut_line {
             Some(_) => Pixels::ZERO,
             None => aligned(window.text_style().text_align, line.width(), width),
@@ -373,8 +537,16 @@ impl Element for TruncatedLine {
                     .text_system()
                     .resolve_font(&window.text_style().font());
                 let shown = match &cut_line {
-                    Some(cut) => cut.shown(font_id, TextAlign::Left, width),
-                    None => ShownLine::new(line, font_id, left, self.shown_width(line)),
+                    Some(cut) => cut.shown(font_id, start, width),
+                    None => {
+                        let width = self.shown_width(line, state.rtl);
+                        let of = if state.rtl {
+                            ShownLine::right_to_left
+                        } else {
+                            ShownLine::new
+                        };
+                        of(line, font_id, left, width)
+                    }
                 };
                 (decoration.line, shown)
             });
@@ -387,10 +559,9 @@ impl Element for TruncatedLine {
         };
         decorate(DecorationLine::Underline, window, cx);
         origin.x += left;
-        let align = TextAlign::Left;
         match &cut_line {
-            Some(cut) => cut.paint(origin, *line_height, align, width, window, cx),
-            None => _ = line.paint(origin, *line_height, align, None, window, cx),
+            Some(cut) => cut.paint(origin, *line_height, start, width, window, cx),
+            None => _ = line.paint(origin, *line_height, TextAlign::Left, None, window, cx),
         }
         decorate(DecorationLine::LineThrough, window, cx);
     }
@@ -408,6 +579,29 @@ mod tests {
         assert_eq!(cut("Hello, world", px(80.0), px(10.0), x), 7, "\"Hello, \"");
         assert_eq!(cut("Hello", px(5.0), px(10.0), x), 1, "\"H\", as Chrome");
         assert_eq!(cut("", px(5.0), px(10.0), x), 0);
+    }
+
+    #[test]
+    fn a_line_that_ends_in_letters_runs_one_way() {
+        for text in ["Save", "a", "Page 2 of 5, more", "né à Nîmes"] {
+            assert!(runs_one_way(text), "{text}");
+        }
+        for text in [
+            "Saved.", "2 pages", "Page 2", "(a)", "…", "", "a ש b", "שלום",
+        ] {
+            assert!(!runs_one_way(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_right_to_left_line_is_cut_on_its_left() {
+        // Five characters 10px wide each, an ellipsis 10px.
+        let starts: Vec<_> = (0..5_u8).map(|n| px(f32::from(n) * 10.0)).collect();
+        let left = |width| cut_left(&starts, px(50.0), px(width), px(10.0));
+        assert_eq!(left(40.0), px(20.0), "three characters and the ellipsis");
+        assert_eq!(left(39.0), px(30.0));
+        assert_eq!(left(5.0), px(40.0), "always a character");
+        assert_eq!(cut_left(&[], px(0.0), px(5.0), px(10.0)), px(0.0));
     }
 
     #[test]

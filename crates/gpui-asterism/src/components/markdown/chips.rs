@@ -1,9 +1,10 @@
 //! Text with chips between its words, for components outside Markdown.
 
 use gpui::{
-    AnyElement, ElementId, IntoElement, ParentElement as _, SharedString, Styled as _, Window, div,
-    px,
+    AnyElement, ElementId, IntoElement, ParentElement as _, SharedString, Styled as _, Window, px,
 };
+
+use crate::mirror::div;
 
 use super::{
     flow::{BoxAlign, BoxContent, BoxPiece, Flow, Piece, TextPiece},

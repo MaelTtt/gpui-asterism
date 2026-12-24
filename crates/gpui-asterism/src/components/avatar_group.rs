@@ -7,8 +7,10 @@ use asterism_tokens::{Component, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, ParentElement,
     Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window, div, px,
+    StyleRefinement, Styled, Window, px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     Avatar, AvatarShape, AvatarSize,
@@ -175,7 +177,7 @@ impl RenderOnce for AvatarGroup {
             // GPUI Kit's toolbar moves focus between the faces with the arrow
             // keys, as Astryx's roving focus does.
             let hint = translate(cx, "@astryx.avatarGroup.keyboardHint", &[]);
-            let mut toolbar = gpui::base::Toolbar::new(self.id)
+            let mut toolbar = mirror::Toolbar::new(self.id)
                 .aria_label(label)
                 .aria_description(hint)
                 .children(faces);
@@ -322,7 +324,7 @@ impl RenderOnce for AvatarGroupOverflow {
                 let ring = focus.ring(&t, t.focus.outline_color, radius, GROUP_RING_WIDTH);
                 let locator = focus.locator(window);
                 let mut button = paint
-                    .apply(gpui::base::Button::new(self.id.clone()))
+                    .apply(mirror::Button::new(self.id.clone()))
                     .track_focus(&focus.handle)
                     .accessibility_label(label)
                     .cursor_pointer()

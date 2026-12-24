@@ -1,8 +1,10 @@
 use asterism_tokens::Component;
 use gpui::{
     App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::wrapped_text::wrapped_text;
 use crate::{

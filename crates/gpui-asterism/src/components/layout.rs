@@ -7,11 +7,13 @@ use std::{any::Any, sync::Arc};
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, Div, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, div,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
+    Pixels, Refineable as _, RenderOnce, Role, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
+    px,
 };
+
+use crate::mirror::{Div, div};
 
 use super::{DialogHeader, DrawerHeader, Resizable, resizable, scroll_chain::ContainScroll as _};
 use crate::{

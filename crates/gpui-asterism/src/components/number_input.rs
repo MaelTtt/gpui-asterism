@@ -13,10 +13,11 @@ use gpui::{
         NumberInput as SpinButton,
         input::{Enter, Input, InputState, MaskPattern},
     },
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     ElementSize, InputStatus, InputStatusType, Tooltip, astryx_values,

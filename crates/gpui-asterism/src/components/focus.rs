@@ -9,10 +9,11 @@ use std::{cell::RefCell, rc::Rc};
 
 use asterism_tokens::{Color, Tokens};
 use gpui::{
-    App, Bounds, Context, Div, ElementId, FocusHandle, IntoElement, Pixels, SharedString,
-    Styled as _, Subscription, WeakFocusHandle, Window, canvas, div, prelude::FluentBuilder as _,
-    px,
+    App, Bounds, Context, ElementId, FocusHandle, IntoElement, Pixels, SharedString, Styled as _,
+    Subscription, WeakFocusHandle, Window, canvas, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{Div, div};
 
 use crate::theme::ColorExt as _;
 

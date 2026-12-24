@@ -1,8 +1,10 @@
 use asterism_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, IntoElement, ParentElement as _, Refineable as _, RenderOnce, SharedString,
-    StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
+    StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::div;
 
 use super::{ThemedBox, themed_padding_inline};
 use crate::{
@@ -144,7 +146,7 @@ impl RenderOnce for Badge {
                 ..t.text.supporting
             })
             .children(self.icon)
-            .child(wrapped_text(self.label))
+            .child(wrapped_text(self.label).own_direction())
             .map(|mut this| {
                 this.style().refine(&style);
                 this
@@ -162,6 +164,11 @@ mod tests {
         assert_eq!(badge.label.as_ref(), "New");
         assert_eq!(badge.variant, BadgeVariant::Teal);
         assert!(badge.icon.is_none());
-        assert!(Badge::new("Syncing").icon(gpui::div()).icon.is_some());
+        assert!(
+            Badge::new("Syncing")
+                .icon(crate::mirror::div())
+                .icon
+                .is_some()
+        );
     }
 }

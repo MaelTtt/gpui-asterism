@@ -7,12 +7,11 @@ use asterism_tokens::{Component, TypeStyle};
 use gpui::{
     AnyElement, App, ElementId, Empty, FocusHandle, InteractiveElement as _, IntoElement,
     KeyDownEvent, ParentElement, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    base::{self, LayoutDirection},
-    div, point,
-    prelude::FluentBuilder as _,
-    px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, point,
+    prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, Layout, LayoutContent, LayoutHeader, LayoutPanel, MobileNavToggle,
@@ -349,7 +348,6 @@ fn skip_link(
     let focus = ControlFocus::new(&id, false, window, cx);
     let shown = focus.handle.is_focused(window);
     let label = translate(cx, "@astryx.appShell.skipToContent", &[]);
-    let rtl = LayoutDirection::global(cx).is_rtl();
     let theme = cx.theme();
     let t = cx.tokens();
     let inset = px(if shown { t.space.s2 } else { 0.0 });
@@ -357,7 +355,7 @@ fn skip_link(
         weight: t.font.weight.semibold,
         ..t.text.body
     };
-    base::Button::new(id)
+    mirror::Button::new(id)
         .role(Role::Link)
         .track_focus(&focus.handle)
         // Painted over the shell, so after it, but ahead of it for Tab.
@@ -369,13 +367,7 @@ fn skip_link(
         })
         .absolute()
         .top(inset)
-        .map(|this| {
-            if rtl {
-                this.right(inset)
-            } else {
-                this.left(inset)
-            }
-        })
+        .left(inset)
         .map(|this| {
             if !shown {
                 return this.size(px(1.0)).overflow_hidden();

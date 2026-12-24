@@ -66,6 +66,22 @@ impl ShownLine {
                 .collect(),
         }
     }
+
+    /// The last `width` of `line`, drawn `left` into the text's box: the
+    /// spaces a right-to-left line ends with are on its left.
+    pub(crate) fn right_to_left(
+        line: &ShapedLine,
+        font_id: FontId,
+        left: Pixels,
+        width: Pixels,
+    ) -> Self {
+        let spaces = line.width() - width;
+        let mut shown = Self::new(line, font_id, left + spaces, width);
+        for (_, x) in &mut shown.glyphs {
+            *x -= spaces;
+        }
+        shown
+    }
 }
 
 /// Where a line `width` wide starts in a box `room` wide.

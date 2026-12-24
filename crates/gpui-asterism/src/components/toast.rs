@@ -13,10 +13,12 @@ use gpui::{
         LayoutDirection, TOP_PRIORITY,
         motion::{Presence, PresencePhase, Transition},
     },
-    deferred, div, point,
+    deferred, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     Button, ButtonVariant, ElementSize, MediaTheme, MediaThemeMode, drop_shadows,

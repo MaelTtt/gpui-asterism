@@ -9,10 +9,12 @@ use gpui::{
     MouseButton, MouseDownEvent, ParentElement as _, Pixels, Point, Role, ScrollHandle,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     base::{POPUP_PRIORITY, layer_priority},
-    canvas, deferred, div, point,
+    canvas, deferred, point,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     drop_shadows, padding_box,

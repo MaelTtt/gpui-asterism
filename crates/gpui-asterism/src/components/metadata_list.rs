@@ -6,10 +6,12 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
 use asterism_tokens::{Component, Tokens};
 use gpui::{
-    AbsoluteLength, AnyElement, App, Axis, Bounds, CursorStyle, Div, ElementId, FontWeight,
-    IntoElement, ParentElement, Pixels, RenderOnce, SharedString, Size, Styled, TextStyle, Window,
-    base, div, prelude::FluentBuilder as _, px,
+    AbsoluteLength, AnyElement, App, Axis, Bounds, CursorStyle, ElementId, FontWeight, IntoElement,
+    ParentElement, Pixels, RenderOnce, SharedString, Size, Styled, TextStyle, Window,
+    prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, Div, div};
 
 use super::{
     AstryxValue as _, astryx_values,
@@ -505,7 +507,7 @@ impl RenderOnce for MetadataList {
             let id = named("toggle");
             let focus = ControlFocus::new(&id, false, window, cx);
             let state = show_all.clone();
-            base::Button::new(id)
+            mirror::Button::new(id)
                 .track_focus(&focus.handle)
                 .relative()
                 .self_start()

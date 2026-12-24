@@ -4,9 +4,11 @@ use asterism_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Task, Toggled, Window, div,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Task, Toggled, Window,
     prelude::FluentBuilder as _, px,
 };
+
+use crate::mirror::{self, div};
 
 use super::{
     ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, RowLayer, Spinner, SpinnerShade,
@@ -561,7 +563,7 @@ impl RenderOnce for Button {
         let hides_content = reveal.is_some();
         let spinner_id = self.id.clone();
 
-        let button = gpui::base::Button::new(self.id)
+        let button = mirror::Button::new(self.id)
             .flex_none()
             .h(height)
             .when(addon.is_some(), |this| this.h_full())
@@ -680,7 +682,7 @@ impl RenderOnce for Button {
                 // narrower than its label (Astryx's `labelText`).
                 let label = div().min_w_0().overflow_hidden();
                 let label = match self.toggled {
-                    None => label.child(truncated_line(shown)),
+                    None => label.child(truncated_line(shown).own_direction()),
                     // A zero-height semibold copy under the label holds its
                     // room (ToggleButton's `widthReservation`).
                     Some(pressed) => {
@@ -695,7 +697,7 @@ impl RenderOnce for Button {
                                     div()
                                         .max_w_full()
                                         .when(pressed, |this| this.font_weight(semibold))
-                                        .child(truncated_line(shown.clone())),
+                                        .child(truncated_line(shown.clone()).own_direction()),
                                 )
                                 .child(
                                     div()
@@ -703,7 +705,7 @@ impl RenderOnce for Button {
                                         .max_w_full()
                                         .overflow_hidden()
                                         .font_weight(semibold)
-                                        .child(truncated_line(shown)),
+                                        .child(truncated_line(shown).own_direction()),
                                 ),
                         )
                     }

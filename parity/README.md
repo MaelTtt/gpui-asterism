@@ -15,8 +15,8 @@ cargo xtask parity Text --rtl                      # every case laid out right t
 ```
 
 `--rtl` sets `"rtl": true` on every case (below) and reports in
-`target/parity-rtl`, apart from the usual captures. Few components pass it
-yet, and CI does not run it.
+`target/parity-rtl`, apart from the usual captures. Under half of
+the components pass it yet, and CI does not run it.
 
 A web capture is reused while nothing it depends on changed: the case file,
 the `tools/parity-web` harness, the `tools` lockfile, the bundled fonts,

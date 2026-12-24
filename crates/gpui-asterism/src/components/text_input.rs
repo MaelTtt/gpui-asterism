@@ -5,10 +5,11 @@ use gpui::{
     AnyElement, App, ElementId, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
     base::input::{Enter, Input, InputState},
-    div,
     prelude::FluentBuilder as _,
     px,
 };
+
+use crate::mirror::div;
 
 use super::{
     Spinner, SpinnerSize, astryx_values,
@@ -372,7 +373,7 @@ mod tests {
             .auto_capitalize(crate::AutoCapitalize::Words)
             .auto_correct(false)
             .autofocus(true)
-            .start_icon(gpui::div())
+            .start_icon(crate::mirror::div())
             .loading(true)
             .has_clear(true)
             .status_variant(FieldStatusVariant::Tooltip)
