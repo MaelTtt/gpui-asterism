@@ -42,6 +42,7 @@ use super::{
     radio,
     tooltip::entrance,
     typeahead::{Typeahead, printable_char},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -1347,8 +1348,12 @@ impl RenderOnce for DropdownMenu {
                     .child(fade::publish_backdrop(t.color.background_popover, body, cx))
                     .child(measure_layer.measure_layer())
                     .child(note_surface(state.clone(), 0));
+                let step = (toward.0 * entering.step, toward.1 * entering.step);
                 // Themes recolor text in the menu (`astryx-dropdown-menu`).
-                scope(scoped_tokens(&t, theme.0, theme.1, cx), surface)
+                scope(
+                    scoped_tokens(&t, theme.0, theme.1, cx),
+                    measure_layer.exactly(surface, step),
+                )
             })
             .when_some(anchor_style, |mut popover, style| {
                 popover.style().refine(&style);
@@ -2308,10 +2313,11 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         .child(fade::publish_backdrop(t.color.background_popover, body, cx))
         .child(placed.measure_layer())
         .child(note_surface(state, depth + 1));
+    let step = (toward.0 * entering.step, toward.1 * entering.step);
     let props = [("presentation", "popover")];
     scope(
         scoped_tokens(&t, Component::DropdownMenu, &props, cx),
-        surface,
+        placed.exactly(surface, step),
     )
 }
 
@@ -2714,13 +2720,13 @@ impl RenderOnce for MenuRow {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().type_style(&t.text.body).child(label))
+                    .child(div().type_style(&t.text.body).child(wrapped_text(label)))
                     .when_some(description, |this, description| {
                         this.child(
                             div()
                                 .type_style(&t.text.supporting)
                                 .text_color(secondary.hsla())
-                                .child(description),
+                                .child(wrapped_text(description)),
                         )
                     })))
                 .when_some(end, |this, end| {
@@ -2754,7 +2760,7 @@ impl RenderOnce for MenuHeading {
             .type_style(&t.text.supporting)
             .font_weight(FontWeight(t.font.weight.normal))
             .text_color(t.color.text_secondary.hsla())
-            .child(self.title)
+            .child(wrapped_text(self.title))
     }
 }
 

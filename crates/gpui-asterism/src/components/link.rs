@@ -4,17 +4,17 @@ use std::{cell::RefCell, rc::Rc};
 
 use asterism_tokens::{Color, Component, Property};
 use gpui::{
-    App, Bounds, ClickEvent, CursorStyle, ElementId, Hitbox, HitboxBehavior, Hsla,
-    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Point, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, WrappedLine, base, canvas,
-    point, prelude::FluentBuilder as _, px,
+    App, ClickEvent, CursorStyle, ElementId, Hitbox, HitboxBehavior, InteractiveElement as _,
+    IntoElement, ParentElement as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, base, canvas,
+    prelude::FluentBuilder as _, px,
 };
 
 use super::{
     AstryxValue as _, Text, TextColor, TextRole, TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
-    tooltip::{chrome_ascent_descent, chrome_baseline, content_area},
+    tooltip::content_area,
 };
 use crate::{
     AsterismStyled as _,
@@ -248,8 +248,6 @@ impl RenderOnce for Link {
         // The link's own box, which the label's underline reads its hover
         // from (Astryx underlines the whole link on hover).
         let hitbox: Rc<RefCell<Option<Hitbox>>> = Rc::default();
-        let content = self.content.clone();
-        let wrap = self.max_lines != 1;
         let label_hitbox = hitbox.clone();
         let inline_ring = (self.inline && focus.visible).then(|| {
             (
@@ -265,25 +263,18 @@ impl RenderOnce for Link {
             .when_some(self.size, Text::size)
             .max_lines(self.max_lines)
             .min_w_0()
-            .overlay(
-                canvas(
-                    |_, _, _| {},
-                    move |bounds, (), window, _| {
-                        let hovered = enabled
-                            && label_hitbox
-                                .borrow()
-                                .as_ref()
-                                .is_some_and(|hitbox| hitbox.is_hovered(window));
-                        if underline || hovered {
-                            paint_chrome_decoration(
-                                &content,
-                                bounds,
-                                Decoration::Underline,
-                                wrap,
-                                window,
-                            );
-                        }
-                        if let Some((color, width, outset)) = inline_ring {
+            .underline_when(move |window| {
+                let hovered = || {
+                    let hitbox = label_hitbox.borrow();
+                    hitbox.as_ref().is_some_and(|it| it.is_hovered(window))
+                };
+                underline || (enabled && hovered())
+            })
+            .when_some(inline_ring, |this, (color, width, outset)| {
+                this.overlay(
+                    canvas(
+                        |_, _, _| {},
+                        move |bounds, (), window, _| {
                             window.paint_quad(gpui::quad(
                                 content_area(bounds, window).dilate(px(outset)),
                                 px(0.0),
@@ -292,13 +283,13 @@ impl RenderOnce for Link {
                                 color,
                                 gpui::BorderStyle::Solid,
                             ));
-                        }
-                    },
+                        },
+                    )
+                    .absolute()
+                    .inset_0()
+                    .into_any_element(),
                 )
-                .absolute()
-                .inset_0()
-                .into_any_element(),
-            );
+            });
         // Disabled fades the color itself rather than the group, so the
         // underline, which GPUI draws with its alpha applied twice, can be
         // given the faded alpha too.
@@ -315,6 +306,7 @@ impl RenderOnce for Link {
             .relative()
             .flex()
             .items_center()
+            .justify_start()
             .max_w_full()
             .gap(px(t.space.s0_5))
             .when(self.standalone, |this| {
@@ -374,150 +366,6 @@ impl RenderOnce for Link {
             None => link.into_any_element(),
         }
     }
-}
-
-/// A solid line [`paint_chrome_decoration`] draws.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Decoration {
-    Underline,
-    LineThrough,
-}
-
-/// Paints `text`'s solid underline or line-through in the current text
-/// style as Chrome does on Linux: `text-decoration-thickness: auto` is a
-/// tenth of the font size, `text-underline-offset: auto` puts an underline
-/// that thickness's half (at least a pixel) below the baseline
-/// (`ComputeUnderlineOffsetAuto` in Blink's text_decoration_offset.cc), a
-/// line-through is centered two thirds of the font's rounded ascent below
-/// the text's top (`SetLineThroughLineData` in text_decoration_info.cc), and
-/// the rect is snapped to whole pixels with its thickness rounded down
-/// (`SnapYAxis` in decoration_line_painter.cc). Each wrapped line gets its
-/// own, without the spaces it ends with; with `wrap` off the text is one
-/// line, which `bounds` clips.
-pub(crate) fn paint_chrome_decoration(
-    text: &SharedString,
-    bounds: Bounds<Pixels>,
-    decoration: Decoration,
-    wrap: bool,
-    window: &mut Window,
-) {
-    let style = window.text_style();
-    let rem = window.rem_size();
-    let font_size = style.font_size.to_pixels(rem);
-    // Unrounded, as Chrome lays the lines out; GPUI's
-    // `line_height_in_pixels` rounds to a whole pixel.
-    let line_height = f32::from(style.line_height.to_pixels(style.font_size, rem));
-    let text_system = window.text_system().clone();
-    let font_id = text_system.resolve_font(&style.font());
-    let ascent = f32::from(text_system.ascent(font_id, font_size));
-    let descent = f32::from(text_system.descent(font_id, font_size)).abs();
-    let baseline = chrome_baseline(line_height, ascent, descent);
-    let Ok(lines) = text_system.shape_text(
-        text.clone(),
-        font_size,
-        &[style.to_run(text.len())],
-        wrap.then_some(bounds.size.width),
-        None,
-    ) else {
-        return;
-    };
-    let mut row = 0.0;
-    for line in &lines {
-        for width in line_widths(line) {
-            decoration.paint(
-                point(
-                    bounds.left(),
-                    px(f32::from(bounds.top()) + row * line_height + baseline),
-                ),
-                width.min(f32::from(bounds.size.width)),
-                f32::from(font_size),
-                chrome_ascent_descent(ascent, descent).0,
-                style.color,
-                window,
-            );
-            row += 1.0;
-        }
-    }
-}
-
-impl Decoration {
-    /// Paints the line `width` pixels along the baseline from `origin`, for
-    /// a font `font_size` tall with this rounded `ascent`, as
-    /// [`paint_chrome_decoration`] describes.
-    pub(crate) fn paint(
-        self,
-        origin: Point<Pixels>,
-        width: f32,
-        font_size: f32,
-        ascent: f32,
-        color: Hsla,
-        window: &mut Window,
-    ) {
-        if width <= 0.0 {
-            return;
-        }
-        let thickness = (font_size / 10.0).max(1.0);
-        let offset = match self {
-            Self::Underline => (thickness / 2.0).ceil().max(1.0),
-            Self::LineThrough => -ascent / 3.0 - thickness / 2.0,
-        };
-        let top = (f32::from(origin.y) + offset + 0.5).floor();
-        // gpui_renderer_wgpu's shader applies a straight underline's alpha
-        // twice (`fs_underline`), so it gets the square root.
-        let color = Hsla {
-            a: color.a.sqrt(),
-            ..color
-        };
-        window.paint_underline(
-            point(origin.x, px(top)),
-            px(width),
-            &gpui::UnderlineStyle {
-                thickness: px(thickness.floor()),
-                color: Some(color),
-                wavy: false,
-            },
-        );
-    }
-}
-
-/// The width of each line `line` wraps into, up to its last glyph that is
-/// not a space.
-fn line_widths(line: &WrappedLine) -> Vec<f32> {
-    let layout = &line.unwrapped_layout;
-    let glyphs: Vec<(f32, usize)> = layout
-        .runs
-        .iter()
-        .flat_map(|run| run.glyphs.iter())
-        .map(|glyph| (f32::from(glyph.position.x), glyph.index))
-        .collect();
-    let mut starts = vec![0];
-    for boundary in line.wrap_boundaries() {
-        let before: usize = layout.runs[..boundary.run_ix]
-            .iter()
-            .map(|run| run.glyphs.len())
-            .sum();
-        starts.push(before + boundary.glyph_ix);
-    }
-    let width = f32::from(layout.width);
-    let text = line.text.as_ref();
-    starts
-        .iter()
-        .enumerate()
-        .map(|(i, &start)| {
-            let end = starts.get(i + 1).copied().unwrap_or(glyphs.len());
-            let ink = (start..end).rev().find(|&g| {
-                !text
-                    .get(glyphs[g].1..)
-                    .is_some_and(|rest| rest.starts_with(char::is_whitespace))
-            });
-            let Some(last) = ink else {
-                return 0.0;
-            };
-            let right = glyphs.get(last + 1).map_or(width, |&(x, _)| x);
-            let left = glyphs.get(start).map_or(0.0, |&(x, _)| x);
-            right - left
-        })
-        .collect()
 }
 
 #[cfg(test)]

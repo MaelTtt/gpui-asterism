@@ -232,6 +232,46 @@
       ]
     },
     {
+      "name": "heading-links-hover",
+      "state": "hover",
+      "pointer": [40, 34],
+      "props": {
+        "style": {"height": 120},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Company page",
+            "headingHref": "/product",
+            "superheading": "Suite",
+            "superheadingHref": "/suite",
+            "subheading": "Team"
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "href": "/"}}
+      ]
+    },
+    {
+      "name": "heading-superheading-hover",
+      "state": "hover",
+      "pointer": [30, 20],
+      "props": {
+        "style": {"height": 120},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Product",
+            "superheading": "Galaxy",
+            "superheadingHref": "/suite"
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "href": "/"}}
+      ]
+    },
+    {
       "name": "heading-menu",
       "props": {
         "style": {"height": 260},

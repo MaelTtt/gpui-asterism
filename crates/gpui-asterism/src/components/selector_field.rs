@@ -32,12 +32,13 @@ use super::{
     popover::{Placed, toward},
     text_field::{
         EditorSlot, EngineConfig, FieldFrame, Handlers, Sync, TextEntryTraits, editor_style,
-        shows_focus, status_icon,
+        input_box, shows_focus, status_icon,
     },
     themed_padding_block, themed_padding_inline,
     tooltip::entrance,
     truncate::truncated_line,
     typeahead::Typeahead,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -604,7 +605,7 @@ impl TriggerBox<'_> {
             } else {
                 Color::rgba(0)
             });
-        let mut themed_box = ThemedBox::new(themed, t.radius.element, text_color);
+        let mut themed_box = ThemedBox::new(themed, t.radius.element, text_color, window);
         let bw = themed_box.border.0;
         let radius = themed_box.corners[0];
         let hover_bg = themed
@@ -764,11 +765,10 @@ pub(super) fn search_row(
                             )),
                     )
                     .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
+                        input_box(t.text.label.size, window, cx)
                             .font_stack(cx.theme().body_font())
                             .type_style(&t.text.label)
+                            .font_weight(FontWeight(t.font.weight.normal))
                             .child(Input::new(&editor)),
                     )
                     .children(clear),
@@ -795,7 +795,7 @@ pub(super) fn empty_row(
         .type_style(&t.text.label)
         .font_weight(FontWeight(t.font.weight.normal))
         .text_color(t.color.text_secondary.hsla())
-        .child(message)
+        .child(wrapped_text(message))
         .into_any_element()
 }
 
@@ -831,7 +831,7 @@ pub(super) fn section_group(
                     .type_style(&t.text.supporting)
                     .font_weight(FontWeight(t.font.weight.normal))
                     .text_color(t.color.text_secondary.hsla())
-                    .child(title),
+                    .child(wrapped_text(title)),
             )
         })
         .children(rows)
@@ -951,7 +951,8 @@ impl ListSurface {
             ))
             .child(self.placed.measure_layer());
 
-        scope(scoped, surface).into_any_element()
+        let step = (toward.0 * entering.step, toward.1 * entering.step);
+        scope(scoped, self.placed.exactly(surface, step)).into_any_element()
     }
 }
 

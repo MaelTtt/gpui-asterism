@@ -22,6 +22,7 @@ use super::{
     Button, ButtonVariant, ElementSize, MediaTheme, MediaThemeMode, drop_shadows,
     icon::{Glyph, current_color_icon},
     padding_box,
+    wrapped_text::wrapped_content,
 };
 use crate::{
     AsterismStyled as _,
@@ -187,7 +188,7 @@ impl Toast {
         Self {
             id: id.into(),
             kind: ToastType::default(),
-            body: body.into_any_element(),
+            body: wrapped_content(body),
             end_content: None,
             auto_hide: None,
             auto_hide_duration: DEFAULT_DURATION,

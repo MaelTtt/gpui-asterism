@@ -32,6 +32,15 @@ Some of that material comes to Astryx from other projects:
   person in crates/gpui-asterism/src/components/avatar.rs and the image in
   crates/gpui-asterism/src/components/thumbnail.rs. Both paths were rewritten.
 
+crates/asterism-fonts/fonts holds the fonts the themes name, from Google Fonts
+(https://fonts.google.com), each under the SIL Open Font License 1.1 with its
+copyright in the OFL.txt beside it: Albert Sans, Crimson Text, DM Sans,
+Figtree, Fraunces, Fustat, JetBrains Mono, Manufacturing Consent, Montserrat,
+Outfit, Playwrite US Trad, Poppins, Sarina and UnifrakturMaguntia. The static
+files of Fraunces are cut from its variable font and the bold of Playwrite US
+Trad is made from its regular (tools/fonts/fetch.py); the others are
+unmodified.
+
 The token data and parity/intl-dates.json also hold date, time, time zone and
 relative time patterns and names from Unicode CLDR
 (https://cldr.unicode.org), as Chrome gives them.

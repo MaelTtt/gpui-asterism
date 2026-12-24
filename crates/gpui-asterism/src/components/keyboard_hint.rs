@@ -21,6 +21,7 @@ use super::{
     Kbd, PopoverAlignment, PopoverPlacement,
     kbd::KEY_BORDER_BOTTOM,
     popover::{Placed, place},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -160,7 +161,7 @@ impl KeyboardHint {
                 div()
                     .ml(px(t.space.s1))
                     .mt(px((-below).max(0.0)))
-                    .child(label)
+                    .child(wrapped_text(label))
                     .into_any_element(),
             ],
             cx,

@@ -27,7 +27,9 @@ use gpui::{
 };
 
 use super::{
-    ElementSize, PopoverAlignment, PopoverPlacement, astryx_values, drop_shadows,
+    ElementSize, PopoverAlignment, PopoverPlacement, astryx_values,
+    chrome_line::ChromeLine,
+    drop_shadows,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon},
     keyboard_hint::KeyboardHint,
@@ -35,6 +37,7 @@ use super::{
     popover::{Placed, anchor, place, toward},
     scroll_chain::ContainScroll as _,
     tooltip::entrance,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -773,7 +776,7 @@ impl RenderOnce for TabList {
                         div()
                             .w(px(snapped))
                             .pl(px(((cell - shown) / 2.0 - shift).max(0.0)))
-                            .child(text)
+                            .child(wrapped_text(text))
                     });
                 let measure_hint = (focused == Some(i)).then(|| hint.measure().into_any_element());
                 let element = match entry {
@@ -1192,6 +1195,11 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
     let c = &t.color;
     let radius = t.radius.element;
     let rem = f32::from(window.rem_size());
+    let label_type = TypeStyle {
+        weight,
+        ..t.text.label
+    };
+    let chevron_drop = (ChromeLine::inherited(&label_type, window).baseline - rem).max(0.0);
     let group = hover_group("tab", &id);
     let hover = c.overlay_hover;
     let colored = if reduce_motion {
@@ -1228,10 +1236,7 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
         .min_h(px(element))
         .rounded(px(radius))
         .whitespace_nowrap()
-        .type_style(&TypeStyle {
-            weight,
-            ..t.text.label
-        })
+        .type_style(&label_type)
         .text_color(c.text_secondary.mix(c.text_primary, colored).hsla())
         .group(group.clone())
         .cursor_pointer()
@@ -1241,14 +1246,15 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
         })
         .children(label)
         .child(
-            // The icon sits at the box's top, centered across it as a
-            // button centers its inline content: off center where a
-            // theme's spacing makes the box taller than the icon.
+            // The icon is inline in Astryx: centered across its box as a
+            // button centers its inline content, and standing on the line's
+            // baseline, or at the box's top where that is too high for it.
             div()
                 .flex()
                 .flex_none()
                 .justify_center()
                 .size(px(t.space.s4))
+                .pt(px(chevron_drop))
                 .child(current_color_icon(
                     Glyph::ChevronDown.of(icons),
                     rem,
@@ -1439,7 +1445,7 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
                                 )
                             },
                         )
-                        .child(option.label),
+                        .child(wrapped_text(option.label)),
                 )
                 .when(is_selected, |this| {
                     this.child(
@@ -1487,10 +1493,11 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
                     ..t.text.supporting
                 })
                 .text_color(c.text_secondary.hsla())
-                .child(menu.label),
+                .child(wrapped_text(menu.label)),
         )
         .children(rows);
-    div()
+    let step = (toward.0 * entering.step, toward.1 * entering.step);
+    let surface = div()
         .id(named("surface".into()))
         .relative()
         .left(px(toward.0 * entering.step))
@@ -1513,21 +1520,22 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
             this.child(padding_box(0.0, [radius; 4]).shadow(inset))
         })
         .child(fade::publish_backdrop(c.background_popover, list, cx))
-        .child(placed.measure_layer())
-        .into_any_element()
+        .child(placed.measure_layer());
+    placed.exactly(surface, step).into_any_element()
 }
+
 /// Scrolls the strip by most of its width toward `direction` (-1 to the
 /// start, 1 to the end): smoothly, as Chrome runs a smooth `scrollBy`,
 /// or at once under reduced motion. A press while one runs extends it.
 fn scroll_by_page(state: &Entity<StripScroll>, direction: f32, window: &mut Window, cx: &mut App) {
     let now = cx.background_executor().now();
     let reduce_motion = cx.reduce_motion();
+    let scale = window.scale_factor();
     state.update(cx, |s, _| {
         let width = f32::from(s.handle.bounds().size.width);
         let from = -f32::from(s.handle.offset().x);
         let base = s.glide.map_or(from, |glide| glide.to);
-        let to = (base + direction * width * SCROLL_PAGE_RATIO)
-            .round()
+        let to = scroll_position(base + direction * width * SCROLL_PAGE_RATIO, scale)
             .clamp(0.0, s.furthest);
         if reduce_motion {
             s.glide = None;
@@ -1544,6 +1552,11 @@ fn scroll_by_page(state: &Entity<StripScroll>, direction: f32, window: &mut Wind
         }
     });
     window.refresh();
+}
+
+/// A scroll offset as Chrome keeps it: on device pixels.
+fn scroll_position(offset: f32, scale: f32) -> f32 {
+    (offset * scale).round() / scale
 }
 
 /// A length as GPUI lays it out: on device pixels, a half rounded toward
@@ -1700,9 +1713,10 @@ impl Element for Strip {
             let state = self.state.read(cx);
             (state.handle.clone(), state.width)
         };
+        let scale = window.scale_factor();
         // Where Chrome lays the tabs out, which is where its scroll offset,
-        // a whole pixel, is rounded from: GPUI's own bounds can sit across
-        // a half pixel from them.
+        // on a device pixel, is rounded from: GPUI's own bounds can sit
+        // across half a one from them.
         let tabs: Vec<Option<Bounds<Pixels>>> = self
             .slots
             .borrow()
@@ -1719,8 +1733,8 @@ impl Element for Strip {
             })
             .collect();
         let tab_bounds = |index: usize| tabs.get(index).copied().flatten();
-        // Chrome keeps a scroll offset on whole CSS pixels, and its furthest
-        // at the content's width, rounded, less the strip's.
+        // The furthest Chrome scrolls is the content's width, on a device
+        // pixel too, less the strip's.
         let content = tabs
             .len()
             .checked_sub(1)
@@ -1728,7 +1742,8 @@ impl Element for Strip {
             .map_or(bounds.size.width, |last| {
                 last.right() + px(self.end_padding) - bounds.left()
             });
-        let furthest = (f32::from(content).round() - f32::from(bounds.size.width)).max(0.0);
+        let furthest =
+            (scroll_position(content.into(), scale) - f32::from(bounds.size.width)).max(0.0);
         let offset = handle.offset();
         let mut scrolled = -f32::from(offset.x);
         let resized = last_width.is_some_and(|width| width != bounds.size.width);
@@ -1737,7 +1752,7 @@ impl Element for Strip {
             let delta = f32::from(reveal_delta(bounds, tab, offset.x, px(self.inset)));
             if delta != 0.0 {
                 // At once, as Astryx reveals: the strip arrives showing it.
-                scrolled = (scrolled + delta).round();
+                scrolled = scroll_position(scrolled + delta, scale);
                 self.state.update(cx, |state, _| state.glide = None);
             }
         }

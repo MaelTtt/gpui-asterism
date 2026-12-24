@@ -25,6 +25,7 @@ mod combos;
 mod compare;
 #[cfg(test)]
 mod coverage;
+mod expected;
 mod fonts;
 mod format;
 mod render;
@@ -46,6 +47,7 @@ use gpui_asterism::tokens::{Mode, Theme};
 
 use crate::{
     compare::{CaseResult, WebShots},
+    expected::ExpectedFailure,
     format::{Capture, CaseFile},
     render::Renderer,
 };
@@ -89,6 +91,7 @@ fn run() -> Result<ExitCode, String> {
         }
     };
     let combos = combos::parse(combos)?;
+    let expected = expected::read()?;
     // 0, 1 or 2: the worst of the components' exit codes.
     let worst = AtomicUsize::new(0);
     let without = Mutex::new(Vec::new());
@@ -130,7 +133,7 @@ fn run() -> Result<ExitCode, String> {
                         renderer = Some(Renderer::new()?);
                     }
                     let renderer = renderer.as_ref().expect("made above");
-                    component.check(renderer, combos[n])
+                    component.check(renderer, combos[n], &expected)
                 }))
                 .unwrap_or_else(|panic| {
                     renderer = None;
@@ -202,7 +205,12 @@ impl Component {
     }
 
     /// Renders and compares the selected cases in one theme and mode.
-    fn check(&self, renderer: &Renderer, (theme, mode): Combo) -> Result<Vec<CaseResult>, String> {
+    fn check(
+        &self,
+        renderer: &Renderer,
+        (theme, mode): Combo,
+        expected: &[ExpectedFailure],
+    ) -> Result<Vec<CaseResult>, String> {
         let dir = self.out.join(combos::stem(theme, mode));
         let web: Capture = read_json(&dir.join("web.json"))?;
         if web.cases.len() != self.file.cases.len() {
@@ -238,7 +246,9 @@ impl Component {
             mode,
             |i, paint, shot| {
                 let case = &self.file.cases[i];
-                results[i] = Some(compare::compare(case, &web, i, paint, shot, &mut shots)?);
+                let mut result = compare::compare(case, &web, i, paint, shot, &mut shots)?;
+                expected::apply(expected, &self.file.component, &mut result);
+                results[i] = Some(result);
                 Ok(())
             },
         )?;
@@ -264,12 +274,12 @@ impl Component {
         Some(all.map(|all| all.into_iter().flatten().collect()))
     }
 
-    /// Writes and prints the component's results; whether every case passes.
+    /// Writes and prints the component's results; whether every case passes
+    /// or fails as expected.
     fn report(&self, results: Result<Vec<CaseResult>, String>) -> Result<bool, String> {
         let results = results?;
         compare::write_summary(&self.out, &self.file.component, &results)?;
-        let passed = results.iter().filter(|r| r.pass).count();
-        let pass = passed == results.len();
+        let pass = results.iter().all(|r| r.pass || r.expected.is_some());
         // One print: components finish on several threads.
         let mut lines = compare::grouped(&results);
         let more = lines.len().saturating_sub(PRINTED_GROUPS);
@@ -278,10 +288,10 @@ impl Component {
             lines.push(format!("... {more} more kinds of finding"));
         }
         lines.push(format!(
-            "parity {}: {} ({passed} of {} case captures match; report {})",
+            "parity {}: {} ({}; report {})",
             self.file.component,
             if pass { "PASS" } else { "FAIL" },
-            results.len(),
+            compare::tally(&results),
             self.out.join("report.md").display()
         ));
         println!("{}", lines.join("\n"));

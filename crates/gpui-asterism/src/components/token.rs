@@ -15,6 +15,7 @@ use super::{
     citation::is_safe_url,
     focus::{ControlFocus, hover_group},
     icon::{Glyph, current_color_icon},
+    truncate::truncated_line,
 };
 use crate::{
     AsterismStyled as _,
@@ -243,7 +244,7 @@ impl RenderOnce for Token {
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(self.label.clone())
+                .child(truncated_line(self.label.clone()))
         };
 
         // An action or link token: its label sits in the control that takes

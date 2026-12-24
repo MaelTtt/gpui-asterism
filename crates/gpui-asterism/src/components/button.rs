@@ -9,7 +9,7 @@ use gpui::{
 };
 
 use super::{
-    ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, Spinner, SpinnerShade,
+    ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, RowLayer, Spinner, SpinnerShade,
     SpinnerSize, ThemedBox, Tooltip, drop_shadows,
     focus::{ControlFocus, INERT},
     padding_box, themed_padding_inline,
@@ -416,7 +416,7 @@ impl RenderOnce for Button {
             .radius
             .or_else(|| current_scoped::<ButtonRadius>(cx).map(|radius| radius.0))
             .unwrap_or(t.radius.element);
-        let frame = ThemedBox::new(&themed, radius, on_fill);
+        let frame = ThemedBox::new(&themed, radius, on_fill, window);
         let themed_pad = themed_padding_inline(&themed);
         let [pad_start, pad_end] = themed_pad
             .or(self.padding_inline)
@@ -751,15 +751,22 @@ impl RenderOnce for Button {
                 )
             })
             .when(!self.outline_hidden, |this| {
-                this.children(focus.ring_edges(
-                    &t,
-                    // An inert button takes focus, and its outline fades with it.
-                    fade.map_or(ring_color, |fade| {
-                        ring_color.with_alpha_factor(fade.opacity)
-                    }),
-                    frame.corners,
-                    borders,
-                ))
+                this.children(
+                    focus
+                        .ring_edges(
+                            &t,
+                            // An inert button takes focus, and its outline fades with it.
+                            fade.map_or(ring_color, |fade| {
+                                ring_color.with_alpha_factor(fade.opacity)
+                            }),
+                            frame.corners,
+                            borders,
+                        )
+                        .map(|ring| match addon.and_then(|addon| addon.layers(cx)) {
+                            Some(layers) => layers.raise(RowLayer::Focused, ring),
+                            None => ring.into_any_element(),
+                        }),
+                )
             })
             .children(focus.locator(window))
             .map(|mut this| {

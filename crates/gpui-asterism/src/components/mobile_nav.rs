@@ -380,7 +380,7 @@ impl RenderOnce for MobileNav {
 
         let viewport = window.viewport_size();
         let width = self.width.min(viewport.width * MAX_WINDOW_SHARE);
-        let border = super::snap_border_width(t.size.border_width);
+        let border = super::snap_border_width(t.size.border_width, window.scale_factor());
         let border_color = t.color.border.hsla();
         let surface = t.color.background_surface;
         let header = div()

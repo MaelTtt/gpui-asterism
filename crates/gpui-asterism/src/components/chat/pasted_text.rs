@@ -13,6 +13,7 @@ use crate::{
     AsterismStyled as _,
     components::{
         Badge, Button, ButtonVariant, ElementSize, HoverCard, PopoverAlignment, PopoverPlacement,
+        wrapped_text::wrapped_text,
     },
     fade::Fade,
     i18n::translate,
@@ -91,7 +92,7 @@ impl RenderOnce for ChatPastedTextToken {
                     .type_style(&t.text.supporting)
                     .font_stack(cx.theme().code_font())
                     .text_color(t.color.text_primary.hsla())
-                    .child(self.text),
+                    .child(wrapped_text(self.text)),
             )
             .child(
                 div()

@@ -87,7 +87,6 @@
     {
       "name": "radio",
       "overlay": true,
-      "fuzzy": {"pixels": 150, "maxDelta": 84, "rect": [35, 75, 26, 26], "reason": "Chrome antialiases a circle's edge softer than GPUI, and the checked accent circle shows it all around its rim"},
       "state": "contextmenu",
       "pointer": [24, 18],
       "props": {"menuContent": [

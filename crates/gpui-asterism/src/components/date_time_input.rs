@@ -803,7 +803,7 @@ impl RenderOnce for DateTimeInput {
         let scoped = scoped_tokens(&base, Component::DateTimeInput, &props, cx);
         let t = scoped.clone().unwrap_or_else(|| base.clone());
         let themed = base.component(Component::DateTimeInput, &props);
-        let row = ThemedBox::new(&themed, 0.0, t.color.text_primary);
+        let row = ThemedBox::new(&themed, 0.0, t.color.text_primary, window);
 
         let date = self.date_segment(
             &control,

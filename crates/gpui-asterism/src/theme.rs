@@ -1,6 +1,8 @@
 //! The active Astryx theme, light and dark mode, and conversion of Astryx
 //! token values into GPUI values.
 
+#[cfg(feature = "fonts")]
+use std::borrow::Cow;
 use std::{cell::RefCell, collections::HashMap, ops::Deref, rc::Rc};
 
 use asterism_tokens::{Color, Mode, ShadowLayer, Tokens, TypeStyle};
@@ -88,11 +90,149 @@ struct Fonts {
     body: FontStack,
     heading: FontStack,
     code: FontStack,
-    /// Installed family names, sorted, for families a component rule names.
-    installed: Rc<[SharedString]>,
+    /// Kept for families a component rule names.
+    installed: Installed,
     /// Stacks resolved for component rules, by the address of their family
     /// list (static theme data).
     resolved: Rc<RefCell<HashMap<usize, FontStack>>>,
+}
+
+/// The families GPUI can draw with.
+#[derive(Clone, Debug, Default)]
+struct Installed {
+    /// Those its text system lists, sorted.
+    listed: Rc<[SharedString]>,
+    /// Those of [`asterism_fonts`] it has been given, by their CSS names.
+    bundled: Rc<[&'static str]>,
+}
+
+impl Installed {
+    fn contains(&self, name: &str) -> bool {
+        self.bundled.contains(&name)
+            || self
+                .listed
+                .binary_search_by(|listed| listed.as_ref().cmp(name))
+                .is_ok()
+    }
+
+    /// The name GPUI knows an installed family by, until its size is known
+    /// (see [`cut_for_size`]).
+    fn drawn_as(&self, name: SharedString) -> SharedString {
+        #[cfg(feature = "fonts")]
+        if self.bundled.contains(&name.as_ref())
+            && let Some(family) = asterism_fonts::family(&name)
+        {
+            // Between Astryx's heading and display sizes.
+            return family.cut(24.0).into();
+        }
+        name
+    }
+}
+
+/// The family that draws `family`'s letters at this text size, if that takes
+/// another: a font whose letters change with their size has an axis for it,
+/// which browsers set (`font-optical-sizing`) and GPUI cannot.
+pub(crate) fn cut_for_size(family: &str, size: f32) -> Option<&'static str> {
+    #[cfg(feature = "fonts")]
+    {
+        let cut = asterism_fonts::family_of_cut(family)?.cut(size);
+        (cut != family).then_some(cut)
+    }
+    #[cfg(not(feature = "fonts"))]
+    {
+        let _ = (family, size);
+        None
+    }
+}
+
+/// Whether [`asterism_fonts`] has this family, or it is one's cut: Astryx
+/// draws it from a web font rather than an installed one.
+pub(crate) fn is_bundled(family: &str) -> bool {
+    #[cfg(feature = "fonts")]
+    {
+        asterism_fonts::family(family).is_some() || asterism_fonts::family_of_cut(family).is_some()
+    }
+    #[cfg(not(feature = "fonts"))]
+    {
+        let _ = family;
+        false
+    }
+}
+
+/// Every family a theme names, for text and in its component rules.
+#[cfg(feature = "fonts")]
+fn families_of(theme: &asterism_tokens::Theme) -> impl Iterator<Item = &'static str> {
+    // Families are the same in both modes.
+    let family = theme.light.font.family;
+    let rules = theme.light.components.iter().copied().flatten();
+    let ruled =
+        rules
+            .flat_map(|rule| rule.declarations)
+            .filter_map(|declaration| match declaration.value {
+                asterism_tokens::StyleValue::Families(families) => Some(families),
+                _ => None,
+            });
+    [family.body, family.heading, family.code]
+        .into_iter()
+        .chain(ruled)
+        .flatten()
+        .copied()
+}
+
+/// Gives GPUI the bundled families the theme names, but for those it has
+/// (`loaded`), and returns all it has then.
+#[cfg(feature = "fonts")]
+fn load_bundled(
+    theme: &asterism_tokens::Theme,
+    loaded: Rc<[&'static str]>,
+    cx: &App,
+) -> Rc<[&'static str]> {
+    let mut missing: Vec<&'static asterism_fonts::Family> = Vec::new();
+    for name in families_of(theme) {
+        if !loaded.contains(&name)
+            && !missing.iter().any(|family| family.name == name)
+            && let Some(family) = asterism_fonts::family(name)
+        {
+            missing.push(family);
+        }
+    }
+    if missing.is_empty() {
+        return loaded;
+    }
+    let files = missing
+        .iter()
+        .flat_map(|family| family.files)
+        .map(|file| Cow::Borrowed(*file))
+        .collect();
+    // Without them the stacks fall back to installed families.
+    if cx.text_system().add_fonts(files).is_err() {
+        return loaded;
+    }
+    loaded
+        .iter()
+        .copied()
+        .chain(missing.iter().map(|family| family.name))
+        .collect()
+}
+
+#[cfg(not(feature = "fonts"))]
+fn load_bundled(
+    _: &asterism_tokens::Theme,
+    loaded: Rc<[&'static str]>,
+    _: &App,
+) -> Rc<[&'static str]> {
+    loaded
+}
+
+fn listed_families(cx: &App) -> Rc<[SharedString]> {
+    let mut names: Vec<SharedString> = cx
+        .text_system()
+        .all_font_names()
+        .into_iter()
+        .map(SharedString::from)
+        .collect();
+    names.sort();
+    names.into()
 }
 
 /// A primary family and its fallbacks, as GPUI wants them.
@@ -102,26 +242,106 @@ pub struct FontStack {
     pub fallbacks: FontFallbacks,
 }
 
-impl Fonts {
-    fn resolve(theme: &asterism_tokens::Theme, cx: &App) -> Self {
-        let mut names: Vec<SharedString> = cx
-            .text_system()
-            .all_font_names()
-            .into_iter()
-            .map(SharedString::from)
-            .collect();
-        names.sort();
-        Self::among(names.into(), Rc::default(), theme)
+impl FontStack {
+    /// The weight to ask for so that `text` is drawn by the family a browser
+    /// draws it with.
+    ///
+    /// GPUI's Linux text system asks for a fallback family at the weight of
+    /// the primary's face and skips the family when it has no face of that
+    /// very weight, for any installed font that does. A symbol a medium
+    /// Poppins lacks is then not Liberation Sans's, which is regular or
+    /// bold, but some monospace font's. This gives the weight of the
+    /// family's nearest face, as CSS font matching picks it.
+    pub(crate) fn weight_for(&self, text: &str, weight: f32, cx: &App) -> f32 {
+        if !cfg!(any(target_os = "linux", target_os = "freebsd")) {
+            return weight;
+        }
+        let fonts = cx.text_system();
+        let face = |family: &SharedString, weight| {
+            fonts.resolve_font(&gpui::Font {
+                weight,
+                ..gpui::font(family.clone())
+            })
+        };
+        let wanted = FontWeight(weight);
+        let has =
+            |family: &SharedString, ch| fonts.advance(face(family, wanted), px(1.), ch).is_ok();
+        let Some(missing) = text
+            .chars()
+            .find(|&ch| !ch.is_whitespace() && !has(&self.family, ch))
+        else {
+            return weight;
+        };
+        self.fallbacks
+            .fallback_list()
+            .iter()
+            .map(|name| SharedString::from(name.clone()))
+            .find(|family| has(family, missing))
+            .and_then(|family| {
+                let nearest = face(&family, wanted);
+                [FontWeight::NORMAL, FontWeight::BOLD]
+                    .into_iter()
+                    .find(|&plain| face(&family, plain) == nearest)
+            })
+            .map_or(weight, |plain| plain.0)
     }
 
-    /// The fonts of another theme, among the same installed ones: listing
+    /// The width a browser gives a text input nothing else sizes, in text of
+    /// `size`: 20 average characters, the last as wide as the widest. The
+    /// rounding is Chrome's, measured at 1x and 2x.
+    pub(crate) fn default_input_width(&self, size: f32, scale: f32, cx: &App) -> f32 {
+        const CHARS: f32 = 20.0;
+        let Some((average, widest)) = self.char_widths(size * scale) else {
+            // GPUI does not tell these widths of an installed font.
+            let fonts = cx.text_system();
+            let font = fonts.resolve_font(&gpui::font(self.family.clone()));
+            let zero = fonts.ch_width(font, px(size));
+            return CHARS * zero.map_or(size / 2.0, f32::from);
+        };
+        let average = average.max(average.round());
+        ((CHARS - 1.0) * average + widest.round()).ceil() / scale
+    }
+
+    /// How wide the average character and the widest are at `size`, for a
+    /// bundled family.
+    #[cfg(feature = "fonts")]
+    fn char_widths(&self, size: f32) -> Option<(f32, f32)> {
+        let family = asterism_fonts::family(&self.family)
+            .or_else(|| asterism_fonts::family_of_cut(&self.family))?;
+        let widths = family.char_widths(size)?;
+        Some((widths.average * size, widths.widest * size))
+    }
+
+    #[cfg(not(feature = "fonts"))]
+    fn char_widths(&self, _: f32) -> Option<(f32, f32)> {
+        None
+    }
+}
+
+impl Fonts {
+    /// `loaded`: the bundled families GPUI has been given.
+    fn resolve(theme: &asterism_tokens::Theme, loaded: Rc<[&'static str]>, cx: &App) -> Self {
+        let bundled = load_bundled(theme, loaded, cx);
+        let listed = listed_families(cx);
+        Self::among(Installed { listed, bundled }, Rc::default(), theme)
+    }
+
+    /// The fonts of another theme, among the same listed ones: listing
     /// those takes longer than all the rest of a theme change.
-    fn with_theme(&self, theme: &asterism_tokens::Theme) -> Self {
-        Self::among(self.installed.clone(), self.resolved.clone(), theme)
+    fn with_theme(&self, theme: &asterism_tokens::Theme, cx: &App) -> Self {
+        let bundled = load_bundled(theme, self.installed.bundled.clone(), cx);
+        // A stack resolved before one of its families came is out of date.
+        let resolved = if Rc::ptr_eq(&bundled, &self.installed.bundled) {
+            self.resolved.clone()
+        } else {
+            Rc::default()
+        };
+        let listed = self.installed.listed.clone();
+        Self::among(Installed { listed, bundled }, resolved, theme)
     }
 
     fn among(
-        installed: Rc<[SharedString]>,
+        installed: Installed,
         resolved: Rc<RefCell<HashMap<usize, FontStack>>>,
         theme: &asterism_tokens::Theme,
     ) -> Self {
@@ -143,7 +363,7 @@ impl Fonts {
 }
 
 fn resolve_stack(
-    installed: &[SharedString],
+    installed: &Installed,
     resolved: &RefCell<HashMap<usize, FontStack>>,
     families: &'static [&'static str],
 ) -> FontStack {
@@ -151,11 +371,17 @@ fn resolve_stack(
         .borrow_mut()
         .entry(families.as_ptr() as usize)
         .or_insert_with(|| {
-            font_stack(
-                families,
-                &|name: &str| installed.binary_search_by(|n| n.as_ref().cmp(name)).is_ok(),
-                platform_monospace(),
-            )
+            let is_installed = |name: &str| installed.contains(name);
+            let stack = font_stack(families, &is_installed, platform_monospace());
+            let fallbacks = stack.fallbacks.fallback_list().iter();
+            FontStack {
+                family: installed.drawn_as(stack.family),
+                fallbacks: FontFallbacks::from_fonts(
+                    fallbacks
+                        .map(|name| installed.drawn_as(name.clone().into()).to_string())
+                        .collect(),
+                ),
+            }
         })
         .clone()
 }
@@ -285,18 +511,37 @@ impl Theme {
     pub fn set_theme(theme: impl Into<ThemeSource>, cx: &mut App) {
         let source = theme.into();
         let current = Self::global(cx);
-        let fonts = current.fonts.with_theme(&source);
+        let fonts = current.fonts.with_theme(&source, cx);
         let next = Self::new(source, current.mode, current.follow_system, fonts);
         Self::apply(next, cx);
     }
 
+    /// The families a theme can name: the installed ones and, with the
+    /// `fonts` feature, those that come with this crate, which load once a
+    /// theme names them. Sorted.
+    #[must_use]
+    pub fn font_families(cx: &App) -> Vec<SharedString> {
+        let names = listed_families(cx).to_vec();
+        #[cfg(feature = "fonts")]
+        let names = {
+            let mut names = names;
+            names.retain(|name| asterism_fonts::family_of_cut(name).is_none());
+            names.extend(asterism_fonts::FAMILIES.iter().map(|f| f.name.into()));
+            names.sort();
+            names.dedup();
+            names
+        };
+        names
+    }
+
     /// Re-resolve the theme's font stacks against the installed fonts. Call
-    /// after adding fonts with `cx.text_system().add_fonts`, for example to
-    /// bundle a theme's web font.
+    /// after adding fonts of the app's own with
+    /// `cx.text_system().add_fonts`.
     pub fn refresh_fonts(cx: &mut App) {
         let current = Self::global(cx);
+        let loaded = current.fonts.installed.bundled.clone();
         let next = Self {
-            fonts: Fonts::resolve(&current.source, cx),
+            fonts: Fonts::resolve(&current.source, loaded, cx),
             ..current.clone()
         };
         Self::apply(next, cx);
@@ -339,7 +584,7 @@ impl Theme {
 
 pub(crate) fn init(cx: &mut App) {
     let source = ThemeSource::from(&asterism_tokens::themes::DEFAULT);
-    let fonts = Fonts::resolve(&source, cx);
+    let fonts = Fonts::resolve(&source, Rc::default(), cx);
     let theme = Theme::new(source, mode_for(cx.window_appearance()), true, fonts);
     project_into_base(&theme, cx);
     cx.set_global(theme);

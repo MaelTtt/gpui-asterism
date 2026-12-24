@@ -9,7 +9,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "run": "node run.mjs"
+    "run": "node run.mjs",
+    "test": "node --test"
   },
   "dependencies": {
     "@astryxdesign/core": "catalog:",

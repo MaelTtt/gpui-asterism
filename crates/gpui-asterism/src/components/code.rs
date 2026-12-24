@@ -4,6 +4,7 @@ use gpui::{
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
+use super::wrapped_text::wrapped_text;
 use crate::{
     AsterismStyled as _,
     components::{AstryxValue as _, astryx_values},
@@ -105,7 +106,7 @@ impl RenderOnce for Code {
                 CodeColor::Secondary => this.text_color(c.text_secondary.hsla()),
                 CodeColor::Inherit => this,
             })
-            .child(self.text);
+            .child(wrapped_text(self.text));
         root.style().refine(&self.style);
         scope(scoped, root)
     }

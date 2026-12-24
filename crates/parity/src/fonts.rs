@@ -4,7 +4,7 @@
 
 use std::{
     borrow::Cow,
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     sync::{Arc, Mutex},
 };
 
@@ -36,8 +36,9 @@ fn weight_name(weight: FontWeight) -> Option<&'static str> {
 
 /// GPUI's fonts under the names Chrome has for them: a face GPUI drew at
 /// another weight ("Figtree SemiBold") is its plain family where Chrome
-/// reports no such face, as for a variable font. A face Chrome names and
-/// GPUI did not draw stays missing.
+/// reports no such face, as for a variable font, and so is one of a family's
+/// cuts by size ("Fraunces 24pt"), which Chrome draws from one file. A face
+/// Chrome names and GPUI did not draw stays missing.
 pub(crate) fn named_as_web<T: Clone>(
     gpui: &BTreeMap<String, T>,
     web: &BTreeMap<String, u32>,
@@ -49,6 +50,7 @@ pub(crate) fn named_as_web<T: Clone>(
             .find_map(|(_, weight)| name.strip_suffix(weight)?.strip_suffix(' '))
             .filter(|_| !web.contains_key(name))
             .unwrap_or(name);
+        let family = asterism_fonts::family_of_cut(family).map_or(family, |f| f.name);
         named
             .entry(family.to_owned())
             .or_insert_with(|| value.clone());
@@ -65,6 +67,10 @@ pub(crate) struct RecordingTextSystem {
     families: Mutex<HashMap<FontId, String>>,
     /// The lines shaped since `start_recording`.
     recorded: Mutex<Vec<Shaped>>,
+    /// The fonts added, by their bytes. Every capture is an app of its own
+    /// on this one text system, and each adds its themes' fonts; an address
+    /// a freed buffer gave another font would pass for one already added.
+    added: Mutex<HashSet<u64>>,
 }
 
 impl RecordingTextSystem {
@@ -73,6 +79,7 @@ impl RecordingTextSystem {
             inner,
             families: Mutex::default(),
             recorded: Mutex::default(),
+            added: Mutex::default(),
         }
     }
 
@@ -89,6 +96,21 @@ impl RecordingTextSystem {
     pub(crate) fn recorded_fonts(&self) -> (BTreeMap<String, u32>, BTreeMap<String, [f32; 2]>) {
         let recorded = self.recorded.lock().expect("recorded");
         let mut families = self.families.lock().expect("families");
+        // The characters each font drew, which name a fallback face.
+        let mut drawn: HashMap<FontId, Vec<char>> = HashMap::new();
+        for (text, glyphs) in recorded.iter() {
+            for (offset, ch) in text.char_indices() {
+                if ch.is_whitespace() {
+                    continue;
+                }
+                if let Some(id) = font_at(glyphs, offset) {
+                    let chars = drawn.entry(id).or_default();
+                    if chars.len() < PROBED && !chars.contains(&ch) {
+                        chars.push(ch);
+                    }
+                }
+            }
+        }
         let mut counts = BTreeMap::new();
         let mut metrics = BTreeMap::new();
         for (text, glyphs) in recorded.iter() {
@@ -96,16 +118,11 @@ impl RecordingTextSystem {
                 if ch.is_whitespace() {
                     continue;
                 }
-                // A character without a glyph of its own (the tail of a
-                // ligature) is drawn by the font of the glyph before it.
-                let Some(&(_, id)) = glyphs
-                    .partition_point(|&(index, _)| index <= offset)
-                    .checked_sub(1)
-                    .and_then(|ix| glyphs.get(ix))
-                else {
+                let Some(id) = font_at(glyphs, offset) else {
                     continue;
                 };
-                let family = self.family(&mut families, id);
+                let drawn = drawn.get(&id).map_or(&[][..], Vec::as_slice);
+                let family = self.family(&mut families, id, drawn);
                 *counts.entry(family.clone()).or_insert(0) += 1;
                 metrics.entry(family).or_insert_with(|| {
                     let m = self.inner.font_metrics(id);
@@ -118,25 +135,174 @@ impl RecordingTextSystem {
     }
 
     /// The family of a font the shaper used. Fonts GPUI was asked for are
-    /// known; a fallback font was found by the shaper, and is named by
-    /// looking up every installed family (GPUI answers with the same font id
-    /// for the same face).
-    fn family(&self, families: &mut HashMap<FontId, String>, id: FontId) -> String {
-        if !families.contains_key(&id) {
-            for name in self.inner.all_font_names() {
-                if let Ok(found) = self.inner.font_id(&font(name.clone())) {
-                    families.entry(found).or_insert(name);
-                }
-            }
+    /// known; a fallback font was found by the shaper, and is named after
+    /// the installed family with the same face at regular or bold, whose
+    /// files have its plain name. On Linux GPUI gives a face the shaper
+    /// found an id of its own, and another when asked for it by name, so the
+    /// face is told by its measurements, `drawn` the characters it drew.
+    fn family(&self, families: &mut HashMap<FontId, String>, id: FontId, drawn: &[char]) -> String {
+        if let Some(name) = families.get(&id) {
+            return name.clone();
         }
-        families
-            .get(&id)
-            .cloned()
-            .unwrap_or_else(|| format!("{id:?}"))
+        let wanted = self.measurements(id, drawn);
+        let name = self
+            .inner
+            .all_font_names()
+            .into_iter()
+            .find(|name| {
+                [FontWeight::NORMAL, FontWeight::BOLD]
+                    .into_iter()
+                    .any(|weight| {
+                        let face = Font {
+                            weight,
+                            ..font(name.clone())
+                        };
+                        self.inner.font_id(&face).is_ok_and(|found| {
+                            found == id || self.measurements(found, drawn) == wanted
+                        })
+                    })
+            })
+            .or_else(|| files::family_of(&self.inner, id, drawn))
+            .unwrap_or_else(|| format!("{id:?}"));
+        families.insert(id, name.clone());
+        name
+    }
+
+    /// What tells a face from the others installed: its metrics, and the
+    /// glyph and advance it has for some letters and for the characters it
+    /// has `drawn`, since a symbols font may have none of the letters.
+    fn measurements(&self, id: FontId, drawn: &[char]) -> (String, Vec<Option<(GlyphId, String)>>) {
+        const FIXED: &str = "aglmW08&↑∙";
+        let glyphs = FIXED
+            .chars()
+            .chain(drawn.iter().copied().filter(|ch| !FIXED.contains(*ch)))
+            .map(|ch| {
+                let glyph = self.inner.glyph_for_char(id, ch)?;
+                Some((glyph, format!("{:?}", self.inner.advance(id, glyph).ok())))
+            })
+            .collect();
+        (format!("{:?}", self.inner.font_metrics(id)), glyphs)
     }
 }
+
+/// Of the characters a face drew, at most this many probe another.
+const PROBED: usize = 16;
+
+/// The font the glyph at byte `offset` in a line belongs to. A character
+/// without a glyph of its own (the tail of a ligature) is drawn by the font
+/// of the glyph before it.
+fn font_at(glyphs: &[(usize, FontId)], offset: usize) -> Option<FontId> {
+    glyphs
+        .partition_point(|&(index, _)| index <= offset)
+        .checked_sub(1)
+        .and_then(|ix| glyphs.get(ix))
+        .map(|&(_, id)| id)
+}
+
+/// FNV-1a, which tells a font's bytes apart without keeping them.
+fn hash(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
+    for &b in bytes {
+        hash ^= u64::from(b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
+}
+
+/// The family of a fallback face from its file. GPUI's loader skips a
+/// family without Latin letters as a primary font, so the symbols fonts a
+/// fallback for an arrow or a key cap comes from cannot be resolved by
+/// name; on Linux, where the installed fonts' files are known, the face is
+/// told from them instead. Elsewhere such a face stays unnamed.
+#[cfg(target_os = "linux")]
+mod files {
+    use std::sync::Arc;
+
+    use fontconfig::{FC_FAMILY, FC_FILE, FC_INDEX, Fontconfig, ObjectSet, Pattern, list_fonts};
+    use gpui_asterism::{FontId, PlatformTextSystem};
+    use ttf_parser::Face;
+
+    /// A character, with the glyph a face has for it and its advance.
+    pub(super) type Probe = (char, Option<(u32, u32)>);
+
+    /// The fontconfig family of the installed face `id` draws with, told by
+    /// the characters it has `drawn`. None when no file has that face, or
+    /// files of more than one family do.
+    pub(super) fn family_of(
+        inner: &Arc<dyn PlatformTextSystem>,
+        id: FontId,
+        drawn: &[char],
+    ) -> Option<String> {
+        let em = inner.font_metrics(id).units_per_em;
+        let probes: Vec<Probe> = drawn
+            .iter()
+            .map(|&ch| {
+                let glyph = inner.glyph_for_char(id, ch);
+                let advance = glyph.and_then(|glyph| inner.advance(id, glyph).ok());
+                let known = glyph.zip(advance);
+                (ch, known.map(|(g, a)| (g.0, a.width.round() as u32)))
+            })
+            .collect();
+        let fc = Fontconfig::new()?;
+        let pattern = Pattern::new(&fc).ok()?;
+        let mut asked = ObjectSet::new(&fc).ok()?;
+        for object in [FC_FAMILY, FC_FILE, FC_INDEX] {
+            asked.add(object).ok()?;
+        }
+        let fonts = list_fonts(&pattern, Some(&asked)).ok()?;
+        only(fonts.iter().filter_map(|font| {
+            let family = font.get_string(FC_FAMILY).ok()?.to_owned();
+            // The rest numbers a variable font's named instances.
+            let index = u32::try_from(font.face_index().ok()?).ok()? & 0xffff;
+            let data = std::fs::read(font.filename().ok()?).ok()?;
+            has_face(&data, index, em, &probes).then_some(family)
+        }))
+    }
+
+    /// Whether the font `index` of a file has this em square and, for every
+    /// character probed, this glyph and advance.
+    pub(super) fn has_face(data: &[u8], index: u32, em: u32, probes: &[Probe]) -> bool {
+        Face::parse(data, index).is_ok_and(|face| {
+            u32::from(face.units_per_em()) == em
+                && probes.iter().all(|&(ch, known)| {
+                    let glyph = face.glyph_index(ch);
+                    let own = glyph.and_then(|glyph| {
+                        Some((glyph.0.into(), face.glyph_hor_advance(glyph)?.into()))
+                    });
+                    own == known
+                })
+        })
+    }
+
+    /// The one family among `names`, if they are all the same.
+    pub(super) fn only(mut names: impl Iterator<Item = String>) -> Option<String> {
+        let first = names.next()?;
+        names.all(|name| name == first).then_some(first)
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+mod files {
+    use std::sync::Arc;
+
+    use gpui_asterism::{FontId, PlatformTextSystem};
+
+    pub(super) fn family_of(
+        _: &Arc<dyn PlatformTextSystem>,
+        _: FontId,
+        _: &[char],
+    ) -> Option<String> {
+        None
+    }
+}
+
 impl PlatformTextSystem for RecordingTextSystem {
-    fn add_fonts(&self, fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
+    fn add_fonts(&self, mut fonts: Vec<Cow<'static, [u8]>>) -> Result<()> {
+        let mut added = self.added.lock().expect("added");
+        fonts.retain(|font| added.insert(hash(font)));
+        if fonts.is_empty() {
+            return Ok(());
+        }
         self.inner.add_fonts(fonts)
     }
 
@@ -242,7 +408,49 @@ mod tests {
         assert_eq!(named(&mono, &mono), mono);
         // Chrome gives a variable font's weights one name.
         assert_eq!(named(&["Sans", "Sans SemiBold"], &["Sans"]), ["Sans"]);
+        // Nor does it name the size a font's letters are drawn for.
+        assert_eq!(
+            named(&["Fraunces 24pt SemiBold", "Fraunces 10pt"], &["Fraunces"]),
+            ["Fraunces"]
+        );
         // A medium face GPUI drew as regular is not made up.
         assert_eq!(named(&["Mono"], &mono), ["Mono"]);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_fallback_face_is_told_by_its_file() {
+        use super::files::{Probe, has_face, only};
+
+        let file = |family| asterism_fonts::files(family).expect("a bundled family")[0];
+        let (outfit, figtree) = (file("Outfit"), file("Figtree"));
+        let face = ttf_parser::Face::parse(outfit, 0).expect("a font");
+        let em = u32::from(face.units_per_em());
+        let probe = |ch| -> Probe {
+            let glyph = face.glyph_index(ch).expect("a glyph");
+            let advance = face.glyph_hor_advance(glyph).expect("an advance");
+            (ch, Some((glyph.0.into(), advance.into())))
+        };
+        let drawn = [probe('W'), probe('i')];
+        assert!(has_face(outfit, 0, em, &drawn));
+        assert!(!has_face(figtree, 0, em, &drawn));
+        // Another em square, advance or a character the face lacks.
+        assert!(!has_face(outfit, 0, em + 1, &drawn));
+        let [(ch, Some((glyph, advance))), _] = drawn else {
+            unreachable!()
+        };
+        assert!(!has_face(
+            outfit,
+            0,
+            em,
+            &[(ch, Some((glyph, advance + 1)))]
+        ));
+        assert!(!has_face(outfit, 0, em, &[('⌫', Some((glyph, advance)))]));
+
+        // A face two families have names neither.
+        let of = |names: &[&str]| only(names.iter().map(|name| (*name).to_owned()));
+        assert_eq!(of(&["Symbols", "Symbols"]).as_deref(), Some("Symbols"));
+        assert_eq!(of(&["Symbols", "Math"]), None);
+        assert_eq!(of(&[]), None);
     }
 }

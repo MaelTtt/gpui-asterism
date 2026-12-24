@@ -140,7 +140,7 @@ impl ParentElement for Card {
 astryx_values!(CardVariant { Default => "default", Transparent => "transparent", Muted => "muted", Blue => "blue", Cyan => "cyan", Gray => "gray", Green => "green", Orange => "orange", Pink => "pink", Purple => "purple", Red => "red", Teal => "teal", Yellow => "yellow" });
 
 impl RenderOnce for Card {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let c = &t.color;
         let props = [
@@ -174,6 +174,7 @@ impl RenderOnce for Card {
                     themed
                         .length(Property::BorderWidth)
                         .unwrap_or(t.size.border_width),
+                    window.scale_factor(),
                 ),
                 self.ring.unwrap_or_else(|| {
                     themed

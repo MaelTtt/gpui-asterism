@@ -1,6 +1,7 @@
 //! `cargo xtask parity`: Astryx web against gpui-asterism, per component.
 
 use std::{
+    collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -96,7 +97,8 @@ pub(crate) fn run(args: &Args) -> Result<()> {
     for name in &names {
         snapshot(&root, name)?;
     }
-    let uncaptured = capture_web(&root, &names, &combos, args.fresh)?;
+    let installed = InstalledFonts::collect(&root)?;
+    let uncaptured = capture_web(&root, &names, &combos, args.fresh, &installed)?;
 
     let captured: Vec<&str> = names
         .iter()
@@ -109,6 +111,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             .arg(combos.join(","))
             .arg(captured.join(","))
             .env("TZ", ZONE)
+            .envs(installed.env())
             .current_dir(&root);
         if let Some(list) = &args.cases {
             gpui.args(["--case", list]);
@@ -137,13 +140,15 @@ fn capture_web(
     names: &[String],
     combos: &[String],
     fresh: bool,
+    installed: &InstalledFonts,
 ) -> Result<Vec<String>> {
     let parity = root.join("target/parity");
+    let fonts = [fonts_hash(root)?, installed.hash];
     let mut stale = Vec::new();
     for name in names {
         let out = parity.join(name);
         for combo in combos {
-            let key = web_key(root, &out.join("cases.json"), combo)?;
+            let key = web_key(root, &out.join("cases.json"), fonts, combo)?;
             let dir = out.join(combo.replace(':', "-"));
             let cached = fs::read_to_string(dir.join("web.key")).is_ok_and(|k| k == key)
                 && dir.join("web.json").exists();
@@ -164,7 +169,8 @@ fn capture_web(
         .arg(&parity)
         .arg("--browsers")
         .arg(browsers().to_string())
-        .env("TZ", ZONE);
+        .env("TZ", ZONE)
+        .envs(installed.env());
     let components: Vec<_> = stale.chunk_by(|a, b| a.0 == b.0).collect();
     println!(
         "parity: capturing Astryx web for {} of {} components",
@@ -192,6 +198,132 @@ fn capture_web(
     Ok(failed)
 }
 
+/// The installed fonts both sides draw with where the bundled ones do not
+/// reach: on Linux, the machine's Liberation and Noto fonts and no others.
+/// Which font draws a character its own lacks, and whether an installed
+/// font passes for a bundled one of its name, then does not depend on what
+/// else a machine has.
+struct InstalledFonts {
+    /// A fontconfig file, which Chrome and GPUI both read, or none elsewhere.
+    config: Option<PathBuf>,
+    hash: u64,
+}
+
+impl InstalledFonts {
+    fn collect(root: &Path) -> Result<Self> {
+        if !cfg!(target_os = "linux") {
+            return Ok(Self {
+                config: None,
+                hash: 0,
+            });
+        }
+        let listed = Command::new("fc-list")
+            .args(["--format", "%{file}\n"])
+            .output()
+            .map_err(|e| format!("could not run fc-list (from fontconfig): {e}"))?;
+        let mut fonts: BTreeMap<String, PathBuf> = BTreeMap::new();
+        for path in String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .map(PathBuf::from)
+        {
+            if let Some(name) = path.file_name().and_then(|name| name.to_str())
+                && is_shared_font(name)
+            {
+                fonts.entry(name.to_owned()).or_insert(path);
+            }
+        }
+        for needed in REQUIRED_FONTS {
+            if !fonts
+                .keys()
+                .any(|name| name.strip_suffix(".ttf") == Some(*needed))
+            {
+                return Err(format!(
+                    "{needed}.ttf is not installed; parity draws with the Liberation and Noto fonts \
+                     (fonts-liberation, fonts-noto-core, fonts-noto-extra and fonts-noto-mono on Debian and \
+                     Ubuntu; ttf-liberation and noto-fonts on Arch)"
+                )
+                .into());
+            }
+        }
+
+        let dir = root.join("target/parity-fonts");
+        let error = |e| format!("{}: {e}", dir.display());
+        if dir.exists() {
+            fs::remove_dir_all(&dir).map_err(error)?;
+        }
+        fs::create_dir_all(dir.join("fonts")).map_err(error)?;
+        let mut hash = Hash::new();
+        hash.feed(FONTS_CONF.as_bytes());
+        for (name, path) in &fonts {
+            link(path, &dir.join("fonts").join(name)).map_err(error)?;
+            hash.feed(name.as_bytes());
+            hash.feed_file(path)?;
+        }
+        let config = dir.join("fonts.conf");
+        let text = FONTS_CONF.replace("DIR", &dir.display().to_string());
+        fs::write(&config, text).map_err(error)?;
+        Ok(Self {
+            config: Some(config),
+            hash: hash.0,
+        })
+    }
+
+    fn env(&self) -> Option<(&'static str, &Path)> {
+        Some(("FONTCONFIG_FILE", self.config.as_deref()?))
+    }
+}
+
+#[cfg(unix)]
+fn link(to: &Path, at: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(to, at)
+}
+
+#[cfg(not(unix))]
+fn link(to: &Path, at: &Path) -> std::io::Result<()> {
+    fs::copy(to, at).map(drop)
+}
+
+/// Fonts the cases draw with, which fail without them.
+const REQUIRED_FONTS: &[&str] = &[
+    "LiberationSans-Regular",
+    "LiberationMono-Regular",
+    "NotoSans-Regular",
+    "NotoSansMono-Regular",
+    "NotoSansMono-Medium",
+    "NotoSansSymbols-Medium",
+    "NotoSansSymbols2-Regular",
+];
+
+/// Whether both sides see the installed font of this file name. Noto's CJK
+/// fonts are packages of their own, which few cases would need. Its math font
+/// has the arrows its symbols font does: Chrome and GPUI choose between such
+/// fonts each in its own way, which no component decides.
+fn is_shared_font(name: &str) -> bool {
+    let is_noto = name.starts_with("NotoSans") || name.starts_with("NotoSerif");
+    let is_left_out = name.contains("CJK") || name.contains("Math");
+    name.starts_with("Liberation") || is_noto && !is_left_out
+}
+
+/// What Chrome asks fontconfig besides the families themselves: the
+/// generic ones, and Liberation's for those it is as wide as.
+const FONTS_CONF: &str = r#"<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <dir>DIR/fonts</dir>
+  <cachedir>DIR/cache</cachedir>
+  <alias binding="same"><family>Arial</family><accept><family>Liberation Sans</family></accept></alias>
+  <alias binding="same"><family>Helvetica</family><accept><family>Liberation Sans</family></accept></alias>
+  <alias binding="same"><family>Times New Roman</family><accept><family>Liberation Serif</family></accept></alias>
+  <alias binding="same"><family>Times</family><accept><family>Liberation Serif</family></accept></alias>
+  <alias binding="same"><family>Courier New</family><accept><family>Liberation Mono</family></accept></alias>
+  <alias binding="same"><family>Courier</family><accept><family>Liberation Mono</family></accept></alias>
+  <alias><family>sans-serif</family><prefer><family>Noto Sans</family></prefer></alias>
+  <alias><family>serif</family><prefer><family>Noto Serif</family></prefer></alias>
+  <alias><family>monospace</family><prefer><family>Noto Sans Mono</family></prefer></alias>
+  <alias><family>system-ui</family><prefer><family>Noto Sans</family></prefer></alias>
+</fontconfig>
+"#;
+
 /// Chrome paints in software here, so a browser keeps about a core busy.
 fn browsers() -> usize {
     std::thread::available_parallelism().map_or(2, |n| n.get().min(8))
@@ -216,34 +348,81 @@ pub(crate) fn parity_binary(root: &Path) -> PathBuf {
         .join(format!("asterism-parity{}", std::env::consts::EXE_SUFFIX))
 }
 
-/// What one web capture depends on: the cases, the capture code and its
-/// locked packages (which pin Astryx and Chrome; `install_node_tools` keeps
-/// what is installed to the lockfile), a `$CHROME` override and
-/// the theme and mode. Fonts installed on the machine are not covered;
-/// `--fresh` recaptures after a font change.
-fn web_key(root: &Path, cases: &Path, combo: &str) -> Result<String> {
-    // FNV-1a: stable across Rust versions, unlike `DefaultHasher`.
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-    let mut feed = |bytes: &[u8]| {
+/// FNV-1a: stable across Rust versions, unlike `DefaultHasher`.
+struct Hash(u64);
+
+impl Hash {
+    fn new() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
+    }
+
+    fn feed(&mut self, bytes: &[u8]) {
         for b in bytes.iter().chain(&[0xff]) {
-            hash ^= u64::from(*b);
-            hash = hash.wrapping_mul(0x0100_0000_01b3);
+            self.0 ^= u64::from(*b);
+            self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
         }
+    }
+
+    fn feed_file(&mut self, path: &Path) -> Result<()> {
+        self.feed(&fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?);
+        Ok(())
+    }
+}
+
+/// The bundled fonts, names and contents: the web side draws with them the
+/// characters Astryx's own files leave out.
+fn fonts_hash(root: &Path) -> Result<u64> {
+    let fonts = root.join("crates/asterism-fonts/fonts");
+    let entries = |dir: &Path| -> Result<Vec<PathBuf>> {
+        let mut paths = fs::read_dir(dir)
+            .and_then(|entries| {
+                entries
+                    .map(|e| Ok(e?.path()))
+                    .collect::<std::io::Result<Vec<_>>>()
+            })
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        paths.sort();
+        Ok(paths)
     };
+    let mut hash = Hash::new();
+    for family in entries(&fonts)?.iter().filter(|path| path.is_dir()) {
+        for file in entries(family)? {
+            if file.extension().is_some_and(|ext| ext == "ttf") {
+                let name = file.strip_prefix(&fonts).unwrap_or(&file);
+                hash.feed(name.to_string_lossy().as_bytes());
+                hash.feed_file(&file)?;
+            }
+        }
+    }
+    Ok(hash.0)
+}
+
+/// What one web capture depends on: the cases, the capture code, the Chrome
+/// it pins and its locked packages (Astryx and the themes' web fonts;
+/// `install_node_tools` keeps what is installed to the lockfile), a `$CHROME`
+/// override, the bundled fonts (`fonts_hash`), the installed ones both sides
+/// see ([`InstalledFonts`]) and the theme and mode.
+fn web_key(root: &Path, cases: &Path, fonts: [u64; 2], combo: &str) -> Result<String> {
+    let mut hash = Hash::new();
     let web = root.join("tools/parity-web");
     for path in [
         cases.to_path_buf(),
         web.join("run.mjs"),
+        web.join("chrome.mjs"),
+        web.join("shot.mjs"),
         web.join("extract.js"),
         web.join("harness.jsx"),
         web.join("package.json"),
         root.join("tools/pnpm-workspace.yaml"),
         root.join("tools/pnpm-lock.yaml"),
     ] {
-        feed(&fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?);
+        hash.feed_file(&path)?;
     }
-    feed(ZONE.as_bytes());
-    feed(std::env::var("CHROME").unwrap_or_default().as_bytes());
-    feed(combo.as_bytes());
-    Ok(format!("{hash:016x}\n"))
+    for fonts in fonts {
+        hash.feed(&fonts.to_le_bytes());
+    }
+    hash.feed(ZONE.as_bytes());
+    hash.feed(std::env::var("CHROME").unwrap_or_default().as_bytes());
+    hash.feed(combo.as_bytes());
+    Ok(format!("{:016x}\n", hash.0))
 }

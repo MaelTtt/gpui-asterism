@@ -34,7 +34,9 @@ use super::{
     search_source::{SearchSource, SearchableItem, Source, matching, narrowed},
     text_field::{
         EditorSlot, EngineConfig, EnterHandler, Handlers, Sync, TextEntryTraits, editor_style,
+        input_box,
     },
+    wrapped_text::{wrapped_content, wrapped_text},
 };
 use crate::{
     AsterismStyled as _,
@@ -599,7 +601,10 @@ impl RenderOnce for Contents {
                 let is_highlighted = highlighted.as_ref() == Some(&item.id);
                 let content = match &self.render_item {
                     Some(render) => render(&item, selected, window, cx),
-                    None => div().min_w_0().child(item.label.clone()).into_any_element(),
+                    None => div()
+                        .min_w_0()
+                        .child(wrapped_text(item.label.clone()))
+                        .into_any_element(),
                 };
                 let choose = choose.clone();
                 let mut row = CommandPaletteItem::new(item.id)
@@ -918,10 +923,8 @@ impl RenderOnce for CommandPaletteInput {
                     .child(search_icon),
             )
             .child(
-                div()
+                input_box(t.text.body.size, window, cx)
                     .relative()
-                    .flex_1()
-                    .min_w_0()
                     .font_stack(cx.theme().body_font())
                     .type_style(&t.text.body)
                     .child(Input::new(&editor))
@@ -1071,7 +1074,7 @@ impl RenderOnce for CommandPaletteGroup {
                     .font_stack(cx.theme().body_font())
                     .type_style(&t.text.supporting)
                     .text_color(t.color.text_secondary.hsla())
-                    .child(self.heading),
+                    .child(wrapped_text(self.heading)),
             )
             .children(self.children)
     }
@@ -1267,7 +1270,7 @@ impl RenderOnce for CommandPaletteEmpty {
             .children(
                 self.children
                     .into_iter()
-                    .map(|child| div().max_w_full().child(child)),
+                    .map(|child| div().max_w_full().child(wrapped_content(child))),
             )
     }
 }

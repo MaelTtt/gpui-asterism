@@ -4,7 +4,7 @@
 
 use std::{rc::Rc, sync::Arc, time::Duration};
 
-use asterism_tokens::{Component, Property, Tokens};
+use asterism_tokens::{Component, Tokens};
 use gpui::{
     AnyElement, App, ElementId, Entity, Focusable as _, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
@@ -29,7 +29,7 @@ use super::{
     },
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, shows_focus, status_icon,
+        editor_style, input_box, shows_focus, status_icon,
     },
 };
 use crate::{
@@ -894,18 +894,14 @@ impl RenderOnce for NumberInput {
         let focus = editor.read(cx).focus_handle(cx);
 
         let status = f.status_type();
-        let mut frame = FieldFrame::new(
+        let frame = FieldFrame::new(
             t,
             &themed,
             status,
             shows_focus(&focus, disabled, window),
             disabled,
-        );
-        if let Some(member) = member
-            && themed.edges(Property::BorderRadius).is_none()
-        {
-            frame.corners = member.corners(t.radius.element);
-        }
+        )
+        .join(member, &themed, t, cx);
         let border_width = frame.border_width;
         let [_, radius_tr, radius_br, _] = frame.corners;
         let [pad_start, pad_end] = super::themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
@@ -1063,9 +1059,7 @@ impl RenderOnce for NumberInput {
                 )
             })
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
+                input_box(t.text.body.size, window, cx)
                     .text_color(text_color.hsla())
                     .child(Input::new(&editor)),
             )

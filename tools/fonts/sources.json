@@ -1,0 +1,190 @@
+{
+  "Albert Sans": {
+    "AlbertSans-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/albertsans/v4/i7dZIFdwYjGaAMFtZd_QA3xXSKZqhr-TenSHq5P_rI32TxAj1g.ttf",
+      "sha256": "53a8cd67becf52f43b31e669865b970391fec6af2a0bddb446054821e4d76c65"
+    },
+    "AlbertSans-Medium.ttf": {
+      "url": "https://fonts.gstatic.com/s/albertsans/v4/i7dZIFdwYjGaAMFtZd_QA3xXSKZqhr-TenSHmZP_rI32TxAj1g.ttf",
+      "sha256": "f319706ff233d4345b8314b80830243f63208a8d48485db5a85565170e34366a"
+    },
+    "AlbertSans-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/albertsans/v4/i7dZIFdwYjGaAMFtZd_QA3xXSKZqhr-TenSHdZT_rI32TxAj1g.ttf",
+      "sha256": "4f073e442d4164c14f6ab9b6d3e1b023196137b8726a2866314fe340277e8672"
+    },
+    "AlbertSans-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/albertsans/v4/i7dZIFdwYjGaAMFtZd_QA3xXSKZqhr-TenSHTJT_rI32TxAj1g.ttf",
+      "sha256": "90e014da8a40fbfefa9a2d4ebe36da3ef63e060ad47a81459578add1ed3f093e"
+    }
+  },
+  "Crimson Text": {
+    "CrimsonText-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/crimsontext/v19/wlp2gwHKFkZgtmSR3NB0oRJvaAJSA_JN3Q.ttf",
+      "sha256": "7f8659a752e5daf18d667979b6308415663da22301827dc30ad384a6b03311a1"
+    },
+    "CrimsonText-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/crimsontext/v19/wlppgwHKFkZgtmSR3NB0oRJXsCx2C9lR1LFffg.ttf",
+      "sha256": "53503649292a4b1cc718088d5c586a22834f8e49cc51781ed0a4d39ac3d3776b"
+    },
+    "CrimsonText-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/crimsontext/v19/wlppgwHKFkZgtmSR3NB0oRJX1C12C9lR1LFffg.ttf",
+      "sha256": "b709fbd149aab05a7339ad26c142294a525ee622d0a0a11122e62a03879965c5"
+    }
+  },
+  "DM Sans": {
+    "DMSans-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAopxhTmf3ZGMZpg.ttf",
+      "sha256": "20ccb90498d8ca511bb0be31a74eccd5f29fbe1161852ef72781b703929e98ec"
+    },
+    "DMSans-Medium.ttf": {
+      "url": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAkJxhTmf3ZGMZpg.ttf",
+      "sha256": "568dafd2db3728534b42c064e63ed1ff45ec97739bc21e407123dfddcb2ad255"
+    },
+    "DMSans-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwAfJthTmf3ZGMZpg.ttf",
+      "sha256": "b3ee9c6f271318066adae56c3033e6e4192f88f5d127cb507686d89a0a269168"
+    },
+    "DMSans-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/dmsans/v17/rP2tp2ywxg089UriI5-g4vlH9VoD8CmcqZG40F9JadbnoEwARZthTmf3ZGMZpg.ttf",
+      "sha256": "3764a2ce62fa95596c3315c1a0ca379e7cf827ed397c97fc036925b9b20b74dc"
+    }
+  },
+  "Figtree": {
+    "Figtree-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/figtree/v9/_Xmz-HUzqDCFdgfMsYiV_F7wfS-Bs_d_QF5ewkEU4HTy.ttf",
+      "sha256": "4e2e9876c4a908c2cbe410ceb648e4724464a84492bd49cb2d6e7b0d3f769a66"
+    },
+    "Figtree-Medium.ttf": {
+      "url": "https://fonts.gstatic.com/s/figtree/v9/_Xmz-HUzqDCFdgfMsYiV_F7wfS-Bs_dNQF5ewkEU4HTy.ttf",
+      "sha256": "1d82a420848199557947ec2c42235fd7874a47fa8b03fde0313a1b2f0f5386c4"
+    },
+    "Figtree-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/figtree/v9/_Xmz-HUzqDCFdgfMsYiV_F7wfS-Bs_ehR15ewkEU4HTy.ttf",
+      "sha256": "1b76aae525b51758fc0c9c5096f33d90831657d3ad2fe3c34fb7e666d76f8960"
+    },
+    "Figtree-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/figtree/v9/_Xmz-HUzqDCFdgfMsYiV_F7wfS-Bs_eYR15ewkEU4HTy.ttf",
+      "sha256": "183bf1a8523731738c72be9aa8236453a21d6a3ed70bd8e5266723b212331dc4"
+    }
+  },
+  "Fustat": {
+    "Fustat-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/fustat/v4/NaPEcZ_aHO9Iy5thRNqze7YGY9HGCEQQRryztWo_3fk.ttf",
+      "sha256": "c3fae54d9dd2a90b712b26c58be7278e3e943f69a1d5848ab91bcaa42c5840a2"
+    },
+    "Fustat-Medium.ttf": {
+      "url": "https://fonts.gstatic.com/s/fustat/v4/NaPEcZ_aHO9Iy5thRNqze7YGY9HGCHYQRryztWo_3fk.ttf",
+      "sha256": "ec20ef119dcaede1421eb05e9e8274a82c0377a98d7799cacdc375631a381c8f"
+    },
+    "Fustat-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/fustat/v4/NaPEcZ_aHO9Iy5thRNqze7YGY9HGCJoXRryztWo_3fk.ttf",
+      "sha256": "8a64d408c397ed4f39875ef81817e63be4d1fe33f2c9b0be63b5f3dee83a52f0"
+    },
+    "Fustat-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/fustat/v4/NaPEcZ_aHO9Iy5thRNqze7YGY9HGCKMXRryztWo_3fk.ttf",
+      "sha256": "a6a6f7bdbadc068c25045b936da3a793556bd6d540b1e0b02eaa752bed2fd96a"
+    }
+  },
+  "JetBrains Mono": {
+    "JetBrainsMono-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKxjPVmUsaaDhw.ttf",
+      "sha256": "b6b1ff4ddefe36d7f2a6174e1d001cab374e594519ee9049af028d577b64c5f5"
+    },
+    "JetBrainsMono-Medium.ttf": {
+      "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8-qxjPVmUsaaDhw.ttf",
+      "sha256": "23d57b8a635d023c3717a9c7ac1721199d0f8c6fe4b06d4d5ba3af2170fcbaa2"
+    },
+    "JetBrainsMono-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8FqtjPVmUsaaDhw.ttf",
+      "sha256": "55987f26bab41b3fc9f13ce5ca9db9d99a75e3be4bba0f7341d3c026ff6e4706"
+    },
+    "JetBrainsMono-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/jetbrainsmono/v24/tDbY2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8L6tjPVmUsaaDhw.ttf",
+      "sha256": "a2349098b9e45419e7bf0e2958d6c4937a049dded37387b08be725be4c7615f3"
+    }
+  },
+  "Manufacturing Consent": {
+    "ManufacturingConsent-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/manufacturingconsent/v1/N0bL2TVONuFkPkuHfiECSLCwuZS-D-IsakikR6QvbfFYLA.ttf",
+      "sha256": "dcc1b6804f77479e7e259d28574fabbdfac4b6cef95a443102cde5b663291b54"
+    }
+  },
+  "Montserrat": {
+    "Montserrat-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtr6Ew-Y3tcoqK5.ttf",
+      "sha256": "ef9cf99f0175bef530b88934bd904fcf56f773cec6fd4dfb8ccaf7ce2bbd395e"
+    },
+    "Montserrat-Medium.ttf": {
+      "url": "https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCtZ6Ew-Y3tcoqK5.ttf",
+      "sha256": "cd161cba3a3cdcf68ad721920fcd164c87e7b7cc9e6bad510278c3fa378d91d2"
+    },
+    "Montserrat-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCu170w-Y3tcoqK5.ttf",
+      "sha256": "9c4db3814875410e7d64fdc8e69676c3b84968bb15bf3ace8b3944c59fbc56b6"
+    },
+    "Montserrat-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/montserrat/v31/JTUHjIg1_i6t8kCHKm4532VJOt5-QNFgpCuM70w-Y3tcoqK5.ttf",
+      "sha256": "7fa93d7daa5c2f881a6727229c211782de6b76008fbd6346b3d7664e8fc83f43"
+    }
+  },
+  "Outfit": {
+    "Outfit-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4TC1C4G-EiAou6Y.ttf",
+      "sha256": "f24945365147c9e783e91d8649959b59be6b00c9ee4ecd2f6b33afbb2dd871fe"
+    },
+    "Outfit-Medium.ttf": {
+      "url": "https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4QK1C4G-EiAou6Y.ttf",
+      "sha256": "1669995dee77438b732d6557d71ed4e807dd6ebb82704b55385938727c6841e2"
+    },
+    "Outfit-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4e6yC4G-EiAou6Y.ttf",
+      "sha256": "030d373c4e2a67d5e922a2694e1eaab3b9f1208f1301dba94a70bdebf52c1efa"
+    },
+    "Outfit-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/outfit/v15/QGYyz_MVcBeNP4NjuGObqx1XmO1I4deyC4G-EiAou6Y.ttf",
+      "sha256": "6654b93d21301ec61887d3cedd6c11d9df1b1dfb63f9cf45ac7995f6e2235ab1"
+    }
+  },
+  "Playwrite US Trad": {
+    "PlaywriteUSTrad-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/playwriteustrad/v11/fdNX9tyHsnVPjW9trmV7wQ0stdwRBYclCsCdzOb1-cd1E8tgj6Kf5uBNig.ttf",
+      "sha256": "ab397e6941f78fcd448f77e4a162d7346bcdd392b4c24124bd4bd463c6b8bbad"
+    }
+  },
+  "Poppins": {
+    "Poppins-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/poppins/v24/pxiEyp8kv8JHgFVrFJDUc1NECPY.ttf",
+      "sha256": "707fdc5c8bab57a90061c6a8ed7b70d5ffb82fc810e994e79f90bace890c255a"
+    },
+    "Poppins-Medium.ttf": {
+      "url": "https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLGT9V1tvFP-KUEg.ttf",
+      "sha256": "8d909883de81344e0fbcfef30e931872e92d9aeecdf85b6dcf6e0b28c078e98e"
+    },
+    "Poppins-SemiBold.ttf": {
+      "url": "https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLEj6V1tvFP-KUEg.ttf",
+      "sha256": "248c0244b350ec68880996aa6be6d7796274b49992d5fcbbefe251906aa4ea36"
+    },
+    "Poppins-Bold.ttf": {
+      "url": "https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLCz7V1tvFP-KUEg.ttf",
+      "sha256": "7219547ee25334cbac0fe4b3acf0bf631e48ebb622c71af038edaaa652c60875"
+    }
+  },
+  "Sarina": {
+    "Sarina-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/sarina/v25/-F6wfjF3ITQwasLhLkDUriBQxw.ttf",
+      "sha256": "2bd7c8f7837a7ae7bc09abdf852f8af14b51d245c4fafa0b54c99a066a44ffa9"
+    }
+  },
+  "UnifrakturMaguntia": {
+    "UnifrakturMaguntia-Regular.ttf": {
+      "url": "https://fonts.gstatic.com/s/unifrakturmaguntia/v22/WWXPlieVYwiGNomYU-ciRLRvEmK7oaVun2xNNgNa1A.ttf",
+      "sha256": "84488aab45798072c293ceaaaa3e74cf59f109e343f4386df9a1dbd75294efea"
+    }
+  },
+  "Fraunces": {
+    "Fraunces-VariableFont_SOFT,WONK,opsz,wght.ttf": {
+      "url": "https://fonts.gstatic.com/s/fraunces/v40/6NUV8FyLNQOQZAnv9awPnugMyM1A.ttf",
+      "sha256": "99b365ece2cccd7d7baf879cc141f1fa9f2d20690fe025bc3003b01dff098f05"
+    }
+  }
+}

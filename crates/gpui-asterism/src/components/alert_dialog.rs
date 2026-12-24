@@ -8,7 +8,7 @@ use gpui::{
 
 use super::{
     Button, ButtonVariant, Dialog, DialogPurpose, Layout, LayoutContent, LayoutFooter,
-    dialog::AlertRole,
+    dialog::AlertRole, wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -240,7 +240,7 @@ impl RenderOnce for AlertBody {
                     .hsla(),
             )
             .type_style(&t.text.heading_2)
-            .child(self.title);
+            .child(wrapped_text(self.title));
         let description_tokens = scoped_tokens(&t, Component::AlertDialogDescription, &[], cx);
         let description = div()
             .text_color(
@@ -252,7 +252,7 @@ impl RenderOnce for AlertBody {
                     .hsla(),
             )
             .type_style(&t.text.body)
-            .child(self.description);
+            .child(wrapped_text(self.description));
         let [first, second] = self.actions;
         let actions = div()
             .flex()

@@ -16,9 +16,10 @@ use gpui::{
 
 use super::{
     astryx_values,
+    chrome_line::ChromeLine,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
-    tooltip::chrome_baseline,
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -193,8 +194,7 @@ impl ParentElement for Collapsible {
 /// How far Chrome's `text-box-trim: trim-both` with `text-box-edge: cap
 /// alphabetic` cuts a line box at its top and bottom: down to the cap
 /// height above the baseline, and up to the baseline.
-fn cap_trim(line_height: f32, ascent: f32, descent: f32, cap_height: f32) -> (f32, f32) {
-    let baseline = chrome_baseline(line_height, ascent, descent);
+fn cap_trim(line_height: f32, baseline: f32, cap_height: f32) -> (f32, f32) {
     (baseline - cap_height, line_height - baseline)
 }
 
@@ -260,22 +260,22 @@ impl RenderOnce for Collapsible {
         let label = match self.trigger {
             Some(trigger) => div().flex_1().min_w_0().child(trigger),
             None => {
-                let text_system = window.text_system();
                 let mut face = font(body.family.clone());
                 face.fallbacks = Some(body.fallbacks.clone());
                 face.weight = FontWeight(t.font.weight.semibold);
-                let font_id = text_system.resolve_font(&face);
                 let size = px(large.size);
-                let (top, bottom) = cap_trim(
-                    large.line_height(),
-                    f32::from(text_system.ascent(font_id, size)),
-                    f32::from(text_system.descent(font_id, size)).abs(),
-                    f32::from(text_system.cap_height(font_id, size)),
-                );
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().mt(px(-top)).mb(px(-bottom)).child(self.label.clone()))
+                let line_height = large.line_height();
+                let line = ChromeLine::of(&face, size, line_height, window);
+                let text_system = window.text_system();
+                let font_id = text_system.resolve_font(&face);
+                let cap_height = f32::from(text_system.cap_height(font_id, size));
+                let (top, bottom) = cap_trim(line_height, line.baseline, cap_height);
+                div().flex_1().min_w_0().child(
+                    div()
+                        .mt(px(-top))
+                        .mb(px(-bottom))
+                        .child(wrapped_text(self.label.clone())),
+                )
             }
         };
 
@@ -608,6 +608,6 @@ mod tests {
     fn the_trim_cuts_to_the_cap_height_and_the_baseline() {
         // Liberation Sans at 14px on a 20px line: the baseline sits 15px
         // down, so a 10px cap height leaves 5px above and 5px below.
-        assert_eq!(cap_trim(20.0, 12.67, 2.97, 10.0), (5.0, 5.0));
+        assert_eq!(cap_trim(20.0, 15.0, 10.0), (5.0, 5.0));
     }
 }

@@ -1,0 +1,137 @@
+[
+  {
+    "component": "ButtonGroup",
+    "case": "destructive",
+    "captures": [
+      "chocolate-light"
+    ],
+    "reason": "GPUI's shader thins a border on one side of a box where it follows a rounded corner, so the divider's curve is lighter than Chrome's by a little more than the case allows (docs/known-gaps.md, ButtonGroup)",
+    "findings": [
+      "pixels: a screenshot pixel in the fuzzy rect [0.0, 0.0, 140.0, 40.0] differs by 84 (allowed maxDelta 80); see the diff image"
+    ]
+  },
+  {
+    "component": "ButtonGroup",
+    "case": "destructive",
+    "captures": [
+      "matcha-light"
+    ],
+    "reason": "GPUI's shader thins a border on one side of a box where it follows a rounded corner, so the divider's curve is lighter than Chrome's by a little more than the case allows (docs/known-gaps.md, ButtonGroup)",
+    "findings": [
+      "pixels: a screenshot pixel in the fuzzy rect [0.0, 0.0, 140.0, 40.0] differs by 82 (allowed maxDelta 80); see the diff image"
+    ]
+  },
+  {
+    "component": "ChatComposerInput",
+    "case": "wraps",
+    "captures": [
+      "butter-light",
+      "butter-dark"
+    ],
+    "reason": "GPUI Kit's input makes room for the space after a word: \"tell\" takes 210.1px of 212px, and 213.0px with its space, so it goes to the next line (docs/known-gaps.md, TextArea)",
+    "findings": [
+      "glyph 't' ink left: web 195.43, gpui 4 (-191.43)",
+      "glyph 't' ink top: web 6.5, gpui 28 (+21.50)",
+      "glyph 't' ink right: web 200.43, gpui 9 (-191.43)",
+      "glyph 't' ink bottom: web 16, gpui 37.5 (+21.50)",
+      "glyph 'e' ink left: web 200.38, gpui 9 (-191.38)",
+      "glyph 'e' ink top: web 9, gpui 30.5 (+21.50)",
+      "glyph 'e' ink right: web 207.88, gpui 16.5 (-191.38)",
+      "glyph 'e' ink bottom: web 16.5, gpui 38 (+21.50)",
+      "glyph 'l' ink left: web 208.38, gpui 17 (-191.38)",
+      "glyph 'l' ink top: web 6, gpui 27.5 (+21.50)",
+      "glyph 'l' ink right: web 210.38, gpui 19 (-191.38)",
+      "glyph 'l' ink bottom: web 16, gpui 37.5 (+21.50)",
+      "glyph 'l' ink left: web 211.48, gpui 20 (-191.48)",
+      "glyph 'l' ink top: web 6, gpui 27.5 (+21.50)",
+      "glyph 'l' ink right: web 213.48, gpui 22 (-191.48)",
+      "glyph 'l' ink bottom: web 16, gpui 37.5 (+21.50)",
+      "glyph 'm' ink left: web 4.5, gpui 26 (+21.50)",
+      "glyph 'm' ink right: web 15.5, gpui 37 (+21.50)",
+      "glyph 'e' ink left: web 15.97, gpui 37.5 (+21.53)",
+      "glyph 'e' ink right: web 23.470001, gpui 45 (+21.53)",
+      "glyph 'w' ink left: web 26.38, gpui 48 (+21.62)",
+      "glyph 'w' ink right: web 36.879997, gpui 58.5 (+21.62)",
+      "glyph 'h' ink left: web 37.38, gpui 59 (+21.62)",
+      "glyph 'h' ink right: web 43.88, gpui 65.5 (+21.62)",
+      "glyph 'y' ink left: web 44.55, gpui 66 (+21.45)",
+      "glyph 'y' ink right: web 51.55, gpui 73.5 (+21.95)",
+      "glyph 't' ink left: web 54.66, gpui 76 (+21.34)",
+      "glyph 't' ink right: web 59.66, gpui 81 (+21.34)",
+      "glyph 'h' ink left: web 60.31, gpui 82 (+21.69)",
+      "glyph 'h' ink right: web 66.81, gpui 88.5 (+21.69)",
+      "glyph 'e' ink left: web 67.48, gpui 89.5 (+22.02)",
+      "glyph 'e' ink right: web 74.98, gpui 96.5 (+21.52)",
+      "glyph 'l' ink left: web 78.41, gpui 100 (+21.59)",
+      "glyph 'l' ink right: web 80.41, gpui 102 (+21.59)",
+      "glyph 'a' ink left: web 81.51, gpui 103 (+21.49)",
+      "glyph 'a' ink right: web 88.51, gpui 110 (+21.49)",
+      "glyph 's' ink left: web 89.16, gpui 110.5 (+21.34)",
+      "glyph 's' ink right: web 94.66, gpui 116.5 (+21.84)",
+      "glyph 't' ink left: web 95.13, gpui 116.5 (+21.37)",
+      "glyph 't' ink right: web 100.13, gpui 121.5 (+21.37)",
+      "glyph 's' ink left: web 103.2, gpui 124.5 (+21.30)",
+      "glyph 's' ink right: web 108.7, gpui 130.5 (+21.80)",
+      "glyph 't' ink left: web 109.18, gpui 130.5 (+21.32)",
+      "glyph 't' ink right: web 114.18, gpui 135.5 (+21.32)",
+      "glyph 'e' ink left: web 114.12, gpui 136 (+21.88)",
+      "glyph 'e' ink right: web 121.62, gpui 143 (+21.38)",
+      "glyph 'p' ink left: web 122.13, gpui 144 (+21.87)",
+      "glyph 'p' ink right: web 129.63, gpui 151 (+21.37)",
+      "glyph 't' ink left: web 132.69, gpui 154 (+21.31)",
+      "glyph 't' ink right: web 137.69, gpui 159 (+21.31)",
+      "glyph 'a' ink left: web 138.13, gpui 159.5 (+21.37)",
+      "glyph 'a' ink right: web 145.13, gpui 166.5 (+21.37)",
+      "glyph 'k' ink left: web 146.27, gpui 168 (+21.73)",
+      "glyph 'k' ink right: web 152.77, gpui 174 (+21.23)",
+      "glyph 'e' ink left: web 152.37, gpui 174 (+21.63)",
+      "glyph 'e' ink right: web 159.87, gpui 181.5 (+21.63)",
+      "glyph 's' ink left: web 159.88, gpui 181.5 (+21.62)",
+      "glyph 's' ink right: web 165.38, gpui 187 (+21.62)",
+      "glyph 's' ink left: web 168.77, gpui 190.5 (+21.73)",
+      "glyph 's' ink right: web 174.27, gpui 196 (+21.73)",
+      "glyph 'o' ink left: web 174.74, gpui 196.5 (+21.76)",
+      "glyph 'o' ink right: web 182.24, gpui 204 (+21.76)",
+      "text \"Couldyoulookatthebuildandtellmewhythelaststeptakessolong?\" screenshot ink right: web 212.99998, gpui 203.5 (-9.50)"
+    ]
+  },
+  {
+    "component": "ChatToolCalls",
+    "case": "group-cut",
+    "captures": [
+      "butter-light",
+      "butter-dark"
+    ],
+    "reason": "GPUI drops the kerning after a slash, 0.63px here, so the ellipsis after \"packages/\" sits further right (docs/known-gaps.md, kerning)",
+    "findings": [
+      "glyph '…' ink left: web 144.02, gpui 145 (+0.98)"
+    ]
+  },
+  {
+    "component": "ChatToolCalls",
+    "case": "cut",
+    "captures": [
+      "matcha-light",
+      "matcha-dark"
+    ],
+    "reason": "GPUI drops the kerning after a slash, which makes this path 1.0px wider up to its \"s\", so the \"s\" no longer fits (docs/known-gaps.md, kerning)",
+    "findings": [
+      "ink count: web 30 (glyph 'r' glyph 'e' glyph 'a' glyph 'd' glyph '_' glyph 'f' glyph 'i' glyph '…' glyph 'p' glyph 'a' glyph 'c' glyph 'k' glyph 'a' glyph 'g' glyph 'e' glyph 's' glyph '/' glyph 'c' glyph 'o' glyph 'r' glyph 'e' glyph '/' glyph 's' glyph '…' glyph '1' glyph '2' glyph '0' glyph 'm' glyph 's' <svg> icon), gpui 29",
+      "text \"packages/core/s…\" screenshot ink right: web 208.49998, gpui 201.5 (-7.00)"
+    ]
+  },
+  {
+    "component": "SideNav",
+    "case": "collapse-button-custom",
+    "captures": [
+      "gothic-light",
+      "gothic-dark"
+    ],
+    "reason": "Fustat has a guillemet of its own for Latin text, which Chrome draws; GPUI's text system gives a mark on its own no script (docs/known-gaps.md, fonts)",
+    "findings": [
+      "glyph '«' ink top: web 21, gpui 22 (+1.00)",
+      "glyph '«' ink right: web 231.01, gpui 230 (-1.01)",
+      "glyph '«' ink bottom: web 27, gpui 28 (+1.00)"
+    ]
+  }
+]

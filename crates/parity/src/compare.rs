@@ -2,7 +2,13 @@
 //! tolerance is a finding, named with both values; a case passes only with
 //! no findings and no unmeasured paint.
 
-use std::{cell::RefCell, collections::BTreeMap, fmt::Write as _, fs, path::Path};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write as _,
+    fs,
+    path::Path,
+};
 
 use image::{DynamicImage, Rgba, RgbaImage, imageops};
 use serde::Serialize;
@@ -51,6 +57,9 @@ pub(crate) struct CaseResult {
     pub mode: String,
     pub case: String,
     pub pass: bool,
+    /// Why it may fail, when `expected-failures.json` lists its findings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expected: Option<String>,
     pub findings: Vec<String>,
     /// Accepted platform differences, listed so they stay visible.
     pub notes: Vec<String>,
@@ -108,8 +117,22 @@ pub(crate) fn compare(
     let w = &web.cases[index];
     let mut findings = Vec::new();
     let mut notes = Vec::new();
-    let (mut w, g, unseen) = without_hidden(w, g, &mut notes);
+    let (mut w, mut g, unseen) = without_hidden(w, g, &mut notes);
     w.boxes.iter_mut().for_each(fill_side_rule);
+    w.ink = join_split_words(std::mem::take(&mut w.ink));
+    g.ink = join_words(&w.ink, &g.ink);
+    let (ink, joined) = {
+        let (web, gpui) = reading_orders(&w.ink, &g.ink);
+        join_ligatures(&web, &gpui)
+    };
+    if !joined.is_empty() {
+        w.ink = ink;
+        notes.push(format!(
+            "web glyphs joined where GPUI draws one ligature: {}",
+            joined.join(" ")
+        ));
+    }
+    keep_missing_kerning(&mut w, &g);
     let (w, g, unseen) = (&w, &g, &unseen);
     let runs = TextRuns::new(&w.ink, &w.runs, &w.boxes);
     // CSS pixels from the case's corner to device pixels in its
@@ -148,6 +171,12 @@ pub(crate) fn compare(
         #[expect(clippy::cast_possible_truncation, reason = "whole CSS pixels")]
         let by = [0, 1].map(|k| ((gpui_origin[k] - origin[k]) * SCALE).round() as i64);
         gpui_shot = reframe(&gpui_shot, by, web_shot.dimensions());
+    } else if !findings.iter().any(|f| f.starts_with("size ")) {
+        // A flat case's runs to a whole pixel by its size, so sizes that
+        // agree, or differ by what text rounding explains, can end further
+        // apart than they are: 141.23px at 141 and 142.5px at 143. What lies
+        // past the web's is margin.
+        gpui_shot = reframe(&gpui_shot, [0, 0], web_shot.dimensions());
     }
     let masks = text_masks(w, g, &Faces::of(w, g));
     // A decoration's line crosses its text's masks; the glyphs' ink is
@@ -159,6 +188,9 @@ pub(crate) fn compare(
             areas: without_bands(&m.areas, &bands),
             covered: Vec::new(),
             text: m.text.clone(),
+            glyphs: m.glyphs.clone(),
+            partial: m.partial.clone(),
+            shifts: m.shifts.clone(),
             ..*m
         })
         .collect();
@@ -198,6 +230,27 @@ pub(crate) fn compare(
                 }),
         )
         .collect::<Vec<_>>();
+    for d in w.decorations.iter().filter(|d| d.what.contains(" solid ")) {
+        let strokes = decoration_strokes(d, &g.decorations);
+        let strokes = || strokes.iter().map(|&i| &g.decorations[i]);
+        let breaks: Vec<_> = line_breaks(strokes())
+            .into_iter()
+            .map(|[x, y, width, height]| to_shot([x, y, x + width, y + height]))
+            .collect();
+        let mut lines: Vec<[f32; 4]> = strokes().map(|stroke| stroke.rect).collect();
+        lines.dedup();
+        for [x, y, width, height] in lines {
+            let line @ [left, top, right, bottom] = to_shot([x, y, x + width, y + height]);
+            let shift = moved
+                .iter()
+                .filter(|([l, t, r, b], _)| *l < right && left < *r && *t < bottom && top < *b)
+                .map(|(_, [across, _])| across.unsigned_abs())
+                .fold(SHIFT.unsigned_abs(), u64::max);
+            let reach = u32::try_from(shift).unwrap_or(u32::MAX).saturating_add(1);
+            let (web, gpui) = (&web_shot, &gpui_shot);
+            findings.extend(compare_breaks(&d.what, line, &breaks, web, gpui, reach));
+        }
+    }
     let fuzzy = case.fuzzy.as_ref();
     let fuzzy_rect = fuzzy.map(|f| {
         let [x, y, width, height] = f.rect;
@@ -220,6 +273,7 @@ pub(crate) fn compare(
         mode: web.mode.clone(),
         case: w.name.clone(),
         pass: findings.is_empty(),
+        expected: None,
         findings,
         notes,
         differing_pixels: diff.pixels,
@@ -280,6 +334,13 @@ fn compare_case(
     let gpui_boxes = unmasked(&w.masks, &g.boxes, notes);
     let g_boxes = &gpui_boxes;
     let pairs = match_by(&w.boxes, g_boxes, |b| b.rect, box_unlike);
+    runs.carry(
+        pairs
+            .matched
+            .iter()
+            .map(|&(wi, gi)| [w.boxes[wi].rect, g_boxes[gi].rect])
+            .collect(),
+    );
     let faces = Faces::of(w, g);
     for (wi, gi) in &pairs.matched {
         let lift = baseline_anchor(&w.boxes[*wi], &w.ink, &faces);
@@ -359,8 +420,17 @@ fn compare_case(
             ));
         }
     }
-    let g_fonts = named_as_web(&g.fonts, &w.fonts);
-    if !w.fonts.is_empty() && !g_fonts.is_empty() && !w.fonts.keys().eq(g_fonts.keys()) {
+    // GPUI records the text it shapes without showing it too, so a font only
+    // it has may be one the page lays such text out with.
+    let web_fonts = w.web_fonts();
+    let g_fonts = named_as_web(&g.fonts, &web_fonts);
+    let g_reached = named_as_web(&g.laid_out, &web_fonts);
+    let differ = w
+        .fonts
+        .keys()
+        .any(|name| !g_fonts.contains_key(name) && !g_reached.contains_key(name))
+        || g_fonts.keys().any(|name| !web_fonts.contains_key(name));
+    if !w.fonts.is_empty() && !g_fonts.is_empty() && differ {
         findings.push(format!(
             "fonts: web {:?}, gpui {:?}",
             w.fonts.keys().collect::<Vec<_>>(),
@@ -385,24 +455,81 @@ fn decoration_strokes(d: &Decoration, g: &[Decoration]) -> Vec<usize> {
         .collect()
 }
 
-/// The band each decoration's strokes cover, grown by half a pixel for
-/// the antialiased rows beside them, in CSS pixels.
-fn decoration_bands(w: &[Decoration], g: &[Decoration]) -> Vec<[f32; 4]> {
-    w.iter()
-        .filter_map(|d| {
-            let strokes = decoration_strokes(d, g);
-            let rects = || strokes.iter().map(|&i| g[i].rect);
-            let left = rects().map(|r| r[0]).reduce(f32::min)?;
-            let top = rects().map(|r| r[1]).reduce(f32::min)? - 0.5;
-            let right = rects().map(|r| r[0] + r[2]).reduce(f32::max)?;
-            let bottom = rects().map(|r| r[1] + r[3]).reduce(f32::max)? + 0.5;
-            Some([left, top, right - left, bottom - top])
-        })
-        .collect()
+/// Where the lines `strokes` are pieces of break off: what none of a line's
+/// pieces shows of it.
+fn line_breaks<'a>(strokes: impl Iterator<Item = &'a Decoration>) -> Vec<[f32; 4]> {
+    let mut lines: Vec<([f32; 4], Vec<[f32; 4]>)> = Vec::new();
+    for stroke in strokes {
+        let Some(piece) = stroke.shown else {
+            continue;
+        };
+        match lines.iter_mut().find(|(line, _)| *line == stroke.rect) {
+            Some((_, pieces)) => pieces.push(piece),
+            None => lines.push((stroke.rect, vec![piece])),
+        }
+    }
+    let mut breaks = Vec::new();
+    for ([x, y, width, height], mut pieces) in lines {
+        pieces.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let mut from = x;
+        for [start, _, length, _] in pieces.into_iter().chain([[x + width, y, 0.0, height]]) {
+            if start > from {
+                breaks.push([from, y, start - from, height]);
+            }
+            from = from.max(start + length);
+        }
+    }
+    breaks
 }
 
-/// `areas` without the rows of each band they cross: a glyph's mask over a
-/// decoration's line keeps what lies above and below it.
+/// How far across a line's ends, and the ends of its pieces, may lie from
+/// Chrome's.
+const LINE_END: f32 = 1.0;
+
+/// The bands each decoration's strokes cover, a line each, in CSS pixels:
+/// grown by half a pixel for the antialiased rows beside them and by
+/// `LINE_END` across, and open where that leaves none of the line: where it
+/// breaks off around a letter, solid or dashed.
+fn decoration_bands(w: &[Decoration], g: &[Decoration]) -> Vec<[f32; 4]> {
+    let mut bands = Vec::new();
+    for d in w {
+        let mut strokes = decoration_strokes(d, g);
+        strokes.sort_by(|&a, &b| g[a].rect[1].total_cmp(&g[b].rect[1]));
+        // The top and bottom of the strokes on rows that touch, and from
+        // where to where each covers.
+        let mut lines: Vec<([f32; 2], Vec<[f32; 2]>)> = Vec::new();
+        for &i in &strokes {
+            let [x, y, width, height] = g[i].shown.unwrap_or(g[i].rect);
+            let covers = [x - LINE_END, x + width + LINE_END];
+            match lines.last_mut() {
+                Some(([_, bottom], pieces)) if y <= *bottom + 0.01 => {
+                    *bottom = bottom.max(y + height);
+                    pieces.push(covers);
+                }
+                _ => lines.push(([y, y + height], vec![covers])),
+            }
+        }
+        for ([top, bottom], mut pieces) in lines {
+            pieces.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            let mut spans: Vec<[f32; 2]> = Vec::new();
+            for [start, end] in pieces {
+                match spans.last_mut() {
+                    Some([_, to]) if start <= *to => *to = to.max(end),
+                    _ => spans.push([start, end]),
+                }
+            }
+            bands.extend(
+                spans
+                    .into_iter()
+                    .map(|[from, to]| [from, top - 0.5, to - from, bottom - top + 1.0]),
+            );
+        }
+    }
+    bands
+}
+
+/// `areas` without what each band covers of them: a glyph's mask over a
+/// decoration's line keeps what lies off it.
 fn without_bands(areas: &[[f32; 4]], bands: &[[f32; 4]]) -> Vec<[f32; 4]> {
     let mut out = areas.to_vec();
     for &[bx, by, bw, bh] in bands {
@@ -413,13 +540,115 @@ fn without_bands(areas: &[[f32; 4]], bands: &[[f32; 4]]) -> Vec<[f32; 4]> {
                 if !crosses {
                     return vec![a];
                 }
-                let above = [x, y, w, by - y];
-                let below = [x, by + bh, w, y + h - (by + bh)];
-                [above, below].into_iter().filter(|r| r[3] > 0.0).collect()
+                let (top, bottom) = (y.max(by), (y + h).min(by + bh));
+                let above = [x, y, w, top - y];
+                let below = [x, bottom, w, y + h - bottom];
+                let left = [x, top, bx - x, bottom - top];
+                let right = [bx + bw, top, x + w - (bx + bw), bottom - top];
+                [above, below, left, right]
+                    .into_iter()
+                    .filter(|r| r[2] > 0.0 && r[3] > 0.0)
+                    .collect()
             })
             .collect();
     }
     out
+}
+
+/// The largest channel difference between two pixels.
+fn channels_apart(p: Rgba<u8>, q: Rgba<u8>) -> u8 {
+    let apart = p.0.iter().zip(q.0).map(|(p, q)| p.abs_diff(q));
+    apart.max().unwrap_or(0)
+}
+
+/// Checks that both sides break a solid line off at the same places, around
+/// the letters that cross it: a gap is as narrow as the shift the screenshots
+/// allow, and beside a letter's ink, so they do not show one that is missing.
+/// `line` is a stroke's rect in screenshot pixels, `breaks` GPUI's gaps in
+/// it and `reach` how far, in those, a gap may lie from the other side's.
+///
+/// A gap is compared as far in from its ends as the line stops short of a
+/// letter, its own thickness: past that is the letter, which is as hollow as
+/// its shape on the line's row, and the glyphs' ink is what checks it.
+fn compare_breaks(
+    what: &str,
+    line: [f32; 4],
+    breaks: &[[f32; 4]],
+    web: &RgbaImage,
+    gpui: &RgbaImage,
+    reach: u32,
+) -> Option<String> {
+    let [left, top, right, bottom] = line;
+    let width = web.width().min(gpui.width());
+    let within: Vec<_> = breaks
+        .iter()
+        .filter(|[_, y, _, _]| (y - top).abs() < 0.5)
+        .map(|[start, _, end, _]| {
+            let short = bottom - top + 1.0;
+            span(start + short, end - short, width)
+        })
+        .collect();
+    let columns = span(left + 2.0, right - 2.0, width);
+    let height = web.height().min(gpui.height());
+    let rows = span(top, bottom, height);
+    let common = |img: &RgbaImage, y: u32| {
+        let mut counts = BTreeMap::<[u8; 4], u32>::new();
+        for x in columns.clone() {
+            *counts.entry(img.get_pixel(x, y).0).or_default() += 1;
+        }
+        let most = counts.into_iter().max_by_key(|&(_, n)| n);
+        most.map(|(color, _)| Rgba(color))
+    };
+    let color = common(gpui, rows.start.min(height.checked_sub(1)?))?;
+    let beside = common(gpui, (rows.end + 1).min(height - 1))?;
+    let contrast = channels_apart(color, beside);
+    if contrast <= TOLERANCE.pixel {
+        return None;
+    }
+    let blank = |img: &RgbaImage| -> Vec<u32> {
+        let blank_at = |y: u32| {
+            let blank = |x: &u32| channels_apart(*img.get_pixel(*x, y), color) > contrast / 2;
+            let on_line = |x: &u32| !within.iter().any(|letter| letter.contains(x));
+            columns
+                .clone()
+                .filter(on_line)
+                .filter(blank)
+                .collect::<Vec<_>>()
+        };
+        // Either side may paint the line a pixel up or down.
+        let rows = rows.start.saturating_sub(1)..(rows.end + 1).min(height);
+        rows.map(blank_at).min_by_key(Vec::len).unwrap_or_default()
+    };
+    let (on_web, in_gpui) = (blank(web), blank(gpui));
+    // Between two letters' ink a single column can clear on one side only.
+    let missing = |of: &[u32], other: &[u32]| {
+        let alone = |x: &u32| other.iter().all(|o| o.abs_diff(*x) > reach);
+        let alone: Vec<u32> = of.iter().copied().filter(alone).collect();
+        alone.windows(2).any(|pair| pair[1] == pair[0] + 1)
+    };
+    if !missing(&on_web, &in_gpui) && !missing(&in_gpui, &on_web) {
+        return None;
+    }
+    #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
+    let runs = |blank: &[u32]| {
+        let runs: Vec<String> = blank
+            .chunk_by(|a, b| *b == a + 1)
+            .map(|run| {
+                let from = (run[0] as f32 - left) / SCALE;
+                format!("{from}+{}", run.len() as f32 / SCALE)
+            })
+            .collect();
+        if runs.is_empty() {
+            "nowhere".to_owned()
+        } else {
+            runs.join(" ")
+        }
+    };
+    Some(format!(
+        "{what} breaks off: web {}, gpui {} (px from its start + width)",
+        runs(&on_web),
+        runs(&in_gpui)
+    ))
 }
 
 /// GPUI's strokes for each web decoration lie on the decorated element's
@@ -493,7 +722,7 @@ struct Faces {
 impl Faces {
     fn of(w: &CasePaint, g: &CasePaint) -> Self {
         Self {
-            metrics: named_as_web(&g.font_metrics, &w.fonts),
+            metrics: named_as_web(&g.font_metrics, &w.web_fonts()),
             runs: w.run_fonts.clone(),
         }
     }
@@ -517,13 +746,12 @@ impl Faces {
 
 fn face_fitting(line: &TextLine, metrics: &[&[f32; 2]]) -> Option<[f32; 2]> {
     let rounds_to_line = |per_em: &&&[f32; 2]| {
-        let [ascent, descent] = per_em.map(|m| m * line.size);
-        let (mut a, mut d) = (ascent.round(), descent.round());
-        if d < descent && a >= 1.0 {
-            a -= 1.0;
-            d += 1.0;
-        }
-        a == line.ascent && d == line.descent
+        let [ascent, descent] = per_em.map(|m| m * line.size * SCALE);
+        let (a, d) = (ascent.round(), descent.round());
+        let web = [line.ascent * SCALE, line.descent * SCALE];
+        // An installed font's descent that rounds down takes a pixel from
+        // its ascent; a web font's does not.
+        web == [a, d] || (d < descent && a >= 1.0 && web == [a - 1.0, d + 1.0])
     };
     let mut fits = metrics.iter().filter(rounds_to_line);
     let face = fits.next()?;
@@ -595,6 +823,18 @@ struct TextRuns {
     /// The web side's painted boxes, which a box that fills one's width
     /// widens with (`stretch`).
     holders: Vec<[f32; 4]>,
+    /// Painted boxes with how far text rounding moved their left and right
+    /// edges in GPUI (`carry`), which moves what they hold.
+    carried: RefCell<Vec<([f32; 4], [f32; 2])>>,
+}
+
+/// Whether `inner` lies in `outer`, to within half a pixel.
+fn holds(outer: [f32; 4], inner: [f32; 4]) -> bool {
+    const SLACK: f32 = 0.5;
+    inner[0] >= outer[0] - SLACK
+        && inner[1] >= outer[1] - SLACK
+        && inner[0] + inner[2] <= outer[0] + outer[2] + SLACK
+        && inner[1] + inner[3] <= outer[1] + outer[3] + SLACK
 }
 
 /// How much wider GPUI lays out a text element the browser makes `width`
@@ -625,19 +865,24 @@ impl TextRuns {
                 })
                 .or_insert(ink.rect);
         }
-        // A run that paints nothing is placed by its layout box.
+        // A run that paints nothing is placed by its layout box. The ink of
+        // one that does can reach past it (a script's first and last
+        // letters), where it takes no room.
         for w in widths {
             if let Some(rect) = w.rect {
-                runs.entry(w.run).or_insert(rect);
+                runs.entry(w.run)
+                    .and_modify(|r| {
+                        let right = (r[0] + r[2]).min(rect[0] + rect[2]);
+                        r[0] = r[0].max(rect[0]);
+                        r[2] = (right - r[0]).max(0.0);
+                    })
+                    .or_insert(rect);
             }
         }
-        let width = |run: u32| widths.iter().find(|w| w.run == run).map(|w| w.width);
-        const SLACK: f32 = 0.5;
-        let holds = |b: [f32; 4], r: [f32; 4]| {
-            r[0] >= b[0] - SLACK
-                && r[1] >= b[1] - SLACK
-                && r[0] + r[2] <= b[0] + b[2] + SLACK
-                && r[1] + r[3] <= b[1] + b[3] + SLACK
+        // GPUI also leaves out the kerning across spaces (`TextLine::kern`).
+        let wider = |run: u32| match widths.iter().find(|w| w.run == run) {
+            Some(w) => (rounding(Some(w.width - w.kern)) - w.kern).max(0.0),
+            None => rounding(None),
         };
         let rows = |run: u32, rect: [f32; 4]| {
             let alone = |b: &[f32; 4]| {
@@ -664,11 +909,34 @@ impl TextRuns {
         Self {
             runs: runs
                 .iter()
-                .map(|(&run, &rect)| (run, rows(run, rect), rounding(width(run))))
+                .map(|(&run, &rect)| (run, rows(run, rect), wider(run)))
                 .collect(),
             moved: RefCell::new(Vec::new()),
             lifted: RefCell::new(Vec::new()),
             holders: boxes.iter().map(|b| b.rect).collect(),
+            carried: RefCell::new(Vec::new()),
+        }
+    }
+
+    /// Notes how far text rounding moved the edges of each box, from its
+    /// `[web, gpui]` rects: a menu anchored to its trigger's end moves with
+    /// the trigger's label, and all it holds with it. Only what rounding
+    /// explains of a move counts, and nothing of a box it does not explain.
+    fn carry(&self, mut boxes: Vec<[[f32; 4]; 2]>) {
+        // A box's holder first.
+        boxes.sort_by(|[a, _], [b, _]| (b[2] * b[3]).total_cmp(&(a[2] * a[3])));
+        let within = |moved: f32, [left, right]: [f32; 2]| {
+            (-left - TOLERANCE.geometry..=right + TOLERANCE.geometry).contains(&moved)
+        };
+        for [web, gpui] in boxes {
+            let [left, right] = self.moves(web, None);
+            let widened = [self.narrows(web, gpui[0]), self.stretch(web)];
+            let (start, wider) = (gpui[0] - web[0], gpui[2] - web[2]);
+            if within(start, [left, right]) && within(wider, widened) {
+                let start = start.clamp(-left, right);
+                let end = start + wider.clamp(-widened[0], widened[1]);
+                self.carried.borrow_mut().push((web, [start, end]));
+            }
         }
     }
 
@@ -679,6 +947,18 @@ impl TextRuns {
     /// How far the text elements wholly left of `x` on the rows from `top`
     /// to `bottom`, other than `own`, can move what starts at `x`.
     fn before(&self, x: f32, top: f32, bottom: f32, own: Option<u32>) -> f32 {
+        self.before_in(None, x, top, bottom, own)
+    }
+
+    /// [`Self::before`], of the text elements in the box `holder` only.
+    fn before_in(
+        &self,
+        holder: Option<[f32; 4]>,
+        x: f32,
+        top: f32,
+        bottom: f32,
+        own: Option<u32>,
+    ) -> f32 {
         // Ink can overhang its element's advance a little.
         const OVERHANG: f32 = 1.0;
         side_by_side(
@@ -686,6 +966,7 @@ impl TextRuns {
                 .iter()
                 .filter(|(id, r, _)| {
                     Some(*id) != own
+                        && holder.is_none_or(|b| holds(b, *r))
                         && r[0] + r[2] <= x + OVERHANG
                         && Self::overlaps_rows(*r, top, bottom)
                 })
@@ -720,9 +1001,13 @@ impl TextRuns {
     /// How much GPUI's text rounding can widen `rect`: the text side by
     /// side in it, or, when it fills a painted box's width (the same inset
     /// on both sides, as a divider in a menu), the text that widens that box
-    /// on any of its rows.
+    /// on any of its rows. A box that takes another's width, as a menu does
+    /// its trigger's, widens with it: only the text in one gives two boxes
+    /// the same fraction of a pixel.
     fn stretch(&self, rect: [f32; 4]) -> f32 {
         const INSET: f32 = 0.5;
+        const SAME: f32 = 0.01;
+        let fractional = |width: f32| (width - width.round()).abs() > 2.0 * SAME;
         let fills = |b: &&[f32; 4]| {
             let (left, right) = (rect[0] - b[0], b[0] + b[2] - rect[0] - rect[2]);
             b[2] > rect[2]
@@ -735,8 +1020,15 @@ impl TextRuns {
         self.holders
             .iter()
             .filter(fills)
+            .chain([&rect])
+            .flat_map(|b| {
+                self.holders
+                    .iter()
+                    .filter(|o| fractional(b[2]) && (o[2] - b[2]).abs() <= SAME)
+                    .chain([b])
+            })
             .map(|b| self.across(*b))
-            .fold(self.across(rect), f32::max)
+            .fold(0.0, f32::max)
     }
 
     /// How far the text elements on the rows from `top` to `bottom` that
@@ -744,10 +1036,19 @@ impl TextRuns {
     /// Content anchored at a row's end (`margin-left: auto`, an end slot)
     /// grows to the left when GPUI widens it or what follows it.
     fn after(&self, x: f32, top: f32, bottom: f32) -> f32 {
+        self.after_in(None, x, top, bottom)
+    }
+
+    /// [`Self::after`], of the text elements in the box `holder` only.
+    fn after_in(&self, holder: Option<[f32; 4]>, x: f32, top: f32, bottom: f32) -> f32 {
         const OVERHANG: f32 = 1.0;
         self.runs
             .iter()
-            .filter(|(_, r, _)| r[0] + r[2] > x + OVERHANG && Self::overlaps_rows(*r, top, bottom))
+            .filter(|(_, r, _)| {
+                holder.is_none_or(|b| holds(b, *r))
+                    && r[0] + r[2] > x + OVERHANG
+                    && Self::overlaps_rows(*r, top, bottom)
+            })
             .map(|(_, _, extra)| extra)
             .sum()
     }
@@ -762,10 +1063,25 @@ impl TextRuns {
         pushed + self.after(x + width, y, y + height)
     }
 
-    /// How far GPUI's text rounding can move a left edge at `x`: left and
-    /// right.
-    fn moves(&self, x: f32, top: f32, bottom: f32, own: Option<u32>) -> [f32; 2] {
-        [self.after(x, top, bottom), self.before(x, top, bottom, own)]
+    /// How far GPUI's text rounding can move the left edge of `rect`: left
+    /// and right. The text on its rows does, or the box that holds it, as
+    /// far as that box's own edges moved, and the text on its rows in there.
+    fn moves(&self, rect: [f32; 4], own: Option<u32>) -> [f32; 2] {
+        let [x, top, width, height] = rect;
+        let bottom = top + height;
+        let [left, right] = [self.after(x, top, bottom), self.before(x, top, bottom, own)];
+        let carried = self.carried.borrow();
+        let holder = carried
+            .iter()
+            .filter(|(b, _)| holds(*b, rect) && b[2] * b[3] > width * height)
+            .min_by(|(a, _), (b, _)| (a[2] * a[3]).total_cmp(&(b[2] * b[3])));
+        let Some(&(b, [start, end])) = holder else {
+            return [left, right];
+        };
+        [
+            left.max((-start).max(-end).max(0.0) + self.after_in(Some(b), x, top, bottom)),
+            right.max(start.max(end).max(0.0) + self.before_in(Some(b), x, top, bottom, own)),
+        ]
     }
 
     /// Compares a left edge or width that GPUI's text rounding can push left
@@ -859,6 +1175,17 @@ fn group_border(border: Option<&str>, background: Option<&str>, opacity: f32) ->
         |k: usize| ((f32::from(b[k]) * ba + f32::from(f[k]) * fa * (1.0 - ba)) / out).round() as u8;
     let a = (out * opacity * 255.0).round() as u8;
     Some(format!("#{:02X}{:02X}{:02X}{a:02X}", ch(0), ch(1), ch(2)))
+}
+
+/// Whether a box has a border that cannot be told from its fill: both one
+/// opaque color.
+fn border_is_fill(b: &PaintBox) -> bool {
+    let fill = b.background.as_deref().and_then(parse_hex);
+    b.border.iter().any(|width| *width > 0.0)
+        && b.gradient.is_none()
+        && b.opacity.is_none()
+        && fill.is_some_and(|fill| fill[3] == 255)
+        && fill == b.border_color.as_deref().and_then(parse_hex)
 }
 
 /// The page color under a theme and mode's cases, `--color-background-body`.
@@ -1051,7 +1378,7 @@ fn right_edge_moved(runs: &TextRuns, w: &PaintBox, g: &PaintBox) {
     if moved.abs() <= moved_x.abs().max((g.rect[2] - width).abs()) {
         return;
     }
-    let [left, right] = runs.moves(x, y, y + height, None);
+    let [left, right] = runs.moves(w.rect, None);
     let allowance = if moved < 0.0 {
         left + runs.after(x + width, y, y + height)
     } else {
@@ -1075,7 +1402,7 @@ fn compare_box(
     behind: [u8; 4],
 ) {
     let what = format!("box {}", w.what);
-    let [x, y, width, height] = w.rect;
+    let [x, _, width, height] = w.rect;
     let unmatched = findings.len();
     runs.check(
         findings,
@@ -1084,7 +1411,7 @@ fn compare_box(
         x,
         g.rect[0],
         TOLERANCE.geometry,
-        runs.moves(x, y, y + height, None),
+        runs.moves(w.rect, None),
         Some(w.rect),
     );
     let lift = lift.filter(|lift| {
@@ -1173,16 +1500,24 @@ fn compare_box(
             g.gradient.as_deref().unwrap_or("none")
         ));
     }
-    for (k, side) in ["top", "right", "bottom", "left"].iter().enumerate() {
-        num(
-            findings,
-            &format!("{what} border-{side} width"),
-            w.border[k],
-            g.border[k],
-            TOLERANCE.border,
-        );
+    let unseen = g.border == [0.0; 4] && border_is_fill(w);
+    if unseen {
+        notes.push(format!(
+            "{what} border: web {}, gpui none (it is the color of the fill it lies on, so it shows nothing; GPUI would antialias the box's outer edge once for each)",
+            w.border_color.as_deref().unwrap_or("none"),
+        ));
+    } else {
+        for (k, side) in ["top", "right", "bottom", "left"].iter().enumerate() {
+            num(
+                findings,
+                &format!("{what} border-{side} width"),
+                w.border[k],
+                g.border[k],
+                TOLERANCE.border,
+            );
+        }
     }
-    if w.border.iter().chain(&g.border).any(|v| *v > 0.0) {
+    if !unseen && w.border.iter().chain(&g.border).any(|v| *v > 0.0) {
         let blended = w
             .opacity
             .and_then(|o| group_border(w.border_color.as_deref(), w.background.as_deref(), o));
@@ -1278,7 +1613,7 @@ fn compare_shadow(
         x,
         g.cast[0],
         TOLERANCE.geometry,
-        runs.moves(x, y, y + height, None),
+        runs.moves(w.cast, None),
         Some(area),
     );
     num(
@@ -1295,7 +1630,7 @@ fn compare_shadow(
         width,
         g.cast[2],
         TOLERANCE.geometry,
-        [runs.narrows(w.cast, g.cast[0]), runs.across(w.cast)],
+        [runs.narrows(w.cast, g.cast[0]), runs.stretch(w.cast)],
         Some(area),
     );
     num(
@@ -1490,7 +1825,13 @@ fn runs(ink: Vec<&Ink>) -> Vec<([f32; 2], Vec<&Ink>)> {
     }
     let mut by_top: Vec<([f32; 2], Vec<&Ink>)> = runs.into_values().collect();
     for (_, glyphs) in &mut by_top {
-        glyphs.sort_by(|a, b| a.rect[0].total_cmp(&b.rect[0]));
+        // Lines whose letters overlap (a script's long tails) are one run;
+        // letters that start together are read from the top on both sides.
+        glyphs.sort_by(|a, b| {
+            let [ax, ay, ..] = a.rect;
+            let [bx, by, ..] = b.rect;
+            ax.total_cmp(&bx).then(ay.total_cmp(&by))
+        });
     }
     by_top.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
     by_top
@@ -1518,20 +1859,32 @@ fn lines(runs: Vec<([f32; 2], Vec<&Ink>)>) -> Vec<&Ink> {
 /// How far below GPUI's baseline Chrome puts a glyph's baseline.
 ///
 /// Both centre the font's ascent and descent in the line height. Chrome
-/// rounds the ascent and descent to whole pixels (on Linux it also moves a
-/// pixel from ascent to descent when the descent rounds down) and gives the
-/// rounded-down half of the leading to the top; GPUI uses the font's exact
-/// metrics (`text_system/line.rs` in gpui). Chrome also truncates the
-/// line height to its 1/64px layout unit, so a theme's `1.3333` leading on
-/// 27px gives a 35.984px line, not 36px. The web capture measures Chrome's
-/// values, so nothing here is guessed.
+/// rounds the ascent and descent to device pixels (on Linux it also moves
+/// one from an installed font's ascent to a descent that rounds down) and
+/// gives the rounded-down half of the leading to the top; GPUI uses the
+/// font's exact metrics (`text_system/line.rs` in gpui). Chrome also
+/// truncates the line height (`chrome_line_height`), so a theme's `1.3333`
+/// leading on 27px gives a 35.992px line, not 36px. The web capture measures
+/// Chrome's values, so nothing here is guessed.
 fn baseline_shift(web: &Ink, faces: &Faces) -> Option<f32> {
     let line = web.text?;
-    let height = (line.line_height? * 64.0 + 1e-3).floor() / 64.0;
+    let height = chrome_line_height(line.line_height?);
     let [ascent, descent] = faces.of_line(&line)?.map(|per_em| per_em * line.size);
-    let chrome = ((height - line.ascent - line.descent) / 2.0).floor() + line.ascent;
     let gpui = (height - ascent - descent) / 2.0 + ascent;
-    Some(chrome - gpui)
+    Some(chrome_baseline(&line, height) - gpui)
+}
+
+/// A line's height as Chrome lays it out: cut to its layout unit, a 1/64 of
+/// a device pixel.
+fn chrome_line_height(height: f32) -> f32 {
+    (height * SCALE * 64.0 + 1e-3).floor() / 64.0 / SCALE
+}
+
+/// Where Chrome puts the baseline of a line of this `chrome_line_height`,
+/// below its top.
+fn chrome_baseline(line: &TextLine, height: f32) -> f32 {
+    let leading = (height - line.ascent - line.descent) * SCALE;
+    (leading / 2.0).floor() / SCALE + line.ascent
 }
 
 /// How far GPUI's `b` moves onto Chrome's baseline when it sits on a line of
@@ -1558,8 +1911,8 @@ fn baseline_anchor(b: &PaintBox, ink: &[Ink], faces: &Faces) -> Option<f32> {
 
 /// How far GPUI's line heights can move text up or down from Chrome's.
 /// GPUI snaps each text line's height to whole device pixels
-/// (`elements/text.rs` in gpui); Chrome keeps it to its 1/64px layout
-/// unit. A line `15.703px` tall in Chrome is `15.5px` in GPUI, so what
+/// (`elements/text.rs` in gpui); Chrome keeps it finer
+/// (`chrome_line_height`). A line `15.703px` tall in Chrome is `15.5px` in GPUI, so what
 /// follows it, or a centered box holding it, sits a little off. This is
 /// the sum of every line's difference in the case, the most any one line
 /// box can move.
@@ -1576,9 +1929,8 @@ fn line_snapping(web: &[Ink]) -> f32 {
     lines
         .values()
         .map(|&height| {
-            let chrome = (height * 64.0 + 1e-3).floor() / 64.0;
             let gpui = (height * SCALE).round() / SCALE;
-            (gpui - chrome).abs()
+            (gpui - chrome_line_height(height)).abs()
         })
         .sum()
 }
@@ -1595,8 +1947,7 @@ fn painted_shifts(web: &Ink, faces: &Faces, snapping: f32) -> Option<Vec<f32>> {
     let line = web.text?;
     let baseline = line.baseline?;
     let height = line.line_height?;
-    let chrome_height = (height * 64.0 + 1e-3).floor() / 64.0;
-    let chrome = ((chrome_height - line.ascent - line.descent) / 2.0).floor() + line.ascent;
+    let chrome = chrome_baseline(&line, chrome_line_height(height));
     let [ascent, descent] = faces.of_line(&line)?.map(|per_em| per_em * line.size);
     let gpui_height = (height * SCALE).round() / SCALE;
     let gpui = (gpui_height - ascent - descent) / 2.0 + ascent;
@@ -1622,11 +1973,71 @@ fn painted_shifts(web: &Ink, faces: &Faces, snapping: f32) -> Option<Vec<f32>> {
     )
 }
 
+/// The web side's ink with a word whose letters run into one another
+/// (`Ink::word`) whole where it is spread over several text elements, as one
+/// Markdown is still streaming in. Each part is measured on its own, without
+/// the stroke that Chrome, which shapes them together, draws between them.
+fn join_split_words(ink: Vec<Ink>) -> Vec<Ink> {
+    // Of the font size: less than a space.
+    const APART: f32 = 0.1;
+    let continues = |a: &Ink, b: &Ink| {
+        let (Some(first), Some(next)) = (a.text, b.text) else {
+            return false;
+        };
+        a.word
+            && b.word
+            && first.run != next.run
+            && first.baseline == next.baseline
+            && first.size == next.size
+            && a.color == b.color
+            && (b.rect[0] - a.rect[0] - a.rect[2]).abs() <= APART * first.size
+    };
+    let mut out = Vec::<Ink>::with_capacity(ink.len());
+    for ink in ink {
+        match out.last_mut() {
+            Some(last) if continues(last, &ink) => last.rect = union(last.rect, ink.rect),
+            _ => out.push(ink),
+        }
+    }
+    out
+}
+
+/// GPUI's ink with the glyphs of each word the web side measured whole
+/// (`Ink::word`) as one: a script whose letters run into one another is
+/// drawn with strokes between them that belong to no letter. A glyph is of
+/// the word it is centered in.
+fn join_words(web: &[Ink], gpui: &[Ink]) -> Vec<Ink> {
+    // More than a baseline moves (`baseline_shift`), less than a line.
+    const NEAR: f32 = 3.0;
+    let words: Vec<&Ink> = web.iter().filter(|w| w.word).collect();
+    let mut joined: Vec<Option<Ink>> = vec![None; words.len()];
+    let mut out = Vec::with_capacity(gpui.len());
+    for ink in gpui {
+        let [x, y, width, height] = ink.rect;
+        let (cx, cy) = (x + width / 2.0, y + height / 2.0);
+        let word = words.iter().position(|w| {
+            let [x, y, width, height] = w.rect;
+            ink.is_glyph()
+                && cx >= x
+                && cx <= x + width
+                && cy >= y - NEAR
+                && cy <= y + height + NEAR
+        });
+        match word.map(|k| &mut joined[k]) {
+            Some(Some(word)) if word.color == ink.color => word.rect = union(word.rect, ink.rect),
+            Some(word @ None) => *word = Some(ink.clone()),
+            _ => out.push(ink.clone()),
+        }
+    }
+    out.extend(joined.into_iter().flatten());
+    out
+}
+
 /// Chrome's glyphs are measured one character at a time, so a ligature
-/// (JetBrains Mono's `--`) is recorded as its characters, where GPUI
-/// records the one glyph the font draws for them. Consecutive web glyphs
-/// on one text element and baseline become one where a single GPUI glyph
-/// spans them and none spans the first alone. Also returns what was joined.
+/// (Figtree's `fi`) is recorded as its characters, where GPUI records the
+/// one glyph the font draws for them. Consecutive web glyphs on one text
+/// element and baseline become one where a single GPUI glyph spans them and
+/// none draws those after the first. Also returns what was joined.
 fn join_ligatures(web: &[&Ink], gpui: &[&Ink]) -> (Vec<Ink>, Vec<String>) {
     // Ligatures join at most four characters (`<!--`).
     const LONGEST: usize = 4;
@@ -1657,7 +2068,7 @@ fn join_ligatures(web: &[&Ink], gpui: &[&Ink]) -> (Vec<Ink>, Vec<String>) {
     while i < web.len() {
         let first = web[i];
         let mut ligature = None;
-        if let Some(line) = first.text.filter(|_| spanning(first.rect).is_none()) {
+        if let Some(line) = first.text.filter(|_| !first.word) {
             let mut rect = first.rect;
             let last = (i + LONGEST).min(web.len());
             for (end, next) in web.iter().enumerate().take(last).skip(i + 1) {
@@ -1665,8 +2076,20 @@ fn join_ligatures(web: &[&Ink], gpui: &[&Ink]) -> (Vec<Ink>, Vec<String>) {
                     Some(n) if n.run == line.run && n.baseline == line.baseline => {}
                     _ => break,
                 }
+                if spanning(next.rect).is_some() {
+                    break;
+                }
                 rect = union(rect, next.rect);
-                if let Some(drawn) = spanning(rect) {
+                let joins = end + 1 - i;
+                if let Some((_, ligature)) = first.ligatures.iter().find(|(n, _)| *n == joins) {
+                    rect = *ligature;
+                }
+                // The first character alone, moved toward the next one by the
+                // text before it, can reach as far: it is still as wide as
+                // itself, not as both.
+                let as_wide =
+                    |p: &&[f32; 4]| (p[2] - rect[2]).abs() <= (p[2] - first.rect[2]).abs();
+                if let Some(drawn) = spanning(rect).filter(as_wide) {
                     // The font can draw a ligature's characters closer
                     // together than apart (`//`): narrower, about the same
                     // center, which a misplaced glyph still misses.
@@ -1699,6 +2122,70 @@ fn join_ligatures(web: &[&Ink], gpui: &[&Ink]) -> (Vec<Ink>, Vec<String>) {
     (out, joined)
 }
 
+/// Leaves in the web side's `kern` the kerning GPUI left out. GPUI's text
+/// system on Linux shapes each word on its own, unless the component joins
+/// the text's words (`joins_words` in gpui-asterism), so a text element has
+/// all of the kerning across its spaces or none. What a line-break
+/// opportunity inside a word cuts (`split`) is missing either way: joining
+/// words leaves those cuts in.
+fn keep_missing_kerning(w: &mut CasePaint, g: &CasePaint) {
+    let joined = joined_runs(w, g);
+    for text in w.ink.iter_mut().filter_map(|ink| ink.text.as_mut()) {
+        if joined.contains(&text.run) {
+            text.kern = 0.0;
+        }
+        text.kern += std::mem::take(&mut text.split);
+    }
+    for run in &mut w.runs {
+        if joined.contains(&run.run) {
+            run.kern = 0.0;
+        }
+        run.kern += std::mem::take(&mut run.split);
+    }
+}
+
+/// The text elements GPUI drew with the kerning across their spaces: those
+/// whose glyphs it moves the more alike, line by line, than none of it does.
+fn joined_runs(w: &CasePaint, g: &CasePaint) -> BTreeSet<u32> {
+    // Each run's lines: how far GPUI's glyphs are from the web's across, but
+    // for the kerning cut inside words, and the kerning across the spaces
+    // before them.
+    let mut lines = BTreeMap::<u32, BTreeMap<i64, Vec<[f32; 2]>>>::new();
+    let (web, gpui) = reading_orders(&w.ink, &g.ink);
+    if web.len() != gpui.len() {
+        return BTreeSet::new();
+    }
+    let center = |ink: &Ink| ink.rect[0] + ink.rect[2] / 2.0;
+    for (a, b) in web.into_iter().zip(gpui) {
+        let Some(text) = a.text else { continue };
+        #[expect(clippy::cast_possible_truncation, reason = "a key, in 1/64px")]
+        let line = (text.baseline.unwrap_or(0.0) * 64.0).round() as i64;
+        lines
+            .entry(text.run)
+            .or_default()
+            .entry(line)
+            .or_default()
+            .push([center(b) - center(a) + text.split, text.kern]);
+    }
+    lines.retain(|_, lines| {
+        #[expect(clippy::cast_precision_loss, reason = "a line's glyphs")]
+        let apart = |missing: f32| -> f32 {
+            lines
+                .values()
+                .map(|line| {
+                    let moves = || line.iter().map(|[moved, kern]| moved + missing * kern);
+                    let mean = moves().sum::<f32>() / line.len() as f32;
+                    moves().map(|m| (m - mean).powi(2)).sum::<f32>()
+                })
+                .sum()
+        };
+        // A run without kerning, or a line that starts after all of it, is
+        // as far apart either way.
+        apart(0.0) + 1e-3 < apart(1.0)
+    });
+    lines.into_keys().collect()
+}
+
 fn compare_ink(
     findings: &mut Vec<String>,
     notes: &mut Vec<String>,
@@ -1709,20 +2196,6 @@ fn compare_ink(
     backdrop: &Backdrop<'_>,
 ) {
     let (w, g) = reading_orders(web, gpui);
-    let ligatures;
-    let w = if w.len() > g.len() {
-        let joined;
-        (ligatures, joined) = join_ligatures(&w, &g);
-        if !joined.is_empty() {
-            notes.push(format!(
-                "web glyphs joined where GPUI draws one ligature: {}",
-                joined.join(" ")
-            ));
-        }
-        ligatures.iter().collect()
-    } else {
-        w
-    };
     if w.len() != g.len() {
         findings.push(format!(
             "ink count: web {} ({}), gpui {}",
@@ -1735,7 +2208,7 @@ fn compare_ink(
         ));
         return;
     }
-    let mut largest_shift = 0f32;
+    let (mut largest_shift, mut largest_kern) = (0f32, 0f32);
     let snapping = line_snapping(web);
     let mut off_grid = false;
     for (a, b) in w.iter().zip(&g) {
@@ -1745,8 +2218,12 @@ fn compare_ink(
             largest_shift = shift;
         }
         let edges = |r: [f32; 4]| [r[0], r[1], r[0] + r[2], r[1] + r[3]];
+        let kern = a.text.map_or(0.0, |t| t.kern);
+        if kern.abs() > largest_kern.abs() {
+            largest_kern = kern;
+        }
         let (ea, eb) = (
-            edges(a.rect),
+            edges([a.rect[0] - kern, a.rect[1], a.rect[2], a.rect[3]]),
             edges([b.rect[0], b.rect[1] + shift, b.rect[2], b.rect[3]]),
         );
         // Top and bottom, at the place GPUI's glyph fits best.
@@ -1766,8 +2243,8 @@ fn compare_ink(
             }
             _ => [eb[1], eb[3]],
         };
-        let [x, y, _, height] = a.rect;
-        let moves = runs.moves(x, y, y + height, a.text.map(|t| t.run));
+        let moves = runs.moves(a.rect, a.text.map(|t| t.run));
+        let found = findings.len();
         for (k, edge) in ["left", "top", "right", "bottom"].iter().enumerate() {
             let what = format!("{what} ink {edge}");
             if k % 2 == 0 {
@@ -1784,6 +2261,22 @@ fn compare_ink(
             } else {
                 num(findings, &what, ea[k], vertical[k / 2], TOLERANCE.glyph);
             }
+        }
+        // Text rounding moves a glyph's two edges together. A slanted letter
+        // drawn upright has one of them move alone. A word measured whole
+        // has the edges of two letters. Each side rounds an outline's two
+        // edges to device pixels, outward in Chrome, while GPUI's sprite
+        // leaves out a column the outline barely enters: 34.1 device pixels
+        // are 36 in one and 34 in the other.
+        if findings.len() == found && !a.word {
+            let width = |edges: [f32; 4]| edges[2] - edges[0];
+            num(
+                findings,
+                &format!("{what} ink width"),
+                width(ea),
+                width(eb),
+                2.0 / SCALE + 0.01,
+            );
         }
         let color_what = format!("{what} color");
         let nested = a
@@ -1809,7 +2302,12 @@ fn compare_ink(
     }
     if largest_shift.abs() >= 0.01 {
         notes.push(format!(
-            "GPUI glyphs moved up to {largest_shift:+.2}px onto Chrome's baseline: Chrome rounds a font's ascent and descent to whole pixels"
+            "GPUI glyphs moved up to {largest_shift:+.2}px onto Chrome's baseline: Chrome rounds a font's ascent and descent to device pixels"
+        ));
+    }
+    if largest_kern != 0.0 {
+        notes.push(format!(
+            "glyphs compared without the kerning across the spaces before them, up to {largest_kern:+.2}px: GPUI's text system on Linux shapes each word on its own"
         ));
     }
     if off_grid {
@@ -1903,7 +2401,14 @@ fn unmasked(masks: &[Mask], boxes: &[PaintBox], notes: &mut Vec<String>) -> Vec<
 /// and corner radii apart.
 fn box_unlike(a: &PaintBox, b: &PaintBox) -> f32 {
     let apart = |x: &[f32], y: &[f32]| -> f32 { x.iter().zip(y).map(|(p, q)| (p - q).abs()).sum() };
-    apart(&a.border, &b.border) + apart(&a.radii, &b.radii)
+    let shown = |b: &PaintBox| {
+        if border_is_fill(b) {
+            [0.0; 4]
+        } else {
+            b.border
+        }
+    };
+    apart(&shown(a), &shown(b)) + apart(&a.radii, &b.radii)
 }
 fn describe_box(b: &PaintBox) -> String {
     format!(
@@ -1976,37 +2481,61 @@ fn without_hidden(
     // nothing shows.
     let masked = |h: [f32; 4]| w.masks.iter().any(|m| inside(h, m.rect));
     let center = |[x, y, width, height]: [f32; 4]| (x + width / 2.0, y + height / 2.0);
-    let covered = |ink: &Ink, other: &CasePaint| {
+    let nearest = |ink: &Ink, among: &CasePaint| -> Option<usize> {
         const NEAR: f32 = 2.0;
         let (cx, cy) = center(ink.rect);
-        ink.covered
-            || other
-                .ink
-                .iter()
-                .filter(|o| o.is_glyph() && o.color == ink.color)
-                .filter(|o| {
-                    let (ox, oy) = center(o.rect);
-                    (ox - cx).hypot(oy - cy) <= NEAR
-                })
-                // Text scrolled under other text overlaps it, so the glyph
-                // of the same shape is its counterpart, not merely the
-                // nearest.
-                .map(|o| {
-                    let (ox, oy) = center(o.rect);
-                    let shape = (o.rect[2] - ink.rect[2]).abs() + (o.rect[3] - ink.rect[3]).abs();
-                    (o, (ox - cx).hypot(oy - cy) + shape)
-                })
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .is_some_and(|(o, _)| o.covered)
+        among
+            .ink
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| o.is_glyph() && o.color == ink.color)
+            .filter(|(_, o)| {
+                let (ox, oy) = center(o.rect);
+                (ox - cx).hypot(oy - cy) <= NEAR
+            })
+            // Text scrolled under other text overlaps it, so the glyph of
+            // the same shape is its counterpart, not merely the nearest.
+            .map(|(k, o)| {
+                let (ox, oy) = center(o.rect);
+                let shape = (o.rect[2] - ink.rect[2]).abs() + (o.rect[3] - ink.rect[3]).abs();
+                (k, (ox - cx).hypot(oy - cy) + shape)
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| k)
+    };
+    // Two glyphs are each other's counterparts only when neither has a closer
+    // one: an "h" over an "F" of about its size is not the "F".
+    let counterpart = |k: usize, own: &CasePaint, other: &CasePaint| -> Option<Ink> {
+        let twin = &other.ink[nearest(&own.ink[k], other)?];
+        (nearest(twin, own) == Some(k)).then(|| twin.clone())
+    };
+    let shown = |ink: &Ink| ink.shown.unwrap_or(ink.rect);
+    // A glyph that ends where the area does can end just past it on one side
+    // only: it is hidden with its counterpart, if it reaches out no further
+    // than two glyphs' edges may differ.
+    let reaches_into = |ink: &Ink, twin: Option<&Ink>, h: [f32; 4]| {
+        let [x, y, width, height] = h;
+        let by = TOLERANCE.glyph;
+        inside(shown(ink), h)
+            || (twin.is_some_and(|twin| inside(shown(twin), h))
+                && inside(
+                    shown(ink),
+                    [x - by, y - by, width + 2.0 * by, height + 2.0 * by],
+                ))
     };
     let mut unseen = Vec::new();
     let mut keep = |paint: &CasePaint, other: &CasePaint| {
         let mut kept = paint.clone();
+        let mut index = 0..;
         kept.ink.retain(|ink| {
-            let hidden = ink.is_glyph()
-                && w.hidden.iter().any(|&h| {
-                    inside(ink.shown.unwrap_or(ink.rect), h) && (masked(h) || covered(ink, other))
-                });
+            let k = index.next().expect("endless");
+            let hidden = ink.is_glyph() && !w.hidden.is_empty() && {
+                let twin = counterpart(k, paint, other);
+                let covered = ink.covered || twin.as_ref().is_some_and(|twin| twin.covered);
+                w.hidden
+                    .iter()
+                    .any(|&h| reaches_into(ink, twin.as_ref(), h) && (masked(h) || covered))
+            };
             if hidden {
                 let [x, y, width, height] = ink.rect;
                 unseen.push([x - 1.0, y - 1.0, width + 2.0, height + 2.0]);
@@ -2016,7 +2545,29 @@ fn without_hidden(
         let dropped = paint.ink.len() - kept.ink.len();
         (kept, dropped)
     };
-    let ((w_kept, w_dropped), (g_kept, g_dropped)) = (keep(w, g), keep(g, w));
+    let ((w_kept, w_dropped), (mut g_kept, g_dropped)) = (keep(w, g), keep(g, w));
+    // Each side counts a cut glyph when more than a device pixel of it shows.
+    // GPUI records a glyph's bounds rounded out to device pixels, so two of
+    // them can be the one the web side leaves out.
+    let sliver = |ink: &Ink| {
+        ink.is_glyph()
+            && ink
+                .shown
+                .is_some_and(|[_, _, width, height]| width.min(height) * SCALE <= 2.0 + SLACK)
+    };
+    let before = g_kept.ink.len();
+    let all = g_kept.clone();
+    let mut index = 0..;
+    g_kept.ink.retain(|ink| {
+        let k = index.next().expect("endless");
+        !sliver(ink) || counterpart(k, &all, &w_kept).is_some()
+    });
+    let slivers = before - g_kept.ink.len();
+    if slivers > 0 {
+        notes.push(format!(
+            "{slivers} GPUI glyphs show a sliver the web side leaves out; left to the screenshots"
+        ));
+    }
     if w_dropped + g_dropped > 0 {
         notes.push(format!(
             "{w_dropped} web and {g_dropped} GPUI glyphs show nothing (under an opaque box or a mask's transparent edge); left to the screenshots"
@@ -2033,14 +2584,24 @@ struct TextMask {
     text: String,
     /// The web glyphs' bounds.
     bounds: [f32; 4],
+    /// Where they start and end across without the kerning across spaces,
+    /// which GPUI leaves out (`TextLine::kern`).
+    unkerned: [f32; 2],
     /// Each web glyph and the GPUI ink paired with it.
     areas: Vec<[f32; 4]>,
+    /// The same, not grown: pixels here are no other text's.
+    glyphs: Vec<[f32; 4]>,
     /// The same for its glyphs under an opaque box: skipped in the
     /// screenshot comparison, but not measured, as their pixels show the
     /// box.
     covered: Vec<[f32; 4]>,
-    /// `baseline_shift` of its first glyph.
-    shift: f32,
+    /// Those glyphs' bounds, not grown: a part of one that shows past the
+    /// box is not the ink of the glyph beside it.
+    partial: Vec<[f32; 4]>,
+    /// The moves that can put its first glyph on Chrome's baseline, as
+    /// `compare_ink` has them: `painted_shifts`, or `baseline_shift` where
+    /// the line's baseline is not known.
+    shifts: Vec<f32>,
     /// Where a clip cuts its glyphs, at the top and at the bottom: an edge
     /// there is the clip's, which no baseline moves.
     clip: [Option<f32>; 2],
@@ -2053,6 +2614,7 @@ struct TextMask {
 fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
     let (web, gpui) = reading_orders(&w.ink, &g.ink);
     let paired = web.len() == gpui.len();
+    let snapping = line_snapping(&w.ink);
     let grow = |[x, y, width, height]: [f32; 4]| [x - 1.0, y - 1.0, width + 2.0, height + 2.0];
     let mut masks: Vec<TextMask> = Vec::new();
     for (k, ink) in web.iter().enumerate() {
@@ -2064,9 +2626,14 @@ fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
                     run: line.run,
                     text: String::new(),
                     bounds: ink.rect,
+                    unkerned: [f32::MAX, f32::MIN],
                     areas: Vec::new(),
+                    glyphs: Vec::new(),
                     covered: Vec::new(),
-                    shift: baseline_shift(ink, faces).unwrap_or(0.0),
+                    partial: Vec::new(),
+                    shifts: painted_shifts(ink, faces, snapping)
+                        .filter(|shifts| !shifts.is_empty())
+                        .unwrap_or_else(|| vec![baseline_shift(ink, faces).unwrap_or(0.0)]),
                     clip: [None, None],
                 });
                 masks.len() - 1
@@ -2098,13 +2665,11 @@ fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
             }
             [x, t, width, (b - t).max(0.0)]
         };
-        let areas = [Some(ink.rect), paired.then(|| gpui[k].rect)]
-            .into_iter()
-            .flatten()
-            .map(grow)
-            .map(within_clip);
+        let rects = [Some(ink.rect), paired.then(|| gpui[k].rect)];
+        let areas = rects.into_iter().flatten().map(grow).map(within_clip);
         if ink.covered {
             mask.covered.extend(areas);
+            mask.partial.extend(rects.into_iter().flatten());
             continue;
         }
         let ch = ink
@@ -2112,12 +2677,18 @@ fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
             .strip_prefix("glyph '")
             .and_then(|s| s.strip_suffix('\''));
         mask.text.push_str(ch.unwrap_or("?"));
+        let left = ink.rect[0] - line.kern;
+        mask.unkerned = [
+            mask.unkerned[0].min(left),
+            mask.unkerned[1].max(left + ink.rect[2]),
+        ];
         mask.bounds = if mask.areas.is_empty() {
             ink.rect
         } else {
             union(mask.bounds, ink.rect)
         };
         mask.areas.extend(areas);
+        mask.glyphs.extend(rects.into_iter().flatten());
     }
     masks
 }
@@ -2243,10 +2814,23 @@ impl Cover {
     }
 }
 
-fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
-    let cover = Cover::new(areas, img.width(), img.height());
+///
+/// A pixel of `others` that is not one of `own` belongs to other text.
+fn ink_bounds(
+    img: &RgbaImage,
+    areas: &[[f32; 4]],
+    own: &[[f32; 4]],
+    others: &[[f32; 4]],
+) -> ShotInk {
+    let cover = |rects| Cover::new(rects, img.width(), img.height());
+    let (cover, own, others) = (cover(areas), cover(own), cover(others));
+    let pixels = || {
+        cover
+            .pixels()
+            .filter(|&(x, y)| own.contains(x, y) || !others.contains(x, y))
+    };
     let mut counts = BTreeMap::<[u8; 4], u32>::new();
-    for (x, y) in cover.pixels() {
+    for (x, y) in pixels() {
         *counts.entry(img.get_pixel(x, y).0).or_default() += 1;
     }
     let mut ink = ShotInk {
@@ -2282,7 +2866,7 @@ fn ink_bounds(img: &RgbaImage, areas: &[[f32; 4]]) -> ShotInk {
     }
     let half = ink.strongest.div_ceil(2);
     let bounds = &mut ink.bounds;
-    for (x, y) in cover.pixels() {
+    for (x, y) in pixels() {
         if delta(&img.get_pixel(x, y).0) >= half {
             let [l, t, r, b] = bounds.get_or_insert([x, y, x + 1, y + 1]);
             (*l, *t, *r, *b) = ((*l).min(x), (*t).min(y), (*r).max(x + 1), (*b).max(y + 1));
@@ -2332,9 +2916,20 @@ fn text_ink(
     // pixels; bounds read from pixels round each to a device pixel.
     let tolerance = TOLERANCE.glyph + 1.0 / SCALE;
     for mask in masks {
-        let areas: Vec<[f32; 4]> = mask.areas.iter().map(|&r| to_shot(r)).collect();
+        let shot = |rects: &[[f32; 4]]| rects.iter().map(|&r| to_shot(r)).collect::<Vec<_>>();
+        let areas = shot(&mask.areas);
+        // The next element's text can start within the pixel this one's areas
+        // are grown by; it is measured as its own.
+        let own = shot(&mask.glyphs);
+        let others: Vec<[f32; 4]> = masks
+            .iter()
+            .filter(|other| other.run != mask.run)
+            .flat_map(|other| shot(&other.glyphs))
+            .chain(shot(&mask.partial))
+            .collect();
         let what = format!("text {:?} screenshot ink", mask.text);
-        let (a, b) = (ink_bounds(web, &areas), ink_bounds(gpui, &areas));
+        let measure = |img: &RgbaImage| ink_bounds(img, &areas, &own, &others);
+        let (a, b) = (measure(web), measure(gpui));
         let (ea, eb) = match (a.bounds, b.bounds) {
             (None, None) => continue,
             (Some(a), Some(b)) => (to_css(a), to_css(b)),
@@ -2357,6 +2952,13 @@ fn text_ink(
                 continue;
             }
         };
+        let [left, _, width, _] = mask.bounds;
+        let ea = [
+            ea[0] + mask.unkerned[0] - left,
+            ea[1],
+            ea[2] + mask.unkerned[1] - (left + width),
+            ea[3],
+        ];
         let covered = fuzzy.filter(|f| {
             let ([fx, fy, fw, fh], [x, y, w, h]) = (f.rect, mask.bounds);
             x >= fx && y >= fy && x + w <= fx + fw && y + h <= fy + fh
@@ -2377,8 +2979,7 @@ fn text_ink(
                 _ => findings.push(message),
             }
         }
-        let [x, y, _, height] = mask.bounds;
-        let moves = runs.moves(x, y, y + height, Some(mask.run));
+        let moves = runs.moves(mask.bounds, Some(mask.run));
         // Inside a declared fuzzy rect the screenshot may differ, so the
         // ink read from it may too; the recorded glyphs are still compared,
         // and the rect's pixel budget still bounds the difference.
@@ -2388,22 +2989,19 @@ fn text_ink(
         } else {
             &mut *findings
         };
-        let at_clip =
-            [1, 3].map(|k| mask.clip[k / 2].is_some_and(|edge| (ea[k] - edge).abs() <= tolerance));
-        // Moved onto Chrome's baseline, or already there, as `compare_ink`
-        // has it: both edges by the same.
-        let miss = |shift: f32| {
-            [1, 3]
-                .into_iter()
-                .filter(|k| !at_clip[k / 2])
-                .map(|k| (eb[k] + shift - ea[k]).abs())
-                .fold(0.0, f32::max)
-        };
-        let shift = if miss(0.0) < miss(mask.shift) {
-            0.0
-        } else {
-            mask.shift
-        };
+        let at_clip = [0, 1].map(|n| {
+            mask.clip[n].is_some_and(|edge: f32| (ea[2 * n + 1] - edge).abs() <= tolerance)
+        });
+        // Top and bottom, at the place GPUI's text fits best: moved onto
+        // Chrome's baseline, or already there, as `compare_ink` has it.
+        let miss = |v: [f32; 2]| (v[0] - ea[1]).abs().max((v[1] - ea[3]).abs());
+        let vertical = mask
+            .shifts
+            .iter()
+            .chain(&[0.0])
+            .map(|shift| [0, 1].map(|n| eb[2 * n + 1] + if at_clip[n] { 0.0 } else { *shift }))
+            .min_by(|p, q| miss(*p).total_cmp(&miss(*q)))
+            .unwrap_or([eb[1], eb[3]]);
         for (k, edge) in ["left", "top", "right", "bottom"].iter().enumerate() {
             let what = format!("{what} {edge}");
             if k % 2 == 0 {
@@ -2418,8 +3016,7 @@ fn text_ink(
                     Some(mask.bounds),
                 );
             } else {
-                let shift = if at_clip[k / 2] { 0.0 } else { shift };
-                num(edge_findings, &what, ea[k], eb[k] + shift, tolerance);
+                num(edge_findings, &what, ea[k], vertical[k / 2], tolerance);
             }
         }
         if let Some(f) = covered {
@@ -2649,11 +3246,13 @@ fn judge_pixels(
         ));
     }
 }
+
 /// Failing findings grouped by case and kind (the text before the first
 /// `: `), most widespread first, each with one example and where it shows.
+/// Leaves out the expected failures.
 pub(crate) fn grouped(results: &[CaseResult]) -> Vec<String> {
     let mut groups: Vec<(&str, &str, &str, Vec<String>)> = Vec::new();
-    for r in results.iter().filter(|r| !r.pass) {
+    for r in results.iter().filter(|r| !r.pass && r.expected.is_none()) {
         for f in &r.findings {
             let (kind, example) = f.split_once(": ").unwrap_or((f, ""));
             let at = format!("{}-{}", r.theme, r.mode);
@@ -2685,14 +3284,20 @@ pub(crate) fn grouped(results: &[CaseResult]) -> Vec<String> {
         .collect()
 }
 
+/// How many captures match, and how many fail as expected.
+pub(crate) fn tally(results: &[CaseResult]) -> String {
+    let passed = results.iter().filter(|r| r.pass).count();
+    let expected = results.iter().filter(|r| r.expected.is_some()).count();
+    let mut tally = format!("{passed} of {} case captures match", results.len());
+    if expected > 0 {
+        let _ = write!(tally, ", {expected} fail as expected");
+    }
+    tally
+}
+
 /// A markdown report of every result.
 pub(crate) fn report(component: &str, results: &[CaseResult]) -> String {
-    let passed = results.iter().filter(|r| r.pass).count();
-    let mut md = format!(
-        "# Parity: {component}\n\n{} of {} case captures match Astryx web.\n\n",
-        passed,
-        results.len()
-    );
+    let mut md = format!("# Parity: {component}\n\n{}.\n\n", tally(results));
     let groups = grouped(results);
     if !groups.is_empty() {
         md.push_str("## Failing findings, grouped\n\n");
@@ -2708,13 +3313,20 @@ pub(crate) fn report(component: &str, results: &[CaseResult]) -> String {
             r.case,
             r.theme,
             r.mode,
-            if r.pass { "PASS" } else { "FAIL" },
+            match (r.pass, &r.expected) {
+                (true, _) => "PASS",
+                (false, Some(_)) => "EXPECTED FAIL",
+                (false, None) => "FAIL",
+            },
             r.differing_pixels,
             r.diff_image
                 .as_ref()
                 .map(|path| format!(" · `{path}`"))
                 .unwrap_or_default()
         );
+        if let Some(reason) = &r.expected {
+            let _ = writeln!(md, "- expected: {reason}");
+        }
         for f in &r.findings {
             let _ = writeln!(md, "- {f}");
         }
@@ -2739,7 +3351,7 @@ pub(crate) fn write_summary(
     }
     let summary = Summary {
         component,
-        pass: results.iter().all(|r| r.pass),
+        pass: results.iter().all(|r| r.pass || r.expected.is_some()),
         results,
     };
     let json = serde_json::to_string_pretty(&summary).map_err(|e| e.to_string())?;
@@ -2840,16 +3452,32 @@ mod tests {
         gpui: &RgbaImage,
         fuzzy: Option<&Fuzzy>,
     ) -> (Vec<String>, Vec<String>) {
-        let [ox, oy] = origin;
-        let mask = TextMask {
+        mask_check(glyph_mask(origin), origin, web, gpui, fuzzy)
+    }
+
+    /// The mask of the glyph `GLYPH` shows, `origin` from the case's corner.
+    fn glyph_mask([ox, oy]: [f32; 2]) -> TextMask {
+        TextMask {
             clip: [None, None],
             run: 0,
             text: "x".into(),
             bounds: [5.0 + ox, 3.0 + oy, 4.0, 4.0],
+            unkerned: [5.0 + ox, 9.0 + ox],
             areas: vec![[3.0 + ox, 1.0 + oy, 8.0, 10.0]],
+            glyphs: Vec::new(),
             covered: Vec::new(),
-            shift: 0.0,
-        };
+            partial: Vec::new(),
+            shifts: vec![0.0],
+        }
+    }
+
+    fn mask_check(
+        mask: TextMask,
+        origin: [f32; 2],
+        web: &RgbaImage,
+        gpui: &RgbaImage,
+        fuzzy: Option<&Fuzzy>,
+    ) -> (Vec<String>, Vec<String>) {
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
         let runs = TextRuns::new(&[], &[], &[]);
         text_ink(
@@ -2933,6 +3561,31 @@ mod tests {
     }
 
     #[test]
+    fn a_partly_covered_glyphs_ink_is_not_its_neighbors() {
+        let web = shot(Some((GLYPH, 0)));
+        // Two device pixels of the next glyph, which a box covers the rest of.
+        let mut gpui = web.clone();
+        for y in 6..14 {
+            for x in 20..22 {
+                gpui.put_pixel(x, y, Rgba([0, 0, 0, 255]));
+            }
+        }
+        let check = |partial: Vec<[f32; 4]>| {
+            let mask = TextMask {
+                partial,
+                ..glyph_mask([0.0, 0.0])
+            };
+            mask_check(mask, [0.0, 0.0], &web, &gpui, None).0
+        };
+        let own = check(vec![[10.0, 3.0, 4.0, 4.0]]);
+        assert!(own.is_empty(), "{own:?}");
+        for elsewhere in [vec![], vec![[10.5, 3.0, 4.0, 4.0]]] {
+            let found = check(elsewhere);
+            assert!(found.iter().any(|f| f.contains("ink right")), "{found:?}");
+        }
+    }
+
+    #[test]
     fn stacked_text_widens_by_its_largest_rounding() {
         let run = |x: f32, w: f32, extra: f32| ([x, 0.0, w, 20.0], extra);
         let side = [run(0.0, 20.0, 0.3), run(30.0, 20.0, 0.4)];
@@ -2960,8 +3613,26 @@ mod tests {
                 Rgba([207 + step % 2, 216 + step / 2, 225, 255])
             };
         }
-        let ink = ink_bounds(&img, &[[0.0, 0.0, 10.0, 10.0]]);
+        let ink = ink_bounds(&img, &[[0.0, 0.0, 10.0, 10.0]], &[], &[]);
         assert_eq!(ink.bounds, Some([2, 3, 8, 7]));
+    }
+
+    #[test]
+    fn ink_bounds_leaves_out_the_text_beside_it() {
+        // Two glyphs a pixel apart, the second within the first one's area.
+        let img = RgbaImage::from_fn(12, 6, |x, y| {
+            let text = (1..5).contains(&y) && ((1..5).contains(&x) || (6..10).contains(&x));
+            Rgba(if text { [0, 0, 0, 255] } else { [255; 4] })
+        });
+        let (first, second) = ([1.0, 1.0, 5.0, 5.0], [6.0, 1.0, 10.0, 5.0]);
+        let area = [[0.0, 0.0, 7.0, 6.0]];
+        let right = |own: &[[f32; 4]], others: &[[f32; 4]]| {
+            ink_bounds(&img, &area, own, others).bounds.map(|b| b[2])
+        };
+        assert_eq!(right(&[first], &[]), Some(7));
+        assert_eq!(right(&[first], &[second]), Some(5));
+        // Ink of its own that overlaps other text still counts.
+        assert_eq!(right(&[first, second], &[second]), Some(7));
     }
 
     #[test]
@@ -2990,12 +3661,16 @@ mod tests {
             descent: 3.0,
             baseline: None,
             run: 0,
+            kern: 0.0,
+            split: 0.0,
         };
         let ink = |text, glyph| Ink {
             rect: [0.0, 0.0, 4.0, 4.0],
             color: "#000000FF".into(),
             what: "glyph 'x'".into(),
             text,
+            word: false,
+            ligatures: Vec::new(),
             glyph,
             opacity: None,
             covered: false,
@@ -3032,10 +3707,12 @@ mod tests {
         TextLine {
             size: 14.0,
             line_height: Some(20.0004),
-            ascent: 13.0,
+            ascent: 12.5,
             descent: 3.0,
             baseline: None,
             run,
+            kern: 0.0,
+            split: 0.0,
         }
     }
 
@@ -3045,6 +3722,8 @@ mod tests {
             color: "#000000FF".into(),
             what: "glyph 'x'".into(),
             text: Some(line(run)),
+            word: false,
+            ligatures: Vec::new(),
             glyph: false,
             opacity: None,
             covered: false,
@@ -3058,10 +3737,22 @@ mod tests {
             color: "#000000FF".into(),
             what: "sprite".into(),
             text: None,
+            word: false,
+            ligatures: Vec::new(),
             glyph: true,
             opacity: None,
             covered: false,
             shown: None,
+        }
+    }
+
+    fn run_width(run: u32, width: f32) -> RunWidth {
+        RunWidth {
+            run,
+            width,
+            kern: 0.0,
+            split: 0.0,
+            rect: None,
         }
     }
 
@@ -3092,6 +3783,185 @@ mod tests {
         assert_eq!(w.ink[0].rect, label, "a label on the box's own fill stays");
         assert_eq!(g.ink[0].rect, label);
         assert_eq!(unseen.len(), 2);
+    }
+
+    #[test]
+    fn a_glyph_over_a_hidden_one_is_not_hidden_with_it() {
+        // A cell's "h" over the "F" of the one scrolled under it, whose web
+        // glyph happens to be the closer to GPUI's "h".
+        let (h, f) = ([10.0, 2.0, 6.5, 10.5], [9.5, 2.5, 7.0, 10.0]);
+        let mut covered = web_glyph(f, 1);
+        covered.covered = true;
+        let w = CasePaint {
+            ink: vec![covered, web_glyph(h, 0)],
+            hidden: vec![[0.0, 0.0, 40.0, 20.0]],
+            ..CasePaint::default()
+        };
+        let mut under = gpui_glyph(f);
+        under.covered = true;
+        let g = CasePaint {
+            ink: vec![under, gpui_glyph([10.2, 3.0, 6.0, 10.0])],
+            ..CasePaint::default()
+        };
+        let (w, g, _) = without_hidden(&w, &g, &mut Vec::new());
+        assert_eq!([w.ink.len(), g.ink.len()], [1, 1]);
+    }
+
+    #[test]
+    fn a_sliver_the_web_leaves_out_is_not_counted() {
+        let left = |shown: f32, web: Vec<Ink>| {
+            let mut cut = gpui_glyph([10.0, 2.0, 7.0, 9.5]);
+            cut.shown = Some([10.0, 11.5 - shown, 7.0, shown]);
+            let g = CasePaint {
+                ink: vec![cut],
+                ..CasePaint::default()
+            };
+            let w = CasePaint {
+                ink: web,
+                ..CasePaint::default()
+            };
+            without_hidden(&w, &g, &mut Vec::new()).1.ink.len()
+        };
+        assert_eq!(left(1.0, Vec::new()), 0);
+        assert_eq!(left(1.5, Vec::new()), 1, "more than a sliver");
+        let twin = web_glyph([10.0, 1.5, 7.0, 10.0], 0);
+        assert_eq!(left(1.0, vec![twin]), 1, "the web side counts it too");
+    }
+
+    #[test]
+    fn text_masks_know_their_edges_without_kerning_across_spaces() {
+        let mut last = web_glyph([20.0, 2.0, 5.0, 8.0], 0);
+        last.text.as_mut().expect("a glyph").kern = -1.5;
+        let w = CasePaint {
+            ink: vec![web_glyph([2.0, 2.0, 6.0, 8.0], 0), last],
+            ..CasePaint::default()
+        };
+        let masks = text_masks(&w, &CasePaint::default(), &Faces::default());
+        assert_eq!(masks[0].bounds, [2.0, 2.0, 23.0, 8.0]);
+        assert_eq!(masks[0].unkerned, [2.0, 26.5]);
+    }
+
+    /// The kerning taken as missing from the first run, and how many
+    /// findings there are, with GPUI's glyphs this far right of the web's.
+    fn check_kerning(w: &CasePaint, right: [f32; 3]) -> (f32, usize) {
+        let mut w = w.clone();
+        let gpui: Vec<Ink> = w
+            .ink
+            .iter()
+            .zip(right)
+            .map(|(ink, right)| {
+                let [x, y, width, height] = ink.rect;
+                gpui_glyph([x + right, y, width, height])
+            })
+            .collect();
+        let g = CasePaint {
+            ink: gpui,
+            ..CasePaint::default()
+        };
+        keep_missing_kerning(&mut w, &g);
+        let mut findings = Vec::new();
+        compare_ink(
+            &mut findings,
+            &mut Vec::new(),
+            &no_runs(),
+            &w.ink,
+            &g.ink,
+            &Faces::default(),
+            &Backdrop {
+                page: [255; 4],
+                boxes: &[],
+            },
+        );
+        (w.runs[0].kern, findings.len())
+    }
+
+    #[test]
+    fn kerning_cut_inside_a_word_is_missing_whether_words_are_joined_or_not() {
+        // "a-b c": 2px of kerning after the hyphen, 3px at the space.
+        let lost = [(0.0, 0.0), (0.0, -2.0), (-3.0, -2.0)];
+        let mut w = CasePaint {
+            ink: vec![
+                web_glyph([0.0, 0.0, 6.0, 8.0], 0),
+                web_glyph([18.0, 0.0, 6.0, 8.0], 0),
+                web_glyph([35.0, 0.0, 6.0, 8.0], 0),
+            ],
+            runs: vec![RunWidth {
+                kern: -3.0,
+                split: -2.0,
+                ..run_width(0, 41.0)
+            }],
+            ..CasePaint::default()
+        };
+        for (ink, (kern, split)) in w.ink.iter_mut().zip(lost) {
+            let text = ink.text.as_mut().expect("a glyph");
+            (text.kern, text.split) = (kern, split);
+        }
+        assert_eq!(check_kerning(&w, [0.0, 2.0, 5.0]), (-5.0, 0), "none of it");
+        assert_eq!(
+            check_kerning(&w, [0.0, 2.0, 2.0]),
+            (-2.0, 0),
+            "words joined"
+        );
+        // Kerned after the hyphen too, which GPUI does not do, or moved
+        // whole: both still show.
+        assert_ne!(check_kerning(&w, [0.0, 0.0, 0.0]).1, 0);
+        assert_ne!(check_kerning(&w, [0.0, 0.0, 3.0]).1, 0);
+        assert_ne!(check_kerning(&w, [2.0, 4.0, 4.0]).1, 0);
+    }
+
+    #[test]
+    fn a_text_has_all_its_kerning_across_spaces_or_none() {
+        // Three words, 3px of kerning at each space.
+        let kerns = [0.0, -3.0, -6.0];
+        let mut w = CasePaint {
+            ink: vec![
+                web_glyph([0.0, 0.0, 6.0, 8.0], 0),
+                web_glyph([17.0, 0.0, 6.0, 8.0], 0),
+                web_glyph([34.0, 0.0, 6.0, 8.0], 0),
+            ],
+            runs: vec![RunWidth {
+                kern: -6.0,
+                ..run_width(0, 40.0)
+            }],
+            ..CasePaint::default()
+        };
+        for (ink, kern) in w.ink.iter_mut().zip(kerns) {
+            ink.text.as_mut().expect("a glyph").kern = kern;
+        }
+        let check = |right| check_kerning(&w, right);
+        assert_eq!(check([0.0, 0.0, 0.0]), (0.0, 0), "all of it");
+        assert_eq!(check([0.0, 3.0, 6.0]), (-6.0, 0), "none of it");
+        // At one space only, neither fits.
+        assert_ne!(check([0.0, 0.0, 3.0]).1, 0);
+        assert_ne!(check([0.0, 3.0, 3.0]).1, 0);
+        // A text moved whole is still off.
+        assert_eq!(check([2.0, 2.0, 2.0]), (0.0, 6));
+    }
+
+    #[test]
+    fn a_glyph_just_past_a_hidden_areas_edge_is_hidden_with_its_counterpart() {
+        let left = |web: f32, gpui: f32| {
+            let w = CasePaint {
+                ink: vec![web_glyph([web, 2.0, 6.0, 8.0], 0)],
+                masks: vec![Mask {
+                    rect: [0.0, 0.0, 100.0, 12.0],
+                    image: String::new(),
+                    what: String::new(),
+                }],
+                hidden: vec![[0.0, 0.0, 20.0, 12.0]],
+                ..CasePaint::default()
+            };
+            let g = CasePaint {
+                ink: vec![gpui_glyph([gpui, 2.0, 6.0, 8.0])],
+                ..CasePaint::default()
+            };
+            let (w, g, _) = without_hidden(&w, &g, &mut Vec::new());
+            [w.ink.len(), g.ink.len()]
+        };
+        assert_eq!(left(14.0, 14.5), [0, 0]);
+        assert_eq!(left(14.5, 14.0), [0, 0]);
+        assert_eq!(left(14.0, 15.0), [0, 1], "a whole pixel of it shows");
+        assert_eq!(left(14.3, 14.5), [1, 1], "neither is hidden");
     }
 
     #[test]
@@ -3129,11 +3999,7 @@ mod tests {
             web_glyph([0.0, 0.0, 10.0, 10.0], 0),
             web_glyph([12.0, 0.0, 10.0, 10.0], 1),
         ];
-        let widths = [0, 1].map(|run| RunWidth {
-            run,
-            width: 9.5,
-            rect: None,
-        });
+        let widths = [0, 1].map(|run| run_width(run, 9.5));
         let runs = TextRuns::new(&ink, &widths, &[]);
         let at = |rect| PaintBox {
             rect,
@@ -3160,17 +4026,13 @@ mod tests {
     #[test]
     fn a_move_within_tolerance_reaches_the_screenshot_comparison() {
         let ink = [web_glyph([0.0, 0.0, 10.0, 10.0], 0)];
-        let widths = [RunWidth {
-            run: 0,
-            width: 9.36,
-            rect: None,
-        }];
+        let widths = [run_width(0, 9.36)];
         let runs = TextRuns::new(&ink, &widths, &[]);
         let (mut findings, mut notes) = (Vec::new(), Vec::new());
-        let moves = runs.moves(12.0, 0.0, 10.0, None);
         // An icon after the text, pushed right by its rounding: within the
         // glyph tolerance, but further than the screenshots let a pixel move.
-        let area = Some([12.0, 0.0, 10.0, 10.0]);
+        let icon = [12.0, 0.0, 10.0, 10.0];
+        let (moves, area) = (runs.moves(icon, None), Some(icon));
         runs.check(
             &mut findings,
             &mut notes,
@@ -3205,6 +4067,73 @@ mod tests {
     }
 
     #[test]
+    fn what_a_box_holds_moves_as_far_as_text_rounding_moved_the_box() {
+        // A trigger with 9.4px of text, and a menu below it with 20px.
+        let ink = [
+            web_glyph([4.0, 0.0, 9.0, 10.0], 0),
+            web_glyph([24.0, 30.0, 20.0, 10.0], 1),
+        ];
+        let widths = [run_width(0, 9.4), run_width(1, 20.0)];
+        let trigger = [0.0, 0.0, 17.4, 10.0];
+        let menu = [20.0, 24.0, 30.0, 40.0];
+        let label = [24.0, 30.0, 20.0, 10.0];
+        let boxes = [trigger, menu].map(|rect| PaintBox {
+            rect,
+            ..paint_box()
+        });
+        let moves = |menu_now: [f32; 4]| {
+            let runs = TextRuns::new(&ink, &widths, &boxes);
+            runs.carry(vec![[menu, menu_now], [trigger, [0.0, 0.0, 18.0, 10.0]]]);
+            runs.moves(label, Some(1))
+        };
+        // Nothing on the menu's rows can move it: its own offset is a
+        // finding, and explains none of its text's.
+        assert!(close(moves([20.4, 24.0, 30.0, 40.0])[1], 0.0));
+
+        // The trigger's label pushes a box that starts on its row, and the
+        // text lower down in that box with it.
+        let beside = [20.0, 5.0, 30.0, 59.0];
+        let boxes = [trigger, beside].map(|rect| PaintBox {
+            rect,
+            ..paint_box()
+        });
+        let moves = |by: f32| {
+            let runs = TextRuns::new(&ink, &widths, &boxes);
+            runs.carry(vec![[beside, [20.0 + by, 5.0, 30.0, 59.0]]]);
+            runs.moves(label, Some(1))
+        };
+        assert!(close(moves(0.6)[1], 0.6));
+        assert!(close(moves(0.3)[1], 0.3), "no further than the box moved");
+        assert!(
+            close(moves(0.9)[1], 0.6),
+            "no further than rounding moves it"
+        );
+        assert!(close(moves(3.0)[1], 0.0), "a real offset explains nothing");
+    }
+
+    #[test]
+    fn a_box_with_its_triggers_width_widens_with_it() {
+        let ink = [web_glyph([4.0, 0.0, 9.0, 10.0], 0)];
+        let widths = [run_width(0, 9.4)];
+        let stretch = |trigger: f32, menu: f32| {
+            let boxes = [[0.0, 0.0, trigger, 10.0], [0.0, 14.0, menu, 40.0]].map(|rect| PaintBox {
+                rect,
+                ..paint_box()
+            });
+            let runs = TextRuns::new(&ink, &widths, &boxes);
+            // The menu, and a row filling it inside its padding.
+            [
+                runs.stretch([0.0, 14.0, menu, 40.0]),
+                runs.stretch([4.0, 18.0, menu - 8.0, 10.0]),
+            ]
+        };
+        let [menu, row] = stretch(17.4, 17.4);
+        assert!(close(menu, 0.6) && close(row, 0.6), "{menu} {row}");
+        assert_eq!(stretch(17.4, 17.6), [0.0; 2], "another width");
+        assert_eq!(stretch(17.0, 17.0), [0.0; 2], "a fixed width");
+    }
+
+    #[test]
     fn text_rounding_allowance_is_what_ceil_adds() {
         assert!(close(rounding(None), 1.0));
         assert!(close(rounding(Some(9.5)), 0.5));
@@ -3215,18 +4144,24 @@ mod tests {
             web_glyph([0.0, 0.0, 10.0, 10.0], 0),
             web_glyph([12.0, 0.0, 10.0, 10.0], 1),
         ];
-        let widths = [
-            RunWidth {
-                run: 0,
-                width: 9.5,
-                rect: None,
-            },
-            RunWidth {
-                run: 1,
-                width: 10.25,
-                rect: None,
-            },
-        ];
+        let widths = [run_width(0, 9.5), run_width(1, 10.25)];
+        // Without half a pixel of kerning across its spaces, GPUI's text is
+        // 10px wide, which needs no rounding.
+        let kerned = RunWidth {
+            kern: -0.5,
+            ..run_width(0, 9.45)
+        };
+        let runs = TextRuns::new(&ink, &[kerned], &[]);
+        assert!(close(runs.before(12.0, 0.0, 10.0, None), 0.55));
+        // A script's last letter reaching 3px past the text's box takes no
+        // room there: the text still widens the box.
+        let script = [web_glyph([1.0, 0.0, 12.0, 10.0], 0)];
+        let laid_out = RunWidth {
+            rect: Some([0.0, 0.0, 9.5, 10.0]),
+            ..run_width(0, 9.5)
+        };
+        let runs = TextRuns::new(&script, &[laid_out], &[]);
+        assert!(close(runs.across([0.0, 0.0, 9.5, 10.0]), 0.5));
         let runs = TextRuns::new(&ink, &widths, &[]);
         assert!(close(runs.before(12.0, 0.0, 10.0, None), 0.5));
         assert!(
@@ -3357,6 +4292,7 @@ mod tests {
         let metrics = &faces(&[[1.0, 0.0]]);
         let mut glyph = web_glyph([10.0, 4.0, 6.0, 10.0], 0);
         glyph.text = Some(TextLine {
+            ascent: 13.0,
             baseline: Some(16.0),
             ..line(0)
         });
@@ -3419,11 +4355,11 @@ mod tests {
 
     #[test]
     fn baseline_shift_uses_chromes_rounded_metrics() {
-        // Liberation Sans at 14px on a 20px line: Chrome's baseline at 15,
+        // Liberation Sans at 14px on a 20px line: Chrome's baseline at 14.5,
         // GPUI's at 14.851.
         let shift = baseline_shift(&web_glyph([0.0; 4], 0), &faces(&[[0.905, 0.212]]));
-        assert!(close(shift.unwrap(), 0.149), "{shift:?}");
-        // Chrome truncates a 35.999px line to 35.984 (its 1/64px unit).
+        assert!(close(shift.unwrap(), -0.351), "{shift:?}");
+        // Chrome truncates a 35.999px line to 35.992 (1/64 device pixel).
         let mut glyph = web_glyph([0.0; 4], 0);
         glyph.text = Some(TextLine {
             size: 27.0,
@@ -3432,10 +4368,12 @@ mod tests {
             descent: 0.0,
             baseline: None,
             run: 0,
+            kern: 0.0,
+            split: 0.0,
         });
         assert!(close(
             baseline_shift(&glyph, &faces(&[[1.0, 0.0]])).unwrap(),
-            -0.4922
+            -0.4961
         ));
         assert!(baseline_shift(&glyph, &Faces::default()).is_none());
         assert!(baseline_shift(&gpui_glyph([0.0; 4]), &faces(&[[1.0, 0.0]])).is_none());
@@ -3443,28 +4381,30 @@ mod tests {
 
     #[test]
     fn baseline_shift_finds_the_glyphs_face_by_chromes_rounded_metrics() {
-        // Liberation Sans at 14px rounds to 13 and 3; a serif face with
+        // Liberation Sans at 14px rounds to 12.5 and 3; a serif face with
         // other metrics to 12 and 4.
         let (sans, serif) = ([0.905, 0.212], [0.86, 0.3]);
         let glyph = web_glyph([0.0; 4], 0);
         let shift = baseline_shift(&glyph, &faces(&[serif, sans]));
-        assert!(close(shift.unwrap(), 0.149), "{shift:?}");
-        // Chrome moves a pixel to a descent that rounded down: at 11px,
-        // 9.96 and 2.33 are 9 and 3.
-        let mut small = web_glyph([0.0; 4], 0);
-        small.text = Some(TextLine {
-            size: 11.0,
-            ascent: 9.0,
-            descent: 3.0,
-            ..line(0)
-        });
-        assert!(baseline_shift(&small, &faces(&[serif, sans])).is_some());
+        assert!(close(shift.unwrap(), -0.351), "{shift:?}");
+        // At 12px, 21.72 and 5.09 device pixels are 22 and 5 for a web font;
+        // an installed one's descent, rounded down, takes one: 21 and 6.
+        for (ascent, descent) in [(11.0, 2.5), (10.5, 3.0)] {
+            let mut small = web_glyph([0.0; 4], 0);
+            small.text = Some(TextLine {
+                size: 12.0,
+                ascent,
+                descent,
+                ..line(0)
+            });
+            assert!(baseline_shift(&small, &faces(&[serif, sans])).is_some());
+        }
         // Two faces that both fit, with other metrics: unknown, unless
         // Chrome said which family drew the run.
         let mut both = faces(&[sans, [0.9, 0.21]]);
         assert!(baseline_shift(&glyph, &both).is_none());
         both.runs.insert(0, "0".into());
-        assert!(close(baseline_shift(&glyph, &both).unwrap(), 0.149));
+        assert!(close(baseline_shift(&glyph, &both).unwrap(), -0.351));
     }
 
     /// Faces named by their index, for tests.
@@ -3852,6 +4792,61 @@ mod tests {
         assert!(notes[0].contains("pre-blended"), "{notes:?}");
     }
 
+    #[test]
+    fn a_border_the_color_of_its_fill_may_go_undrawn() {
+        let compare = |web: &PaintBox, gpui: &PaintBox| {
+            let (mut findings, mut notes) = (Vec::new(), Vec::new());
+            compare_box(
+                &mut findings,
+                &mut notes,
+                &no_runs(),
+                web,
+                gpui,
+                None,
+                None,
+                [255; 4],
+            );
+            (findings, notes)
+        };
+        let accent = |border: &str, fill: &str| PaintBox {
+            background: Some(fill.into()),
+            border_color: Some(border.into()),
+            ..paint_box()
+        };
+        let undrawn = |web: &PaintBox| PaintBox {
+            border: [0.0; 4],
+            border_color: None,
+            ..web.clone()
+        };
+        let web = accent("#0064E0FF", "#0064E0FF");
+        let (findings, notes) = compare(&web, &undrawn(&web));
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(notes[0].contains("shows nothing"), "{notes:?}");
+
+        for (why, web) in [
+            ("another color", accent("#0064E1FF", "#0064E0FF")),
+            ("both translucent", accent("#0064E080", "#0064E080")),
+            (
+                "over a gradient",
+                PaintBox {
+                    gradient: Some("linear".into()),
+                    ..web.clone()
+                },
+            ),
+        ] {
+            let (findings, _) = compare(&web, &undrawn(&web));
+            assert!(!findings.is_empty(), "{why}");
+        }
+        // Drawn on both sides, its width still counts.
+        let wider = PaintBox {
+            border: [2.0; 4],
+            ..web.clone()
+        };
+        assert_eq!(compare(&web, &wider).0.len(), 4);
+        // Drawn by GPUI alone, it is a difference.
+        assert!(!compare(&undrawn(&web), &web).0.is_empty());
+    }
+
     fn shadow() -> PaintShadow {
         PaintShadow {
             cast: [0.0, 0.0, 40.0, 20.0],
@@ -3940,6 +4935,127 @@ mod tests {
     }
 
     #[test]
+    fn a_word_measured_whole_takes_the_glyphs_centered_in_it() {
+        let word = |rect| Ink {
+            word: true,
+            ..web_glyph(rect, 0)
+        };
+        let web = [
+            word([8.0, 5.0, 30.0, 12.0]),
+            word([44.0, 5.0, 20.0, 12.0]),
+            web_glyph([70.0, 5.0, 8.0, 12.0], 1),
+        ];
+        let red = Ink {
+            color: "#FF0000FF".into(),
+            ..gpui_glyph([20.0, 8.0, 4.0, 6.0])
+        };
+        let rects = |ink: Vec<Ink>| {
+            let mut rects: Vec<_> = ink.into_iter().map(|i| i.rect).collect();
+            rects.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            rects
+        };
+        let gpui = [
+            gpui_glyph([8.0, 5.0, 10.0, 12.0]),
+            gpui_glyph([17.0, 9.0, 6.0, 2.0]),
+            gpui_glyph([22.0, 7.0, 16.0, 10.0]),
+            gpui_glyph([44.0, 5.0, 20.0, 12.0]),
+            gpui_glyph([70.0, 5.0, 4.0, 12.0]),
+            gpui_glyph([74.0, 5.0, 4.0, 12.0]),
+        ];
+        // A word's glyphs join; those of text measured by the character stay
+        // apart.
+        assert_eq!(
+            rects(join_words(&web, &gpui)),
+            [
+                [8.0, 5.0, 30.0, 12.0],
+                [44.0, 5.0, 20.0, 12.0],
+                [70.0, 5.0, 4.0, 12.0],
+                [74.0, 5.0, 4.0, 12.0],
+            ]
+        );
+        // One of another color is not lost in the word.
+        assert_eq!(join_words(&web, &[gpui[0].clone(), red]).len(), 2);
+    }
+
+    #[test]
+    fn a_word_split_between_elements_is_one() {
+        let part = |x, run| Ink {
+            word: true,
+            ..web_glyph([x, 5.0, 30.0, 12.0], run)
+        };
+        let joined = |parts: [Ink; 2]| join_split_words(parts.into()).len() == 1;
+        let whole = join_split_words(vec![part(8.0, 0), part(38.5, 1)]);
+        assert_eq!(whole.len(), 1);
+        assert_eq!(whole[0].rect, [8.0, 5.0, 60.5, 12.0]);
+        assert!(!joined([part(8.0, 0), part(42.0, 1)]), "a space apart");
+        assert!(!joined([part(8.0, 0), part(38.5, 0)]), "one element's");
+        let red = Ink {
+            color: "#FF0000FF".into(),
+            ..part(38.5, 1)
+        };
+        assert!(!joined([part(8.0, 0), red]), "another color");
+        let letter = web_glyph([38.5, 5.0, 8.0, 12.0], 1);
+        assert!(!joined([part(8.0, 0), letter]), "not joined letters");
+    }
+
+    #[test]
+    fn a_slanted_letter_drawn_upright_is_found_beside_rounded_text() {
+        // The text before it can be up to 0.9px wider in GPUI.
+        let runs = TextRuns::new(
+            &[web_glyph([0.0, 5.0, 20.1, 12.0], 0)],
+            &[run_width(0, 20.1)],
+            &[],
+        );
+        let faces = faces(&[]);
+        let backdrop = Backdrop {
+            page: [255; 4],
+            boxes: &[],
+        };
+        let widths = |gpui: [f32; 4]| {
+            let (mut findings, mut notes) = (Vec::new(), Vec::new());
+            let web = [web_glyph([24.0, 5.0, 5.0, 12.0], 1)];
+            let gpui = [gpui_glyph(gpui)];
+            compare_ink(
+                &mut findings,
+                &mut notes,
+                &runs,
+                &web,
+                &gpui,
+                &faces,
+                &backdrop,
+            );
+            findings
+        };
+        assert!(widths([25.0, 5.0, 5.0, 12.0]).is_empty(), "moved whole");
+        let rounded = widths([24.5, 5.0, 4.0, 12.0]);
+        assert!(rounded.is_empty(), "a device pixel an edge: {rounded:?}");
+        assert_eq!(widths([25.0, 5.0, 3.5, 12.0]).len(), 1, "a pixel more");
+        let upright = widths([25.5, 5.0, 3.0, 12.0]);
+        assert_eq!(upright.len(), 1, "{upright:?}");
+        assert!(upright[0].contains("ink width"), "{upright:?}");
+    }
+
+    #[test]
+    fn letters_moved_toward_the_next_ones_are_no_ligature() {
+        // Poppins' "Clo" at 12px, 1.3px further right in GPUI, where the "C"
+        // starts near Chrome's and ends near the "l".
+        let web = [
+            web_glyph([465.2, 458.0, 8.5, 9.0], 0),
+            web_glyph([474.45, 457.5, 2.0, 9.0], 0),
+            web_glyph([477.41, 459.5, 7.0, 7.5], 0),
+        ];
+        let gpui = [
+            gpui_glyph([466.5, 457.5, 8.5, 9.0]),
+            gpui_glyph([476.0, 457.0, 1.5, 9.5]),
+            gpui_glyph([478.5, 459.5, 7.0, 7.0]),
+        ];
+        let (web, gpui) = reading_orders(&web, &gpui);
+        let (ink, joined) = join_ligatures(&web, &gpui);
+        assert_eq!(ink.len(), 3);
+        assert!(joined.is_empty(), "{joined:?}");
+    }
+
+    #[test]
     fn a_ligature_gpui_draws_as_one_glyph_matches_its_characters() {
         let web = [
             web_glyph([8.0, 11.0, 5.5, 1.5], 0),
@@ -3947,10 +5063,14 @@ mod tests {
             web_glyph([25.7, 5.5, 8.0, 11.5], 0),
         ];
         let check = |gpui: &[Ink]| {
-            let (mut findings, mut notes) = (Vec::new(), Vec::new());
+            let (web, joined) = {
+                let (web, gpui) = reading_orders(&web, gpui);
+                join_ligatures(&web, &gpui)
+            };
+            let mut findings = Vec::new();
             compare_ink(
                 &mut findings,
-                &mut notes,
+                &mut Vec::new(),
                 &no_runs(),
                 &web,
                 gpui,
@@ -3960,14 +5080,14 @@ mod tests {
                     boxes: &[],
                 },
             );
-            (findings, notes)
+            (findings, joined)
         };
-        let (findings, notes) = check(&[
+        let (findings, joined) = check(&[
             gpui_glyph([8.0, 11.0, 15.0, 1.5]),
             gpui_glyph([25.5, 5.5, 8.0, 11.5]),
         ]);
         assert!(findings.is_empty(), "{findings:?}");
-        assert!(notes.iter().any(|n| n.contains("'xx'")), "{notes:?}");
+        assert_eq!(joined, ["glyph 'xx'"]);
         // A ligature drawn tighter about the same center matches; one drawn
         // off that center does not.
         let tighter = |left: f32| {
@@ -4063,6 +5183,7 @@ mod tests {
             rect,
             color: "#000000FF".into(),
             what: what.into(),
+            shown: None,
         };
         let web = [decoration([0.0, 0.0, 100.0, 20.0], "<span> underline")];
         let gpui = [
@@ -4071,8 +5192,15 @@ mod tests {
             decoration([0.0, 40.0, 3.0, 1.0], "underline #2"),
         ];
         assert_eq!(decoration_strokes(&web[0], &gpui), vec![0, 1]);
+        // Nothing is drawn between the two dashes: a letter there is whole.
         let bands = decoration_bands(&web, &gpui);
-        assert_eq!(bands, vec![[0.0, 16.5, 99.0, 2.0]]);
+        assert_eq!(bands, vec![[-1.0, 16.5, 5.0, 2.0], [95.0, 16.5, 5.0, 2.0]]);
+        // Dashes a pixel or two apart are one band.
+        let gpui: Vec<_> = (0..25)
+            .map(|n| decoration([n as f32 * 4.0, 17.0, 2.5, 1.0], "underline"))
+            .collect();
+        let bands = decoration_bands(&web, &gpui);
+        assert_eq!(bands, vec![[-1.0, 16.5, 100.5, 2.0]]);
         assert_eq!(
             without_bands(&[[10.0, 4.0, 8.0, 16.0], [120.0, 4.0, 8.0, 16.0]], &bands),
             vec![
@@ -4081,6 +5209,111 @@ mod tests {
                 [120.0, 4.0, 8.0, 16.0]
             ]
         );
+    }
+
+    #[test]
+    fn a_letter_a_line_breaks_off_around_is_measured_there_too() {
+        let piece = |line: [f32; 4], from: f32, to: f32| Decoration {
+            rect: line,
+            color: "#000000FF".into(),
+            what: "underline".into(),
+            shown: Some([from, line[1], to - from, line[3]]),
+        };
+        let web = [Decoration {
+            rect: [0.0, 0.0, 100.0, 40.0],
+            color: "#000000FF".into(),
+            what: "<span> solid underline".into(),
+            shown: None,
+        }];
+        let (first, second) = ([0.0, 17.0, 100.0, 1.0], [0.0, 37.0, 60.0, 1.0]);
+        let gpui = [
+            piece(first, 0.0, 30.0),
+            piece(first, 38.0, 100.0),
+            // It ends with a letter that crosses it.
+            piece(second, 0.0, 52.0),
+        ];
+        assert_eq!(
+            line_breaks(gpui.iter()),
+            vec![[30.0, 17.0, 8.0, 1.0], [52.0, 37.0, 8.0, 1.0]]
+        );
+        let bands = decoration_bands(&web, &gpui);
+        assert_eq!(
+            bands,
+            vec![
+                [-1.0, 16.5, 32.0, 2.0],
+                [37.0, 16.5, 64.0, 2.0],
+                [-1.0, 36.5, 54.0, 2.0],
+            ]
+        );
+        // Its letter whole, and the one after as far as the line starts.
+        assert_eq!(
+            without_bands(&[[32.0, 4.0, 4.0, 16.0], [36.0, 4.0, 4.0, 16.0]], &bands),
+            vec![
+                [32.0, 4.0, 4.0, 16.0],
+                [36.0, 4.0, 4.0, 12.5],
+                [36.0, 18.5, 4.0, 1.5],
+                [36.0, 16.5, 1.0, 2.0],
+            ]
+        );
+    }
+
+    #[test]
+    fn a_line_breaks_off_at_the_same_letters_on_both_sides() {
+        // A line two pixels thick on white, blank for nine from each of
+        // `gaps`, with a letter's stem down the middle.
+        let line = [0.0, 10.0, 60.0, 12.0];
+        let shot = |top: u32, gaps: &[u32]| {
+            RgbaImage::from_fn(60, 20, |x, y| {
+                let gap = gaps.iter().find(|&&gap| (gap..gap + 9).contains(&x));
+                let on = match gap {
+                    Some(gap) => (gap + 3..gap + 6).contains(&x),
+                    None => (top..top + 2).contains(&y),
+                };
+                Rgba(if on { [0, 0, 0, 255] } else { [255; 4] })
+            })
+        };
+        let compare = |web: &RgbaImage, gpui: &RgbaImage| {
+            compare_breaks("<a> solid underline", line, &[], web, gpui, 2)
+        };
+        let web = shot(10, &[20]);
+        assert_eq!(compare(&web, &web), None);
+        // As far as text may lie from the web's, and a row down.
+        assert_eq!(compare(&web, &shot(10, &[22])), None);
+        assert_eq!(compare(&web, &shot(11, &[20])), None);
+        // Straight through the letter, on either side.
+        let whole = shot(10, &[]);
+        let missing = compare(&web, &whole).unwrap();
+        assert!(
+            missing.contains("web 10+1.5 13+1.5, gpui nowhere"),
+            "{missing}"
+        );
+        assert!(compare(&whole, &web).is_some());
+        // Around another letter, or one more.
+        assert!(compare(&web, &shot(10, &[35])).is_some());
+        assert!(compare(&web, &shot(10, &[20, 40])).is_some());
+        // Around a letter as wide as two gaps, whole on one side and hollow
+        // on the other, which only a gap of GPUI's there explains.
+        let hollow = |filled: bool| {
+            let mut img = shot(10, &[]);
+            for (x, y) in (18..40).flat_map(|x| (8..14).map(move |y| (x, y))) {
+                let ink = (21..25).contains(&x) || (33..37).contains(&x);
+                let on = ink || filled && (21..37).contains(&x);
+                img.put_pixel(x, y, Rgba(if on { [0, 0, 0, 255] } else { [255; 4] }));
+            }
+            img
+        };
+        let (whole_letter, hollow_letter) = (hollow(true), hollow(false));
+        assert!(compare(&whole_letter, &hollow_letter).is_some());
+        let gap = [[18.0, 10.0, 40.0, 12.0]];
+        let around = |web: &RgbaImage, gpui: &RgbaImage| {
+            compare_breaks("<a> solid underline", line, &gap, web, gpui, 2)
+        };
+        assert_eq!(around(&whole_letter, &hollow_letter), None);
+        // The web's line runs up to the letter and through it.
+        assert!(around(&whole, &hollow_letter).is_some());
+        // Nothing to tell a line by that is as light as the page.
+        let blank = RgbaImage::from_pixel(60, 20, Rgba([255; 4]));
+        assert_eq!(compare(&blank, &blank), None);
     }
 
     #[test]

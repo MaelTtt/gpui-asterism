@@ -17,6 +17,7 @@ import {parseArgs} from 'node:util';
 import * as esbuild from 'esbuild';
 
 import {chrome, puppeteer} from './chrome.mjs';
+import {screenshot} from './shot.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // Room around a case in its screenshot, for shadows and focus rings.
@@ -65,23 +66,52 @@ const THEME_PREFIX = '@astryxdesign/theme-';
 const themesModule = {
   name: 'parity-themes',
   setup(build) {
-    build.onResolve({filter: /^parity:themes$/}, args => ({path: args.path, namespace: 'parity-themes'}));
-    build.onLoad({filter: /.*/, namespace: 'parity-themes'}, () => {
-      const packages = Object.keys(
-        JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).dependencies,
-      )
-        .filter(name => name.startsWith(THEME_PREFIX))
-        .sort();
-      const imports = packages.map((pkg, i) => `import * as theme${i} from '${pkg}';`);
+    const packages = Object.keys(
+      JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).dependencies,
+    )
+      .filter(name => name.startsWith(THEME_PREFIX))
+      .sort();
+    build.onResolve({filter: /^parity:/}, args => ({path: args.path, namespace: 'parity-themes'}));
+    build.onLoad({filter: /^parity:themes$/, namespace: 'parity-themes'}, () => {
+      const imports = packages.map((pkg, i) => `import * as theme${i} from '${pkg}';\nimport '${pkg}/fonts.css';`);
       const entries = packages.map((pkg, i) => `'${pkg.slice(THEME_PREFIX.length)}': theme${i}`);
       return {
-        contents: `${imports.join('\n')}\nexport default {${entries.join(', ')}};\n`,
+        contents: `import 'parity:fonts';\n${imports.join('\n')}\nexport default {${entries.join(', ')}};\n`,
         resolveDir: HERE,
         loader: 'js',
       };
     });
+    build.onLoad({filter: /^parity:fonts$/, namespace: 'parity-themes'}, () => {
+      const css = packages.map(pkg => fs.readFileSync(path.join(HERE, 'node_modules', pkg, 'fonts.css'), 'utf8'));
+      return {contents: wholeFonts(css.join('\n')), resolveDir: FONTS, loader: 'css'};
+    });
   },
 };
+
+// The fonts gpui-asterism bundles, under each face Astryx's `css` declares.
+// Astryx's files leave out characters their fonts have (arrows, `∙`), which a
+// browser then draws with whatever the machine has installed. Rules that come
+// later win, so these draw only what Astryx's do not. Fraunces has no file of
+// its own to give: GPUI's are cuts by size.
+const FONTS = path.resolve(HERE, '../../crates/asterism-fonts/fonts');
+const STYLES = {Regular: '400', Medium: '500', SemiBold: '600', Bold: '700'};
+function wholeFonts(css) {
+  const declared = new Set();
+  for (const [rule] of css.matchAll(/@font-face\s*{[^}]*}/g)) {
+    const [, family] = /font-family:\s*['"]?([^;'"]+)/.exec(rule);
+    const [, weight] = /font-weight:\s*([^;}]+)/.exec(rule);
+    declared.add(`${family.trim()}/${weight.trim()}`);
+  }
+  return [...declared]
+    .map(face => {
+      const [family, weight] = face.split('/');
+      const style = Object.keys(STYLES).find(style => STYLES[style] === weight);
+      const file = `${family.toLowerCase().replaceAll(' ', '-')}/${family.replaceAll(' ', '')}-${style}.ttf`;
+      if (!style || !fs.existsSync(path.join(FONTS, file))) return '';
+      return `@font-face {font-family: '${family}'; font-weight: ${weight}; src: url('./${file}') format('truetype')}\n`;
+    })
+    .join('');
+}
 
 async function bundle(dir) {
   fs.mkdirSync(dir, {recursive: true});
@@ -91,6 +121,7 @@ async function bundle(dir) {
     outfile: path.join(dir, 'bundle.js'),
     format: 'iife',
     jsx: 'automatic',
+    loader: {'.woff2': 'dataurl', '.ttf': 'dataurl'},
     define: {'process.env.NODE_ENV': '"production"'},
     logLevel: 'error',
     absWorkingDir: HERE,
@@ -118,37 +149,96 @@ async function bundle(dir) {
   return pathToFileURL(path.join(dir, 'index.html')).href;
 }
 
-// What Chrome drew case `i`'s text with: `fonts`, the glyphs drawn with each
-// family, and `runFonts`, the family of each text run (extract.js tags each
-// run's element) whose element's text took one; the tags go after.
-// `root`: the document's node id.
-async function caseFonts(client, root, page, i) {
+const fileOf = font => `${font.familyName}/${font.postScriptName}`;
+
+// The name of each web font's file ("Outfit Thin SemiBold"), which Chrome
+// reports, to that of its face: its CSS family and, as an installed font's
+// static files have it, its weight unless regular or bold ("Outfit
+// SemiBold").
+async function faceNames(client, page) {
+  const WEIGHTS = {500: 'Medium', 600: 'SemiBold'};
+  const names = await page.evaluate(weights => {
+    const probe = document.createElement('div');
+    probe.id = 'parity-faces';
+    document.body.append(probe);
+    return [...document.fonts].map(({family, weight, unicodeRange}) => {
+      const name = family.replaceAll(/["']/g, '');
+      const span = probe.appendChild(document.createElement('span'));
+      // A character of the face's range; Latin starts with a control's.
+      const [, first] = /^U\+([0-9A-F]+)/i.exec(unicodeRange);
+      const code = parseInt(first, 16);
+      span.textContent = code < 0x21 ? 'a' : String.fromCodePoint(code);
+      Object.assign(span.style, {fontFamily: `"${name}"`, fontWeight: weight.includes(' ') ? 400 : weight});
+      return weights[weight] ? `${name} ${weights[weight]}` : name;
+    });
+  }, WEIGHTS);
+  const root = (await client.send('DOM.getDocument', {depth: 0})).root.nodeId;
+  const {nodeIds} = await client.send('DOM.querySelectorAll', {nodeId: root, selector: '#parity-faces > span'});
+  const faces = new Map();
+  for (const [n, nodeId] of nodeIds.entries()) {
+    const {fonts} = await client.send('CSS.getPlatformFontsForNode', {nodeId});
+    for (const font of fonts.filter(font => font.isCustomFont)) {
+      const known = faces.get(fileOf(font));
+      if (known && known !== names[n]) throw new Error(`${fileOf(font)} is both ${known} and ${names[n]}`);
+      faces.set(fileOf(font), names[n]);
+    }
+  }
+  await page.evaluate(() => document.getElementById('parity-faces').remove());
+  return faces;
+}
+
+// What Chrome drew case `i`'s text with: `fonts`, the glyphs of each family
+// in the elements whose text shows (has some of `ink`); `laidOut`, those in
+// all of them, as GPUI also shapes text it does not show; and `runFonts`, the
+// family of each text run (extract.js tags each run's element) whose
+// element's text took one. The tags go after, and so do the elements that
+// stand for a text field's text.
+// `root`: the document's node id. `faces`: `faceNames`.
+async function caseFonts(client, root, page, i, faces, ink) {
   const all = async selector => (await client.send('DOM.querySelectorAll', {nodeId: root, selector})).nodeIds;
   const [nodeIds, tagged] = await Promise.all([all(`[data-parity-case="${i}"] *`), all('[data-parity-runs]')]);
+  const named = font => {
+    if (!font.isCustomFont) return font;
+    // A whole font's file (`wholeFonts`) has its face's name.
+    const whole = [...faces.values()].includes(font.familyName) ? font.familyName : null;
+    const familyName = faces.get(fileOf(font)) ?? whole;
+    if (!familyName) throw new Error(`no face has the file ${fileOf(font)}`);
+    return {...font, familyName};
+  };
   // Nodes without their own text have no fonts.
-  const fontsOf = nodeId =>
-    client.send('CSS.getPlatformFontsForNode', {nodeId}).then(({fonts}) => fonts, () => []);
+  const fontsOf = async nodeId => {
+    const {fonts} = await client.send('CSS.getPlatformFontsForNode', {nodeId}).catch(() => ({fonts: []}));
+    return fonts.map(named);
+  };
   const ids = [...new Set([...nodeIds, ...tagged])];
   const [drawn, attributes] = await Promise.all([
     Promise.all(ids.map(fontsOf)),
     Promise.all(tagged.map(nodeId => client.send('DOM.getAttributes', {nodeId}))),
   ]);
   const byNode = new Map(ids.map((id, n) => [id, drawn[n]]));
-  const fonts = {};
-  for (const id of nodeIds) {
-    for (const f of byNode.get(id)) fonts[f.familyName] = (fonts[f.familyName] ?? 0) + f.glyphCount;
-  }
+  const count = ids => {
+    const fonts = {};
+    for (const id of ids) {
+      for (const f of byNode.get(id)) fonts[f.familyName] = (fonts[f.familyName] ?? 0) + f.glyphCount;
+    }
+    return fonts;
+  };
+  const shown = new Set(ink.flatMap(({text}) => (text ? [String(text.run)] : [])));
+  const painted = [];
   const runFonts = {};
   for (const [n, id] of tagged.entries()) {
     const list = attributes[n].attributes;
+    const runs = list[list.indexOf('data-parity-runs') + 1].split(' ');
+    if (runs.some(run => shown.has(run))) painted.push(id);
     const families = new Set(byNode.get(id).map(f => f.familyName));
     if (families.size !== 1) continue;
-    for (const run of list[list.indexOf('data-parity-runs') + 1].split(' ')) [runFonts[run]] = families;
+    for (const run of runs) [runFonts[run]] = families;
   }
   await page.evaluate(() => {
+    for (const el of document.querySelectorAll('[data-parity-mirror]')) el.remove();
     for (const el of document.querySelectorAll('[data-parity-runs]')) delete el.dataset.parityRuns;
   });
-  return {fonts, runFonts};
+  return {fonts: count(painted), laidOut: count(ids), runFonts};
 }
 
 async function applyState(page, i, state, keys = [], pointer = null, clicks = []) {
@@ -235,23 +325,6 @@ function flatRect(box) {
   return {x: -MARGIN, y: -MARGIN, width: snapped(box.width) + 2 * MARGIN, height: snapped(box.height) + 2 * MARGIN};
 }
 
-// A screenshot of `clip`, in page coordinates. One reaching past the viewport
-// makes Chrome lay out and paint the page again at another size, so only a
-// clip that does asks for it.
-async function screenshot(page, file, clip) {
-  const inView = await page.evaluate(
-    ({x, y, width, height}) =>
-      Math.round(x) >= scrollX && Math.round(y) >= scrollY &&
-      Math.round(x + width) <= scrollX + innerWidth && Math.round(y + height) <= scrollY + innerHeight,
-    clip,
-  );
-  await page
-    .screenshot({path: file, clip, captureBeyondViewport: !inView, optimizeForSpeed: true})
-    .catch(e => {
-      throw new Error(`screenshot of ${JSON.stringify(clip)} failed: ${e.message}`);
-    });
-}
-
 const atRest = c => !c.overlay && !c.state && !c.keys?.length && !c.reducedMotion;
 
 // Screenshots of the page that hold every case at rest: a case's own costs
@@ -287,15 +360,47 @@ async function pageShots(page, cases, dir) {
   return shots;
 }
 
+// The environment that has Chrome draw letters as their font outlines them.
+// On Linux it otherwise bends them to the pixel grid as the machine's
+// fontconfig asks: up to two device pixels taller, or whole pixels wide.
+function unhinted(dir) {
+  if (process.platform !== 'linux') return {};
+  const file = path.join(dir, 'fonts.conf');
+  const edits = `
+    <edit name="hinting" mode="assign"><bool>false</bool></edit>
+    <edit name="hintstyle" mode="assign"><const>hintnone</const></edit>`;
+  fs.writeFileSync(
+    file,
+    `<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <include>${process.env.FONTCONFIG_FILE ?? '/etc/fonts/fonts.conf'}</include>
+  <match target="pattern">${edits}
+  </match>
+  <match target="font">${edits}
+  </match>
+</fontconfig>
+`,
+  );
+  return {FONTCONFIG_FILE: file};
+}
+
 async function capture(page, url, spec, out, combos) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
-  await page.setViewport({...VIEWPORT, deviceScaleFactor: SCALE});
+  // 0: the browser's own scale (`--force-device-scale-factor`).
+  await page.setViewport({...VIEWPORT, deviceScaleFactor: 0});
   await page.goto(url, {waitUntil: 'load'});
   if (errors.length) throw new Error(errors.join('\n'));
+  const scale = await page.evaluate(() => devicePixelRatio);
+  if (scale !== SCALE) throw new Error(`Chrome draws at ${scale}x, not ${SCALE}x`);
+  // Every face now: Chrome would load one when text first needs it, such as
+  // an overlay's, and draw that text with another font until then.
+  await page.evaluate(() => Promise.all([...document.fonts].map(face => face.load())).then(() => {}));
   const client = await page.createCDPSession();
   await client.send('DOM.enable');
   await client.send('CSS.enable');
+  const faces = await faceNames(client, page);
   // One page load, so one document for every theme and case.
   const root = (await client.send('DOM.getDocument', {depth: 0})).root.nodeId;
 
@@ -379,7 +484,7 @@ async function capture(page, url, spec, out, combos) {
         paint.ink = paint.ink.filter(({rect: [x, y, w, h]}) =>
           x >= rect.x - 0.01 && y >= rect.y - 0.01 && x + w <= right + 0.01 && y + h <= bottom + 0.01);
       }
-      const fonts = await caseFonts(client, root, page, i);
+      const fonts = await caseFonts(client, root, page, i, faces, paint.ink);
       await alone?.evaluate(style => style.remove());
       await resetState(page, c.state);
       // Once the pointer has left, which cancels a tooltip about to open.
@@ -420,7 +525,18 @@ async function main(argv) {
   const url = await bundle(web);
   const options = {
     ...(await chrome()),
-    args: ['--force-color-profile=srgb', '--hide-scrollbars'],
+    // As on a screen of that scale. DevTools' emulation of one keeps some of
+    // a 1x screen's layout: borders in whole CSS pixels (1.5px is 1px), and
+    // web fonts' baselines without the adjustment for subpixel text.
+    args: [
+      '--force-color-profile=srgb',
+      '--hide-scrollbars',
+      `--force-device-scale-factor=${SCALE}`,
+      // `TextMetrics.getActualBoundingBox`, which extract.js measures with.
+      '--enable-blink-features=ExtendedTextMetrics',
+    ],
+    defaultViewport: null,
+    env: {...process.env, ...unhinted(web)},
   };
   // One browser per worker, not one page each in a shared browser: only a
   // browser's front page has focus, and focus rings need it.

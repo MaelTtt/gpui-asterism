@@ -1110,6 +1110,148 @@ fn a_horizontal_labels_form_lines_its_controls_up_past_the_widest_label(cx: &mut
         "labels above: {frames:?}"
     );
 }
+
+#[gpui::test]
+fn a_narrow_horizontal_labels_form_wraps_its_labels_before_it_narrows_an_input(
+    cx: &mut TestAppContext,
+) {
+    let width = Rc::new(Cell::new(900.0));
+    let cx = mount(cx, {
+        let width = width.clone();
+        move || {
+            div()
+                .w(px(width.get()))
+                .child(
+                    FormLayout::new("form")
+                        .direction(FormLayoutDirection::HorizontalLabels)
+                        .child(TextInput::new("name", "Name"))
+                        .child(TextInput::new("address", "Mailing address")),
+                )
+                .into_any_element()
+        }
+    });
+    let wide = form_frames(cx)[0].0;
+    // Room for the longer label on one line, and less than an input's least
+    // width beside it.
+    width.set(wide + 100.0);
+    let frames = form_frames(cx);
+    assert!(
+        frames[0].0 < wide - 1.0,
+        "the label wraps: {frames:?}, {wide} with room"
+    );
+    assert_eq!(frames[0].0, frames[1].0, "still one column");
+}
+
+#[gpui::test]
+fn a_horizontal_labels_form_is_no_wider_for_what_wraps_in_it(cx: &mut TestAppContext) {
+    let tile = gpui::red();
+    let cx = mount(cx, move || {
+        div()
+            .w(px(500.0))
+            .child(
+                FormLayout::new("form")
+                    .direction(FormLayoutDirection::HorizontalLabels)
+                    .child(
+                        TextInput::new("name", "Name")
+                            .description("As it is on the letters we send you. ".repeat(6))
+                            .status(InputStatus::error("This is not a name we know. ".repeat(6))),
+                    )
+                    .child(
+                        RadioList::new("contact", "Contact").item(RadioListItem::new(
+                            "email",
+                            "Write to the address of my account. ".repeat(6),
+                        )),
+                    )
+                    .child(div().h(px(20.0)).bg(tile)),
+            )
+            .into_any_element()
+    });
+    let (frame, row) = cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let across = |q: &gpui::Quad| {
+            let (x, width) = (q.bounds.origin.x.0 / scale, q.bounds.size.width.0 / scale);
+            (x, x + width)
+        };
+        let quads = &window.rendered_scene().quads;
+        let frame = quads.iter().find(|q| q.border_widths.left.0 > 0.0);
+        let row = quads.iter().find(|q| q.background == tile.into());
+        (across(frame.unwrap()), across(row.unwrap()))
+    });
+    assert!(frame.0 > 0.0 && frame.1 == 500.0, "the input: {frame:?}");
+    assert_eq!(row, (0.0, 500.0), "what is no field takes a whole row");
+}
+
+#[gpui::test]
+fn a_focused_group_input_keeps_its_border_over_the_next_member(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        InputGroup::new("price", "Price")
+            .label_hidden(true)
+            .child(InputGroupText::new("$"))
+            .child(TextInput::new("amount", "Amount").value("42"))
+            .child(InputGroupText::new("USD"))
+            .into_any_element()
+    });
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let accent = cx.tokens().color.accent.hsla();
+        // GPUI paints a square border as a strip along each side.
+        let strips: Vec<_> = window
+            .rendered_scene()
+            .quads
+            .iter()
+            .map(|q| {
+                let color = q.background.as_solid().unwrap_or_default();
+                (q.order, q.bounds.intersect(&q.content_mask.bounds), color)
+            })
+            .collect();
+        let end = strips
+            .iter()
+            .filter(|(_, _, color)| *color == accent)
+            .max_by(|a, b| a.1.left().0.total_cmp(&b.1.left().0))
+            .expect("the focused input's end border");
+        let over: Vec<_> = strips
+            .iter()
+            .filter(|(_, strip, _)| strip.contains(&end.1.center()))
+            .collect();
+        assert!(over.len() > 1, "the next cell starts on that border");
+        let top = over.iter().max_by_key(|(order, ..)| *order).unwrap();
+        assert_eq!(top.2, accent, "{over:?}");
+    });
+}
+
+#[gpui::test]
+fn tab_goes_through_a_group_in_order(cx: &mut TestAppContext) {
+    let typed = Rc::new(RefCell::new(Vec::new()));
+    let record = typed.clone();
+    let cx = mount(cx, move || {
+        let input = |id: &'static str| {
+            let record = record.clone();
+            TextInput::new(id, id).on_change(move |_, _, _| record.borrow_mut().push(id))
+        };
+        div()
+            .child(
+                InputGroup::new("range", "Range")
+                    .child(input("from"))
+                    .child(input("to")),
+            )
+            .child(input("after"))
+            .into_any_element()
+    });
+    // Focused, an input paints its border over the row, which must not move
+    // it to the end of the Tab order.
+    for _ in 0..3 {
+        cx.update(|window, cx| {
+            window.focus_next(cx);
+            window.draw(cx).clear(cx);
+        });
+        cx.simulate_input("1");
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+    }
+    assert_eq!(*typed.borrow(), ["from", "to", "after"]);
+}
+
 #[gpui::test]
 fn an_input_group_joins_its_members_into_one_row(cx: &mut TestAppContext) {
     let cx = mount(cx, || {
@@ -10574,6 +10716,92 @@ fn pressing_a_resize_handle_keeps_a_proportional_fixed_column(cx: &mut TestAppCo
     );
 }
 
+/// The tops and bottoms of the boxes the last frame filled with `color`, in
+/// paint order, without drawing another frame.
+fn filled_rows(cx: &mut VisualTestContext, color: gpui::Hsla) -> Vec<[f32; 2]> {
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let scene = window.rendered_scene();
+        scene
+            .quads
+            .iter()
+            .filter(|q| q.background.as_solid() == Some(color))
+            .map(|q| [q.bounds.top().0 / scale, q.bounds.bottom().0 / scale])
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn a_hovered_table_row_fills_up_to_its_divider(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .w(px(200.0))
+            .child(
+                Table::new("hover-tbl")
+                    .hover(true)
+                    .columns([TableColumn::new("a", "A")])
+                    .rows(["1", "2", "3"].map(|key| TableRow::new(key).cells([key]))),
+            )
+            .into_any_element()
+    });
+    let color = cx.update(|_, cx| cx.tokens().color.overlay_hover.hsla());
+    assert!(filled_rows(cx, color).is_empty());
+
+    let hovered = |cx: &mut VisualTestContext, y: f32| {
+        cx.simulate_mouse_move(point(px(100.0), px(y)), None, Modifiers::default());
+        filled_rows(cx, color)
+    };
+    let first = hovered(cx, 55.0);
+    let second = hovered(cx, 92.0);
+    let ([[_, bottom]], [[top, _]]) = (first.as_slice(), second.as_slice()) else {
+        panic!("one row fills at a time: {first:?}, then {second:?}");
+    };
+    assert_eq!(top - bottom, 1.0, "the divider between them stays clear");
+    assert!(hovered(cx, 500.0).is_empty());
+}
+
+#[gpui::test]
+fn a_table_group_heading_fills_under_half_of_its_dividers(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .w(px(200.0))
+            .child(
+                Table::new("group-tbl")
+                    .columns([TableColumn::new("a", "A")])
+                    .rows(["1", "2"].map(|key| TableRow::new(key).cells([key]).group("G"))),
+            )
+            .into_any_element()
+    });
+    let (fill, divider) = cx.update(|_, cx| {
+        let color = &cx.tokens().color;
+        (color.background_muted.hsla(), color.border.hsla())
+    });
+    let [[top, bottom]] = filled_rows(cx, fill)[..] else {
+        panic!("one heading fills");
+    };
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let quads = &window.rendered_scene().quads;
+        let filled = quads
+            .iter()
+            .position(|q| q.background.as_solid() == Some(fill))
+            .expect("the heading's fill");
+        for edge in [top, bottom] {
+            // GPUI draws a border on one side as a strip of its color.
+            let over = quads
+                .iter()
+                .position(|q| {
+                    let strip = q.bounds.intersect(&q.content_mask.bounds);
+                    q.background.as_solid() == Some(divider)
+                        && (strip.top().0 / scale - (edge - 0.5)).abs() < 0.01
+                        && (strip.bottom().0 / scale - (edge + 0.5)).abs() < 0.01
+                })
+                .unwrap_or_else(|| panic!("no divider is centered on {edge}"));
+            assert!(over > filled, "the divider at {edge} lies over the fill");
+        }
+    });
+}
+
 /// Where a pinned table paints its pinned cells' opaque bases (their left
 /// edges, deduplicated) and its edge shadows (the gradient strips' left
 /// edges), relative to the window.
@@ -10604,6 +10832,48 @@ fn sticky_paint(cx: &mut VisualTestContext) -> (Vec<f32>, Vec<f32>) {
         shadows.dedup();
         (bases, shadows)
     })
+}
+
+#[gpui::test]
+fn tab_goes_through_pinned_cells_in_column_order(cx: &mut TestAppContext) {
+    let pressed = Rc::new(RefCell::new(Vec::new()));
+    let record = pressed.clone();
+    let cx = mount(cx, move || {
+        let button = |id: &'static str| {
+            let record = record.clone();
+            Button::new(id, id).on_click(move |_, _, _| record.borrow_mut().push(id))
+        };
+        div()
+            .w(px(200.0))
+            .child(button("before"))
+            .child(
+                Table::new("sticky-tab")
+                    .columns(
+                        ["a", "b", "c"]
+                            .map(|key| TableColumn::new(key, key).width(ColumnWidth::pixel(100.0))),
+                    )
+                    .rows([TableRow::new("r")
+                        .cell(TableCell::new(button("a")))
+                        .cell(TableCell::new(button("b")))
+                        .cell(TableCell::new(button("c")))])
+                    .sticky_start_columns(["a"])
+                    .sticky_end_columns(["c"]),
+            )
+            .child(button("after"))
+            .into_any_element()
+    });
+    let mut order = Vec::new();
+    for _ in 0..8 {
+        cx.update(|window, cx| {
+            window.focus_next(cx);
+            window.draw(cx).clear(cx);
+        });
+        pressed.borrow_mut().clear();
+        press(cx, "enter");
+        order.extend(pressed.borrow().iter().copied());
+    }
+    order.dedup();
+    assert_eq!(order[..5], ["before", "a", "b", "c", "after"], "{order:?}");
 }
 
 #[gpui::test]

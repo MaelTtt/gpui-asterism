@@ -22,6 +22,7 @@ use super::{
     copied::{Copied, announcement},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -679,7 +680,7 @@ impl RenderOnce for CodeBlock {
                         .type_style(&t.text.supporting)
                         .font_weight(FontWeight(t.font.weight.medium))
                         .text_color(t.color.syntax_comment.hsla())
-                        .child(title);
+                        .child(wrapped_text(title));
                     let title = match &collapse {
                         None => title.into_any_element(),
                         Some(collapse) => {

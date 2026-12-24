@@ -7,7 +7,10 @@ use gpui::{
     Window, base, div, img, prelude::FluentBuilder as _, px,
 };
 
-use super::{AstryxValue as _, astryx_values, focus::ControlFocus, truncate::truncated_line};
+use super::{
+    AstryxValue as _, astryx_values, focus::ControlFocus, truncate::truncated_line,
+    wrapped_text::wrapped_text,
+};
 use crate::{
     AsterismStyled as _,
     i18n::{MessageArg, translate},
@@ -174,7 +177,7 @@ impl RenderOnce for Citation {
                 .font_weight(FontWeight(t.font.weight.semibold))
                 .bg(c.accent_muted.hsla())
                 .when(linked, |this| this.hover(move |s| s.bg(hover_bg)))
-                .child(self.number.to_string())
+                .child(wrapped_text(self.number.to_string()))
                 .children(
                     focus
                         .as_ref()

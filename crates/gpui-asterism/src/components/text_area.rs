@@ -22,6 +22,7 @@ use super::{
         ChangeHandler, EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync,
         editor_style, field_setters, shows_focus, status_icon,
     },
+    wrapped_text::wrapped_text,
 };
 use crate::{
     AsterismStyled as _,
@@ -503,7 +504,12 @@ impl RenderOnce for TextArea {
                         .when(over, |this| {
                             this.child(icon(Glyph::Warning.of(icons), 16.0, color.hsla()))
                         })
-                        .child(div().w(width).whitespace_nowrap().child(label)),
+                        .child(
+                            div()
+                                .w(width)
+                                .whitespace_nowrap()
+                                .child(wrapped_text(label)),
+                        ),
                 )
             })
             // Chrome's resizer, last so it takes the press over the text.

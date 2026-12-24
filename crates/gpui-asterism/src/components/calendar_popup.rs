@@ -346,8 +346,13 @@ impl CalendarPopup {
             .children(focus.ring(&t, t.focus.outline_color, radius, 0.0))
             .child(close_button)
             .focus_trap(named(id, "trap"), &surface);
+        let step = (toward.0 * entering.step, toward.1 * entering.step);
         // Themes recolor text inside the surface (`astryx-popover`).
-        scope(scoped_tokens(&t, Component::Popover, &[], cx), panel).into_any_element()
+        scope(
+            scoped_tokens(&t, Component::Popover, &[], cx),
+            placed.exactly(panel, step),
+        )
+        .into_any_element()
     }
 
     /// The element of the field `id`, with `context` for keys of its own.

@@ -19,6 +19,7 @@ mod center;
 mod chat;
 mod checkbox;
 mod checkbox_list;
+mod chrome_line;
 mod citation;
 mod clickable_card;
 mod code;
@@ -35,6 +36,7 @@ mod date_input;
 mod date_parse;
 mod date_range_input;
 mod date_time_input;
+mod decoration;
 mod dialog;
 mod divider;
 mod drawer;
@@ -84,6 +86,7 @@ mod selector;
 mod selector_field;
 mod side_nav;
 mod skeleton;
+mod skip_ink;
 mod slider;
 mod spinner;
 mod stack;
@@ -116,6 +119,7 @@ mod tree_list;
 mod truncate;
 mod typeahead;
 mod virtual_rows;
+mod wrapped_text;
 
 pub use alert_dialog::AlertDialog;
 pub use app_shell::{AppShell, AppShellBreakpoint, AppShellVariant};
@@ -180,7 +184,7 @@ pub use form_layout::{FormLayout, FormLayoutDirection, FormOptionality};
 pub use grid::{Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns};
 pub use hover_card::{HoverCard, HoverCardFocusTrigger};
 pub use info_tip::{InfoTip, InfoTipSize};
-pub(crate) use input_group::{GROUP_DISABLED_OPACITY, GroupMember};
+pub(crate) use input_group::{GROUP_DISABLED_OPACITY, GroupMember, RowLayer, RowLayers};
 pub use input_group::{InputGroup, InputGroupText};
 pub use kbd::Kbd;
 pub use layout::{Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel};
@@ -422,7 +426,12 @@ pub(crate) struct ThemedBox {
 impl ThemedBox {
     /// `radius` is the component's own corner radius. `current` is its text
     /// color, the CSS default for a border color.
-    pub(crate) fn new(style: &ComponentStyle<'_>, radius: f32, current: Color) -> Self {
+    pub(crate) fn new(
+        style: &ComponentStyle<'_>,
+        radius: f32,
+        current: Color,
+        window: &Window,
+    ) -> Self {
         // As in CSS, a border needs a style; Astryx components set the width
         // to zero and the style to none.
         let drawn = !matches!(
@@ -430,7 +439,8 @@ impl ThemedBox {
             None | Some("none" | "hidden")
         );
         let width = if drawn {
-            snap_border_width(style.length(Property::BorderWidth).unwrap_or(0.0))
+            let width = style.length(Property::BorderWidth).unwrap_or(0.0);
+            snap_border_width(width, window.scale_factor())
         } else {
             0.0
         };
@@ -461,10 +471,15 @@ impl ThemedBox {
     }
 }
 
-/// Chrome draws a border of a pixel or more in whole CSS pixels, rounded
-/// down (a theme's `1.5px` draws 1px), so Astryx's web look does too.
-pub(crate) fn snap_border_width(width: f32) -> f32 {
-    if width >= 1.0 { width.floor() } else { width }
+/// A border's width as CSS draws it on a screen of this scale: whole device
+/// pixels, rounded down but at least one. A theme's `1.5px` is 1px on a 1x
+/// screen and 1.5px on a 2x one. GPUI rounds to the nearest instead.
+pub(crate) fn snap_border_width(width: f32, scale_factor: f32) -> f32 {
+    if width > 0.0 {
+        (width * scale_factor).floor().max(1.0) / scale_factor
+    } else {
+        0.0
+    }
 }
 
 /// A box filling the padding box of the element it is a child of: that
@@ -702,7 +717,18 @@ pub enum ControlSize {
 
 #[cfg(test)]
 mod tests {
-    use super::spread_radius;
+    use super::{snap_border_width, spread_radius};
+
+    #[test]
+    fn borders_round_down_to_device_pixels() {
+        assert_eq!(snap_border_width(1.5, 1.0), 1.0);
+        assert_eq!(snap_border_width(1.5, 2.0), 1.5);
+        // 1.875 device pixels: one, where rounding would draw two.
+        assert_eq!(snap_border_width(1.5, 1.25), 0.8);
+        // Never nothing for a border with a width.
+        assert_eq!(snap_border_width(0.25, 2.0), 0.5);
+        assert_eq!(snap_border_width(0.0, 2.0), 0.0);
+    }
 
     #[test]
     fn spread_shapes_round_as_css_does() {

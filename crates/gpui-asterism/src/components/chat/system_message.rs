@@ -6,7 +6,7 @@ use gpui::{
 
 use crate::{
     AsterismStyled as _,
-    components::{AstryxValue as _, Divider, astryx_values},
+    components::{AstryxValue as _, Divider, astryx_values, wrapped_text::wrapped_text},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -101,7 +101,7 @@ impl RenderOnce for ChatSystemMessage {
                         .when_some(self.icon, |this, icon| {
                             this.child(div().flex().flex_none().items_center().child(icon))
                         })
-                        .child(div().min_w_0().child(self.content)),
+                        .child(div().min_w_0().child(wrapped_text(self.content))),
                 ),
         }
         .map(|mut this| {

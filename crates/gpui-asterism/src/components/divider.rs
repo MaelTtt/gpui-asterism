@@ -3,6 +3,7 @@ use gpui::{
     StyleRefinement, Styled, Window, div, prelude::FluentBuilder as _, px,
 };
 
+use super::wrapped_text::wrapped_text;
 use crate::{
     AsterismStyled as _,
     components::astryx_values,
@@ -127,7 +128,7 @@ impl RenderOnce for Divider {
                         .font_stack(theme.body_font())
                         .type_style(&t.text.supporting)
                         .text_color(t.color.text_secondary.hsla())
-                        .child(label),
+                        .child(wrapped_text(label)),
                 )
                 .child(rule())
             })

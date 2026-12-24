@@ -9,8 +9,9 @@ use crate::{
     AsterismStyled as _,
     components::{
         AstryxValue as _, astryx_values,
-        link::{Decoration, paint_chrome_decoration},
+        decoration::{Decoration, DecorationLine, paint_decoration},
         truncate::truncated_line,
+        wrapped_text::{clamped_lines, shown_lines, wrapped_text},
     },
     styled::tabular_figures,
     theme::{ActiveTheme as _, ColorExt as _, FontStack, Theme},
@@ -204,9 +205,10 @@ pub struct Text {
     justify: TextJustify,
     max_lines: usize,
     strikethrough: bool,
+    underline: Option<Decoration>,
     tabular_numbers: bool,
     style: StyleRefinement,
-    /// Drawn over the text in its style, as a link's underline.
+    /// Drawn over the text in its style, as a link's focus outline.
     overlay: Option<AnyElement>,
     selectable: Option<ElementId>,
 }
@@ -223,6 +225,7 @@ impl Text {
             justify: TextJustify::Start,
             max_lines: 0,
             strikethrough: false,
+            underline: None,
             tabular_numbers: false,
             style: StyleRefinement::default(),
             overlay: None,
@@ -292,6 +295,14 @@ impl Text {
     #[must_use]
     pub fn color(mut self, color: TextColor) -> Self {
         self.color = Some(color);
+        self
+    }
+
+    /// Underlines the text while `shown` holds as it paints. A
+    /// [`strikethrough`](Self::strikethrough) replaces it.
+    #[must_use]
+    pub(crate) fn underline_when(mut self, shown: impl Fn(&Window) -> bool + 'static) -> Self {
+        self.underline = Some(Decoration::when(DecorationLine::Underline, shown));
         self
     }
 
@@ -372,6 +383,7 @@ impl Text {
 impl RenderOnce for Text {
     fn render(mut self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let style = std::mem::take(&mut self.style);
+        let decoration = line_through(self.strikethrough).or(self.underline.take());
         self.styled_box(cx)
             .map(|this| {
                 lines(
@@ -379,7 +391,7 @@ impl RenderOnce for Text {
                     self.content,
                     self.justify,
                     self.max_lines,
-                    self.strikethrough,
+                    decoration,
                     self.selectable,
                 )
             })
@@ -391,33 +403,21 @@ impl RenderOnce for Text {
     }
 }
 
-/// Astryx's `justify`, `hasStrikethrough` and `maxLines` on a text
-/// element, which then takes `content`.
+/// Astryx's `hasStrikethrough`.
+fn line_through(strikethrough: bool) -> Option<Decoration> {
+    strikethrough.then(|| Decoration::new(DecorationLine::LineThrough))
+}
+
+/// Astryx's `justify` and `maxLines` on a text element, which then takes
+/// `content` and draws `decoration` with it.
 fn lines(
     this: Div,
     content: SharedString,
     justify: TextJustify,
     max_lines: usize,
-    strikethrough: bool,
+    decoration: Option<Decoration>,
     selectable: Option<ElementId>,
 ) -> Div {
-    let strike = strikethrough.then(|| {
-        let text = content.clone();
-        gpui::canvas(
-            |_, _, _| {},
-            move |bounds, (), window, _| {
-                paint_chrome_decoration(
-                    &text,
-                    bounds,
-                    Decoration::LineThrough,
-                    max_lines != 1,
-                    window,
-                );
-            },
-        )
-        .absolute()
-        .inset_0()
-    });
     this.map(|this| match justify {
         TextJustify::Start => this,
         TextJustify::Center => this.text_center(),
@@ -425,15 +425,38 @@ fn lines(
     })
     .map(|this| match max_lines {
         0 => match selectable {
-            Some(id) => this
-                .cursor_text()
-                .child(SelectableText::new(id, content).in_paint_order()),
-            None => this.child(content),
+            Some(id) => {
+                let over =
+                    decoration.map(|decoration| decoration_over(content.clone(), decoration));
+                this.cursor_text()
+                    .child(SelectableText::new(id, content).in_paint_order())
+                    .when_some(over, |this, over| this.relative().child(over))
+            }
+            None => this.child(wrapped_text(content).decoration(decoration)),
         },
-        1 => this.overflow_hidden().child(truncated_line(content)),
-        lines => this.line_clamp(lines).text_ellipsis().child(content),
+        1 => this
+            .overflow_hidden()
+            .child(truncated_line(content).decoration(decoration)),
+        lines => this
+            .overflow_hidden()
+            .child(clamped_lines(content, lines).decoration(decoration)),
     })
-    .when_some(strike, |this, strike| this.relative().child(strike))
+}
+
+/// The decoration of a `text` that an element of GPUI Kit's draws, laid
+/// over it.
+fn decoration_over(text: SharedString, decoration: Decoration) -> impl IntoElement {
+    gpui::canvas(
+        |_, _, _| {},
+        move |bounds, (), window, cx| {
+            if decoration.is_shown(window) {
+                let lines = shown_lines(&text, Some(bounds.size), window, cx);
+                paint_decoration(&lines, bounds, decoration.line, window, cx);
+            }
+        },
+    )
+    .absolute()
+    .inset_0()
 }
 
 /// A display style a [`Heading`] can take in place of its level's
@@ -577,7 +600,7 @@ impl RenderOnce for Heading {
                     self.content,
                     self.justify,
                     self.max_lines,
-                    self.strikethrough,
+                    line_through(self.strikethrough),
                     self.selectable,
                 )
             })
