@@ -529,6 +529,69 @@ fn form_typing(cx: &mut BenchAppContext<'_, '_>) {
     assert!(edits > keys / 2, "{edits} edits for {keys} keys");
 }
 
+/// A long document in a text area.
+struct Document {
+    text: SharedString,
+    edits: usize,
+}
+
+impl Render for Document {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div().size_full().p(px(20.0)).child(
+            TextArea::new("document", "Document")
+                .rows(20)
+                .value(self.text.clone())
+                .on_change(cx.listener(|this, text: &SharedString, _, cx| {
+                    this.text = text.clone();
+                    this.edits += 1;
+                    cx.notify();
+                })),
+        )
+    }
+}
+
+/// A character typed into, or deleted from, 200 KB of text.
+#[gpui::bench]
+fn text_area_typing(cx: &mut BenchAppContext<'_, '_>) {
+    let line = "The quick brown fox jumps over the lazy dog.\n";
+    let (mut window, document) = open(cx, |_| Document {
+        text: line.repeat(200 * 1024 / line.len()).into(),
+        edits: 0,
+    });
+    let position = point(px(100.0), px(100.0));
+    send(
+        &mut window,
+        MouseDownEvent {
+            position,
+            click_count: 1,
+            ..Default::default()
+        },
+    );
+    send(
+        &mut window,
+        MouseUpEvent {
+            position,
+            click_count: 1,
+            ..Default::default()
+        },
+    );
+    cx.run_until_idle();
+
+    let mut keys = 0_usize;
+    frames(&mut window, |window| {
+        let deleting = keys % 2 == 1;
+        keys += 1;
+        let mut key =
+            Keystroke::parse(if deleting { "backspace" } else { "a" }).expect("a keystroke");
+        if !deleting {
+            key.key_char = Some("a".into());
+        }
+        window.update(|window, cx| window.dispatch_keystroke(key, cx));
+    });
+    let edits = cx.read(|cx| document.read(cx).edits);
+    assert!(edits > keys / 2, "{edits} edits for {keys} keys");
+}
+
 /// A long answer still being written.
 struct Answer {
     source: String,
@@ -590,6 +653,7 @@ gpui::bench_group!(
     table_10000_virtual_swipe,
     spinner_idle,
     form_typing,
+    text_area_typing,
     markdown_stream,
 );
 gpui::bench_main!(benches);

@@ -18,6 +18,7 @@ use crate::mirror::{self, div};
 use super::{
     AstryxValue as _, astryx_values,
     focus::ControlFocus,
+    glide::Glide,
     list_reorder::{MOVING_OPACITY, Reorderable, RowReorder, Session},
     paint_outside,
     selection::selected_text,
@@ -205,6 +206,7 @@ pub struct List {
     unclipped: bool,
     start: i64,
     reorderable: Option<Reorderable>,
+    animated_layout: bool,
     style: StyleRefinement,
 }
 
@@ -224,6 +226,7 @@ impl List {
             unclipped: false,
             start: 1,
             reorderable: None,
+            animated_layout: false,
             style: StyleRefinement::default(),
         }
     }
@@ -339,6 +342,16 @@ impl List {
         self.reorderable = Some(reorderable);
         self
     }
+
+    /// Glides the rows to their new places when some are added, removed or
+    /// moved, and what comes after the list along with them. A row is told
+    /// by its [`item_key`](ListItem::item_key): one without a key is in its
+    /// place at once, as are all [`virtual_items`](Self::virtual_items).
+    #[must_use]
+    pub fn animated_layout(mut self, animated: bool) -> Self {
+        self.animated_layout = animated;
+        self
+    }
 }
 
 impl Styled for List {
@@ -432,6 +445,10 @@ impl RenderOnce for List {
             }
         }
 
+        let glide = (self.animated_layout && virtual_items.is_none()).then(|| {
+            let keys = items.iter().map(|item| item.item_key.clone()).collect();
+            Glide::new(&self.id, keys, window, cx)
+        });
         let gap = if self.dividers { 0.0 } else { t.space.s0_5 };
         let children = if let Some((_, item)) = virtual_items {
             let build = move |i, window: &mut Window, cx: &mut App| {
@@ -458,13 +475,20 @@ impl RenderOnce for List {
                     item.row = rows.context(i, window, cx);
                     item.row.reorder = session.as_ref().and_then(|s| s.row(i));
                     let rtl = item.rtl.unwrap_or_else(mirror::is_rtl);
-                    mirror::in_direction(rtl, || item)
+                    let key = item.item_key.clone();
+                    let row = mirror::in_direction(rtl, || item);
+                    match &glide {
+                        Some(glide) => glide.row(&key, row),
+                        None => row,
+                    }
                 })
                 .collect();
-            match &session {
+            let mut children = match &session {
                 Some(session) => session.arrange(children, window, cx),
                 None => children,
-            }
+            };
+            children.extend(glide.as_ref().map(Glide::above));
+            children
         };
 
         let list = div()
@@ -482,7 +506,12 @@ impl RenderOnce for List {
             .when(!self.dividers, |this| this.gap(px(t.space.s0_5)))
             .ml(px(-reach_start))
             .mr(px(-reach_end))
-            .children(children);
+            .children(children)
+            .into_any_element();
+        let list = match &glide {
+            Some(glide) => glide.list(list),
+            None => list,
+        };
         let style = self.style;
         div()
             .flex()
@@ -493,12 +522,9 @@ impl RenderOnce for List {
             // A row's focus ring would show past the list's sides, where
             // Astryx's list clips it (`overflow-inline: clip`).
             .child(if self.unclipped {
-                list.into_any_element()
+                list
             } else {
-                InlineClip {
-                    child: list.into_any_element(),
-                }
-                .into_any_element()
+                InlineClip { child: list }.into_any_element()
             })
             .map(|mut this| {
                 this.style().refine(&style);

@@ -16813,31 +16813,294 @@ fn a_file_input_describes_itself(cx: &mut TestAppContext) {
     }
 }
 
-mod desktop {
-    //! Menu bars, title bars and remembered windows.
+mod animated_layout {
+    //! Sections that unfold and rows that glide.
 
     use super::*;
-    use gpui_asterism::{
-        Bounds, Decorations, FocusHandle, KeyBinding, Menu, MenuBar, MenuItem, TitleBar,
-        WindowBounds, WindowOptions, WindowPlacement, actions, size,
-    };
 
-    actions!(desktop_tests, [New, Rename, Missing, Wrap]);
-
-    /// On Linux the system's appearance is only known once a window opens,
-    /// before the effects of the app's startup have run.
-    #[gpui_asterism::test]
-    fn an_observer_from_startup_sees_the_first_windows_appearance(cx: &mut TestAppContext) {
-        let seen = Rc::new(Cell::new(None));
-        cx.update(|cx| {
-            gpui_asterism::init(cx);
-            let seen = seen.clone();
-            cx.observe_global::<Theme>(move |cx| seen.set(Some(cx.theme().mode())))
-                .detach();
-            Theme::sync_system_appearance(gpui_asterism::WindowAppearance::Dark, cx);
-        });
-        assert_eq!(seen.get(), Some(Mode::Dark));
+    fn step(cx: &mut VisualTestContext, ms: u64) {
+        cx.executor().advance_clock(Duration::from_millis(ms));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
     }
+
+    fn top(cx: &mut VisualTestContext, label: &str) -> f32 {
+        center_of(cx, label).1
+    }
+
+    /// `content` over a button named After, which it moves along.
+    fn over_after(content: impl IntoElement) -> AnyElement {
+        div()
+            .w(px(260.0))
+            .child(content)
+            .child(Button::new("after", "After"))
+            .into_any_element()
+    }
+
+    /// Checks that After goes to where it was from `there` step by step,
+    /// never past either end.
+    fn glides_back(cx: &mut VisualTestContext, from: f32, to: f32) {
+        let start = top(cx, "After");
+        assert!((start - from).abs() < 1.0, "starts at {start}, not {from}");
+        let mut last = start;
+        let mut between = 0;
+        for _ in 0..100 {
+            step(cx, 16);
+            let now = top(cx, "After");
+            assert!((to - from) * (now - last) >= 0.0, "went back");
+            if (now - from).abs() > 1.0 && (now - to).abs() > 1.0 {
+                between += 1;
+            }
+            last = now;
+        }
+        assert!((last - to).abs() < 0.01, "ends at {last}, not {to}");
+        assert!(between > 3, "only {between} frames in between");
+    }
+
+    fn section(animated: bool) -> impl Fn() -> AnyElement + 'static {
+        move || {
+            over_after(
+                Collapsible::new("details", "Details")
+                    .animated_layout(animated)
+                    .child(Button::new("inside", "Inside")),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn a_collapsible_unfolds(cx: &mut TestAppContext) {
+        let cx = mount(cx, section(true));
+        let open = top(cx, "After");
+        click(cx, 20.0, 8.0);
+        glides_back(cx, open, open - 36.0);
+        let closed = top(cx, "After");
+        assert!(
+            cx.update(|window, _| window.try_find_by_label("Inside").is_none()),
+            "closed content is out of reach"
+        );
+        click(cx, 20.0, 8.0);
+        glides_back(cx, closed, open);
+    }
+
+    #[gpui::test]
+    fn a_collapsible_opens_at_once_by_default_or_with_reduced_motion(cx: &mut TestAppContext) {
+        let cx = mount(cx, section(false));
+        let open = top(cx, "After");
+        click(cx, 20.0, 8.0);
+        assert!((top(cx, "After") - (open - 36.0)).abs() < 0.01);
+    }
+
+    #[gpui::test]
+    fn reduced_motion_keeps_sections_and_rows_still(cx: &mut TestAppContext) {
+        let cx = mount(cx, section(true));
+        cx.update(|_, cx| cx.set_reduce_motion(true));
+        let open = top(cx, "After");
+        click(cx, 20.0, 8.0);
+        assert!((top(cx, "After") - (open - 36.0)).abs() < 0.01);
+    }
+
+    #[gpui::test]
+    fn a_tree_row_unfolds_its_children(cx: &mut TestAppContext) {
+        let cx = mount_in_root(cx, || {
+            over_after(
+                TreeList::new("files").animated_layout(true).items([
+                    TreeListItem::new("src", "src").items([
+                        TreeListItem::new("ui", "ui")
+                            .expanded(true)
+                            .item(TreeListItem::new("list", "list.rs")),
+                        TreeListItem::new("lib", "lib.rs"),
+                    ]),
+                    TreeListItem::new("readme", "README.md"),
+                ]),
+            )
+        });
+        activate(cx);
+        let closed = top(cx, "After");
+        let row = top(cx, "README.md") - top(cx, "src");
+        press(cx, "tab");
+        press(cx, "right");
+        glides_back(cx, closed, closed + 3.0 * row);
+        assert!((top(cx, "list.rs") - top(cx, "src") - 2.0 * row).abs() < 0.01);
+
+        // On its way out a row takes no focus: Down goes to the row after.
+        press(cx, "left");
+        step(cx, 32);
+        assert!(top(cx, "After") > closed + 1.0, "still folding");
+        press(cx, "down");
+        let focused = cx.update(|window, _| {
+            window
+                .find_all_by_role(Role::TreeItem)
+                .iter()
+                .find(|row| row.focused() == Some(true))
+                .and_then(|row| row.label().map(|label| label.to_string()))
+        });
+        assert_eq!(focused.as_deref(), Some("README.md"));
+        for _ in 0..60 {
+            step(cx, 16);
+        }
+        assert!((top(cx, "After") - closed).abs() < 0.01);
+    }
+
+    fn rows(order: &Rc<RefCell<Vec<&'static str>>>) -> impl Fn() -> AnyElement + use<> {
+        let order = order.clone();
+        move || {
+            over_after(
+                List::new("rows")
+                    .animated_layout(true)
+                    .items(order.borrow().iter().map(|&key| {
+                        ListItem::new(key, "Row")
+                            .item_key(key)
+                            .end_content(Button::new(key, key))
+                    })),
+            )
+        }
+    }
+
+    #[gpui::test]
+    fn list_rows_glide_to_their_new_places(cx: &mut TestAppContext) {
+        let order = Rc::new(RefCell::new(vec!["a", "b", "c"]));
+        let cx = mount(cx, rows(&order));
+        let (a, b, c) = (top(cx, "a"), top(cx, "b"), top(cx, "c"));
+        let after = top(cx, "After");
+
+        // Reordered: each row starts where it was.
+        *order.borrow_mut() = vec!["c", "a", "b"];
+        step(cx, 0);
+        for (label, was) in [("a", a), ("b", b), ("c", c)] {
+            assert!((top(cx, label) - was).abs() < 0.01, "{label} jumped");
+        }
+        step(cx, 100);
+        let midway = top(cx, "c");
+        assert!(midway > a + 1.0 && midway < c - 1.0);
+        assert!((top(cx, "After") - after).abs() < 0.01);
+
+        // Sent back on the way, they start from there.
+        *order.borrow_mut() = vec!["a", "b", "c"];
+        step(cx, 0);
+        assert!((top(cx, "c") - midway).abs() < 0.01);
+        for _ in 0..60 {
+            step(cx, 16);
+        }
+        assert_eq!((top(cx, "a"), top(cx, "c")), (a, c));
+
+        // Added and removed: what follows moves along.
+        *order.borrow_mut() = vec!["d", "a", "b", "c"];
+        step(cx, 0);
+        assert!((top(cx, "a") - a).abs() < 0.01);
+        glides_back(cx, after, after + (b - a));
+        assert_eq!(top(cx, "a"), b);
+        *order.borrow_mut() = vec!["a", "c"];
+        step(cx, 0);
+        glides_back(cx, after + (b - a), after - (b - a));
+        assert_eq!(top(cx, "c"), b);
+    }
+
+    #[gpui::test]
+    fn a_dropped_row_glides_from_the_pointer(cx: &mut TestAppContext) {
+        let order = Rc::new(RefCell::new(vec!["a", "b", "c"]));
+        let cx = mount(cx, {
+            let order = order.clone();
+            move || {
+                let moves = order.clone();
+                let reorderable = Reorderable::new(move |step, window, _| {
+                    let mut rows = moves.borrow_mut();
+                    let at = rows.iter().position(|r| *r == step.key.as_ref()).unwrap();
+                    let row = rows.remove(at);
+                    rows.insert(step.to, row);
+                    window.refresh();
+                });
+                let items = order.borrow().clone().into_iter().map(|key| {
+                    ListItem::new(key, "Row")
+                        .item_key(key)
+                        .end_content(Button::new(key, key))
+                });
+                div()
+                    .w(px(240.0))
+                    .child(
+                        List::new("rows")
+                            .animated_layout(true)
+                            .reorderable(reorderable)
+                            .items(items),
+                    )
+                    .into_any_element()
+            }
+        });
+        let (first, last) = (top(cx, "a"), top(cx, "c"));
+        let at = |y: f32| point(px(HANDLE_X), px(y));
+        cx.simulate_mouse_down(at(first), MouseButton::Left, Modifiers::default());
+        step(cx, 0);
+        // Held between the last two rows, past the middle one's center.
+        let between = f32::midpoint(first, last) + 9.0;
+        for y in [first + 4.0, between - 10.0, between] {
+            cx.simulate_mouse_move(at(y), Some(MouseButton::Left), Modifiers::default());
+            step(cx, 0);
+        }
+        assert!((top(cx, "a") - between).abs() < 0.01);
+        cx.simulate_mouse_up(at(between), MouseButton::Left, Modifiers::default());
+        step(cx, 0);
+        assert_eq!(*order.borrow(), ["b", "a", "c"]);
+        assert!((top(cx, "a") - between).abs() < 0.01, "left the pointer");
+        let middle = f32::midpoint(first, last);
+        assert!((top(cx, "b") - middle).abs() < 0.01, "b jumped");
+        for _ in 0..60 {
+            step(cx, 16);
+        }
+        assert!((top(cx, "a") - middle).abs() < 0.01);
+        assert!((top(cx, "b") - first).abs() < 0.01);
+    }
+
+    #[gpui::test]
+    fn a_row_gliding_over_others_still_takes_clicks(cx: &mut TestAppContext) {
+        let order = Rc::new(RefCell::new(vec!["a", "b", "c"]));
+        let clicked = Rc::new(Cell::new(0));
+        let cx = mount(cx, {
+            let (order, clicked) = (order.clone(), clicked.clone());
+            move || {
+                List::new("rows")
+                    .animated_layout(true)
+                    .items(order.borrow().iter().map(|&key| {
+                        let clicked = clicked.clone();
+                        ListItem::new(key, "Row").item_key(key).end_content(
+                            Button::new(key, key).on_click(move |_, _, _| {
+                                if key == "c" {
+                                    clicked.set(clicked.get() + 1);
+                                }
+                            }),
+                        )
+                    }))
+                    .into_any_element()
+            }
+        });
+        *order.borrow_mut() = vec!["c", "a", "b"];
+        step(cx, 0);
+        step(cx, 48);
+        let (x, y) = center_of(cx, "c");
+        click(cx, x, y);
+        assert_eq!(clicked.get(), 1);
+    }
+}
+
+/// On Linux the system's appearance is only known once a window opens, before
+/// the effects of the app's startup have run.
+#[gpui::test]
+fn an_observer_from_startup_sees_the_first_windows_appearance(cx: &mut TestAppContext) {
+    let seen = Rc::new(Cell::new(None));
+    cx.update(|cx| {
+        gpui_asterism::init(cx);
+        let seen = seen.clone();
+        cx.observe_global::<Theme>(move |cx| seen.set(Some(cx.theme().mode())))
+            .detach();
+        Theme::sync_system_appearance(gpui_asterism::WindowAppearance::Dark, cx);
+    });
+    assert_eq!(seen.get(), Some(Mode::Dark));
+}
+
+/// macOS shows the menus itself.
+#[cfg(not(target_os = "macos"))]
+mod menu_bar {
+    use super::*;
+    use gpui_asterism::{FocusHandle, KeyBinding, Menu, MenuBar, MenuItem, actions};
+
+    actions!(menu_bar_tests, [New, Rename, Missing, Wrap]);
 
     /// An app with a File, an empty, and an Edit menu, whose only field
     /// handles `Rename`. Returns the field's focus and what ran.
@@ -16921,7 +17184,6 @@ mod desktop {
         cx.update(|window, _| handle.is_focused(window))
     }
 
-    #[cfg(not(target_os = "macos"))]
     #[gpui::test]
     fn a_menu_bar_runs_actions_where_focus_was(cx: &mut TestAppContext) {
         let (cx, field, ran) = mount_menus(cx);
@@ -16948,7 +17210,6 @@ mod desktop {
         assert_eq!(*ran.borrow(), ["rename", "wrap"]);
     }
 
-    #[cfg(not(target_os = "macos"))]
     #[gpui::test]
     fn a_menu_bar_moves_between_menus(cx: &mut TestAppContext) {
         let (cx, field, ran) = mount_menus(cx);
@@ -16998,7 +17259,6 @@ mod desktop {
         assert!(focused(cx, &field));
     }
 
-    #[cfg(not(target_os = "macos"))]
     #[gpui::test]
     fn a_right_arrow_opens_a_sub_menu_before_the_next_menu(cx: &mut TestAppContext) {
         let (cx, _, ran) = mount_menus(cx);
@@ -17016,7 +17276,6 @@ mod desktop {
         assert_eq!(*ran.borrow(), ["new"]);
     }
 
-    #[cfg(not(target_os = "macos"))]
     #[gpui::test]
     fn a_menu_bar_goes_right_to_left(cx: &mut TestAppContext) {
         let (cx, _, _) = mount_menus(cx);
@@ -17031,8 +17290,13 @@ mod desktop {
         settle(cx);
         assert_eq!(rows(cx)[0].0, "Rename");
     }
+}
 
-    #[cfg(target_os = "linux")]
+#[cfg(target_os = "linux")]
+mod title_bar {
+    use super::*;
+    use gpui_asterism::{Decorations, TitleBar};
+
     #[gpui::test]
     fn a_title_bar_draws_buttons_only_where_the_system_draws_none(cx: &mut TestAppContext) {
         let closed = Rc::new(Cell::new(0));
@@ -17070,6 +17334,11 @@ mod desktop {
         decorate(cx, Decorations::Server);
         assert!(buttons(cx).is_empty());
     }
+}
+
+mod window_placement {
+    use super::*;
+    use gpui_asterism::{Bounds, WindowBounds, WindowOptions, WindowPlacement, size};
 
     #[gpui::test]
     fn a_window_placement_reports_once_the_window_rests(cx: &mut TestAppContext) {

@@ -21,7 +21,7 @@ use gpui::{
     base::{
         LayoutDirection, TestSupportExt as _,
         actions::{SelectDown, SelectFirst, SelectLast, SelectLeft, SelectRight, SelectUp},
-        motion::{self, Transition},
+        motion::{self, Transition, TransitionState},
     },
     canvas,
     prelude::FluentBuilder as _,
@@ -40,6 +40,7 @@ use super::{
     selection::selected_text,
     text::plain_text,
     type_to_select::{TypeToSelect, printable_char},
+    unfold::{Unfold, layout_transition},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -253,6 +254,7 @@ pub struct TreeList {
     header: Option<AnyElement>,
     header_text: Option<SharedString>,
     label: Option<SharedString>,
+    animated_layout: bool,
     style: StyleRefinement,
 }
 
@@ -266,6 +268,7 @@ impl TreeList {
             header: None,
             header_text: None,
             label: None,
+            animated_layout: false,
             style: StyleRefinement::default(),
         }
     }
@@ -313,6 +316,14 @@ impl TreeList {
         self.label = Some(label.into());
         self
     }
+
+    /// Unfolds and folds a row's children, moving what comes after them
+    /// along, instead of showing and hiding them at once.
+    #[must_use]
+    pub fn animated_layout(mut self, animated: bool) -> Self {
+        self.animated_layout = animated;
+        self
+    }
 }
 
 impl Styled for TreeList {
@@ -335,6 +346,8 @@ struct TreeState {
     typed: Rc<TypeToSelect>,
     /// Where the row whose focus ring shows was laid out this frame.
     ring: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// How far each row's children are unfolded, in an animated tree.
+    folds: HashMap<SharedString, TransitionState<f32>>,
 }
 
 /// A shown row and its place in the tree.
@@ -347,6 +360,10 @@ struct Row {
     siblings: usize,
     has_children: bool,
     expanded: bool,
+    /// The share of its children that shows while they fold or unfold.
+    folding: Option<f32>,
+    /// Whether it only shows until an ancestor has folded.
+    leaving: bool,
     /// The guide columns with a line that runs on past this row: those whose
     /// ancestor, one level deeper, has a sibling below.
     continuing: Vec<usize>,
@@ -358,15 +375,22 @@ impl Row {
     }
 }
 
-/// The rows that show, in order.
-fn shown_rows(items: Vec<TreeListItem>, toggled: &HashMap<SharedString, bool>) -> Vec<Row> {
+/// The rows that show, in order. `fold` gives the share of a row's children
+/// that shows, from whether it is expanded.
+fn shown_rows(
+    items: Vec<TreeListItem>,
+    toggled: &HashMap<SharedString, bool>,
+    fold: &mut dyn FnMut(&SharedString, bool) -> f32,
+) -> Vec<Row> {
     fn walk(
         items: Vec<TreeListItem>,
         parent: Option<usize>,
         ancestors_last: &[bool],
         toggled: &HashMap<SharedString, bool>,
+        fold: &mut dyn FnMut(&SharedString, bool) -> f32,
         rows: &mut Vec<Row>,
     ) {
+        let leaving = parent.is_some_and(|parent| rows[parent].leaving || !rows[parent].expanded);
         let siblings = items.len();
         let level = ancestors_last.len();
         for (i, mut item) in items.into_iter().enumerate() {
@@ -375,7 +399,16 @@ fn shown_rows(items: Vec<TreeListItem>, toggled: &HashMap<SharedString, bool>) -
             let expanded = has_children && toggled.get(&item.id).copied().unwrap_or(item.expanded);
             let position = i + 1;
             let index = rows.len();
+            let target = if expanded { 1.0 } else { 0.0 };
+            let open = if has_children {
+                fold(&item.id, expanded)
+            } else {
+                target
+            };
+            let folding = ((open - target).abs() > f32::EPSILON).then_some(open);
             rows.push(Row {
+                folding,
+                leaving,
                 item,
                 level,
                 parent,
@@ -388,15 +421,54 @@ fn shown_rows(items: Vec<TreeListItem>, toggled: &HashMap<SharedString, bool>) -
                     .map(|ancestor| ancestor - 1)
                     .collect(),
             });
-            if expanded {
+            if expanded || folding.is_some() {
                 let ancestors_last = [ancestors_last, &[position == siblings]].concat();
-                walk(children, Some(index), &ancestors_last, toggled, rows);
+                walk(children, Some(index), &ancestors_last, toggled, fold, rows);
             }
         }
     }
     let mut rows = Vec::new();
-    walk(items, None, &[], toggled, &mut rows);
+    walk(items, None, &[], toggled, fold, &mut rows);
     rows
+}
+
+/// A row's descendants, which fold or unfold together.
+struct Folding {
+    id: ElementId,
+    level: usize,
+    shown: f32,
+    rows: Vec<AnyElement>,
+}
+
+/// The rows as the tree's children: those under a folding row in one element.
+fn folded(
+    rows: impl IntoIterator<Item = (AnyElement, ElementId, usize, Option<f32>)>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Vec<AnyElement> {
+    let mut top: Vec<AnyElement> = Vec::new();
+    let mut open: Vec<Folding> = Vec::new();
+    let mut close = |open: &mut Vec<Folding>, top: &mut Vec<AnyElement>, level: usize| {
+        while let Some(folding) = open.pop_if(|folding| folding.level >= level) {
+            let rows = div().flex().flex_col().children(folding.rows);
+            let unfold = Unfold::faded(&folding.id, folding.shown, rows, window, cx);
+            let into = open.last_mut().map_or(&mut *top, |outer| &mut outer.rows);
+            into.push(unfold.into_any_element());
+        }
+    };
+    for (row, id, level, shown) in rows {
+        close(&mut open, &mut top, level);
+        let into = open.last_mut().map_or(&mut top, |outer| &mut outer.rows);
+        into.push(row);
+        open.extend(shown.map(|shown| Folding {
+            id: (id, "children").into(),
+            level,
+            shown,
+            rows: Vec::new(),
+        }));
+    }
+    close(&mut open, &mut top, 0);
+    top
 }
 
 /// The ids from a root row down to the row `id`.
@@ -825,9 +897,29 @@ impl RenderOnce for TreeList {
             .map(|(id, _)| id.clone());
         let focused_path = focused.and_then(|id| path_to(&self.items, &id));
         let seed = seed(&self.items);
-        let rows = shown_rows(self.items, &state.read(cx).toggled);
+        let (toggled, mut folds) = state.update(cx, |state, _| {
+            (state.toggled.clone(), std::mem::take(&mut state.folds))
+        });
+        let mut kept = HashMap::new();
+        let animated = self.animated_layout;
+        let rows = shown_rows(self.items, &toggled, &mut |id, expanded| {
+            let target = if expanded { 1.0 } else { 0.0 };
+            if !animated {
+                return target;
+            }
+            let fold = folds.remove(id).unwrap_or_default();
+            let timing = layout_transition(cx);
+            let shown = fold.sample(target, timing, window, cx).value;
+            kept.insert(id.clone(), fold);
+            shown
+        });
+        state.update(cx, |state, _| state.folds = kept);
 
-        let shown: HashSet<&SharedString> = rows.iter().map(|row| &row.item.id).collect();
+        let shown: HashSet<&SharedString> = rows
+            .iter()
+            .filter(|row| !row.leaving)
+            .map(|row| &row.item.id)
+            .collect();
         // The row with focus, or the collapsed one that now hides it.
         let active = focused_path
             .as_ref()
@@ -842,7 +934,7 @@ impl RenderOnce for TreeList {
             if let Some(active) = active {
                 state.tab_stop = Some(active.clone());
             }
-            let enabled = |row: &&Row| !row.item.disabled;
+            let enabled = |row: &&Row| !row.item.disabled && !row.leaving;
             let stop = rows
                 .iter()
                 .filter(enabled)
@@ -875,7 +967,7 @@ impl RenderOnce for TreeList {
                     Stop {
                         focus: focus.clone(),
                         label: row.item.label.to_lowercase(),
-                        disabled: row.item.disabled,
+                        disabled: row.item.disabled || row.leaving,
                         parent: row.parent,
                         has_children: row.has_children,
                         expanded,
@@ -900,14 +992,18 @@ impl RenderOnce for TreeList {
             toggle_label: translate(cx, "@astryx.treeList.toggleChildren", &[]),
             ring: &ring,
         };
-        let children: Vec<AnyElement> = rows
+        let children: Vec<_> = rows
             .into_iter()
             .zip(stops.iter())
             .map(|(row, stop)| {
                 let id = ElementId::from((self.id.clone(), row.item.id.clone()));
-                style.render(id, row, &stop.focus, stop.toggle.clone(), window, cx)
+                let (level, folding) = (row.level, row.folding);
+                let toggle = stop.toggle.clone();
+                let element = style.render(id.clone(), row, &stop.focus, toggle, window, cx);
+                (element, id, level, folding)
             })
             .collect();
+        let children = folded(children, window, cx);
 
         let t = cx.tokens();
         let outline = t.focus.outline_width;
@@ -1067,7 +1163,8 @@ mod tests {
 
     #[test]
     fn rows_show_under_expanded_rows_only() {
-        let rows = shown_rows(tree(), &HashMap::new());
+        let at_once = &mut |_: &SharedString, expanded| if expanded { 1.0 } else { 0.0 };
+        let rows = shown_rows(tree(), &HashMap::new(), at_once);
         let ids: Vec<&str> = rows.iter().map(|row| row.item.id.as_ref()).collect();
         assert_eq!(ids, ["a", "a1", "a1x", "a2", "b"]);
         let places: Vec<_> = rows
@@ -1089,10 +1186,20 @@ mod tests {
         assert!(rows[1].continuing.is_empty() && rows[3].continuing.is_empty());
 
         let toggled = HashMap::from([("a1".into(), false), ("a2".into(), true)]);
-        let rows = shown_rows(tree(), &toggled);
+        let rows = shown_rows(tree(), &toggled, at_once);
         let ids: Vec<&str> = rows.iter().map(|row| row.item.id.as_ref()).collect();
         assert_eq!(ids, ["a", "a1", "a2", "a2x", "b"]);
         assert!(rows[3].continuing.is_empty());
+
+        // While `a1` folds, its child still shows, on its way out.
+        let rows = shown_rows(tree(), &toggled, &mut |id, expanded| match &**id {
+            "a1" => 0.4,
+            _ if expanded => 1.0,
+            _ => 0.0,
+        });
+        let leaving: Vec<_> = rows.iter().map(|row| row.leaving).collect();
+        assert_eq!(leaving, [false, false, true, false, false, false]);
+        assert_eq!(rows[1].folding, Some(0.4));
     }
 
     #[test]

@@ -276,9 +276,16 @@
   stand slightly apart from Chrome's; the `sm` parity cases have one line.
   The focus ring follows the block's rounded corners, where Chrome cuts a
   square ring along them.
-- `Collapsible` opens and closes at once: `animatedLayout`, which glides
-  the content after it and plays the revealed content's entrance, is not
-  ported. Closing one does not move focus from its hidden content back to
+- `animatedLayout` is a switch, `animated_layout`, on `Collapsible`,
+  `CollapsibleGroup`, `List` and `TreeList`, where Astryx passes a handle for
+  a container: what comes after them moves because their height changes, so
+  content placed beside or before them, such as in a centered column, moves
+  with the layout too. Other components that take the handle (`Table`'s row
+  expansion) change at once. Parity compares states at rest, so headless
+  tests cover the motion. A row removed from a `List` disappears at once while
+  the others close the gap, where Astryx folds it away: GPUI keeps nothing of
+  an element that is no longer rendered.
+- `Collapsible`: closing one does not move focus from its hidden content back to
   its trigger, as Astryx web does.
 - `CommandPalette` announces the highlighted command as keys move to it:
   Astryx points the search field at it (`aria-activedescendant`), and GPUI
@@ -421,13 +428,14 @@
   regions' are in pixels, where Astryx takes a step of the spacing scale.
 - `Link` has no `display`. With an `href` it opens the URL with the platform,
   so `target`, `rel`, `download` and `referrerPolicy` are not ported.
-- `List` has no layout animation (`animatedLayout`), swipe actions
+- `List` has no swipe actions
   (`swipe`) or nested-control ownership (`interactiveRef`), and link rows
   open with the platform, so `target` and `rel` are not ported. Its
   `virtual_items`, which Astryx's `List` has no equivalent of, give every row
-  the first one's height, and build every row in a reorderable list.
-  Reordering
-  has no touch press-and-hold, no spring glide of the rows into place and no
+  the first one's height, never glide, and build every row in a reorderable
+  list. Reordering
+  has no touch press-and-hold, drops a row on the theme's move curve
+  (`animated_layout`) rather than a spring, and has no
   scrolling while a drag nears the window's edge. A disabled button or link row leaves the
   tab order, where Astryx web keeps it reachable with `aria-disabled`:
   GPUI Kit's button takes a disabled button out of the tab order itself. A text
@@ -774,7 +782,7 @@
   whole line. In a right-to-left layout, a featured card's arrow is "←"
   where Astryx mirrors "→", and Chrome draws that arrow half a device pixel
   higher at some positions.
-- `TreeList` has no layout animation (`animatedLayout`), and its links open
+- `TreeList`'s links open
   with the platform, so `target` is not ported. A label is text, not an
   element. Enter and Space on a row run its own link or click handler;
   Astryx also presses the first button in a row that has neither, where here

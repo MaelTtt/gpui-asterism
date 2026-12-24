@@ -1,11 +1,19 @@
 use gpui::{
     AnyElement, App, Bounds, ContentMask, Display, Element, ElementId, Entity, FlexDirection,
-    GlobalElementId, InspectorElementId, IntoElement, LayoutId, Overflow, Pixels, Style, Window,
+    GlobalElementId, InspectorElementId, IntoElement, LayoutId, Overflow, ParentElement as _,
+    Pixels, Style, Styled as _, Window,
     base::motion::{self, Transition},
-    point, px,
+    div, point, px,
 };
 
 use crate::theme::ActiveTheme as _;
+
+/// The timing of Astryx's `animatedLayout`: the theme's move curve over its
+/// medium duration. Under reduced motion the change lands at once.
+pub(super) fn layout_transition(cx: &App) -> Transition {
+    let motion = cx.tokens().motion;
+    Transition::new(motion.duration.medium).ease(move |p| motion.ease.r#move.ease(p))
+}
 
 /// Shows the top `shown` share of its child, as Astryx's grid row growing
 /// from `0fr` to `1fr`. A closed child still takes its width, as there, but
@@ -37,6 +45,17 @@ impl Unfold {
             window,
             cx,
         );
+        Self::at(id, shown, child, window, cx)
+    }
+
+    /// `child` with its `shown` share unfolded, timed by the caller.
+    pub(super) fn at(
+        id: &ElementId,
+        shown: f32,
+        child: impl IntoElement,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
         let height =
             window.use_keyed_state(ElementId::from((id.clone(), "height")), cx, |_, _| px(0.0));
         Self {
@@ -45,6 +64,24 @@ impl Unfold {
             height,
             child: child.into_any_element(),
         }
+    }
+
+    /// A child that fades in as it unfolds, as content revealed by Astryx's
+    /// `animatedLayout`.
+    pub(super) fn faded(
+        id: &ElementId,
+        shown: f32,
+        child: impl IntoElement,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Self {
+        let child = div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .opacity(shown.clamp(0.0, 1.0))
+            .child(child);
+        Self::at(id, shown, child, window, cx)
     }
 
     /// Clips the child only while it folds or unfolds, so the focus rings

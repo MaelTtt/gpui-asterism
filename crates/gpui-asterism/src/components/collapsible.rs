@@ -20,6 +20,7 @@ use super::{
     chrome_line::ChromeLine,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, disclosure_chevron},
+    unfold::{Unfold, layout_transition},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -75,6 +76,7 @@ astryx_values!(CollapsibleGroupType { Single => "single", Multiple => "multiple"
 
 /// What a [`CollapsibleGroup`] hands each of its items.
 struct GroupLink {
+    animated_layout: bool,
     divided: bool,
     first: bool,
     density: Option<CollapsibleDensity>,
@@ -105,6 +107,7 @@ pub struct Collapsible {
     disabled: bool,
     chevron_position: Option<CollapsibleChevronPosition>,
     on_open_change: Option<OpenHandler>,
+    animated_layout: bool,
     value: Option<SharedString>,
     group: Option<GroupLink>,
     children: Vec<AnyElement>,
@@ -122,6 +125,7 @@ impl Collapsible {
             disabled: false,
             chevron_position: None,
             on_open_change: None,
+            animated_layout: false,
             value: None,
             group: None,
             children: Vec::new(),
@@ -177,6 +181,14 @@ impl Collapsible {
         self
     }
 
+    /// Unfolds and folds the content, moving what comes after it along,
+    /// instead of showing and hiding it at once.
+    #[must_use]
+    pub fn animated_layout(mut self, animated: bool) -> Self {
+        self.animated_layout = animated;
+        self
+    }
+
     /// The item's name in a [`CollapsibleGroup`], which then opens and
     /// closes it.
     #[must_use]
@@ -217,9 +229,21 @@ impl RenderOnce for Collapsible {
         let divided = group.as_ref().is_some_and(|g| g.divided && !g.first);
         let at_start = position == CollapsibleChevronPosition::Start;
 
+        let animated = self.animated_layout || group.as_ref().is_some_and(|g| g.animated_layout);
+        let target = if is_open { 1.0 } else { 0.0 };
+        let shown = if animated {
+            let id = ElementId::from((self.id.clone(), "shown"));
+            motion::transition(id, target, layout_transition(cx), window, cx)
+        } else {
+            target
+        };
+        // The frame that opens it shows none of it yet, but measures it.
+        let moving = (shown - target).abs() > f32::EPSILON;
+
         let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
         // The chevron turns on Astryx's `--duration-fast` and
-        // `--ease-standard`; under reduced motion it turns at once.
+        // `--ease-standard`, or along with animated content; under reduced
+        // motion it turns at once.
         let turn = {
             let motion = &cx.tokens().motion;
             let (duration, ease) = (motion.duration.fast, motion.ease.standard);
@@ -227,7 +251,11 @@ impl RenderOnce for Collapsible {
             motion::transition(
                 ElementId::Name(format!("{}-chevron", self.id).into()),
                 if is_open { open_turn } else { 0.0 },
-                Transition::new(duration).ease(move |p| ease.ease(p)),
+                if animated {
+                    layout_transition(cx)
+                } else {
+                    Transition::new(duration).ease(move |p| ease.ease(p))
+                },
                 window,
                 cx,
             )
@@ -337,13 +365,19 @@ impl RenderOnce for Collapsible {
             CollapsibleDensity::Spacious => t.space.s3,
         });
         let content = div()
-            .when(!is_open, |this| this.hidden())
+            .when(!is_open && !moving, |this| this.hidden())
             .pt(px(t.space.s1))
             .when_some(content_padding, |this, p| this.pb(px(p)))
             .font_stack(body)
             .type_style(&t.text.body)
             .text_color(t.color.text_primary.hsla())
             .child(div().children(self.children));
+        let content = if moving {
+            let id = ElementId::from((self.id.clone(), "content"));
+            Unfold::faded(&id, shown, content, window, cx).into_any_element()
+        } else {
+            content.into_any_element()
+        };
 
         div()
             .id(self.id)
@@ -382,6 +416,7 @@ pub struct CollapsibleGroup {
     dividers: bool,
     density: Option<CollapsibleDensity>,
     chevron_position: Option<CollapsibleChevronPosition>,
+    animated_layout: bool,
     items: Vec<Collapsible>,
 }
 
@@ -396,6 +431,7 @@ impl CollapsibleGroup {
             dividers: false,
             density: None,
             chevron_position: None,
+            animated_layout: false,
             items: Vec::new(),
         }
     }
@@ -454,6 +490,13 @@ impl CollapsibleGroup {
     #[must_use]
     pub fn chevron_position(mut self, position: CollapsibleChevronPosition) -> Self {
         self.chevron_position = Some(position);
+        self
+    }
+
+    /// [`Collapsible::animated_layout`] for every item.
+    #[must_use]
+    pub fn animated_layout(mut self, animated: bool) -> Self {
+        self.animated_layout = animated;
         self
     }
 
@@ -522,6 +565,7 @@ impl RenderOnce for CollapsibleGroup {
                 (is_open, toggle)
             });
             item.group = Some(GroupLink {
+                animated_layout: self.animated_layout,
                 divided: self.dividers,
                 first: i == 0,
                 density,

@@ -2561,6 +2561,7 @@ impl Render for Gallery {
                 )
                 .child(
                     List::new("list-groceries")
+                        .animated_layout(true)
                         .dividers(true)
                         .reorderable(
                             Reorderable::new(cx.listener(|this, step: &ReorderMove, _, cx| {
@@ -2618,23 +2619,27 @@ impl Render for Gallery {
                 .flex_col()
                 .gap_4()
                 .child(
-                    TreeList::new("tree-files").header("Files").items([
-                        TreeListItem::new("src", "src").expanded(true).items([
-                            TreeListItem::new("components", "components")
-                                .expanded(true)
-                                .items([
-                                    file("button.rs"),
-                                    file("tree_list.rs")
-                                        .end_content(Badge::new("New").variant(BadgeVariant::Info)),
-                                ]),
-                            TreeListItem::new("theme", "theme").items([file("mod.rs")]),
-                            file("lib.rs"),
+                    TreeList::new("tree-files")
+                        .header("Files")
+                        .animated_layout(true)
+                        .items([
+                            TreeListItem::new("src", "src").expanded(true).items([
+                                TreeListItem::new("components", "components")
+                                    .expanded(true)
+                                    .items([
+                                        file("button.rs"),
+                                        file("tree_list.rs").end_content(
+                                            Badge::new("New").variant(BadgeVariant::Info),
+                                        ),
+                                    ]),
+                                TreeListItem::new("theme", "theme").items([file("mod.rs")]),
+                                file("lib.rs"),
+                            ]),
+                            TreeListItem::new("target", "target")
+                                .description("Ignored by git")
+                                .disabled(true),
+                            file("README.md"),
                         ]),
-                        TreeListItem::new("target", "target")
-                            .description("Ignored by git")
-                            .disabled(true),
-                        file("README.md"),
-                    ]),
                 )
                 .child(
                     TreeList::new("tree-teams")
@@ -3806,6 +3811,7 @@ impl Render for Gallery {
                 .gap(SpacingStep::S5)
                 .child(
                     CollapsibleGroup::new("faq")
+                        .animated_layout(true)
                         .dividers(true)
                         .default_value(["shipping"])
                         .child(

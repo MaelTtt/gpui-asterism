@@ -49,6 +49,7 @@ mod file_input;
 mod file_types;
 mod focus;
 mod form_layout;
+mod glide;
 mod grid;
 mod hover_card;
 mod icon;
