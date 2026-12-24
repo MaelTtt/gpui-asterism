@@ -1366,7 +1366,36 @@ fn faded_color(
             return;
         }
     }
+    if let Some((o, shown)) = opacity
+        .zip(web)
+        .zip(gpui)
+        .and_then(|((o, w), g)| Some((o, fades_alike(w, g, o, backdrop)?)))
+    {
+        notes.push(format!(
+            "{what}: web {} in groups faded to {o} together, gpui {}: both show {shown} there (GPUI has no group opacity: it paints what the inner group shows, faded with the outer one)",
+            web.unwrap_or("none"),
+            gpui.unwrap_or("none"),
+        ));
+        return;
+    }
     findings.extend(found);
+}
+
+/// The color that both `web`, opaque in nested groups faded to `opacity`
+/// together, and `gpui`, faded with the outer group only, show over
+/// `backdrop`. None when they differ, or when `gpui` is not between the two:
+/// opaque, or no more so than the web's.
+fn fades_alike(web: &str, gpui: &str, opacity: f32, backdrop: [u8; 4]) -> Option<String> {
+    let shown = group_faded(web, opacity, backdrop)?;
+    let g = parse_hex(gpui)?;
+    let alpha = f32::from(g[3]) / 255.0;
+    if g[3] == 255 || alpha <= opacity + 0.01 {
+        return None;
+    }
+    let painted = composited(g, alpha, backdrop)?;
+    let mut differs = Vec::new();
+    color(&mut differs, "", Some(&shown), Some(&painted));
+    differs.is_empty().then_some(shown)
 }
 
 /// A box's right edge moves by its x and width moves together, each within
@@ -5471,6 +5500,28 @@ mod tests {
         assert_eq!(shown(inside, "#1B1B1B26", 0.3, "#8D8D8D99"), None);
         let outside = [90.0, 10.0, 20.0, 20.0];
         assert_eq!(shown(outside, "#1B1B1B4D", 0.3, "#8D8D8D99"), None);
+    }
+
+    #[test]
+    fn a_group_faded_in_another_shows_one_color() {
+        // Black at half, in a field at half, in a group at half, over the
+        // page: GPUI mixes the inner two and fades that with the group.
+        let page = [0xF1, 0xF1, 0xF1, 255];
+        let shown = |web, gpui| fades_alike(web, gpui, 0.125, page);
+        assert_eq!(
+            shown("#00000020", "#B5B5B580").as_deref(),
+            Some("#D3D3D3FF")
+        );
+        // One fade too few, one too many, and the ink left unfaded.
+        assert_eq!(shown("#00000020", "#79797980"), None);
+        assert_eq!(shown("#00000020", "#D3D3D380"), None);
+        assert_eq!(shown("#00000020", "#00000080"), None);
+        // An opaque color is `faded_color`'s to judge, and one no more
+        // opaque than the web's shows what lies under it.
+        assert_eq!(shown("#00000020", "#D3D3D3FF"), None);
+        assert_eq!(shown("#00000020", "#00000020"), None);
+        // A color translucent before the fades is not one to mix.
+        assert_eq!(shown("#00000010", "#D3D3D380"), None);
     }
 
     #[test]

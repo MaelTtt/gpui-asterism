@@ -124,8 +124,8 @@ pub use components::{
     ToastType, ToastViewport, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
     TokenColor, Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading, TopNavItem,
     TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem,
-    TreeList, TreeListDensity, TreeListItem, TreeListVariant, VStack, page_range, paginate,
-    show_toast,
+    TreeList, TreeListDensity, TreeListItem, TreeListVariant, Typeahead, TypeaheadItem, VStack,
+    page_range, paginate, show_toast,
 };
 /// The dates [`Calendar`], [`DateInput`] and [`DateRangeInput`] pick from,
 /// the days their weeks start on, the times [`TimeInput`] takes, and the

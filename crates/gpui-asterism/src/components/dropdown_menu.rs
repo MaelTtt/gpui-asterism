@@ -41,7 +41,7 @@ use super::{
     popover::{Placed, anchor, place, toward},
     radio,
     tooltip::entrance,
-    typeahead::{Typeahead, printable_char},
+    type_to_select::{TypeToSelect, printable_char},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -927,7 +927,7 @@ struct MenuState {
     /// Set by a key that opens the menu; a pointer clears it, leaving
     /// focus on the menu itself.
     pending: Cell<Option<Edge>>,
-    typed: Typeahead,
+    typed: TypeToSelect,
     /// Whether the menu was open in the last render, to catch it closing.
     was_open: Cell<bool>,
     /// What had focus as the menu opened, which gets it back as it closes.

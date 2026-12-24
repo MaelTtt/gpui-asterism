@@ -63,11 +63,15 @@
   does not give: in the bundled fonts, and on Linux in installed ones. It
   runs through the letters of a font the app adds to GPUI itself, and of an
   installed font on macOS and Windows.
-- A browser sizes an input nothing else sizes, such as a `TextInput`
-  without a width in a row, by its font's average and widest characters. GPUI does not tell the average of an installed font, nor on
+- A browser sizes an input nothing else sizes, such as a `TextInput` or a
+  `Typeahead` without a width in a row, by its font's average and widest
+  characters. GPUI does not tell the average of an installed font, nor on
   Linux the widest, so in those the width comes from a digit's and the
   widest advance: 10px less than Chrome's in Liberation Sans, which the
   default theme draws in on Linux. The bundled fonts' are exact.
+- Selected text in a field is marked with the theme's muted accent, where
+  Astryx leaves it to the browser: Chrome marks it in its own blue. Parity
+  has no field with selected text for that reason.
 - Text the components draw wraps and centers as Chrome's does. Right-to-left
   text, and any text an app gives GPUI itself, wraps as GPUI does: a word
   that fills a line up to the space after it goes to the next line, and a
@@ -373,9 +377,9 @@
   pixels read as the label's ink. The button follows the label, at a
   fractional pixel in Chrome, so its icon antialiases differently there
   (`NumberInput`'s case declares it).
-- `InputGroup` takes `TextInput`, `NumberInput`, `DateInput`, `TimeInput`, `Button` and
-  `InputGroupText` members; `Selector`, `MultiSelector` and the inputs not ported yet
-  (typeahead, tokenizer) do not join it, nor do `DateRangeInput` and
+- `InputGroup` takes `TextInput`, `NumberInput`, `DateInput`, `TimeInput`, `Typeahead`,
+  `Button` and `InputGroupText` members; `Selector`, `MultiSelector` and the inputs not ported yet
+  (the tokenizer) do not join it, nor do `DateRangeInput` and
   `DateTimeInput`, as on Astryx web. A focused button's ring shows over the
   input after it, but that input still covers the last pixel of the button's
   fill: GPUI has no z-index in flow, and takes the Tab order from the order
@@ -767,3 +771,11 @@
   disabled row is not announced as such, and rows are siblings in the
   accessibility tree, placed by their level and position rather than nested
   in groups.
+- `Typeahead` announces how many results it found, but not the highlighted
+  one, and shares `TextInput`'s description gap: Astryx points its input at
+  both. `autofocus` on a field that starts with a value focuses the value,
+  where Astryx focuses the text input hidden behind it, which shows no
+  focus. A popup of your own (`menu`), the `handleRef` that opens and closes
+  it, answers a search gives in parts (`context.update`) and `onKeyDown`
+  are not ported. A search's task has no error to report, so one that fails
+  answers with an empty list.

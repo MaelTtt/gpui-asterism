@@ -1,0 +1,9 @@
+{
+  "component": "TypeaheadItem",
+  "cases": [
+    {"name": "label", "width": 220, "props": {"item": {"id": "ada", "label": "Ada Lovelace"}}},
+    {"name": "description", "width": 220, "props": {"item": {"id": "ada", "label": "Ada Lovelace"}, "description": "Mathematician"}},
+    {"name": "icon", "width": 220, "props": {"item": {"id": "ada", "label": "Ada Lovelace"}, "description": "Mathematician", "icon": {"component": "Avatar", "props": {"name": "Ada Lovelace", "size": "sm"}}}},
+    {"name": "disabled", "width": 220, "props": {"item": {"id": "ada", "label": "Ada Lovelace"}, "description": "Mathematician", "isDisabled": true}}
+  ]
+}

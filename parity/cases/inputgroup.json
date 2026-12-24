@@ -34,6 +34,22 @@
       {"component": "TimeInput", "props": {"label": "Time", "value": "14:30", "hasClear": true}},
       {"component": "Button", "props": {"label": "Remind", "variant": "secondary"}}
     ]},
+    {"name": "typeahead", "props": {"label": "Reviewer", "description": "Who reviews the change", "style": {"width": 320}}, "children": [
+      {"component": "Typeahead", "props": {"label": "Person", "value": null, "placeholder": "Search people", "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "typeahead-selected", "props": {"label": "Reviewer", "size": "lg", "style": {"width": 320}}, "children": [
+      {"component": "Typeahead", "props": {"label": "Person", "value": {"id": "ada", "label": "Ada Lovelace"}, "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "typeahead-disabled", "props": {"label": "Reviewer", "isDisabled": true, "style": {"width": 320}}, "children": [
+      {"component": "Typeahead", "props": {"label": "Person", "value": {"id": "ada", "label": "Ada Lovelace"}, "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
+    {"name": "typeahead-focus", "state": "focus", "props": {"label": "Reviewer", "style": {"width": 320}}, "children": [
+      {"component": "Typeahead", "props": {"label": "Person", "value": null, "searchSource": {"items": []}}},
+      {"component": "Button", "props": {"label": "Invite"}}
+    ]},
     {"name": "sm", "props": {"label": "Price", "size": "sm", "style": {"width": 320}}, "children": [
       {"component": "InputGroupText", "children": "$"},
       {"component": "TextInput", "props": {"label": "Amount", "value": "42"}},

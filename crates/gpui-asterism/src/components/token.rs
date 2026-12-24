@@ -4,8 +4,8 @@ use std::{cell::Cell, rc::Rc};
 
 use asterism_tokens::TypeStyle;
 use gpui::{
-    AnyElement, App, ClickEvent, CursorStyle, ElementId, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, Refineable as _, RenderOnce, SharedString,
+    AnyElement, App, ClickEvent, CursorStyle, ElementId, FocusHandle, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, Refineable as _, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base, div,
     prelude::FluentBuilder as _, px,
 };
@@ -74,6 +74,12 @@ pub struct Token {
     description: Option<SharedString>,
     end_content: Option<AnyElement>,
     label_hidden: bool,
+    /// What a field around the token gives it: its accessible name, and the
+    /// focus the field moves to it.
+    name: Option<SharedString>,
+    focus: Option<FocusHandle>,
+    /// The opacity of what a disabled token is in, on top of its own.
+    around: f32,
     style: StyleRefinement,
 }
 
@@ -92,8 +98,34 @@ impl Token {
             description: None,
             end_content: None,
             label_hidden: false,
+            name: None,
+            focus: None,
+            around: 1.0,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// Fades a disabled token by `opacity` too, the opacity of the group
+    /// around it: an `opacity` on that element would fade each of the token's
+    /// layers apart.
+    #[must_use]
+    pub(super) fn faded_by(mut self, opacity: f32) -> Self {
+        self.around = opacity;
+        self
+    }
+
+    /// Names an action token `name` instead of its label.
+    #[must_use]
+    pub(super) fn named(mut self, name: SharedString) -> Self {
+        self.name = Some(name);
+        self
+    }
+
+    /// Keeps an action token's focus in `focus`.
+    #[must_use]
+    pub(super) fn focus(mut self, focus: FocusHandle) -> Self {
+        self.focus = Some(focus);
+        self
     }
 
     /// The height: the theme's element size, less 8px.
@@ -214,7 +246,9 @@ impl RenderOnce for Token {
         // Astryx fades a disabled token with `opacity` on the whole token,
         // so its label covers its fill before both fade; GPUI paints what
         // that shows (see `Fade`).
-        let fade = self.disabled.then(|| Fade::new(DISABLED_OPACITY, cx));
+        let fade = self
+            .disabled
+            .then(|| Fade::new(DISABLED_OPACITY * self.around, cx));
         let (bg, fg, ring) = match fade {
             Some(fade) => (
                 fade.color(bg),
@@ -261,7 +295,10 @@ impl RenderOnce for Token {
         // An action or link token: its label sits in the control that takes
         // focus (Astryx's inner `<button>` or `<a>`), and the token rings
         // when that control has keyboard focus.
-        let focus = interactive.then(|| ControlFocus::new(&self.id, false, window, cx));
+        let focus = interactive.then(|| match self.focus.clone() {
+            Some(handle) => ControlFocus::with_handle(handle, false, window),
+            None => ControlFocus::new(&self.id, false, window, cx),
+        });
         let activate: Option<ClickHandler> = (interactive && enabled).then(|| {
             let (on_click, href) = (self.on_click.clone(), self.href.clone());
             Rc::new(
@@ -278,7 +315,7 @@ impl RenderOnce for Token {
         let action = focus.as_ref().map(|focus| {
             base::Button::new((self.id.clone(), "action"))
                 .track_focus(&focus.handle)
-                .accessibility_label(self.label.clone())
+                .accessibility_label(self.name.clone().unwrap_or_else(|| self.label.clone()))
                 .when(self.href.is_some(), |this| this.role(gpui::Role::Link))
                 .when_some(self.description.clone(), |this, description| {
                     this.aria_description(description)

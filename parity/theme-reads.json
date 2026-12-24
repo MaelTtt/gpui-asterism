@@ -1169,6 +1169,31 @@
     },
     "tree-list-item-label": {
       "reads": []
+    },
+    "typeahead": {
+      "reads": [
+        "--*",
+        "border-color",
+        "border-radius",
+        "padding",
+        "padding-block",
+        "padding-inline"
+      ]
+    },
+    "typeahead-dropdown": {
+      "reads": []
+    },
+    "typeahead-empty-state": {
+      "reads": []
+    },
+    "typeahead-item": {
+      "reads": []
+    },
+    "typeahead-option": {
+      "reads": []
+    },
+    "typeahead-popup": {
+      "reads": []
     }
   }
 }

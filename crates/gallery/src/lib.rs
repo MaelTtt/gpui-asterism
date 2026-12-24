@@ -163,6 +163,9 @@ pub struct Gallery {
     /// The CommandPalette example's state, and the last command run.
     palette_open: bool,
     palette_ran: Option<SharedString>,
+    /// The Typeahead examples' values.
+    on_watch: Option<SearchableItem>,
+    berth: Option<SearchableItem>,
     /// The Drawer example: the host shown, whether it is open, its edge
     /// and its scrim.
     drawer_host: usize,
@@ -324,6 +327,8 @@ impl Gallery {
             alert_deletes: 0,
             palette_open: false,
             palette_ran: None,
+            on_watch: Some(SearchableItem::new("grace", "Grace Hopper")),
+            berth: None,
             drawer_host: 0,
             drawer_open: false,
             drawer_start: false,
@@ -1505,6 +1510,84 @@ impl Render for Gallery {
                 )
         });
 
+        let typeaheads = shown.has("Typeahead").then(|| {
+            let people = [
+                ("ada", "Ada Lovelace", "Pilot"),
+                ("alan", "Alan Turing", "Signals"),
+                ("grace", "Grace Hopper", "Harbor master"),
+                ("katherine", "Katherine Johnson", "Navigator"),
+            ];
+            let role = move |id: &str| people.iter().find(|(name, ..)| *name == id).map(|p| p.2);
+            let berths = [
+                (
+                    "North harbor",
+                    ["N1 Fuel dock", "N2 Long pier", "N3 Slipway"],
+                ),
+                (
+                    "South harbor",
+                    ["S1 Ferry stage", "S2 Fish market", "S3 Marina"],
+                ),
+            ];
+            div()
+                .flex()
+                .flex_col()
+                .gap_5()
+                .w(px(320.0))
+                .child(
+                    Typeahead::new(
+                        "on-watch",
+                        "On watch",
+                        people
+                            .map(|(id, name, role)| SearchableItem::new(id, name).keywords([role])),
+                    )
+                    .description("Search by name or role.")
+                    .value(self.on_watch.clone())
+                    .on_change(cx.listener(|this, person: &Option<_>, _, cx| {
+                        this.on_watch.clone_from(person);
+                        cx.notify();
+                    }))
+                    .render_item(move |person, _, _| {
+                        let avatar = Avatar::new(format!("on-watch-{}", person.id()))
+                            .name(person.label().clone())
+                            .size(AvatarSize::Sm);
+                        let item = TypeaheadItem::new(person).icon(avatar);
+                        match role(person.id()) {
+                            Some(role) => item.description(role),
+                            None => item,
+                        }
+                    }),
+                )
+                .child(
+                    Typeahead::new(
+                        "berth",
+                        "Berth",
+                        berths.into_iter().flat_map(|(harbor, names)| {
+                            names.map(|name| SearchableItem::new(name, name).group(harbor))
+                        }),
+                    )
+                    .placeholder("Pick or search a berth")
+                    .has_entries_on_focus(true)
+                    .value(self.berth.clone())
+                    .on_change(cx.listener(|this, berth: &Option<_>, _, cx| {
+                        this.berth.clone_from(berth);
+                        cx.notify();
+                    }))
+                    .when(self.berth.is_none(), |field| {
+                        field.status(InputStatus::warning("The ship has no berth yet."))
+                    }),
+                )
+                .child(
+                    Typeahead::new(
+                        "home-port",
+                        "Home port",
+                        [SearchableItem::new("oslo", "Oslo")],
+                    )
+                    .size(ElementSize::Sm)
+                    .value(SearchableItem::new("oslo", "Oslo"))
+                    .disabled(true)
+                    .disabled_message("Set by the ship's papers"),
+                )
+        });
         let input_groups = shown.has("InputGroup").then(|| {
             div()
                 .flex()
@@ -5669,6 +5752,11 @@ impl Render for Gallery {
                 "TextInput",
                 "Controlled; labels, statuses, sizes, masking, clear and start icon.",
                 inputs,
+            ),
+            Demo::new(
+                "Typeahead",
+                "Type to search, arrows to move, Enter to pick; the value shows as a token, which a press or Enter edits and Backspace clears.",
+                typeaheads,
             ),
             Demo::new(
                 "FormLayout",

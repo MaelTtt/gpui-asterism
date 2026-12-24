@@ -3,14 +3,10 @@
 
 use std::rc::Rc;
 
-use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, AvailableSpace, Bounds, ElementId, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, Pixels, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Task, Window,
-    base::{POPUP_PRIORITY, TestSupportExt as _, layer_priority},
-    canvas, deferred, div, point,
-    prelude::FluentBuilder as _,
+    AnyElement, App, Bounds, ElementId, InteractiveElement as _, IntoElement, MouseButton,
+    ParentElement as _, Pixels, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    Styled as _, Task, Window, base::TestSupportExt as _, div, point, prelude::FluentBuilder as _,
     px,
 };
 
@@ -21,17 +17,14 @@ use super::{
 use crate::{
     AsterismStyled as _,
     components::{
-        PopoverAlignment, PopoverPlacement, drop_shadows, padding_box,
-        popover::{LayerGeometry, place, toward},
-        scroll_chain::ContainScroll as _,
+        PopoverAlignment, PopoverPlacement,
+        option_layer::{OptionLayer, PressOut, option_group, reveals},
+        popover::{LayerGeometry, place},
         search_source::{SearchSource, SearchableItem},
-        tooltip::entrance,
         wrapped_text::wrapped_content,
     },
-    fade,
     i18n::translate,
-    scope::{scope, scoped_tokens},
-    theme::{ActiveTheme as _, ColorExt as _, shadows},
+    theme::{ActiveTheme as _, ColorExt as _},
 };
 
 /// The narrowest a menu is, and the tallest before it scrolls (Astryx's
@@ -310,7 +303,7 @@ pub(super) struct MenuView {
     pub(super) caret: Bounds<Pixels>,
     pub(super) on_select: Rc<dyn Fn(usize, &mut Window, &mut App)>,
     pub(super) on_hover: Rc<dyn Fn(usize, &mut Window, &mut App)>,
-    pub(super) on_press_out: Rc<dyn Fn(&gpui::MouseDownEvent, &mut Window, &mut App)>,
+    pub(super) on_press_out: PressOut,
 }
 
 impl MenuView {
@@ -360,7 +353,6 @@ impl MenuView {
                 .into_any_element(),
         };
         let (select, hover) = (self.on_select.clone(), self.on_hover.clone());
-        let scroll = self.scroll.clone();
         div()
             .id((self.id.clone(), item.id.clone()))
             .test_support()
@@ -386,14 +378,7 @@ impl MenuView {
             .on_mouse_move(move |_, window, cx| hover(ix, window, cx))
             .child(content)
             .when(highlighted && self.reveal, |this| {
-                this.child(
-                    canvas(
-                        move |row, window, _| reveal(&scroll, row, window),
-                        |_, (), _, _| {},
-                    )
-                    .absolute()
-                    .size_full(),
-                )
+                this.child(reveals(&self.scroll))
             })
             .into_any_element()
     }
@@ -415,25 +400,7 @@ impl MenuView {
                 out.extend(rows);
                 continue;
             };
-            out.push(
-                div()
-                    .id((self.id.clone(), format!("group-{heading}")))
-                    .role(Role::Group)
-                    .aria_label(heading.clone())
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .px(px(t.space.s2))
-                            .pt(px(t.space.s2))
-                            .pb(px(t.space.s1))
-                            .type_style(&t.text.supporting)
-                            .text_color(t.color.text_secondary.hsla())
-                            .child(heading),
-                    )
-                    .children(rows)
-                    .into_any_element(),
-            );
+            out.push(option_group(&self.id, heading, rows, &t));
         }
         out
     }
@@ -454,18 +421,6 @@ impl MenuView {
             window,
             cx,
         );
-        let entering = entrance(self.id.clone(), true, gap, window, cx);
-        let toward = toward(placed.side, cx);
-        // It cannot be placed before its size is known, a frame later.
-        let opacity = if placed.boundary.is_some() {
-            entering.opacity
-        } else {
-            0.0
-        };
-        let origin = placed
-            .boundary
-            .map_or(self.caret.origin, |bounds| bounds.origin);
-
         let rows = if self.loading {
             vec![self.message(self.trigger.searching(cx).into_any_element(), cx)]
         } else if self.items.is_empty() {
@@ -481,85 +436,20 @@ impl MenuView {
         let label = self.trigger.menu_label.clone();
         let label =
             label.unwrap_or_else(|| translate(cx, "@astryx.chatTriggerMenu.suggestions", &[]));
-        let radius = t.radius.container;
-        // Astryx keeps a layer `--spacing-4` from the window's edges.
-        let room = window.viewport_size() - gpui::size(px(2.0 * t.space.s4), px(2.0 * t.space.s4));
-        let list = div()
-            .id((self.id.clone(), "options"))
-            .role(Role::ListBox)
-            .aria_label(label)
-            .flex()
-            .flex_col()
-            .p(px(t.space.s1))
-            .min_w(px(MIN_WIDTH))
-            .max_h(px(MAX_HEIGHT).min(room.height))
-            .overflow_y_scroll()
-            .track_scroll(&self.scroll)
-            .contain_scroll(&self.scroll)
-            .children(rows);
-        let (inset, outset): (Vec<_>, Vec<_>) = shadows(t.shadow.low)
-            .into_iter()
-            .partition(|shadow| shadow.inset);
-        let press_out = self.on_press_out;
-        let surface = div()
-            .id((self.id.clone(), "surface"))
-            .occlude()
-            .relative()
-            .left(px(toward.0 * entering.step))
-            .top(px(toward.1 * entering.step))
-            .when(opacity < 1.0, |this| this.opacity(opacity))
-            .flex()
-            .flex_col()
-            .rounded(px(radius))
-            .bg(t.color.background_popover.hsla())
-            .font_stack(cx.theme().body_font())
-            .max_w(room.width)
-            .on_mouse_down(MouseButton::Left, |_, window, cx| {
-                window.prevent_default();
-                cx.stop_propagation();
-            })
-            .on_mouse_down_out(move |event, window, cx| press_out(event, window, cx))
-            .when(!outset.is_empty(), |this| {
-                this.child(drop_shadows(outset, [radius; 4], 0.0))
-            })
-            .when(!inset.is_empty(), |this| {
-                this.child(padding_box(0.0, [radius; 4]).shadow(inset))
-            })
-            .child(fade::publish_backdrop(t.color.background_popover, list, cx))
-            .child(placed.measure_layer());
-        let surface = scope(scoped_tokens(&t, Component::Popover, &[], cx), surface);
-        // `anchored` and GPUI Kit's `Positioner` round to whole pixels, which
-        // shows beside a line of text; `place` has kept it in the window.
-        let mut surface = surface.into_any_element();
-        let layer = canvas(
-            move |_, window, cx| {
-                let space = gpui::size(AvailableSpace::MaxContent, AvailableSpace::MaxContent);
-                surface.prepaint_as_root(origin, space, window, cx);
-                surface
-            },
-            |_, mut surface, window, cx| surface.paint(window, cx),
-        )
-        .absolute();
-        deferred(layer)
-            .with_priority(layer_priority(POPUP_PRIORITY))
-            .into_any_element()
+        OptionLayer {
+            id: self.id,
+            label,
+            placed,
+            gap,
+            waits_at: self.caret.origin,
+            min_width: px(MIN_WIDTH),
+            max_height: px(MAX_HEIGHT),
+            scroll: self.scroll,
+            rows,
+            on_press_out: self.on_press_out,
+        }
+        .render(&t, window, cx)
     }
-}
-
-/// Scrolls just enough to show the row drawn at `row`.
-fn reveal(scroll: &ScrollHandle, row: Bounds<Pixels>, window: &Window) {
-    let view = scroll.bounds();
-    let by = if row.top() < view.top() {
-        view.top() - row.top()
-    } else if row.bottom() > view.bottom() {
-        view.bottom() - row.bottom()
-    } else {
-        return;
-    };
-    let offset = scroll.offset();
-    scroll.set_offset(point(offset.x, offset.y + by));
-    // `refresh` is ignored while the window draws.
-    window.request_animation_frame();
 }
 
 #[cfg(test)]

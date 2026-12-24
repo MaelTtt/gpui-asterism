@@ -2,7 +2,11 @@
 //! and `createStaticSource` (`Typeahead/types.ts`,
 //! `Typeahead/createStaticSource.ts`).
 
-use std::rc::Rc;
+use std::{
+    pin::Pin,
+    rc::Rc,
+    task::{Context, Poll, Waker},
+};
 
 use gpui::{App, SharedString, Task, Window};
 
@@ -119,6 +123,15 @@ impl SearchSource {
 impl<I: IntoIterator<Item = SearchableItem>> From<I> for SearchSource {
     fn from(items: I) -> Self {
         Self::new(items)
+    }
+}
+
+/// The answer of a search that is already there, which shows without a frame
+/// of waiting.
+pub(super) fn ready(search: &mut Task<Vec<SearchableItem>>) -> Option<Vec<SearchableItem>> {
+    match Pin::new(search).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(items) => Some(items),
+        Poll::Pending => None,
     }
 }
 

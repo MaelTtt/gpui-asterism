@@ -3,10 +3,8 @@
 
 use std::{
     cell::{Cell, RefCell},
-    pin::Pin,
     rc::Rc,
     sync::Arc,
-    task::{Context, Poll, Waker},
     time::Duration,
 };
 
@@ -31,7 +29,7 @@ use super::{
     SpinnerSize,
     focus::outline,
     icon::{Glyph, icon},
-    search_source::{SearchSource, SearchableItem, Source, matching, narrowed},
+    search_source::{SearchSource, SearchableItem, Source, matching, narrowed, ready},
     text_field::{
         EditorSlot, EngineConfig, EnterHandler, Handlers, Sync, TextEntryTraits, editor_style,
         input_box,
@@ -381,9 +379,7 @@ fn update_results(
     state.search_again();
     state.version.set(Some(version));
     let mut task = search(&query, window, cx);
-    // An answer that is already there shows without a frame of waiting.
-    let ready = Pin::new(&mut task).poll(&mut Context::from_waker(Waker::noop()));
-    if let Poll::Ready(items) = ready {
+    if let Some(items) = ready(&mut task) {
         state.answer(query, items, start);
         return;
     }

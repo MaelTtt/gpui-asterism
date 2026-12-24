@@ -15,7 +15,7 @@ use gpui_asterism::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-asterism; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 255, "{}", OUTDATED);
+    assert!(Component::COUNT == 261, "{}", OUTDATED);
     assert!(Component::Badge as usize == 13, "{}", OUTDATED);
     assert!(Component::Button as usize == 27, "{}", OUTDATED);
     assert!(Component::Calendar as usize == 29, "{}", OUTDATED);
@@ -1647,6 +1647,12 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     ACME_LIGHT_ITEM_RULES,
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -1903,6 +1909,12 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     ACME_DARK_ITEM_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
 ];
 const ACME_LIGHT_COLOR: ColorTokens = ColorTokens {

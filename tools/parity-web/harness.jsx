@@ -97,12 +97,10 @@ function children(value) {
 
 function child(value, key) {
   if (typeof value === 'string') return value;
+  const read = {TopNavMenu: topNavMenuProps, Typeahead: searchProps}[value.component] ?? props;
   return h(
     coreComponent(value.component),
-    {
-      ...(value.component === 'TopNavMenu' ? topNavMenuProps : props)(value.props),
-      key,
-    },
+    {...read(value.props), key},
     children(value.children),
   );
 }
@@ -421,7 +419,7 @@ function topNavMenuProps({items, ...rest}) {
   return {...props(rest), items: items.map(props)};
 }
 
-// A CommandPalette's `searchSource` is written as the items it finds
+// A CommandPalette's or a Typeahead's `searchSource` is written as the items it finds
 // (`group` names an item's heading), or as one that never answers, and
 // `renderItem` as what it draws for each item, by id.
 function searchProps({searchSource, renderItem, ...rest}) {
@@ -479,7 +477,7 @@ function caseProps(component, raw) {
   // It calls the `onChange` it requires as keys enter a date or time.
   if (component === 'DateTimeInput') return {...dateProps(raw), onChange: () => {}};
   if (DATE_COMPONENTS.has(component)) return dateProps(raw);
-  if (component === 'CommandPalette') return searchProps(raw);
+  if (component === 'CommandPalette' || component === 'Typeahead') return searchProps(raw);
   if (component === 'ChatComposerInput') {
     return {...raw, triggers: raw.triggers?.map(triggerProps)};
   }

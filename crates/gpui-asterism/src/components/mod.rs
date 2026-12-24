@@ -69,6 +69,7 @@ mod multi_selector;
 mod nav_icon;
 mod number_input;
 mod number_parse;
+mod option_layer;
 mod outline;
 mod overlay;
 mod pagination;
@@ -78,6 +79,7 @@ mod radio;
 mod resizable;
 mod scroll_chain;
 mod scrollable_area;
+mod search_list;
 mod search_source;
 mod section;
 mod segmented;
@@ -120,6 +122,7 @@ mod top_nav;
 mod top_nav_menu;
 mod tree_list;
 mod truncate;
+mod type_to_select;
 mod typeahead;
 mod unfold;
 mod virtual_rows;
@@ -275,6 +278,7 @@ pub use top_nav_menu::{
     TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem,
 };
 pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
+pub use typeahead::{Typeahead, TypeaheadItem};
 
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {

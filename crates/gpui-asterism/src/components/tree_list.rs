@@ -34,7 +34,7 @@ use super::{
     icon::{Glyph, current_color_icon},
     selection::selected_text,
     text::plain_text,
-    typeahead::{Typeahead, printable_char},
+    type_to_select::{TypeToSelect, printable_char},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -327,7 +327,7 @@ struct TreeState {
     tab_stop: Option<SharedString>,
     /// The row the data last chose as the tab stop.
     seed: Option<SharedString>,
-    typed: Rc<Typeahead>,
+    typed: Rc<TypeToSelect>,
     /// Where the row whose focus ring shows was laid out this frame.
     ring: Rc<Cell<Option<Bounds<Pixels>>>>,
 }

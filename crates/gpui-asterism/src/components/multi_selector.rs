@@ -31,7 +31,7 @@ use super::{
     },
     tooltip::entrance,
     truncate::truncated_line,
-    typeahead::printable_char,
+    type_to_select::printable_char,
 };
 use crate::{
     AsterismStyled as _,

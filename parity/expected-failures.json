@@ -159,5 +159,61 @@
       "box <div> width: web 198.5, gpui 188.5 (-10.00)",
       "pixels: 3558 screenshot pixels differ by up to 238 (allowed 100); see the diff image"
     ]
+  },
+  {
+    "component": "Typeahead",
+    "case": "intrinsic-width",
+    "captures": [
+      "astryx-light"
+    ],
+    "reason": "A browser sizes an input nothing else sizes by its font's average and widest characters, which GPUI does not tell of an installed font; the closest it does tell make this one 10px narrower (docs/known-gaps.md, fonts)",
+    "findings": [
+      "size width: web 198.5, gpui 188.5 (-10.00)",
+      "box <div> width: web 198.5, gpui 188.5 (-10.00)",
+      "pixels: 3560 screenshot pixels differ by up to 244 (allowed 100); see the diff image"
+    ]
+  },
+  {
+    "component": "Typeahead",
+    "case": "intrinsic-width",
+    "captures": [
+      "astryx-dark"
+    ],
+    "reason": "A browser sizes an input nothing else sizes by its font's average and widest characters, which GPUI does not tell of an installed font; the closest it does tell make this one 10px narrower (docs/known-gaps.md, fonts)",
+    "findings": [
+      "size width: web 198.5, gpui 188.5 (-10.00)",
+      "box <div> width: web 198.5, gpui 188.5 (-10.00)",
+      "pixels: 3558 screenshot pixels differ by up to 238 (allowed 100); see the diff image"
+    ]
+  },
+  {
+    "component": "Typeahead",
+    "case": "selected-intrinsic",
+    "captures": [
+      "astryx-light"
+    ],
+    "reason": "A browser sizes an input nothing else sizes by its font's average and widest characters, which GPUI does not tell of an installed font; the closest it does tell make this one 10px narrower (docs/known-gaps.md, fonts)",
+    "findings": [
+      "size width: web 222.5, gpui 212.5 (-10.00)",
+      "box <div> width: web 222.5, gpui 212.5 (-10.00)",
+      "<svg> icon ink left: web 199, gpui 189 (-10.00)",
+      "<svg> icon ink right: web 208, gpui 198 (-10.00)",
+      "pixels: 3760 screenshot pixels differ by up to 244 (allowed 100); see the diff image"
+    ]
+  },
+  {
+    "component": "Typeahead",
+    "case": "selected-intrinsic",
+    "captures": [
+      "astryx-dark"
+    ],
+    "reason": "A browser sizes an input nothing else sizes by its font's average and widest characters, which GPUI does not tell of an installed font; the closest it does tell make this one 10px narrower (docs/known-gaps.md, fonts)",
+    "findings": [
+      "size width: web 222.5, gpui 212.5 (-10.00)",
+      "box <div> width: web 222.5, gpui 212.5 (-10.00)",
+      "<svg> icon ink left: web 199, gpui 189 (-10.00)",
+      "<svg> icon ink right: web 208, gpui 198 (-10.00)",
+      "pixels: 3758 screenshot pixels differ by up to 238 (allowed 100); see the diff image"
+    ]
   }
 ]

@@ -40,7 +40,7 @@ use super::{
     side_nav::close_drawer_after,
     tooltip::{Entrance, entrance, entrance_over},
     top_nav::{Dress, NavSlot, PinnedLayer, TopNavMode, focus_menu},
-    typeahead::{Typeahead, printable_char},
+    type_to_select::{TypeToSelect, printable_char},
     unfold::Unfold,
     wrapped_text::{exact_text, wrapped_text},
 };
@@ -959,7 +959,7 @@ fn menu(
     let close_focus = kept_focus(opened.part("close-focus"), window, cx);
     let typed = window
         .use_keyed_state(opened.part("typeahead"), cx, |_, _| {
-            Rc::new(Typeahead::default())
+            Rc::new(TypeToSelect::default())
         })
         .read(cx)
         .clone();

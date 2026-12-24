@@ -26,7 +26,7 @@ use super::{
         typeahead_match,
     },
     tooltip::entrance,
-    typeahead::printable_char,
+    type_to_select::printable_char,
     wrapped_text::wrapped_text,
 };
 use crate::{

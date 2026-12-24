@@ -1,9 +1,9 @@
-use std::{rc::Rc, sync::Arc};
+use std::rc::Rc;
 
 use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, ElementId, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, RenderOnce, SharedString, StyleRefinement, Styled as _, Window,
+    ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
     base::input::{Enter, Input, InputState},
     div,
     prelude::FluentBuilder as _,
@@ -11,13 +11,13 @@ use gpui::{
 };
 
 use super::{
-    Spinner, SpinnerSize, Tooltip, astryx_values,
+    Spinner, SpinnerSize, astryx_values,
     field::{AttachedStatus, FieldStatusBox, FieldStatusVariant, clear_button},
     focus::hover_group,
     icon::{Glyph, icon},
     text_field::{
         EditorSlot, EnterHandler, FieldFrame, FieldProps, Handlers, Sync, control_type,
-        editor_style, field_setters, input_box, shows_focus, status_icon,
+        editor_style, field_setters, input_box, shows_focus, start_icon,
     },
 };
 use crate::{
@@ -254,7 +254,6 @@ impl RenderOnce for TextInput {
             .max(t.text.body.line_height() + 2.0 * border_width);
         let group = hover_group("text-input", &f.id);
         let rem = f32::from(window.rem_size());
-        let named = |name: &'static str| ElementId::NamedChild(Arc::new(f.id.clone()), name.into());
         let clear =
             (self.has_clear && !f.value.is_empty() && !disabled && !f.read_only).then(|| {
                 let label = translate(
@@ -264,7 +263,7 @@ impl RenderOnce for TextInput {
                 );
                 let (on_change, focus) = (f.on_change.clone(), focus.clone());
                 clear_button(
-                    named("clear"),
+                    f.named("clear"),
                     label,
                     move |window, cx| {
                         if let Some(on_change) = &on_change {
@@ -277,27 +276,12 @@ impl RenderOnce for TextInput {
                     cx,
                 )
             });
-        // Icon size `md`, 1.25rem (`Icon/IconSize.stylex.ts`). A detached
-        // status shows its icon in its own box instead, and a group's
-        // status shows under the group.
-        let start_icon = self.start_icon.or_else(|| {
+        let start = self.start_icon.or_else(|| {
             self.start_glyph.map(|glyph| {
                 icon(glyph.of(icons), rem, t.color.icon_secondary.hsla()).into_any_element()
             })
         });
-        let trailing_status = status
-            .filter(|_| member.is_none() && self.status_variant != FieldStatusVariant::Detached)
-            .map(|status| {
-                let icon = status_icon(status, &t, icons, 20.0, disabled);
-                match f.status.as_ref().and_then(InputStatus::message_text) {
-                    Some(message) if self.status_variant == FieldStatusVariant::Tooltip => {
-                        Tooltip::new(named("status-tooltip"), icon)
-                            .content(message.clone())
-                            .into_any_element()
-                    }
-                    _ => icon.into_any_element(),
-                }
-            });
+        let trailing_status = f.trailing_status(self.status_variant, member, &t, icons);
 
         let control = div()
             .id(f.id.clone())
@@ -316,20 +300,7 @@ impl RenderOnce for TextInput {
             .map(|this| control_type(this, &t.text.body))
             .text_color(t.color.text_primary.hsla())
             .child(frame.render(&t, group))
-            .when_some(start_icon, |this, start_icon| {
-                this.child(
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .size(px(rem))
-                        .text_size(px(rem))
-                        .text_color(t.color.icon_secondary.hsla())
-                        .when(disabled, |this| this.opacity(0.5))
-                        .child(start_icon),
-                )
-            })
+            .children(start.map(|icon| start_icon(icon, disabled, &t, window)))
             .child(input_box(t.text.body.size, window, cx).child(Input::new(&editor)))
             // Before the clear button, which keeps its place as the field
             // turns busy.
@@ -339,7 +310,7 @@ impl RenderOnce for TextInput {
                         .flex_none()
                         .when(disabled, |this| this.opacity(0.5))
                         .child(
-                            Spinner::new(named("spinner"))
+                            Spinner::new(f.named("spinner"))
                                 .size(SpinnerSize::Sm)
                                 .decorative(),
                         ),
@@ -361,17 +332,9 @@ impl RenderOnce for TextInput {
                 })
             });
         let control = scope(scoped, control);
-        // Astryx's disabled-reason tooltip, above the whole control.
-        let control = match self.disabled_message.filter(|_| disabled) {
-            Some(message) => Tooltip::new(named("disabled-message"), control)
-                .content(message)
-                .trigger_style(match member {
-                    Some(_) => StyleRefinement::default().flex_col().flex_1().min_w_0(),
-                    None => StyleRefinement::default().flex_col(),
-                })
-                .into_any_element(),
-            None => control.into_any_element(),
-        };
+        let control = self
+            .field
+            .explain_disabled(control, self.disabled_message, member);
         // In a group, the group's field draws the label and status.
         match member {
             Some(_) => control,

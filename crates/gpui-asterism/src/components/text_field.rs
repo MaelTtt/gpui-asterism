@@ -2,13 +2,14 @@
 //! frames, and the bordered frame, focus ring and status icon drawn around it
 //! (`Field/inputStyles.stylex.ts`).
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use asterism_tokens::{Color, ComponentStyle, Icons, Property, Tokens};
 use gpui::{
-    App, AppContext as _, Autocapitalize, BoxShadow, Context, Div, Edges, ElementId, Entity,
-    EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, SharedString, Styled as _, Subscription, TextInputAction, Window,
+    AnyElement, App, AppContext as _, Autocapitalize, BoxShadow, Context, Div, Edges, ElementId,
+    Entity, EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, SharedString, StyleRefinement, Styled as _, Subscription,
+    TextInputAction, Window,
     base::input::{InputAccessibility, InputEditorStyle, InputEvent, InputState, TextareaState},
     div, point,
     prelude::FluentBuilder as _,
@@ -16,7 +17,8 @@ use gpui::{
 };
 
 use super::{
-    AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, astryx_values,
+    AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, Tooltip,
+    astryx_values,
     field::{Field, FieldStatusVariant, Optionality},
     focus::is_focus_visible,
     icon::{Glyph, icon},
@@ -273,19 +275,79 @@ impl FieldProps {
         }
         .render(control, cx)
     }
+
+    /// The status icon after a field's text, with the message in a tooltip
+    /// when `variant` puts it there. Its size is Icon's `md`, 1.25rem
+    /// (`Icon/IconSize.stylex.ts`). A detached status shows its icon in its
+    /// own box instead, and a group's status shows under the group.
+    pub(super) fn trailing_status(
+        &self,
+        variant: FieldStatusVariant,
+        member: Option<GroupMember>,
+        t: &Tokens,
+        icons: &'static Icons,
+    ) -> Option<AnyElement> {
+        let status = self
+            .status_type()
+            .filter(|_| member.is_none() && variant != FieldStatusVariant::Detached)?;
+        let icon = status_icon(status, t, icons, 20.0, self.disabled);
+        let message = self.status.as_ref().and_then(InputStatus::message_text);
+        Some(match message {
+            Some(message) if variant == FieldStatusVariant::Tooltip => {
+                Tooltip::new(self.named("status-tooltip"), icon)
+                    .content(message.clone())
+                    .into_any_element()
+            }
+            _ => icon.into_any_element(),
+        })
+    }
+
+    /// The id of a part of the field.
+    pub(super) fn named(&self, name: &'static str) -> ElementId {
+        ElementId::NamedChild(Arc::new(self.id.clone()), name.into())
+    }
+
+    /// `control` with a disabled field's reason in a tooltip above it.
+    pub(super) fn explain_disabled(
+        &self,
+        control: AnyElement,
+        message: Option<SharedString>,
+        member: Option<GroupMember>,
+    ) -> AnyElement {
+        match message.filter(|_| self.disabled) {
+            Some(message) => Tooltip::new(self.named("disabled-message"), control)
+                .content(message)
+                .trigger_style(match member {
+                    Some(_) => StyleRefinement::default().flex_col().flex_1().min_w_0(),
+                    None => StyleRefinement::default().flex_col(),
+                })
+                .into_any_element(),
+            None => control,
+        }
+    }
 }
 
-/// The setters every text field has, on its `field: FieldProps`.
-macro_rules! field_setters {
+/// An icon before a field's text, in the secondary icon color at Astryx's
+/// `sm` icon size (1rem).
+pub(super) fn start_icon(icon: AnyElement, disabled: bool, t: &Tokens, window: &Window) -> Div {
+    let rem = window.rem_size();
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(rem)
+        .text_size(rem)
+        .text_color(t.color.icon_secondary.hsla())
+        .when(disabled, |this| this.opacity(0.5))
+        .child(icon)
+}
+
+/// The setters every field with a text in it has, whatever its value is, on
+/// its `field: FieldProps`.
+macro_rules! shared_field_setters {
     ($ty:ident) => {
         impl $ty {
-            /// The text in the field.
-            #[must_use]
-            pub fn value(mut self, value: impl Into<::gpui::SharedString>) -> Self {
-                self.field.value = value.into();
-                self
-            }
-
             /// Text shown while the field is empty.
             #[must_use]
             pub fn placeholder(mut self, placeholder: impl Into<::gpui::SharedString>) -> Self {
@@ -322,18 +384,8 @@ macro_rules! field_setters {
                 self
             }
 
-            /// Refuse edits but keep the full look, focus, selection and copy.
-            #[must_use]
-            pub fn read_only(mut self, read_only: bool) -> Self {
-                self.field.read_only = read_only;
-                self
-            }
-
-            #[doc = concat!(
-                "Mark the label \" ∙ Optional\". Takes precedence over\n[`",
-                stringify!($ty),
-                "::required`]."
-            )]
+            /// Mark the label " ∙ Optional". Takes precedence over
+            /// [`required`](Self::required).
             #[must_use]
             pub fn optional(mut self, optional: bool) -> Self {
                 self.field.optional = optional;
@@ -365,6 +417,38 @@ macro_rules! field_setters {
             #[must_use]
             pub fn label_hidden(mut self, hidden: bool) -> Self {
                 self.field.label_hidden = hidden;
+                self
+            }
+
+            /// Take focus when the field first shows, as Astryx's
+            /// `hasAutoFocus`.
+            #[must_use]
+            pub fn autofocus(mut self, autofocus: bool) -> Self {
+                self.field.autofocus = autofocus;
+                self
+            }
+        }
+    };
+}
+pub(super) use shared_field_setters;
+
+/// The setters every text field has, on its `field: FieldProps`.
+macro_rules! field_setters {
+    ($ty:ident) => {
+        $crate::components::text_field::shared_field_setters!($ty);
+
+        impl $ty {
+            /// The text in the field.
+            #[must_use]
+            pub fn value(mut self, value: impl Into<::gpui::SharedString>) -> Self {
+                self.field.value = value.into();
+                self
+            }
+
+            /// Refuse edits but keep the full look, focus, selection and copy.
+            #[must_use]
+            pub fn read_only(mut self, read_only: bool) -> Self {
+                self.field.read_only = read_only;
                 self
             }
 
@@ -407,14 +491,6 @@ macro_rules! field_setters {
             #[must_use]
             pub fn auto_correct(mut self, auto_correct: bool) -> Self {
                 self.field.traits.auto_correct = Some(auto_correct);
-                self
-            }
-
-            /// Take focus when the field first shows, as Astryx's
-            /// `hasAutoFocus`.
-            #[must_use]
-            pub fn autofocus(mut self, autofocus: bool) -> Self {
-                self.field.autofocus = autofocus;
                 self
             }
         }

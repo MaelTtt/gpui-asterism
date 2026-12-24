@@ -192,8 +192,10 @@ impl Element for Raised {
 
 /// Groups an input with prefix and suffix addons in one connected row, as
 /// Astryx's `InputGroup`: [`InputGroupText`] cells, [`Button`](crate::Button)
-/// addons and a [`TextInput`](crate::TextInput) or
-/// [`NumberInput`](crate::NumberInput). Members drop their own label,
+/// addons and a field: a [`TextInput`](crate::TextInput),
+/// [`NumberInput`](crate::NumberInput), [`DateInput`](crate::DateInput),
+/// [`TimeInput`](crate::TimeInput) or [`Typeahead`](crate::Typeahead).
+/// Members drop their own label,
 /// description and status icon: the group's label names the row, and its
 /// status message shows under it. The group's size and disabled state
 /// carry to its members.

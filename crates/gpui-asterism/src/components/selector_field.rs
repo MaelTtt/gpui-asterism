@@ -37,7 +37,7 @@ use super::{
     themed_padding_block, themed_padding_inline,
     tooltip::entrance,
     truncate::truncated_line,
-    typeahead::Typeahead,
+    type_to_select::TypeToSelect,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -111,7 +111,7 @@ pub(super) struct SelectorState {
     pub(super) highlighted: Cell<Option<usize>>,
     pub(super) keyboard_highlight: Cell<bool>,
     pub(super) query: RefCell<SharedString>,
-    pub(super) typed: Typeahead,
+    pub(super) typed: TypeToSelect,
     pub(super) was_open: Cell<bool>,
     pub(super) opener: RefCell<Option<FocusHandle>>,
     pub(super) inside: Cell<bool>,

@@ -528,11 +528,23 @@ pub enum Component {
     TreeListItem,
     /// `tree-list-item-label`
     TreeListItemLabel,
+    /// `typeahead`
+    Typeahead,
+    /// `typeahead-dropdown`
+    TypeaheadDropdown,
+    /// `typeahead-empty-state`
+    TypeaheadEmptyState,
+    /// `typeahead-item`
+    TypeaheadItem,
+    /// `typeahead-option`
+    TypeaheadOption,
+    /// `typeahead-popup`
+    TypeaheadPopup,
 }
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 255;
+    pub const COUNT: usize = 261;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -791,6 +803,12 @@ impl Component {
         Self::TreeListGuide,
         Self::TreeListItem,
         Self::TreeListItemLabel,
+        Self::Typeahead,
+        Self::TypeaheadDropdown,
+        Self::TypeaheadEmptyState,
+        Self::TypeaheadItem,
+        Self::TypeaheadOption,
+        Self::TypeaheadPopup,
     ];
 
     /// The Astryx theme target name, such as `"button"`.
@@ -1052,6 +1070,12 @@ impl Component {
             Self::TreeListGuide => "tree-list-guide",
             Self::TreeListItem => "tree-list-item",
             Self::TreeListItemLabel => "tree-list-item-label",
+            Self::Typeahead => "typeahead",
+            Self::TypeaheadDropdown => "typeahead-dropdown",
+            Self::TypeaheadEmptyState => "typeahead-empty-state",
+            Self::TypeaheadItem => "typeahead-item",
+            Self::TypeaheadOption => "typeahead-option",
+            Self::TypeaheadPopup => "typeahead-popup",
         }
     }
 }
@@ -4147,6 +4171,12 @@ const DEFAULT_ICONS: &Icons = &Icons {
     },
 };
 const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -7605,6 +7635,12 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     BUTTER_LIGHT_ITEM_RULES,
     &[],
+    BUTTER_LIGHT_DATE_INPUT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -7861,6 +7897,12 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     BUTTER_DARK_ITEM_RULES,
+    &[],
+    BUTTER_DARK_DATE_INPUT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
 ];
 const BUTTER_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -9676,6 +9718,12 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -9905,6 +9953,12 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12033,6 +12087,12 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    GOTHIC_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const GOTHIC_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0xE8F1F6FF),
@@ -13601,6 +13661,12 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -13830,6 +13896,12 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     CHOCOLATE_TEXT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -15564,6 +15636,12 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     NEUTRAL_LIGHT_ITEM_RULES,
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -15820,6 +15898,12 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_ITEM_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
 ];
 const NEUTRAL_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -17913,6 +17997,12 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    STONE_LIGHT_DATE_INPUT_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -18165,6 +18255,12 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
+    STONE_DARK_DATE_INPUT_RULES,
     &[],
     &[],
     &[],
@@ -20072,6 +20168,12 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     Y2K_LIGHT_ITEM_RULES,
     &[],
+    Y2K_LIGHT_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
+    &[],
 ];
 const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
@@ -20328,6 +20430,12 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     Y2K_DARK_ITEM_RULES,
+    &[],
+    Y2K_DARK_AVATAR_RULES,
+    &[],
+    &[],
+    &[],
+    &[],
     &[],
 ];
 const Y2K_LIGHT_COLOR: ColorTokens = ColorTokens {
@@ -21914,6 +22022,16 @@ pub static ENGLISH_MESSAGES: &[(&str, &str)] = &[
     ),
     ("@astryx.topNav.landmarkLabel", "Top navigation"),
     ("@astryx.treeList.toggleChildren", "Toggle children"),
+    ("@astryx.typeahead.clearSelection", "Clear selection"),
+    ("@astryx.typeahead.emptySearchResults", "No results found"),
+    ("@astryx.typeahead.loading", "Loading"),
+    (
+        "@astryx.typeahead.resultCount",
+        "{count, number} {count, plural, one {result} other {results}}",
+    ),
+    ("@astryx.typeahead.searchPlaceholder", "Search…"),
+    ("@astryx.typeahead.searchResults", "Search results"),
+    ("@astryx.typeahead.selectionCleared", "Cleared {label}"),
 ];
 
 /// Astryx's translated catalogs (`locales/<tag>.json`) for the same keys, sorted by tag, each sorted by key: only the messages a catalog translates; the others fall back to the English.
@@ -22387,6 +22505,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "Boonste navigasie"),
             ("@astryx.treeList.toggleChildren", "Wissel subitems"),
+            ("@astryx.typeahead.clearSelection", "Vee keuse uit"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Geen resultate gevind",
+            ),
+            ("@astryx.typeahead.loading", "Laai tans"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultaat} other {resultate}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Soek…"),
+            ("@astryx.typeahead.searchResults", "Soekresultate"),
+            ("@astryx.typeahead.selectionCleared", "{label} uitgevee"),
         ],
     ),
     (
@@ -22852,6 +22983,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "التنقل العلوي"),
             ("@astryx.treeList.toggleChildren", "تبديل العناصر الفرعية"),
+            ("@astryx.typeahead.clearSelection", "مسح التحديد"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "لم ي\u{64f}عثر على نتائج",
+            ),
+            ("@astryx.typeahead.loading", "جار\u{64d} التحميل"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, zero {نتائج} one {نتيجة} two {نتيجتان} few {نتائج} many {نتيجة\u{64b}} other {نتيجة}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "بحث…"),
+            ("@astryx.typeahead.searchResults", "نتائج البحث"),
+            ("@astryx.typeahead.selectionCleared", "تم مسح {label}"),
         ],
     ),
     (
@@ -23377,6 +23521,22 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Mostra/amaga els elements secundaris",
             ),
+            ("@astryx.typeahead.clearSelection", "Esborra la selecció"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "No s’ha trobat cap resultat",
+            ),
+            ("@astryx.typeahead.loading", "S’està carregant"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultat} many {resultats} other {resultats}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Cerca…"),
+            ("@astryx.typeahead.searchResults", "Resultats de la cerca"),
+            (
+                "@astryx.typeahead.selectionCleared",
+                "S’ha esborrat {label}",
+            ),
         ],
     ),
     (
@@ -23867,6 +24027,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Přepnout podřízené položky",
             ),
+            ("@astryx.typeahead.clearSelection", "Vymazat výběr"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Nebyly nalezeny žádné výsledky",
+            ),
+            ("@astryx.typeahead.loading", "Načítání"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {výsledek} few {výsledky} many {výsledku} other {výsledků}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Hledat…"),
+            ("@astryx.typeahead.searchResults", "Výsledky hledání"),
+            ("@astryx.typeahead.selectionCleared", "Vymazáno: {label}"),
         ],
     ),
     (
@@ -24329,6 +24502,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Slå underelementer til/fra",
             ),
+            ("@astryx.typeahead.clearSelection", "Ryd valg"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Ingen resultater fundet",
+            ),
+            ("@astryx.typeahead.loading", "Indlæser"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultat} other {resultater}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Søg…"),
+            ("@astryx.typeahead.searchResults", "Søgeresultater"),
+            ("@astryx.typeahead.selectionCleared", "{label} ryddet"),
         ],
     ),
     (
@@ -24829,6 +25015,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Untereinträge umschalten",
             ),
+            ("@astryx.typeahead.clearSelection", "Auswahl aufheben"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Keine Ergebnisse gefunden",
+            ),
+            ("@astryx.typeahead.loading", "Wird geladen"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {Ergebnis} other {Ergebnisse}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Suchen…"),
+            ("@astryx.typeahead.searchResults", "Suchergebnisse"),
+            ("@astryx.typeahead.selectionCleared", "{label} gelöscht"),
         ],
     ),
     (
@@ -25368,6 +25567,22 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "Επάνω πλοήγηση"),
             ("@astryx.treeList.toggleChildren", "Εναλλαγή θυγατρικών"),
+            ("@astryx.typeahead.clearSelection", "Απαλοιφή επιλογής"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Δεν βρέθηκαν αποτελέσματα",
+            ),
+            ("@astryx.typeahead.loading", "Φόρτωση"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {αποτέλεσμα} other {αποτελέσματα}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Αναζήτηση…"),
+            ("@astryx.typeahead.searchResults", "Αποτελέσματα αναζήτησης"),
+            (
+                "@astryx.typeahead.selectionCleared",
+                "Έγινε απαλοιφή του στοιχείου {label}",
+            ),
         ],
     ),
     (
@@ -25902,6 +26117,22 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Mostrar/ocultar los elementos secundarios",
             ),
+            ("@astryx.typeahead.clearSelection", "Borrar la selección"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "No se han encontrado resultados",
+            ),
+            ("@astryx.typeahead.loading", "Cargando"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultado} many {resultados} other {resultados}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Buscar…"),
+            ("@astryx.typeahead.searchResults", "Resultados de búsqueda"),
+            (
+                "@astryx.typeahead.selectionCleared",
+                "Se ha borrado {label}",
+            ),
         ],
     ),
     (
@@ -26389,6 +26620,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "تغییر وضعیت زیرشاخه\u{200c}ها",
             ),
+            ("@astryx.typeahead.clearSelection", "پاک کردن انتخاب"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "نتیجه\u{200c}ای یافت نشد",
+            ),
+            ("@astryx.typeahead.loading", "در حال بارگذاری"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {نتیجه} other {نتیجه}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "جستجو…"),
+            ("@astryx.typeahead.searchResults", "نتایج جستجو"),
+            ("@astryx.typeahead.selectionCleared", "{label} پاک شد"),
         ],
     ),
     (
@@ -26898,6 +27142,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Näytä tai piilota alakohteet",
             ),
+            ("@astryx.typeahead.clearSelection", "Tyhjennä valinta"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Tuloksia ei löytynyt",
+            ),
+            ("@astryx.typeahead.loading", "Ladataan"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {tulos} other {tulosta}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Hae…"),
+            ("@astryx.typeahead.searchResults", "Hakutulokset"),
+            ("@astryx.typeahead.selectionCleared", "Poistettu {label}"),
         ],
     ),
     (
@@ -27429,6 +27686,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Afficher/masquer les éléments enfants",
             ),
+            ("@astryx.typeahead.clearSelection", "Effacer la sélection"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Aucun résultat trouvé",
+            ),
+            ("@astryx.typeahead.loading", "Chargement"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {résultat} many {résultats} other {résultats}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Rechercher…"),
+            ("@astryx.typeahead.searchResults", "Résultats de recherche"),
+            ("@astryx.typeahead.selectionCleared", "{label} effacé"),
         ],
     ),
     (
@@ -27878,6 +28148,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "ניווט עליון"),
             ("@astryx.treeList.toggleChildren", "הצג/הסתר פריטי משנה"),
+            ("@astryx.typeahead.clearSelection", "נקה את הבחירה"),
+            ("@astryx.typeahead.emptySearchResults", "לא נמצאו תוצאות"),
+            ("@astryx.typeahead.loading", "טוען"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {תוצאה} two {תוצאות} other {תוצאות}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "חיפוש…"),
+            ("@astryx.typeahead.searchResults", "תוצאות חיפוש"),
+            ("@astryx.typeahead.selectionCleared", "{label} נוקה"),
         ],
     ),
     (
@@ -28396,6 +28676,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Alelemek megjelenítése/elrejtése",
             ),
+            ("@astryx.typeahead.clearSelection", "Kijelölés törlése"),
+            ("@astryx.typeahead.emptySearchResults", "Nincs találat"),
+            ("@astryx.typeahead.loading", "Betöltés"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {találat} other {találat}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Keresés…"),
+            ("@astryx.typeahead.searchResults", "Keresési találatok"),
+            ("@astryx.typeahead.selectionCleared", "{label} törölve"),
         ],
     ),
     (
@@ -28924,6 +29214,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Mostra/nascondi gli elementi figlio",
             ),
+            ("@astryx.typeahead.clearSelection", "Cancella la selezione"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Nessun risultato trovato",
+            ),
+            ("@astryx.typeahead.loading", "Caricamento"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {risultato} many {risultati} other {risultati}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Cerca…"),
+            ("@astryx.typeahead.searchResults", "Risultati della ricerca"),
+            ("@astryx.typeahead.selectionCleared", "Cancellato {label}"),
         ],
     ),
     (
@@ -29431,6 +29734,22 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "トップナビゲーション"),
             ("@astryx.treeList.toggleChildren", "子要素の表示を切り替え"),
+            ("@astryx.typeahead.clearSelection", "選択をクリア"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "結果が見つかりません",
+            ),
+            ("@astryx.typeahead.loading", "読み込み中"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, other {件の結果}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "検索…"),
+            ("@astryx.typeahead.searchResults", "検索結果"),
+            (
+                "@astryx.typeahead.selectionCleared",
+                "{label} をクリアしました",
+            ),
         ],
     ),
     (
@@ -29886,6 +30205,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "상단 탐색"),
             ("@astryx.treeList.toggleChildren", "하위 항목 전환"),
+            ("@astryx.typeahead.clearSelection", "선택 해제"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "결과를 찾을 수 없음",
+            ),
+            ("@astryx.typeahead.loading", "로드 중"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number}{count, plural, other {개 결과}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "검색…"),
+            ("@astryx.typeahead.searchResults", "검색 결과"),
+            ("@astryx.typeahead.selectionCleared", "{label} 지움"),
         ],
     ),
     (
@@ -30356,6 +30688,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Onderliggende items in-/uitklappen",
             ),
+            ("@astryx.typeahead.clearSelection", "Selectie wissen"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Geen resultaten gevonden",
+            ),
+            ("@astryx.typeahead.loading", "Laden"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultaat} other {resultaten}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Zoeken…"),
+            ("@astryx.typeahead.searchResults", "Zoekresultaten"),
+            ("@astryx.typeahead.selectionCleared", "{label} gewist"),
         ],
     ),
     (
@@ -30829,6 +31174,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Vis/skjul underelementer",
             ),
+            ("@astryx.typeahead.clearSelection", "Fjern valg"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Ingen resultater funnet",
+            ),
+            ("@astryx.typeahead.loading", "Laster"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultat} other {resultater}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Søk…"),
+            ("@astryx.typeahead.searchResults", "Søkeresultater"),
+            ("@astryx.typeahead.selectionCleared", "Fjernet {label}"),
         ],
     ),
     (
@@ -31327,6 +31685,22 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Przełącz elementy podrzędne",
             ),
+            ("@astryx.typeahead.clearSelection", "Wyczyść zaznaczenie"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Nie znaleziono wyników",
+            ),
+            ("@astryx.typeahead.loading", "Ładowanie"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {wynik} few {wyniki} many {wyników} other {wyniku}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Szukaj…"),
+            ("@astryx.typeahead.searchResults", "Wyniki wyszukiwania"),
+            (
+                "@astryx.typeahead.selectionCleared",
+                "Wyczyszczono: {label}",
+            ),
         ],
     ),
     (
@@ -31818,6 +32192,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "⟦Ţóþ ñàṽíĝàţíóñ⟧"),
             ("@astryx.treeList.toggleChildren", "⟦Ţóĝĝłé çĥíłðřéñ⟧"),
+            ("@astryx.typeahead.clearSelection", "⟦Çłéàř šéłéçţíóñ⟧"),
+            ("@astryx.typeahead.emptySearchResults", "⟦Ñó řéšúłţš ƒóúñð⟧"),
+            ("@astryx.typeahead.loading", "⟦Łóàðíñĝ⟧"),
+            (
+                "@astryx.typeahead.resultCount",
+                "⟦{count, number} {count, plural, one {result} other {results}}⟧",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "⟦Šéàřçĥ…⟧"),
+            ("@astryx.typeahead.searchResults", "⟦Šéàřçĥ řéšúłţš⟧"),
+            ("@astryx.typeahead.selectionCleared", "⟦Çłéàřéð {label}⟧"),
         ],
     ),
     (
@@ -32331,6 +32715,22 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Mostrar/ocultar itens filhos",
             ),
+            ("@astryx.typeahead.clearSelection", "Limpar seleção"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Nenhum resultado encontrado",
+            ),
+            ("@astryx.typeahead.loading", "Carregando"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultado} many {resultados} other {resultados}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Pesquisar…"),
+            ("@astryx.typeahead.searchResults", "Resultados da pesquisa"),
+            (
+                "@astryx.typeahead.selectionCleared",
+                "Seleção de {label} limpa",
+            ),
         ],
     ),
     (
@@ -32840,6 +33240,22 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             (
                 "@astryx.treeList.toggleChildren",
                 "Mostrar/ocultar itens subordinados",
+            ),
+            ("@astryx.typeahead.clearSelection", "Limpar seleção"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Nenhum resultado encontrado",
+            ),
+            ("@astryx.typeahead.loading", "A carregar"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultado} many {resultados} other {resultados}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Pesquisar…"),
+            ("@astryx.typeahead.searchResults", "Resultados da pesquisa"),
+            (
+                "@astryx.typeahead.selectionCleared",
+                "Seleção de {label} limpa",
             ),
         ],
     ),
@@ -33358,6 +33774,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Comută elementele secundare",
             ),
+            ("@astryx.typeahead.clearSelection", "Șterge selecția"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Nu s-au găsit rezultate",
+            ),
+            ("@astryx.typeahead.loading", "Se încarcă"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {rezultat} few {rezultate} other {de rezultate}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Caută…"),
+            ("@astryx.typeahead.searchResults", "Rezultatele căutării"),
+            ("@astryx.typeahead.selectionCleared", "S-a șters {label}"),
         ],
     ),
     (
@@ -33866,6 +34295,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Развернуть или свернуть дочерние элементы",
             ),
+            ("@astryx.typeahead.clearSelection", "Очистить выбор"),
+            ("@astryx.typeahead.emptySearchResults", "Ничего не найдено"),
+            ("@astryx.typeahead.loading", "Загрузка"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {результат} few {результата} many {результатов} other {результата}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Поиск…"),
+            ("@astryx.typeahead.searchResults", "Результаты поиска"),
+            ("@astryx.typeahead.selectionCleared", "Очищено: {label}"),
         ],
     ),
     (
@@ -34359,6 +34798,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "Горња навигација"),
             ("@astryx.treeList.toggleChildren", "Пребаци подставке"),
+            ("@astryx.typeahead.clearSelection", "Обриши избор"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Нема пронађених резултата",
+            ),
+            ("@astryx.typeahead.loading", "Учитавање"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {резултат} few {резултата} other {резултата}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Претрага…"),
+            ("@astryx.typeahead.searchResults", "Резултати претраге"),
+            ("@astryx.typeahead.selectionCleared", "Обрисано: {label}"),
         ],
     ),
     (
@@ -34847,6 +35299,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "Övre navigering"),
             ("@astryx.treeList.toggleChildren", "Växla underelement"),
+            ("@astryx.typeahead.clearSelection", "Rensa markering"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Inga resultat hittades",
+            ),
+            ("@astryx.typeahead.loading", "Läser in"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {resultat} other {resultat}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Sök…"),
+            ("@astryx.typeahead.searchResults", "Sökresultat"),
+            ("@astryx.typeahead.selectionCleared", "Rensade {label}"),
         ],
     ),
     (
@@ -35336,6 +35801,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "Üst gezinme"),
             ("@astryx.treeList.toggleChildren", "Alt öğeleri aç/kapat"),
+            ("@astryx.typeahead.clearSelection", "Seçimi temizle"),
+            ("@astryx.typeahead.emptySearchResults", "Sonuç bulunamadı"),
+            ("@astryx.typeahead.loading", "Yükleniyor"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {sonuç} other {sonuç}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Ara…"),
+            ("@astryx.typeahead.searchResults", "Arama sonuçları"),
+            ("@astryx.typeahead.selectionCleared", "{label} temizlendi"),
         ],
     ),
     (
@@ -35847,6 +36322,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
                 "@astryx.treeList.toggleChildren",
                 "Перемкнути дочірні елементи",
             ),
+            ("@astryx.typeahead.clearSelection", "Очистити вибір"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Результатів не знайдено",
+            ),
+            ("@astryx.typeahead.loading", "Завантаження"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {результат} few {результати} many {результатів} other {результату}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Пошук…"),
+            ("@astryx.typeahead.searchResults", "Результати пошуку"),
+            ("@astryx.typeahead.selectionCleared", "Очищено: {label}"),
         ],
     ),
     (
@@ -36312,6 +36800,19 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "Điều hướng trên cùng"),
             ("@astryx.treeList.toggleChildren", "Bật/tắt mục con"),
+            ("@astryx.typeahead.clearSelection", "Xóa lựa chọn"),
+            (
+                "@astryx.typeahead.emptySearchResults",
+                "Không tìm thấy kết quả",
+            ),
+            ("@astryx.typeahead.loading", "Đang tải"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, other {kết quả}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "Tìm kiếm…"),
+            ("@astryx.typeahead.searchResults", "Kết quả tìm kiếm"),
+            ("@astryx.typeahead.selectionCleared", "Đã xóa {label}"),
         ],
     ),
     (
@@ -36740,6 +37241,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "顶部导航"),
             ("@astryx.treeList.toggleChildren", "切换子项"),
+            ("@astryx.typeahead.clearSelection", "清除选择"),
+            ("@astryx.typeahead.emptySearchResults", "未找到结果"),
+            ("@astryx.typeahead.loading", "加载中"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {个结果} other {个结果}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "搜索……"),
+            ("@astryx.typeahead.searchResults", "搜索结果"),
+            ("@astryx.typeahead.selectionCleared", "已清除 {label}"),
         ],
     ),
     (
@@ -37172,6 +37683,16 @@ pub static LOCALE_MESSAGES: &[(&str, &[(&str, &str)])] = &[
             ),
             ("@astryx.topNav.landmarkLabel", "頂部導覽"),
             ("@astryx.treeList.toggleChildren", "切換子項目"),
+            ("@astryx.typeahead.clearSelection", "清除選取"),
+            ("@astryx.typeahead.emptySearchResults", "找不到結果"),
+            ("@astryx.typeahead.loading", "載入中"),
+            (
+                "@astryx.typeahead.resultCount",
+                "{count, number} {count, plural, one {個結果} other {個結果}}",
+            ),
+            ("@astryx.typeahead.searchPlaceholder", "搜尋……"),
+            ("@astryx.typeahead.searchResults", "搜尋結果"),
+            ("@astryx.typeahead.selectionCleared", "已清除 {label}"),
         ],
     ),
 ];

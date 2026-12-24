@@ -68,7 +68,8 @@ use gpui_asterism::{
     Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
     Toolbar, Tooltip, TooltipFocusTrigger, TopNav, TopNavHeading, TopNavItem, TopNavMegaMenu,
     TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem, TreeList,
-    TreeListDensity, TreeListItem, TreeListVariant, VStack, ViewElement, Weekday, Window, div,
+    TreeListDensity, TreeListItem, TreeListVariant, Typeahead, TypeaheadItem, VStack, ViewElement,
+    Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -199,6 +200,8 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<MetadataListProps>("MetadataList", true, metadata_list),
     mapping::<SelectorProps>("Selector", false, selector),
     mapping::<MultiSelectorProps>("MultiSelector", false, multi_selector),
+    mapping::<TypeaheadProps>("Typeahead", false, typeahead),
+    mapping::<TypeaheadItemProps>("TypeaheadItem", false, typeahead_item),
     mapping::<CommandPaletteProps>("CommandPalette", false, command_palette),
     mapping::<CommandPaletteInputProps>("CommandPaletteInput", false, command_palette_input),
     mapping::<CommandPaletteListProps>("CommandPaletteList", true, command_palette_list),
@@ -5183,14 +5186,119 @@ impl SearchSourceProp {
                 gpui_asterism::AppContext::background_spawn(cx, std::future::pending())
             });
         }
-        SearchSource::new(self.items.into_iter().map(|item| {
-            let found = SearchableItem::new(item.id, item.label).keywords(item.keywords);
-            match item.group {
-                Some(group) => found.group(group),
-                None => found,
-            }
-        }))
+        SearchSource::new(self.items.into_iter().map(SearchItemProp::build))
     }
+}
+
+impl SearchItemProp {
+    fn build(self) -> SearchableItem {
+        let found = SearchableItem::new(self.id, self.label).keywords(self.keywords);
+        match self.group {
+            Some(group) => found.group(group),
+            None => found,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TypeaheadProps {
+    label: String,
+    search_source: SearchSourceProp,
+    value: Option<SearchItemProp>,
+    placeholder: Option<String>,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    size: Option<Astryx<ElementSize>>,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    width: Option<f32>,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_label_hidden: bool,
+    #[serde(default)]
+    has_auto_focus: bool,
+    start_icon: Option<String>,
+    has_clear: Option<bool>,
+    #[serde(default)]
+    has_entries_on_focus: bool,
+    max_menu_items: Option<usize>,
+    min_query_length: Option<usize>,
+    debounce_ms: Option<u64>,
+    empty_search_text: Option<String>,
+    /// What `renderItem` draws, by item id.
+    render_item: Option<Map<String, Value>>,
+}
+
+fn typeahead(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TypeaheadProps = parse(props)?;
+    let rows = p
+        .render_item
+        .map(|rows| search_rows(rows, &id))
+        .transpose()?;
+    let parent = id.clone();
+    Ok(Typeahead::new(id, p.label, p.search_source.build())
+        .value(p.value.map(SearchItemProp::build))
+        .when_some(p.size, |field, size| field.size(size.0))
+        .disabled(p.is_disabled)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .label_hidden(p.is_label_hidden)
+        .autofocus(p.has_auto_focus)
+        .has_entries_on_focus(p.has_entries_on_focus)
+        .when_some(p.placeholder, Typeahead::placeholder)
+        .when_some(p.description, Typeahead::description)
+        .when_some(p.label_tooltip, Typeahead::label_tooltip)
+        .when_some(p.width, |field, width| field.width(px(width)))
+        .when_some(p.status, |field, status| field.status(status.status()))
+        .when_some(p.status_variant, |field, v| field.status_variant(v.0))
+        .when_some(p.disabled_message, Typeahead::disabled_message)
+        .when_some(p.start_icon, |field, name| field.start_icon_named(&name))
+        .when_some(p.has_clear, Typeahead::has_clear)
+        .when_some(p.max_menu_items, Typeahead::max_menu_items)
+        .when_some(p.min_query_length, Typeahead::min_query_length)
+        .when_some(p.debounce_ms, |field, ms| {
+            field.debounce(std::time::Duration::from_millis(ms))
+        })
+        .when_some(p.empty_search_text, Typeahead::empty_search_text)
+        .when_some(rows, |field, rows| {
+            field.render_item(move |item, _, _| search_row(&rows, item, &parent))
+        })
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TypeaheadItemProps {
+    item: SearchItemProp,
+    icon: Option<ElementProp>,
+    description: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+fn typeahead_item(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TypeaheadItemProps = parse(props)?;
+    let icon = p.icon.map(|icon| icon.build(&id, "icon")).transpose()?;
+    Ok(TypeaheadItem::new(&p.item.build())
+        .disabled(p.is_disabled)
+        .when_some(p.description, TypeaheadItem::description)
+        .when_some(icon, TypeaheadItem::icon)
+        .into_any_element())
 }
 
 /// What a `renderItem` draws for each item, by its id.
@@ -9201,6 +9309,8 @@ mod tests {
             ("CheckboxListItem", "align", names::<ItemAlign>()),
             ("FieldStatus", "variant", names::<FieldStatusPlacement>()),
             ("TextInput", "size", names::<ElementSize>()),
+            ("Typeahead", "size", names::<ElementSize>()),
+            ("Typeahead", "statusVariant", names::<FieldStatusVariant>()),
             ("TextArea", "size", names::<ElementSize>()),
             ("NumberInput", "size", names::<ElementSize>()),
             (
