@@ -7,7 +7,7 @@ use asterism_tokens::{Component, Tokens};
 use gpui::{
     App, Context, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
     IntoElement, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, Subscription, Window,
+    Styled as _, Subscription, Window,
     base::input::{Input, InputState, MoveDown, MoveUp},
     prelude::FluentBuilder as _,
     px,
@@ -700,16 +700,10 @@ impl RenderOnce for TimeInput {
                     .map(|time| announcement(named("stepped"), time)),
             );
         let element = scope(scoped, element);
-        let element = match self.disabled_message.clone().filter(|_| disabled) {
-            Some(message) => Tooltip::new(named("disabled-message"), element)
-                .content(message)
-                .trigger_style(match member {
-                    Some(_) => StyleRefinement::default().flex_col().flex_1().min_w_0(),
-                    None => StyleRefinement::default().flex_col(),
-                })
-                .into_any_element(),
-            None => element.into_any_element(),
-        };
+        let reason = self.disabled_message.clone();
+        let element = self
+            .field
+            .explain_editor(element, reason, member, self.loading, window, cx);
         // In a group, the group's field draws the label and status.
         if member.is_some() {
             return element;

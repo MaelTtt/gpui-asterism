@@ -667,11 +667,14 @@
   stop the paste. `htmlMaxLength` is not ported: GPUI Kit's multi-line
   state has no length cap or edit validator, and refusing an edit after the
   fact would move the caret.
-- `TextInput`, `TextArea` and `NumberInput` do not hand their description,
-  disabled message or states (required, invalid, busy) to screen readers:
-  GPUI Kit's editor builds its own accessibility node and takes none of them
-  for it. A status message and "Loading" are announced as they appear, but
-  not again when the field takes focus.
+- Fields you type in (`TextInput`, `TextArea`, `NumberInput`, the date and
+  time fields, `Typeahead`, `Tokenizer`) hand their description, status
+  message, disabled message and states (required, invalid, busy, disabled)
+  to screen readers on a group around the text, not on the text itself as
+  Astryx does: GPUI Kit's editor builds its own accessibility node and takes
+  none of them for it. The texts are the group's name, "Required" first,
+  which screen readers are expected to say as focus enters the field; none
+  has been tried.
 - `TextInput`'s and `TextArea`'s `loading` spinner shows for the caller's
   flag only: Astryx also shows it while a `changeAction` is under way, which
   is not ported. Parity covers the disabled message and the tooltip status variant at rest; their tooltips

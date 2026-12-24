@@ -8,20 +8,23 @@ use asterism_tokens::{Color, ComponentStyle, Icons, Property, Tokens};
 use gpui::{
     AnyElement, App, AppContext as _, Autocapitalize, BoxShadow, Context, Edges, ElementId, Entity,
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, SharedString, StyleRefinement, Styled as _, Subscription,
-    TextAlign, TextInputAction, Window,
+    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, StyleRefinement,
+    Styled as _, Subscription, TextAlign, TextInputAction, Window,
     base::input::{InputAccessibility, InputEditorStyle, InputEvent, InputState, TextareaState},
     point,
     prelude::FluentBuilder as _,
     px,
 };
 
-use crate::mirror::{Div, div, is_rtl};
+use crate::{
+    aria::{Aria as _, ControlStates},
+    mirror::{Div, div, is_rtl},
+};
 
 use super::{
     AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, Tooltip,
     astryx_values,
-    field::{Field, FieldStatusVariant, Optionality},
+    field::{Field, FieldStatusVariant, Optionality, described_by},
     focus::is_focus_visible,
     icon::{Glyph, icon},
     text_input::InputStatusType,
@@ -332,6 +335,66 @@ impl FieldProps {
                 .into_any_element(),
             None => control,
         }
+    }
+
+    /// `control`, which holds the field's editor, with a disabled field's
+    /// reason in a tooltip above it and, for screen readers, in a group that
+    /// says what the editor cannot: its help text, status message, disabled
+    /// reason and states. The kit's editor makes its own accessibility node,
+    /// which takes none of these.
+    ///
+    /// The texts are the group's name, as screen readers say the name of a
+    /// group when focus enters it and not all of them its description.
+    pub(super) fn explain_editor(
+        &self,
+        control: impl IntoElement,
+        message: Option<SharedString>,
+        member: Option<GroupMember>,
+        busy: bool,
+        window: &Window,
+        cx: &App,
+    ) -> AnyElement {
+        let reason = message.clone().filter(|_| self.disabled);
+        let control = self.explain_disabled(control.into_any_element(), message, member);
+        // Always there, or the field would lose its place in the tree, and
+        // an open list or calendar its own, as a screen reader starts or as
+        // there comes to be something to say.
+        let group = div()
+            .id(self.named("described"))
+            .flex()
+            .map(|this| match member {
+                Some(_) => this.flex_1().min_w_0(),
+                None => this.flex_col(),
+            })
+            .child(control);
+        if !window.is_a11y_active() {
+            return group.into_any_element();
+        }
+        let required = Optionality::new(self.optional, self.required).required_text(cx);
+        let status = self.status.as_ref().and_then(InputStatus::message_text);
+        let texts = described_by([
+            required.as_ref(),
+            self.description.as_ref(),
+            status,
+            reason.as_ref(),
+        ]);
+        let states = ControlStates {
+            disabled: self.disabled,
+            busy,
+            required: required.is_some(),
+            read_only: self.read_only,
+            invalid: self.status.as_ref().is_some_and(InputStatus::is_error),
+        };
+        group
+            .when(
+                texts.is_some() || states != ControlStates::default(),
+                |this| {
+                    this.role(gpui::Role::Group)
+                        .aria_label(texts.unwrap_or_else(|| self.label.clone()))
+                        .aria(move |node| states.write(node))
+                },
+            )
+            .into_any_element()
     }
 }
 

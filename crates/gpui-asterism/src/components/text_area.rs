@@ -5,7 +5,7 @@ use gpui::{
     AnyElement, App, AppContext as _, Bounds, CursorStyle, Edges, ElementId, EmptyView,
     Focusable as _, Font, FontWeight, Hsla, InteractiveElement as _, IntoElement, MouseButton,
     ParentElement as _, PathBuilder, Pixels, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled as _, TextRun, Window,
+    StatefulInteractiveElement as _, Styled as _, TextRun, Window,
     base::input::{IndentInline, OutdentInline, Paste, Textarea, TextareaState},
     canvas, point,
     prelude::FluentBuilder as _,
@@ -652,14 +652,14 @@ impl RenderOnce for TextArea {
                 })
             });
         let control = scope(scoped, control);
-        // Astryx's disabled-reason tooltip, above the whole control.
-        let control = match self.disabled_message.filter(|_| disabled) {
-            Some(message) => Tooltip::new(named("disabled-message"), control)
-                .content(message)
-                .trigger_style(StyleRefinement::default().flex_col())
-                .into_any_element(),
-            None => control.into_any_element(),
-        };
+        let control = self.field.explain_editor(
+            control,
+            self.disabled_message,
+            None,
+            self.loading,
+            window,
+            cx,
+        );
         self.field.wrap(control, self.status_variant, &t, cx)
     }
 }

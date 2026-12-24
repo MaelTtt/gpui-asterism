@@ -10508,6 +10508,111 @@ fn controls_are_described_by_their_help_status_and_disabled_reason(cx: &mut Test
     }
 }
 
+/// Whether `inner` is somewhere under `outer`, both by name.
+fn is_within(tree: &serde_json::Value, outer: &str, inner: &str) -> bool {
+    let named = |name: &str| {
+        let nodes = tree.as_object().unwrap().iter();
+        let mut ids = nodes.filter(|(_, node)| node["aria"]["label"] == name);
+        ids.next().unwrap_or_else(|| panic!("no {name}")).0.clone()
+    };
+    let (outer, mut at) = (named(outer), named(inner));
+    while at != outer {
+        let nodes = tree.as_object().unwrap().iter();
+        let holds = |node: &serde_json::Value| {
+            let children = node["children"].as_array();
+            children.is_some_and(|ids| {
+                ids.iter()
+                    .any(|id| id.as_str().map_or(id.to_string(), str::to_owned) == at)
+            })
+        };
+        match nodes.into_iter().find(|(_, node)| holds(node)) {
+            Some((parent, _)) => at.clone_from(parent),
+            None => return false,
+        }
+    }
+    true
+}
+
+#[gpui::test]
+fn text_fields_sit_in_a_group_that_says_their_help_and_states(cx: &mut TestAppContext) {
+    let error = || InputStatus::error("Fix it");
+    let cx = mount_in_root(cx, move || {
+        div()
+            .child(
+                TextInput::new("name", "Name")
+                    .description("As on your card")
+                    .required(true)
+                    .status(error())
+                    .loading(true),
+            )
+            .child(TextArea::new("bio", "Bio").description("A few words"))
+            .child(
+                NumberInput::new("age", "Age")
+                    .disabled(true)
+                    .disabled_message("Managed"),
+            )
+            .child(DateInput::new("day", "Day").description("Any weekday"))
+            .child(TimeInput::new("time", "Time").description("Local time"))
+            .child(DateTimeInput::new("start", "Start").description("When it opens"))
+            .child(TextInput::new("plain", "Plain"))
+            .child(TextInput::new("off", "Off").disabled(true))
+            .into_any_element()
+    });
+    let tree = accessibility_tree(cx);
+    for (group, field) in [
+        ("Required As on your card Fix it", "Name"),
+        ("A few words", "Bio"),
+        ("Managed", "Age"),
+        ("Any weekday", "Day"),
+        ("Local time", "Time"),
+    ] {
+        assert!(is_within(&tree, group, field), "{field} is not in {group}");
+    }
+    let groups: Vec<_> = nodes_with_role(cx, "Group")
+        .iter()
+        .map(|node| node["label"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    assert!(groups.iter().any(|name| name == "When it opens"));
+    assert!(groups.iter().all(|name| name != "Plain"), "{groups:?}");
+
+    let name = written_node(cx, "Required As on your card Fix it");
+    assert!(name.is_required() && name.is_busy() && !name.is_disabled());
+    assert!(name.invalid().is_some());
+    assert!(written_node(cx, "Managed").is_disabled());
+    // With nothing to say but its state, the group takes the field's name.
+    assert!(written_node(cx, "Off").is_disabled());
+}
+
+#[gpui::test]
+fn a_text_field_keeps_its_text_and_focus_as_its_group_gets_something_to_say(
+    cx: &mut TestAppContext,
+) {
+    let wrong = Rc::new(Cell::new(false));
+    let shown = wrong.clone();
+    let cx = mount_in_root(cx, move || {
+        TextInput::new("name", "Name")
+            .value("Ada")
+            .when(shown.get(), |this| this.status(InputStatus::error("Taken")))
+            .into_any_element()
+    });
+    cx.simulate_accessibility_activation();
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+    press(cx, "tab");
+    let editor = |cx: &mut VisualTestContext| {
+        let tree = accessibility_tree(cx);
+        let nodes = tree.as_object().unwrap().iter();
+        let mut fields = nodes.filter(|(_, node)| node["aria"]["role"] == "TextInput");
+        fields.next().expect("a field").0.clone()
+    };
+    let before = editor(cx);
+    let focus = cx.update(|window, cx| window.focused(cx));
+    assert!(focus.is_some());
+    wrong.set(true);
+    assert_eq!(editor(cx), before);
+    assert_eq!(cx.update(|window, cx| window.focused(cx)), focus);
+    assert!(is_within(&accessibility_tree(cx), "Taken", "Name"));
+}
+
 /// The names of [`logged`] blocks in the order they paint.
 type PaintLog = Rc<RefCell<Vec<&'static str>>>;
 

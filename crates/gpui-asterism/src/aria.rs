@@ -72,7 +72,7 @@ pub(crate) trait Aria: StatefulInteractiveElement {
 impl<E: StatefulInteractiveElement> Aria for E {}
 
 /// The states of a form control.
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct ControlStates {
     /// For a control that keeps its place in the tab order.
     pub disabled: bool,

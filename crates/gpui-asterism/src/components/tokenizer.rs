@@ -1110,9 +1110,14 @@ impl RenderOnce for Tokenizer {
         } else {
             control
         };
-        let control = self
-            .field
-            .explain_disabled(control, self.disabled_message, member);
+        let control = self.field.explain_editor(
+            control,
+            self.disabled_message,
+            member,
+            list.is_busy(),
+            window,
+            cx,
+        );
         // In a group, the group's field draws the label and status.
         match member {
             Some(_) => control,

@@ -346,9 +346,14 @@ impl RenderOnce for TextInput {
                 })
             });
         let control = scope(scoped, control);
-        let control = self
-            .field
-            .explain_disabled(control, self.disabled_message, member);
+        let control = self.field.explain_editor(
+            control,
+            self.disabled_message,
+            member,
+            self.loading,
+            window,
+            cx,
+        );
         // In a group, the group's field draws the label and status.
         match member {
             Some(_) => control,

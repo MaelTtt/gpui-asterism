@@ -8,7 +8,7 @@ use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
     Action, App, Context, ElementId, Entity, FocusHandle, Focusable as _, InteractiveElement as _,
     IntoElement, KeyBinding, ParentElement as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Window,
     base::{
         Popup,
         input::{Enter, Escape, Input, InputState, MoveDown, MoveEnd, MoveHome, MoveUp},
@@ -23,7 +23,7 @@ use jiff::civil::{Date, DateTime, Time, Weekday};
 use super::{
     AstryxValue as _, Calendar, CalendarHandle, CalendarValue, DateInputFormat, ElementSize,
     EntryErrorBehavior, InputStatus, InputStatusType, PopoverAlignment, PopoverPlacement, Spinner,
-    SpinnerSize, ThemedBox, Tooltip,
+    SpinnerSize, ThemedBox,
     calendar_popup::CalendarPopup,
     copied::{announcement, announcement_as},
     date_entry::{Commit, DateEntry, EntryRules},
@@ -838,13 +838,10 @@ impl RenderOnce for DateTimeInput {
             .child(date)
             .child(time);
         let element = scope(scoped, element);
-        let element = match self.disabled_message.take().filter(|_| disabled) {
-            Some(message) => Tooltip::new(named("disabled-message"), element)
-                .content(message)
-                .trigger_style(StyleRefinement::default().flex_col())
-                .into_any_element(),
-            None => element,
-        };
+        let reason = self.disabled_message.take();
+        let element = self
+            .field
+            .explain_editor(element, reason, None, self.loading, window, cx);
         self.field
             .wrap(element, FieldStatusVariant::Detached, &t, cx)
     }

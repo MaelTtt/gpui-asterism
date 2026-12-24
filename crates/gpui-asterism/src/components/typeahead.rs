@@ -664,9 +664,14 @@ impl RenderOnce for Typeahead {
             }),
         );
         let control = scope(scoped, control);
-        let control = self
-            .field
-            .explain_disabled(control, self.disabled_message, member);
+        let field = &self.field;
+        let control = if shown.is_some() {
+            // The value has the focus then, and its own description.
+            field.explain_disabled(control, self.disabled_message, member)
+        } else {
+            let busy = list.is_busy();
+            field.explain_editor(control, self.disabled_message, member, busy, window, cx)
+        };
         // In a group, the group's field draws the label and status.
         match member {
             Some(_) => control,
