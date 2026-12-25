@@ -187,6 +187,10 @@ pub struct Gallery {
     lightbox_index: usize,
     drawer_start: bool,
     drawer_scrim: bool,
+    /// The BottomSheet example: which of its sheets are open (crossings,
+    /// confirmation, notices), and the crossing picked.
+    sheets: [bool; 3],
+    crossing: usize,
     /// The Thumbnail example's attachments left, and the one last opened.
     thumbnails: Vec<usize>,
     thumbnail_opened: Option<&'static str>,
@@ -368,6 +372,8 @@ impl Gallery {
             lightbox_index: 0,
             drawer_start: false,
             drawer_scrim: true,
+            sheets: [false; 3],
+            crossing: 0,
             thumbnails: (0..PICTURES.len()).collect(),
             thumbnail_opened: None,
             rename_dialog: false,
@@ -4923,6 +4929,100 @@ impl Render for Gallery {
                         ),
                 )
         });
+        let set_sheet = |sheet: usize| {
+            cx.listener(move |this, open: &bool, _, cx| {
+                this.sheets[sheet] = *open;
+                cx.notify();
+            })
+        };
+        let show_sheet = |sheet: usize| {
+            cx.listener(move |this, _, _, cx| {
+                this.sheets[sheet] = true;
+                cx.notify();
+            })
+        };
+        let bottom_sheets = shown.has("BottomSheet").then(|| {
+            let (place, leaves) = CROSSINGS[self.crossing];
+            row()
+                .child(
+                    Button::new("open-crossings", "Choose a crossing")
+                        .variant(ButtonVariant::Secondary)
+                        .on_click(show_sheet(0)),
+                )
+                .child(
+                    Button::new("open-notices", "Harbor notices")
+                        .variant(ButtonVariant::Secondary)
+                        .on_click(show_sheet(2)),
+                )
+                .child(
+                    BottomSheet::new("crossings", "Choose a crossing")
+                        .open(self.sheets[0])
+                        .on_open_change(set_sheet(0))
+                        .height(BottomSheetHeight::Hug)
+                        .child(
+                            VStack::new()
+                                .gap(SpacingStep::S3)
+                                .child(Heading::new(2, "Choose a crossing"))
+                                .child(List::new("crossing-list").items(
+                                    CROSSINGS.iter().enumerate().map(|(i, (place, leaves))| {
+                                        ListItem::new(("crossing", i), *place)
+                                            .description(*leaves)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.crossing = i;
+                                                this.sheets[1] = true;
+                                                cx.notify();
+                                            }))
+                                    }),
+                                )),
+                        ),
+                )
+                .child(
+                    BottomSheet::new("crossing-confirm", "Book this crossing")
+                        .open(self.sheets[1])
+                        .on_open_change(set_sheet(1))
+                        .height(BottomSheetHeight::Hug)
+                        .child(
+                            VStack::new()
+                                .gap(SpacingStep::S3)
+                                .child(Heading::new(2, format!("To {place}?")))
+                                .child(Text::new(leaves))
+                                .child(
+                                    row()
+                                        .child(
+                                            Button::new("crossing-book", "Book")
+                                                .variant(ButtonVariant::Primary)
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.sheets = [false; 3];
+                                                    cx.notify();
+                                                })),
+                                        )
+                                        .child(Button::new("crossing-back", "Back").on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.sheets[1] = false;
+                                                cx.notify();
+                                            }),
+                                        )),
+                                ),
+                        ),
+                )
+                .child(
+                    BottomSheet::new("notices", "Harbor notices")
+                        .open(self.sheets[2])
+                        .on_open_change(set_sheet(2))
+                        .height(BottomSheetHeight::Tall)
+                        .snap_points([0.5, 0.2])
+                        .child(
+                            VStack::new()
+                                .gap(SpacingStep::S3)
+                                .child(Heading::new(2, "Harbor notices"))
+                                .children((0..5).flat_map(|_| NOTICES).enumerate().map(
+                                    |(i, notice)| {
+                                        Text::new(format!("{}. {notice}", i + 1)).into_any_element()
+                                    },
+                                )),
+                        ),
+                )
+        });
         let thumbnails = shown.has("Thumbnail").then(|| {
             div()
                 .flex()
@@ -6227,6 +6327,11 @@ impl Render for Gallery {
                 drawers,
             ),
             Demo::new(
+                "BottomSheet",
+                "Panels that rise from the bottom of the window. Pull one down by the bar at its top to close it. The notices also rest at half the window, or with only their top showing, and picking a crossing opens a second sheet over the first.",
+                bottom_sheets,
+            ),
+            Demo::new(
                 "AppShell",
                 "Navigation above and beside content that scrolls. In a window under 1536 pixels wide, the second one's navigation folds into a drawer that a button in its bar opens.",
                 app_shells,
@@ -6490,7 +6595,21 @@ const CONVERSATION: [(ChatMessageSender, &str); 6] = [
 const CONVERSATION_ANSWER: &str =
     "This is an example, so every answer is the same. Scroll up before the next one comes.";
 
-/// The Thumbnail example's pictures: a name, what each shows, and SVG.
+/// The BottomSheet example's crossings: where to, and when.
+const CROSSINGS: [(&str, &str); 3] = [
+    ("Gull Island", "Leaves at 9:20, 35 minutes"),
+    ("The lighthouse", "Leaves at 10:05, 50 minutes"),
+    ("South shore", "Leaves at 11:40, 1 hour 10"),
+];
+
+/// Its harbor notices, shown several times over so that they scroll.
+const NOTICES: [&str; 4] = [
+    "Berth 12 is closed for repairs until Friday.",
+    "Strong wind from the west this evening: double your lines.",
+    "The fuel dock opens an hour later on Sunday.",
+    "Dredging in the north channel: keep to the green buoys.",
+];
+
 /// The Drawer example's hosts: name, region, status and uptime.
 const HOSTS: [(&str, &str, &str, &str); 3] = [
     ("web-01", "us-east-1", "Healthy", "12 days"),
@@ -6498,6 +6617,7 @@ const HOSTS: [(&str, &str, &str, &str); 3] = [
     ("db-01", "us-east-1", "Healthy", "41 days"),
 ];
 
+/// The Thumbnail example's pictures: a name, what each shows, and SVG.
 const PICTURES: [(&str, &str, &str); 3] = [
     (
         "dunes.svg",

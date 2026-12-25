@@ -2,7 +2,7 @@
 
 # Coverage
 
-168 of 209 Astryx components are ported. For each, the Astryx props its
+169 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -101,6 +101,7 @@ yet:
 | `Lightbox` | `isOpen`, `onOpenChange`, `media`, `index`, `hasZoom`, `defaultIndex` | `onIndexChange`, `hasAutoPlay`, `xstyle` |
 | `DialogHeader` | `title`, `subtitle`, `onOpenChange`, `startContent`, `endContent`, `endContentEdgeCompensation`, `hasDivider` | none |
 | `AlertDialog` | `isOpen`, `onOpenChange`, `title`, `description`, `actionLabel`, `onAction`, `cancelLabel`, `actionVariant`, `isActionLoading`, `width`, `isInline` | none |
+| `BottomSheet` | `isOpen`, `onOpenChange`, `purpose`, `label`, `children`, `padding`, `height`, `snapPoints`, `hasScrim` | `finalFocusRef`, `sheetId` |
 | `Drawer` | `isOpen`, `onOpenChange`, `label`, `children`, `side`, `width`, `experimental`, `hasScrim`, `purpose`, `padding` | none |
 | `DrawerHeader` | `title`, `subtitle`, `onOpenChange`, `startContent`, `endContent`, `endContentEdgeCompensation`, `hasDivider` | none |
 | `MobileNav` | `isOpen`, `children`, `header`, `width`, `side`, `label` | `onOpenChange`, `xstyle`, `className`, `style`, `ref`, `data-testid` |

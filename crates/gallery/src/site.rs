@@ -86,8 +86,8 @@ fn category(title: &str) -> &'static str {
         | "InputGroup" => "Form Controls",
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
         | "Stepper" | "TopNav" => "Navigation",
-        "Dialog" | "AlertDialog" | "CommandPalette" | "Drawer" | "Overlay" | "Popover"
-        | "Tooltip" | "HoverCard" | "Lightbox" => "Overlay",
+        "Dialog" | "AlertDialog" | "BottomSheet" | "CommandPalette" | "Drawer" | "Overlay"
+        | "Popover" | "Tooltip" | "HoverCard" | "Lightbox" => "Overlay",
         "List" | "MetadataList" | "Table" | "TreeList" => "Table & List",
         _ => "Layout",
     }
@@ -140,6 +140,7 @@ fn usage(title: &str) -> String {
             "PowerSearch, PowerSearchConfig, PowerSearchField, PowerSearchFilter".to_owned()
         }
         "Tokenizer" => "SearchableItem, Tokenizer".to_owned(),
+        "BottomSheet" => "BottomSheet, BottomSheetHeight".to_owned(),
         "Carousel" => "Carousel, CarouselHandle".to_owned(),
         "TransferList" => "Reorderable, TransferList, TransferListOption".to_owned(),
         "TransferListSelector" => {

@@ -350,6 +350,17 @@
   or any CSS length. The dialog does not see the title of a
   `DialogHeader` it holds inside a `Layout` (Astryx links them through
   `aria-labelledby`, and GPUI has no relations), so `aria_label` names it.
+- `BottomSheet` follows Astryx's mouse and pen drags. Its touch drags
+  (UIKit's rubber band and release), the room it makes for an on-screen
+  keyboard, haptics, a device's safe area and `BottomSheetSwitcher` with
+  its `sheetId`, which Astryx deprecates, are not ported. A sheet under
+  another moves up and gets narrower, its content cut at the sides, where
+  Astryx scales it down whole (GPUI cannot scale an element). When one
+  takes another's place the old one slides out as the new one slides in,
+  where Astryx lines them up and fades the old one. A sheet caught while
+  it settles is held where it is, where Astryx's jumps to its stop. Its
+  heights and `padding` are in pixels or a share of the window, where
+  Astryx also takes any CSS length and a spacing step.
 - `Drawer` is not a native `<dialog>`: without a scrim it is a panel drawn
   over the page that leaves the page usable, and Escape closes it while
   focus is on the page unless another modal layer holds focus, where

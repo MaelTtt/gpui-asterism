@@ -64,6 +64,10 @@ pub enum Component {
     BannerTitle,
     /// `blockquote`
     Blockquote,
+    /// `bottom-sheet`
+    BottomSheet,
+    /// `bottom-sheet-handle`
+    BottomSheetHandle,
     /// `breadcrumb-item`
     BreadcrumbItem,
     /// `breadcrumb-item-menu-trigger`
@@ -572,7 +576,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 275;
+    pub const COUNT: usize = 277;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -599,6 +603,8 @@ impl Component {
         Self::BannerMessage,
         Self::BannerTitle,
         Self::Blockquote,
+        Self::BottomSheet,
+        Self::BottomSheetHandle,
         Self::BreadcrumbItem,
         Self::BreadcrumbItemMenuTrigger,
         Self::BreadcrumbMenu,
@@ -880,6 +886,8 @@ impl Component {
             Self::BannerMessage => "banner-message",
             Self::BannerTitle => "banner-title",
             Self::Blockquote => "blockquote",
+            Self::BottomSheet => "bottom-sheet",
+            Self::BottomSheetHandle => "bottom-sheet-handle",
             Self::BreadcrumbItem => "breadcrumb-item",
             Self::BreadcrumbItemMenuTrigger => "breadcrumb-item-menu-trigger",
             Self::BreadcrumbMenu => "breadcrumb-menu",
@@ -4511,6 +4519,8 @@ const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
 ];
 const DEFAULT_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x0064E0FF),
@@ -7543,6 +7553,8 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_LIGHT_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -7819,6 +7831,8 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    BUTTER_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],
@@ -9658,6 +9672,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     CHOCOLATE_BUTTON_RULES,
     &[],
     &[],
@@ -9908,6 +9924,8 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -12056,6 +12074,8 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    GOTHIC_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -13648,6 +13668,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     MATCHA_BUTTON_RULES,
     &[],
     &[],
@@ -13898,6 +13920,8 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
 ];
 const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -15661,6 +15685,8 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     NEUTRAL_BUTTON_RULES,
     &[],
     &[],
@@ -15925,6 +15951,8 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_BADGE_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -18062,6 +18090,8 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
     STONE_BUTTON_RULES,
     &[],
     &[],
@@ -18327,6 +18357,8 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     STONE_BADGE_RULES,
     STONE_BANNER_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -20293,6 +20325,8 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_LIGHT_AVATAR_RULES,
+    &[],
     &[],
     &[],
     &[],
@@ -20569,6 +20603,8 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    Y2K_DARK_AVATAR_RULES,
     &[],
     &[],
     &[],

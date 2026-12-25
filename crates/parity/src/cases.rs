@@ -15,46 +15,46 @@ use gpui_asterism::{
     AlertDialog, AnyElement, App, AppShell, AppShellBreakpoint, AppShellVariant, AspectRatio,
     AspectRatioFit, AstryxValue, AutoCapitalize, Avatar, AvatarGroup, AvatarGroupOverflow,
     AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
-    Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem, Breadcrumbs,
-    BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Calendar, CalendarValue, Card,
-    CardVariant, Carousel, CarouselHandle, Center, CenterAxis, ChatBubbleGroup, ChatComposer,
-    ChatComposerDrawer, ChatComposerInput, ChatComposerInsert, ChatComposerStatus,
-    ChatComposerStatusPosition, ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatLayout,
-    ChatLayoutScrollButton, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
-    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSendButton,
-    ChatSystemMessage, ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall,
-    ChatToolCallStatus, ChatToolCalls, Checkbox, CheckboxList, CheckboxListItem, Citation,
-    CitationVariant, ClickableCard, Code, CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor,
-    CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
-    CollapsibleGroupType, ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter,
-    CommandPaletteGroup, CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin,
-    CommentUser, CommentUserKind, ComplexSelector, ContextMenu, ControlSize, Date, DateInput,
-    DateInputFormat, DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog,
-    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
-    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
-    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
-    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
-    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
-    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
-    FieldStatusVariant, FileInput, FileInputMode, FormLayout, FormLayoutDirection, FormOptionality,
-    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
-    HeadingType, HourFormat, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup,
-    InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout,
-    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Lightbox, LightboxMedia,
-    Link, List, ListDensity, ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign,
-    MarkdownDensity, MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode,
-    MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem, MobileNav,
-    MobileNavSide, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput,
-    Outline, OutlineDensity, OutlineItem, OverflowCollapse, OverflowList, Overlay, OverlayAlign,
-    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
-    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, PowerSearch,
-    PowerSearchConfig, PowerSearchDateUnit, PowerSearchDay, PowerSearchEntity, PowerSearchField,
-    PowerSearchFilter, PowerSearchInput, PowerSearchNumbers, PowerSearchOperator,
-    PowerSearchOption, PowerSearchRelativeDate, PowerSearchResultCount, PowerSearchValue,
-    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
-    ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    Banner, BannerContainer, BannerStatus, Blockquote, BottomSheet, BottomSheetHeight,
+    BottomSheetSnapPoint, BreadcrumbItem, Breadcrumbs, BreadcrumbsVariant, Button, ButtonGroup,
+    ButtonVariant, Calendar, CalendarValue, Card, CardVariant, Carousel, CarouselHandle, Center,
+    CenterAxis, ChatBubbleGroup, ChatComposer, ChatComposerDrawer, ChatComposerInput,
+    ChatComposerInsert, ChatComposerStatus, ChatComposerStatusPosition, ChatComposerToken,
+    ChatComposerTrigger, ChatDensity, ChatLayout, ChatLayoutScrollButton, ChatMessage,
+    ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata,
+    ChatMessageSender, ChatMessageStatus, ChatSendButton, ChatSystemMessage,
+    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
+    Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code,
+    CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
+    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
+    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
+    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
+    CommentUserKind, ComplexSelector, ContextMenu, ControlSize, Date, DateInput, DateInputFormat,
+    DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
+    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
+    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
+    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
+    FieldStatusPlacement, FieldStatusVariant, FileInput, FileInputMode, FormLayout,
+    FormLayoutDirection, FormOptionality, Grid, GridAlign, GridColumns, GridRepeat, GridSpan,
+    GridSpanColumns, HStack, Heading, HeadingType, HourFormat, HoverCard, IconButton, InfoTip,
+    InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign,
+    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Lightbox,
+    LightboxMedia, Link, List, ListDensity, ListEdge, ListItem, ListStyle, Markdown,
+    MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MarkdownSource, MediaTheme,
+    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
+    MobileNav, MobileNavSide, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon,
+    NumberInput, Outline, OutlineDensity, OutlineItem, OverflowCollapse, OverflowList, Overlay,
+    OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize,
+    PaginationVariant, ParentElement as _, PillPlacement, Popover, PopoverAlignment,
+    PopoverPlacement, PowerSearch, PowerSearchConfig, PowerSearchDateUnit, PowerSearchDay,
+    PowerSearchEntity, PowerSearchField, PowerSearchFilter, PowerSearchInput, PowerSearchNumbers,
+    PowerSearchOperator, PowerSearchOption, PowerSearchRelativeDate, PowerSearchResultCount,
+    PowerSearchValue, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis,
+    ScrollableArea, ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider,
+    SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
     SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
@@ -194,6 +194,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<LightboxProps>("Lightbox", false, lightbox),
     mapping::<DialogHeaderProps>("DialogHeader", false, dialog_header),
     mapping::<AlertDialogProps>("AlertDialog", false, alert_dialog),
+    mapping::<BottomSheetProps>("BottomSheet", true, bottom_sheet),
     mapping::<DrawerProps>("Drawer", true, drawer),
     mapping::<DialogHeaderProps>("DrawerHeader", false, drawer_header),
     mapping::<MobileNavProps>("MobileNav", true, mobile_nav),
@@ -6701,6 +6702,80 @@ fn typed_dialog_header(props: &Map<String, Value>, id: ElementId) -> Result<Dial
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct BottomSheetProps {
+    is_open: bool,
+    /// Astryx requires a handler; the harness passes a no-op for `true`.
+    on_open_change: Option<bool>,
+    label: String,
+    #[serde(default)]
+    purpose: Astryx<DialogPurpose>,
+    padding: Option<f32>,
+    height: Option<SheetHeight>,
+    #[serde(default)]
+    snap_points: Vec<SheetSnapPoint>,
+    has_scrim: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SheetHeight {
+    Named(Astryx<BottomSheetHeight>),
+    Pixels(f32),
+}
+
+/// A share of the window, or a string in `%` or `px`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum SheetSnapPoint {
+    Share(f32),
+    Text(String),
+}
+
+impl SheetSnapPoint {
+    fn point(self) -> Result<BottomSheetSnapPoint, String> {
+        let number = |text: &str| text.parse::<f32>().map_err(|e| format!("{text}: {e}"));
+        match self {
+            Self::Share(share) => Ok(share.into()),
+            Self::Text(text) => match (text.strip_suffix('%'), text.strip_suffix("px")) {
+                (Some(percent), _) => Ok((number(percent)? / 100.0).into()),
+                (_, Some(pixels)) => Ok(px(number(pixels)?).into()),
+                _ => Err(format!("snap point {text:?} is neither a % nor a px")),
+            },
+        }
+    }
+}
+
+fn bottom_sheet(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: BottomSheetProps = parse(props)?;
+    let snaps = p
+        .snap_points
+        .into_iter()
+        .map(SheetSnapPoint::point)
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(BottomSheet::new(id.clone(), p.label)
+        .open(p.is_open)
+        .when(p.on_open_change == Some(true), |sheet| {
+            sheet.on_open_change(|_, _, _| {})
+        })
+        .purpose(p.purpose.0)
+        .map(|sheet| match p.height {
+            Some(SheetHeight::Named(height)) => sheet.height(height.0),
+            Some(SheetHeight::Pixels(height)) => sheet.fixed_height(px(height)),
+            None => sheet,
+        })
+        .snap_points(snaps)
+        .when_some(p.has_scrim, BottomSheet::has_scrim)
+        .when_some(space_step("padding", p.padding)?, BottomSheet::padding)
+        .children(children.elements(&id)?)
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct DrawerProps {
     is_open: bool,
     /// Astryx requires a handler; the harness passes a no-op for `true`.
@@ -10544,6 +10619,7 @@ mod tests {
             ("Drawer", "side", names::<DrawerSide>()),
             ("MobileNav", "side", names::<MobileNavSide>()),
             ("Drawer", "purpose", names::<DialogPurpose>()),
+            ("BottomSheet", "purpose", names::<DialogPurpose>()),
             (
                 "DrawerHeader",
                 "endContentEdgeCompensation",

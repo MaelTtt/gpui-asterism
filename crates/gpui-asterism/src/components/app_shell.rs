@@ -390,7 +390,7 @@ fn skip_link(
 
 /// Scrolls the content by an arrow, Page, Home, End or Space key, and
 /// returns whether `event` is one.
-fn scroll_by_key(scroll: &ScrollHandle, event: &KeyDownEvent) -> bool {
+pub(super) fn scroll_by_key(scroll: &ScrollHandle, event: &KeyDownEvent) -> bool {
     let modifiers = event.keystroke.modifiers;
     if modifiers.control || modifiers.alt || modifiers.platform {
         return false;

@@ -445,6 +445,15 @@ function fullyClipped(cs) {
   return false;
 }
 
+// A mask of one gradient that is transparent throughout, over the element,
+// leaves nothing of it.
+function fullyMasked(cs) {
+  const gradient = /^linear-gradient\((.*)\)$/.exec(cs.maskImage ?? '')?.[1];
+  if (gradient == null || cs.maskComposite !== 'add') return false;
+  const rest = gradient.replaceAll('rgba(0, 0, 0, 0)', '');
+  return rest !== gradient && !/[a-z]\w*\(|#/i.test(rest);
+}
+
 const intersects = (a, b) =>
   b == null || (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
 
@@ -1523,7 +1532,11 @@ export function extractCase(root) {
     const cs = getComputedStyle(el);
     if (cs.display === 'none') return;
     if (cs.display === 'table-cell' && cs.position !== 'sticky') clip = uncovered(el, clip);
-    if (fullyClipped(cs)) return;
+    if (fullyClipped(cs) || fullyMasked(cs)) return;
+    // The window cuts what is fixed to it, and nothing scrolls the rest in.
+    if (cs.position === 'fixed' && clip == null) {
+      clip = {left: 0, top: 0, right: innerWidth, bottom: innerHeight};
+    }
     const opacity = parentOpacity * (parseFloat(cs.opacity) || 0);
     if (opacity <= 0) return;
     const r = el.getBoundingClientRect();

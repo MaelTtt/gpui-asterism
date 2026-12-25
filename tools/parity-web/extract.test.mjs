@@ -396,6 +396,55 @@ for (const [name, styles] of Object.entries({
   });
 }
 
+// The boxes recorded for a red element of these styles, whether the
+// screenshot has red near its top left corner, and the window's height.
+async function filled(styles) {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(
+      `<!doctype html><body style="margin:0;background:#fff"><div id="case"><div style="width:100px;height:40px;background:#f00;${styles}"></div></div></body>`,
+    );
+    await page.addScriptTag({content: script});
+    const png = await page.screenshot({encoding: 'base64', clip: {x: 0, y: 0, ...SIZE}});
+    return await page.evaluate(async png => {
+      const {boxes} = parity.extractCase(document.getElementById('case'));
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const [r, g] = ctx.getImageData(4, 4, 1, 1).data;
+      return {painted: r > 100 && g < 200, rects: boxes.map(({rect}) => rect), height: innerHeight};
+    }, png);
+  } finally {
+    await page.close();
+  }
+}
+
+for (const [name, [styles, painted]] of Object.entries({
+  'a transparent mask hides an element': ['mask-image:linear-gradient(transparent,transparent)', false],
+  'a mask with an opaque end does not': ['mask-image:linear-gradient(black,transparent)', true],
+  'nor does one with a second layer': [
+    'mask-image:linear-gradient(transparent,transparent),linear-gradient(black,black)',
+    true,
+  ],
+})) {
+  test(name, async () => {
+    const shown = await filled(styles);
+    assert.equal(shown.painted, painted);
+    assert.equal(shown.rects.length, painted ? 1 : 0);
+  });
+}
+
+test('the window cuts a fixed box, not one the page scrolls to', async () => {
+  const {rects: [fixed], height} = await filled('position:fixed;top:0;height:5000px');
+  assert.deepEqual(fixed, [0, 0, 100, height]);
+  const {rects: [flowing]} = await filled('height:5000px');
+  assert.deepEqual(flowing, [0, 0, 100, 5000]);
+});
+
 test('Chrome fills more of a plain row than of one whose cells clip', async () => {
   // So the cases above tell the two apart by their pixels.
   const plain = await compare(table({cells: ['', '', '']}));

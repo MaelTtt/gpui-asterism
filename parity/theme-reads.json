@@ -125,6 +125,14 @@
     "blockquote": {
       "reads": []
     },
+    "bottom-sheet": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "bottom-sheet-handle": {
+      "reads": []
+    },
     "breadcrumb-item": {
       "reads": []
     },

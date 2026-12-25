@@ -39,9 +39,9 @@ use crate::{
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
-/// The key context of a drawer without a scrim, which takes Escape while
-/// focus is inside it.
-const CONTEXT: &str = "AsterismDrawer";
+/// The key context of a drawer or bottom sheet without a scrim, which takes
+/// Escape while focus is inside it.
+pub(super) const CONTEXT: &str = "AsterismDrawer";
 
 /// Astryx's default `width`, in pixels (`Drawer.tsx`).
 const DEFAULT_WIDTH: f32 = 400.0;
@@ -212,11 +212,7 @@ struct DrawerState {
     /// The side the open drawer rests on, which it slides back out to even
     /// when the caller's `side` changes as it closes.
     side: Cell<DrawerSide>,
-    /// The latest close handler and whether Escape may close, for the
-    /// window-wide Escape of a drawer without a scrim.
-    escape: Rc<RefCell<Option<(OpenChange, bool)>>>,
-    /// That Escape's subscription, held while such a drawer is open.
-    intercept: RefCell<Option<Subscription>>,
+    escape: WindowEscape,
 }
 
 impl RenderOnce for Drawer {
@@ -232,8 +228,7 @@ impl RenderOnce for Drawer {
                     was_open: Cell::new(false),
                     opener: RefCell::new(None),
                     side: Cell::new(DrawerSide::default()),
-                    escape: Rc::new(RefCell::new(None)),
-                    intercept: RefCell::new(None),
+                    escape: WindowEscape::default(),
                 })
             })
             .read(cx)
@@ -260,14 +255,13 @@ impl RenderOnce for Drawer {
             state.side.set(self.side);
         }
         let allow_escape = self.purpose != DialogPurpose::Required;
-        *state.escape.borrow_mut() = self
-            .on_open_change
-            .clone()
-            .map(|handler| (handler, allow_escape));
+        state
+            .escape
+            .update(self.on_open_change.clone(), allow_escape);
         if open && !modal {
-            take_escape(&state, &focus, window, cx);
+            state.escape.take(&focus, window, cx);
         } else {
-            state.intercept.borrow_mut().take();
+            state.escape.release();
         }
 
         // The panel slides on `--duration-medium` both ways, the scrim
@@ -284,7 +278,8 @@ impl RenderOnce for Drawer {
             )
         };
         if !open && progress <= 0.0 {
-            return div().into_any_element();
+            // Out of the flow, as when open: no gap among its neighbors.
+            return div().absolute().into_any_element();
         }
 
         let side = state.side.get();
@@ -489,35 +484,54 @@ impl RenderOnce for Drawer {
     }
 }
 
-/// Takes Escape, in this window, while focus is outside a drawer without a
-/// scrim and no modal layer holds it: Astryx's drawer is then the top-most
-/// layer the press closes. Focus inside the drawer leaves Escape to the
-/// drawer's own key context, so a layer opened inside it closes first.
-fn take_escape(state: &Rc<DrawerState>, focus: &FocusHandle, window: &Window, cx: &mut App) {
-    if state.intercept.borrow().is_some() {
-        return;
+/// The window-wide Escape of an edge panel without a scrim.
+#[derive(Default)]
+pub(super) struct WindowEscape {
+    /// The latest close handler and whether Escape may close.
+    latest: Rc<RefCell<Option<(OpenChange, bool)>>>,
+    /// Held while such a panel is open.
+    intercept: RefCell<Option<Subscription>>,
+}
+
+impl WindowEscape {
+    pub(super) fn update(&self, handler: Option<OpenChange>, allowed: bool) {
+        *self.latest.borrow_mut() = handler.map(|handler| (handler, allowed));
     }
-    let escape = state.escape.clone();
-    let focus = focus.clone();
-    let window_id = window.window_handle().window_id();
-    let subscription = cx.intercept_keystrokes(move |event, window, cx| {
-        if window.window_handle().window_id() != window_id
-            || event.keystroke.key != "escape"
-            || event.keystroke.modifiers.modified()
-            || focus.contains_focused(window, cx)
-            || active_focus_trap(window, cx).is_some()
-        {
+
+    /// Takes Escape, in this window, while focus is outside the panel and
+    /// no modal layer holds it: Astryx's panel is then the top-most layer
+    /// the press closes. Focus inside the panel leaves Escape to its own
+    /// key context, so a layer opened inside it closes first.
+    pub(super) fn take(&self, focus: &FocusHandle, window: &Window, cx: &mut App) {
+        if self.intercept.borrow().is_some() {
             return;
         }
-        let Some((handler, allow_escape)) = escape.borrow().clone() else {
-            return;
-        };
-        cx.stop_propagation();
-        if allow_escape {
-            handler(&false, window, cx);
-        }
-    });
-    *state.intercept.borrow_mut() = Some(subscription);
+        let latest = self.latest.clone();
+        let focus = focus.clone();
+        let window_id = window.window_handle().window_id();
+        let subscription = cx.intercept_keystrokes(move |event, window, cx| {
+            if window.window_handle().window_id() != window_id
+                || event.keystroke.key != "escape"
+                || event.keystroke.modifiers.modified()
+                || focus.contains_focused(window, cx)
+                || active_focus_trap(window, cx).is_some()
+            {
+                return;
+            }
+            let Some((handler, allowed)) = latest.borrow().clone() else {
+                return;
+            };
+            cx.stop_propagation();
+            if allowed {
+                handler(&false, window, cx);
+            }
+        });
+        *self.intercept.borrow_mut() = Some(subscription);
+    }
+
+    pub(super) fn release(&self) {
+        self.intercept.borrow_mut().take();
+    }
 }
 
 /// The header of a [`Drawer`], as Astryx's `DrawerHeader`: a

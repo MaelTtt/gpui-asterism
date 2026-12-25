@@ -1,0 +1,107 @@
+{
+  "component": "BottomSheet",
+  "cases": [
+    {
+      "name": "basic",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Share"},
+      "children": {"component": "Text", "children": "Anyone with the link can view it."}
+    },
+    {
+      "name": "hug",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Share", "height": "hug"},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "As tall as what it holds."},
+        {"component": "HStack", "children": {"component": "Button", "props": {"label": "Copy the link", "variant": "primary"}}}
+      ]
+    },
+    {
+      "name": "tall",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Filters", "height": "tall"},
+      "children": {"component": "Text", "children": "Nearly the whole window."}
+    },
+    {
+      "name": "height-pixels",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Filters", "height": 260},
+      "children": {"component": "Text", "children": "This one is 260 pixels tall."}
+    },
+    {
+      "name": "snap-points",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Filters", "height": "tall", "snapPoints": [0.5, "20%", "320px"]},
+      "children": {"component": "Text", "children": "Opens at its full height."}
+    },
+    {
+      "name": "layout",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Edit the plan"},
+      "children": {"component": "Layout", "props": {
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true}, "children": {"component": "Heading", "props": {"level": 2}, "children": "Edit the plan"}},
+        "content": {"component": "LayoutContent", "children": {"component": "Text", "props": {"display": "block"}, "children": "Changes apply from the next bill."}},
+        "footer": {"component": "LayoutFooter", "props": {"hasDivider": true}, "children": {"component": "HStack", "children": {"component": "Button", "props": {"label": "Save", "variant": "primary"}}}}
+      }}
+    },
+    {
+      "name": "section",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Sections"},
+      "children": {"component": "Section", "props": {"variant": "muted", "dividers": ["bottom"]}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Reaches the sheet's edges"}}
+    },
+    {
+      "name": "padding",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Roomy", "padding": 8},
+      "children": {"component": "Section", "props": {"variant": "muted"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Past the bar at the top"}}
+    },
+    {
+      "name": "padding-none",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Flush", "padding": 0},
+      "children": {"component": "Text", "props": {"display": "block"}, "children": "Only the bar's room at the top"}
+    },
+    {
+      "name": "overflowing",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Terms", "height": 160},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "First line"},
+        {"component": "Text", "props": {"display": "block"}, "children": "Second line"},
+        {"component": "Text", "props": {"display": "block"}, "children": "Third line"},
+        {"component": "Text", "props": {"display": "block"}, "children": "Fourth line"},
+        {"component": "Text", "props": {"display": "block"}, "children": "Fifth line"},
+        {"component": "Text", "props": {"display": "block"}, "children": "Sixth line"},
+        {"component": "Text", "props": {"display": "block"}, "children": "Seventh line"},
+        {"component": "Text", "props": {"display": "block"}, "children": "Eighth line"},
+        {"component": "Text", "props": {"display": "block"}, "children": "Ninth line"}
+      ]
+    },
+    {
+      "name": "no-scrim",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Player", "hasScrim": false, "height": "hug"},
+      "children": {"component": "Text", "children": "The page above it stays usable."}
+    },
+    {
+      "name": "required",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Finish setup", "purpose": "required"},
+      "children": {"component": "Text", "children": "Pick a plan to continue."}
+    },
+    {
+      "name": "form",
+      "overlay": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Edit", "purpose": "form"},
+      "children": {"component": "Text", "children": "Clicking the scrim keeps it open."}
+    },
+    {
+      "name": "reduced-motion",
+      "overlay": true,
+      "reducedMotion": true,
+      "props": {"isOpen": true, "onOpenChange": true, "label": "Share"},
+      "children": {"component": "Text", "children": "In place at once."}
+    }
+  ]
+}
