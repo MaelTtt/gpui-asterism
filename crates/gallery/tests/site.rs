@@ -66,7 +66,8 @@ fn the_gallery_navigates_between_its_pages(cx: &mut TestAppContext) {
 
     click_label(cx, "Templates", |_| true);
     assert_eq!(page(&gallery, cx), Page::Templates(None));
-    click_label(cx, "Login", |_| true);
+    // The filters are in the middle, the login pages' own buttons beside it.
+    click_label(cx, "Login", |x| (500.0..900.0).contains(&x));
     let dashboard = cx.update(|window, _| {
         window
             .try_find_by_label("Open the Dashboard template")
@@ -367,6 +368,53 @@ fn a_folder_opened_past_the_window_s_edge_scrolls_into_view(cx: &mut TestAppCont
     assert!(center_of(cx, "Projects").x < projects, "the page scrolls");
     let readme = center_of(cx, "README.md").x;
     assert_eq!(readme, px(600.0 - 120.0), "the whole column shows");
+}
+
+/// Fills the form of a login template and waits for its pretend sign-in.
+fn sign_in(cx: &mut VisualTestContext) {
+    for (field, typed) in [("Email", "a@b.c"), ("Password", "secret")] {
+        click_label(cx, field, |_| true);
+        frames(cx);
+        cx.simulate_input(typed);
+        frames(cx);
+    }
+    click_label(cx, "Login", |_| true);
+    for _ in 0..4 {
+        frames(cx);
+    }
+}
+
+#[gpui::test]
+fn a_failed_login_offers_a_way_back_in(cx: &mut TestAppContext) {
+    const FORGOT: &str = "Forgot password?";
+    let cx = mount_template(cx, Template::LoginCard, 1440.0);
+    assert!(!shows(cx, FORGOT));
+    click_label(cx, "Login", |_| true);
+    frames(cx);
+    assert!(shows(cx, FORGOT), "without an email or a password");
+    click_label(cx, "Password", |_| true);
+    cx.simulate_input("x");
+    frames(cx);
+    assert!(!shows(cx, FORGOT), "typing clears the error");
+    sign_in(cx);
+    assert!(shows(cx, FORGOT), "the template finds any password wrong");
+}
+
+#[gpui::test]
+fn the_split_login_signs_in(cx: &mut TestAppContext) {
+    let cx = mount_template(cx, Template::LoginSplit, 1440.0);
+    let beside = center_of(cx, "Email");
+    assert!(beside.x < px(720.0), "the form is beside the cover");
+    cx.simulate_resize(size(px(500.0), px(860.0)));
+    frames(cx);
+    assert!(
+        center_of(cx, "Email").y > beside.y + px(200.0),
+        "or under it"
+    );
+    cx.simulate_resize(size(px(1440.0), px(860.0)));
+    frames(cx);
+    sign_in(cx);
+    assert!(!shows(cx, "Login") && !shows(cx, "Sign up"));
 }
 
 /// The menu buttons of the Kanban Board's cards, from left to right and top

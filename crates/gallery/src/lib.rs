@@ -75,6 +75,8 @@ pub struct Gallery {
     ai_chat: Option<Entity<templates::AiChat>>,
     file_explorer: Option<Entity<templates::FileExplorer>>,
     kanban_board: Option<Entity<templates::KanbanBoard>>,
+    login_card: Option<Entity<templates::LoginPage>>,
+    login_split: Option<Entity<templates::LoginPage>>,
     settings_panels: Option<Entity<templates::SettingsPanels>>,
     /// The Dashboard template's state.
     dash_range: SharedString,
@@ -275,6 +277,8 @@ impl Gallery {
             ai_chat: None,
             file_explorer: None,
             kanban_board: None,
+            login_card: None,
+            login_split: None,
             settings_panels: None,
             tile_tops: site::TileTops::default(),
             outline_scroll: ScrollHandle::new(),

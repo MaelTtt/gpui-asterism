@@ -5,11 +5,13 @@ mod ai_chat;
 mod file_explorer;
 mod icons;
 mod kanban_board;
+mod login_pages;
 mod settings_panels;
 
 pub(crate) use ai_chat::AiChat;
 pub(crate) use file_explorer::FileExplorer;
 pub(crate) use kanban_board::KanbanBoard;
+pub(crate) use login_pages::LoginPage;
 pub(crate) use settings_panels::SettingsPanels;
 
 use gpui_asterism::{prelude::FluentBuilder as _, tokens::Tokens, *};
@@ -29,17 +31,23 @@ pub enum Template {
     KanbanBoard,
     /// A sign-in page: a form beside a testimonial panel.
     Login,
+    /// A sign-in form in a centered card.
+    LoginCard,
+    /// A sign-in form beside a cover, or under it in a narrow window.
+    LoginSplit,
     /// An account's settings: sections beside their list, edited in place.
     SettingsPanels,
 }
 
 impl Template {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::AiChat,
         Self::Dashboard,
         Self::FileExplorer,
         Self::KanbanBoard,
         Self::Login,
+        Self::LoginCard,
+        Self::LoginSplit,
         Self::SettingsPanels,
     ];
 
@@ -51,6 +59,8 @@ impl Template {
             Self::FileExplorer => "File Explorer",
             Self::KanbanBoard => "Kanban Board",
             Self::Login => "Login",
+            Self::LoginCard => "Login Card",
+            Self::LoginSplit => "Login Split",
             Self::SettingsPanels => "Settings Panels",
         }
     }
@@ -64,6 +74,8 @@ impl Template {
             Self::FileExplorer => "file-explorer",
             Self::KanbanBoard => "kanban-board",
             Self::Login => "login",
+            Self::LoginCard => "login-card",
+            Self::LoginSplit => "login-split",
             Self::SettingsPanels => "settings-panels",
         }
     }
@@ -82,6 +94,8 @@ impl Template {
             Self::FileExplorer => "Folders opened side by side in columns, and a file's details.",
             Self::KanbanBoard => "A sprint's tasks as cards, dragged between columns.",
             Self::Login => "A sign-in form beside a testimonial panel.",
+            Self::LoginCard => "A sign-in form in a centered card.",
+            Self::LoginSplit => "A sign-in form beside a cover.",
             Self::SettingsPanels => "Account settings beside their list, edited in place.",
         }
     }
@@ -92,6 +106,8 @@ impl Template {
         match self {
             Self::Dashboard => (-200.0, -8.0),
             Self::Login => (-87.0, -86.0),
+            Self::LoginCard => (-364.0, -80.0),
+            Self::LoginSplit => (-50.0, -90.0),
             _ => (0.0, 0.0),
         }
     }
@@ -156,6 +172,16 @@ impl Gallery {
                 .clone()
                 .into_any_element(),
             Template::Login => self.login(cx),
+            Template::LoginCard => self
+                .login_card
+                .get_or_insert_with(|| cx.new(|_| LoginPage::card()))
+                .clone()
+                .into_any_element(),
+            Template::LoginSplit => self
+                .login_split
+                .get_or_insert_with(|| cx.new(|_| LoginPage::split()))
+                .clone()
+                .into_any_element(),
             Template::SettingsPanels => self
                 .settings_panels
                 .get_or_insert_with(|| cx.new(|_| SettingsPanels::new()))

@@ -1,6 +1,11 @@
 //! The icons Astryx's templates bring besides the theme's
 //! (`@astryxdesign/template-icons`): Heroicons 2.2.0, 24px outline, and one
-//! solid.
+//! solid. The brand marks are drawn in the Login Card template itself.
+
+pub(super) const APPLE: &[u8] = include_bytes!("icons/apple.svg");
+pub(super) const APPS: &[u8] = include_bytes!("icons/squares-plus.svg");
+pub(super) const GOOGLE: &[u8] = include_bytes!("icons/google.svg");
+pub(super) const PACKAGE: &[u8] = include_bytes!("icons/cube.svg");
 
 pub(super) const ADJUSTMENTS: &[u8] = include_bytes!("icons/adjustments-horizontal.svg");
 pub(super) const CHEVRON_LEFT: &[u8] = include_bytes!("icons/chevron-left.svg");
