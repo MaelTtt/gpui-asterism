@@ -44,6 +44,9 @@ impl Render for Hello {
         div()
             .size_full()
             .asterism_page(cx)
+            .flex()
+            .flex_col()
+            .items_start()
             .p_4()
             .gap_2()
             .child(Heading::new(1, "Hello"))
@@ -115,6 +118,8 @@ What GPUI cannot draw yet, or a port leaves out, is written down in
 
 ## Documentation
 
+- [Guides](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/guides.md):
+  how to lay out an app, check a form, load data, filter a table, test a view
 - [Components](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/components.md):
   the options of each one
 - [Theming](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/theming.md):

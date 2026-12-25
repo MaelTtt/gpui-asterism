@@ -17,7 +17,11 @@
 //!         div()
 //!             .size_full()
 //!             .asterism_page(cx)
+//!             .flex()
+//!             .flex_col()
+//!             .items_start()
 //!             .p_4()
+//!             .gap_2()
 //!             .child(Heading::new(1, "Hello"))
 //!             .child(Button::new("go", "Let's go").variant(ButtonVariant::Primary))
 //!     }
@@ -46,6 +50,11 @@ pub extern crate gpui_kit as gpui;
 #[doc = include_str!("../README.md")]
 struct Readme;
 
+/// Compiles the guides' examples.
+#[cfg(doctest)]
+#[doc = include_str!("../../../docs/guides.md")]
+struct Guides;
+
 #[doc(hidden)]
 pub mod aria;
 pub mod clock;
@@ -61,6 +70,11 @@ pub mod theme;
 mod theme_file;
 mod window_placement;
 
+/// Rust's own `#[test]`. GPUI's macro of the same name would otherwise come
+/// with `use gpui_asterism::*` and take its place, itself included: `#[test]`
+/// is what it expands to. Write `#[gpui::test]` for GPUI's.
+#[doc(hidden)]
+pub use core::prelude::v1::test;
 pub use gpui_kit::*;
 
 /// The Astryx design tokens, independent of GPUI.
