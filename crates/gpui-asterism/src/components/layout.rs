@@ -810,7 +810,9 @@ impl LayoutContent {
         self
     }
 
-    /// Whether the content scrolls, as it does by default.
+    /// Whether the content scrolls, as it does by default. A child that
+    /// scrolls instead takes the content's height with `h_full`: the content
+    /// is not a flex container, so `flex_1` does nothing in it.
     #[must_use]
     pub fn scrollable(mut self, scrollable: bool) -> Self {
         self.scrollable = scrollable;

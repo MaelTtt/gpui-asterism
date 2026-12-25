@@ -6,8 +6,8 @@ use std::sync::Arc;
 use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent, Length,
-    ParentElement, Pixels, Point, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Styled, Window,
+    ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, ScrollHandle, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::{ScrollbarAxis, TestSupportExt as _},
     point,
     prelude::FluentBuilder as _,
@@ -109,6 +109,13 @@ pub struct ScrollableArea {
     /// width, and overflows it only by what cannot wrap.
     wraps: bool,
     children: Vec<AnyElement>,
+    style: StyleRefinement,
+}
+
+impl Styled for ScrollableArea {
+    fn style(&mut self) -> &mut StyleRefinement {
+        &mut self.style
+    }
 }
 
 impl ScrollableArea {
@@ -135,6 +142,7 @@ impl ScrollableArea {
             full_bleed: false,
             wraps: false,
             children: Vec::new(),
+            style: StyleRefinement::default(),
         }
     }
 
@@ -453,6 +461,10 @@ impl RenderOnce for ScrollableArea {
             .mr(px(-bleed[1]))
             .mb(px(-bleed[2]))
             .ml(px(-bleed[3]))
+            .map(|mut this| {
+                this.style().refine(&self.style);
+                this
+            })
             .child(viewport)
             .children(match self.ring_inside {
                 Some([top, bottom]) => focus

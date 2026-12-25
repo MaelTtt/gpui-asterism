@@ -556,21 +556,21 @@ fn title_and(line: &'static str) -> Stack {
 
 fn document(id: &'static str) -> impl IntoElement {
     let text = Markdown::new((ElementId::from(id), "text"), DOCUMENT);
-    div().flex_1().h_full().min_h_0().child(
-        ScrollableArea::new(id, "Document")
-            .height(relative(1.0))
-            .child(
-                Section::new().variant(SectionVariant::Transparent).child(
-                    VStack::new()
-                        .gap(SpacingStep::S2)
-                        .w_full()
-                        .max_w(px(720.0))
-                        .mx_auto()
-                        .child(Heading::new(1, TITLE))
-                        .child(text),
-                ),
+    ScrollableArea::new(id, "Document")
+        .flex_1()
+        .h_full()
+        .min_h_0()
+        .child(
+            Section::new().variant(SectionVariant::Transparent).child(
+                VStack::new()
+                    .gap(SpacingStep::S2)
+                    .w_full()
+                    .max_w(px(720.0))
+                    .mx_auto()
+                    .child(Heading::new(1, TITLE))
+                    .child(text),
             ),
-    )
+        )
 }
 
 fn agent(id: &'static str) -> ChatMessage {

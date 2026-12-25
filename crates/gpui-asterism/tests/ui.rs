@@ -1313,6 +1313,31 @@ fn an_input_group_joins_its_members_into_one_row(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_scrollable_area_fills_the_room_a_flex_column_leaves(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .flex()
+            .flex_col()
+            .h(px(120.0))
+            .child(div().flex_none().h(px(30.0)))
+            .child(
+                ScrollableArea::new("area", "Area")
+                    .flex_1()
+                    .min_h_0()
+                    .child(div().h(px(300.0))),
+            )
+            .into_any_element()
+    });
+    settle(cx);
+    let bounds = cx.update(|window, _| window.find_by_label("Area").bounds());
+    assert_eq!(
+        (bounds.top(), bounds.size.height),
+        (px(30.0), px(90.0)),
+        "not as tall as its content"
+    );
+}
+
+#[gpui::test]
 fn a_scrollable_area_takes_focus_and_keys_only_while_it_overflows(cx: &mut TestAppContext) {
     // Rows 30 pixels high, each its own color: `base` plus its index.
     let rows = |n: u32, base: u32| {
