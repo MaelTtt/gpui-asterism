@@ -386,7 +386,14 @@ impl RenderOnce for Switch {
                 .label(name)
                 .hidden_until_focus(self.label_hidden)
         });
-        let label_column = || div().flex().flex_col().justify_center().min_h(px(height));
+        let label_column = || {
+            div()
+                .flex()
+                .flex_col()
+                .justify_center()
+                .min_w_0()
+                .min_h(px(height))
+        };
         let label = if self.label_hidden {
             // A hidden label leaves only its info button, which takes no
             // room until it has keyboard focus.

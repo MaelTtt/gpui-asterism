@@ -238,6 +238,7 @@ impl RenderOnce for Checkbox {
             div()
                 .flex()
                 .flex_col()
+                .min_w_0()
                 .child(marked_field_label(
                     self.label.clone(),
                     disabled,
@@ -262,6 +263,7 @@ impl RenderOnce for Checkbox {
             .aria(move |node| states.write(node))
             .flex()
             .items_center()
+            .min_w_0()
             .gap(px(t.space.s2))
             .when_some(on_change, |this, on_change| {
                 this.on_change(move |state, _, window, cx| {
@@ -285,7 +287,7 @@ impl RenderOnce for Checkbox {
             Some(message) => {
                 Tooltip::new(ElementId::from((self.id.clone(), "disabled-message")), row)
                     .content(message)
-                    .trigger_style(StyleRefinement::default().flex_col())
+                    .trigger_style(StyleRefinement::default().flex_col().min_w_0())
                     .into_any_element()
             }
             None => row.into_any_element(),

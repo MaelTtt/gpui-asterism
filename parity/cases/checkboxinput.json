@@ -31,6 +31,8 @@
     {"name": "loading-indeterminate", "props": {"label": "Saving", "value": "indeterminate", "isLoading": true}},
     {"name": "sm-loading", "props": {"label": "Saving", "value": true, "size": "sm", "isLoading": true}},
     {"name": "read-only", "props": {"label": "Accepted", "value": true, "isReadOnly": true}},
-    {"name": "width", "props": {"label": "Accept terms", "value": true, "width": 320}}
+    {"name": "width", "props": {"label": "Accept terms", "value": true, "width": 320}},
+    {"name": "narrow", "props": {"label": "Send me news about the product", "value": true, "description": "One message a month, and you can withdraw at any time.", "width": 200}},
+    {"name": "narrow-disabled-message", "props": {"label": "Send me news about the product", "value": true, "isOptional": true, "isDisabled": true, "disabledMessage": "Ask an admin", "description": "One message a month, and you can withdraw at any time.", "width": 200}}
   ]
 }

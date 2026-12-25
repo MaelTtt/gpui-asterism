@@ -382,7 +382,8 @@ pub(crate) fn marked_field_label(
     icon: Option<AnyElement>,
     cx: &App,
 ) -> Div {
-    field_label(label, disabled, optionality, icon, wrapped_text, cx)
+    // In a row, only an exact text gets as narrow as its longest word.
+    field_label(label, disabled, optionality, icon, exact_text, cx)
 }
 
 /// [`marked_field_label`], its texts drawn by `text`.
