@@ -459,6 +459,7 @@ impl AiChat {
         div()
             .flex()
             .size_full()
+            .child(VisuallyHidden::new("Chat").heading(1))
             .child(
                 Section::new()
                     .padding(0.0)

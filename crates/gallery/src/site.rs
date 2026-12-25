@@ -105,7 +105,7 @@ fn alphabetical(a: &str, b: &str) -> Ordering {
 /// The import an example's components need.
 fn usage(title: &str) -> String {
     let names = match title {
-        "Typography" => "Heading, Text".to_owned(),
+        "Typography" => "Heading, Text, VisuallyHidden".to_owned(),
         "Resizable" => "Resizable, ResizableState".to_owned(),
         "Toast" => "Toast, ToastOptions, ToastViewport, show_toast".to_owned(),
         "ChatMessageList" => "ChatMessage, ChatMessageBubble, ChatMessageList, \

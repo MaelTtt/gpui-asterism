@@ -1,6 +1,18 @@
 //! The icons Astryx's templates bring besides the theme's
-//! (`@astryxdesign/template-icons`): Heroicons 2.2.0, 24px outline.
+//! (`@astryxdesign/template-icons`): Heroicons 2.2.0, 24px outline, and one
+//! solid.
 
+pub(super) const ADJUSTMENTS: &[u8] = include_bytes!("icons/adjustments-horizontal.svg");
+pub(super) const CHEVRON_LEFT: &[u8] = include_bytes!("icons/chevron-left.svg");
+pub(super) const CHEVRON_RIGHT: &[u8] = include_bytes!("icons/chevron-right.svg");
+pub(super) const COLUMNS: &[u8] = include_bytes!("icons/view-columns.svg");
+pub(super) const FILE: &[u8] = include_bytes!("icons/document.svg");
+pub(super) const FOLDER: &[u8] = include_bytes!("icons/folder-solid.svg");
+pub(super) const GRID: &[u8] = include_bytes!("icons/squares-2x2.svg");
+pub(super) const MORE: &[u8] = include_bytes!("icons/ellipsis-horizontal.svg");
+pub(super) const ROWS: &[u8] = include_bytes!("icons/bars-4.svg");
+pub(super) const TABLE: &[u8] = include_bytes!("icons/table-cells.svg");
+pub(super) const TAG: &[u8] = include_bytes!("icons/tag.svg");
 pub(super) const ADD: &[u8] = include_bytes!("icons/plus.svg");
 pub(super) const ARROWS_UP_DOWN: &[u8] = include_bytes!("icons/arrows-up-down.svg");
 pub(super) const ARROW_LEFT: &[u8] = include_bytes!("icons/arrow-left.svg");

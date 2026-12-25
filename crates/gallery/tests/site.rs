@@ -341,6 +341,21 @@ fn narrow_settings_show_their_list_or_a_section(cx: &mut TestAppContext) {
     assert!(shows(cx, "Travel for work"));
 }
 
+#[gpui::test]
+fn folders_open_in_columns_side_by_side(cx: &mut TestAppContext) {
+    let cx = mount_template(cx, Template::FileExplorer, 1440.0);
+    assert!(shows(cx, "Workchat.app"), "open at first");
+    click_label(cx, "Desktop", |_| true);
+    frames(cx);
+    assert!(!shows(cx, "Workchat.app") && !shows(cx, "Figma.app"));
+    click_label(cx, "Projects", |_| true);
+    frames(cx);
+    assert!(shows(cx, "meeting-notes.txt") && shows(cx, "README.md"));
+    click_label(cx, "Go back", |_| true);
+    frames(cx);
+    assert!(shows(cx, "Projects") && !shows(cx, "README.md"));
+}
+
 /// The menu buttons of the Kanban Board's cards, from left to right and top
 /// to bottom: one in each card's top right corner.
 fn cards(cx: &mut VisualTestContext) -> Vec<(f32, f32)> {

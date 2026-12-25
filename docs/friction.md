@@ -16,7 +16,7 @@ would fix it, and is marked once the library changed.
 | AI Chat | Showing the document beside the chat or over it depends on the page's own width. Astryx uses a container query; here it took a `canvas` that stored its width and notified. | GPUI has `container_query`, which gives its content the size it has. The guides show it now. | fixed |
 | AI Chat | Nearly every part seemed to need an id unlike all others (16 for timestamps and metadata lines alone), and a `DropdownMenu` a second one for its button. | They only need to differ within one parent, so `"time"` can repeat in every message. The guides say so now. | fixed |
 | AI Chat | `padding` is a number of pixels on `Card`, `Dialog` and `Layout`, and a `SpacingStep` on `Stack` and `ScrollableArea`. | Take a `SpacingStep` everywhere. It changes the API, so before a release. | open |
-| AI Chat | Astryx's page has a title that only screen readers read. | Port `VisuallyHidden`. | open |
+| AI Chat | Astryx's page has a title that only screen readers read. | Port `VisuallyHidden`. | fixed |
 | AI Chat | `CodeBlock` colored only JSON and Rust, and drew tabs four columns wide. | Color every language Astryx has built in, with its two-column tabs. | fixed |
 | AI Chat | Selecting text in the chat went on into the document beside it. | A selection stays in the `ChatLayout`, `LayoutContent` or `LayoutPanel` it starts in. | fixed |
 | AI Chat | On Linux, scrolling with a touchpad stopped dead when the fingers lifted. | Let the content coast, as GPUI leaves it out. | fixed |
@@ -26,4 +26,6 @@ would fix it, and is marked once the library changed.
 | Kanban Board | A `Toolbar` in a `LayoutHeader`, or a `Section` in a `Stack`, did not reach the edges it should, so the header was 80 px tall instead of 48. | Tell a container's children which of them is first and last. | fixed |
 | Kanban Board | A `Heading` was announced at the level it looks like, so small card titles broke the page's outline. | Port `accessibilityLevel`. | fixed |
 | Kanban Board | The theme's shadows could be read but not named by an app, so a carried card could not take one. | Export `shadows`. | fixed |
-| Kanban Board | Dropping a card between two others takes knowing where each card is, and GPUI tells a drop only the pointer's place. The page notes the bounds of every card and column with a `canvas` in each. | Nothing in Astryx does this either (its page uses a drag library), so it stays with the app. | by design |
+| Kanban Board | Dropping a card between two others takes knowing where each card is, and GPUI tells a drop only the pointer's place. The page notes the bounds of every card and column with a `canvas` in each. | Astryx has no component for it either, and its page also measures its cards by hand, so it stays with the app. | by design |
+| File Explorer | A `SegmentedControl` in a small `Toolbar` stayed medium, unlike the buttons beside it. So did a `Selector`, a `MultiSelector` and a `TabList`. | Let them take the size around them, as Astryx's do. | fixed |
+| File Explorer | A folder opened past the window's edge stays out of sight: a scrolling `Stack` cannot be told where to scroll. Astryx's page leaves it out of sight too. | Let `Stack::scrollable` take a `ScrollHandle`. | open |
