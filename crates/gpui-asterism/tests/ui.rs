@@ -3173,6 +3173,52 @@ fn a_conversation_opens_at_its_newest_message_and_follows(cx: &mut TestAppContex
     assert!(!listed(cx, "Scroll to bottom"));
 }
 
+/// What `docs/guides.md` says of ids: accessibility panics on two alike.
+#[gpui::test]
+fn ids_only_differ_among_the_parts_of_one_parent(cx: &mut TestAppContext) {
+    use gpui_asterism::{
+        Avatar, ChatMessage, ChatMessageBubble, ChatMessageMetadata, ChatMessageSender,
+        ChatMessageStatus, Timestamp,
+    };
+    let chosen = Rc::new(Cell::new(0));
+    let choose = chosen.clone();
+    let cx = mount_in_root(cx, move || {
+        let message = |id: &'static str| {
+            ChatMessage::new(id, ChatMessageSender::Assistant)
+                .avatar(Avatar::new("avatar").name("Ada"))
+                .child(
+                    ChatMessageBubble::new()
+                        .metadata(
+                            ChatMessageMetadata::new("meta")
+                                .timestamp(Timestamp::new("time", std::time::UNIX_EPOCH))
+                                .status(ChatMessageStatus::Read),
+                        )
+                        .child("Hello"),
+                )
+        };
+        let choose = choose.clone();
+        div()
+            .child(message("first"))
+            .child(message("second"))
+            .child(
+                DropdownMenu::new("version")
+                    .button(Button::new("version", "v2"))
+                    .child(
+                        DropdownMenuItem::new("v1")
+                            .on_click(move |_, _, _| choose.set(choose.get() + 1)),
+                    ),
+            )
+            .into_any_element()
+    });
+    activate(cx);
+    click_label(cx, "v2");
+    for _ in 0..3 {
+        settle(cx);
+    }
+    click_label(cx, "v1");
+    assert_eq!(chosen.get(), 1);
+}
+
 #[gpui::test]
 fn messages_fade_out_under_the_composer_only_while_they_pass_behind_it(cx: &mut TestAppContext) {
     let count = Rc::new(Cell::new(10));

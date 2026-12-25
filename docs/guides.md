@@ -19,6 +19,11 @@ One idea runs through all of them: your view holds the state, and components
 draw it. A field shows the `value` you give it and tells you the next one in
 `on_change`; store it, call `cx.notify()`, and the view is drawn again.
 
+An id names a part within the closest parent that has an id itself, such as a
+`ChatMessage` or a `div().id(..)`. Short ones do: every message can have its
+own `"avatar"` and `"time"`, and a menu's button can take the menu's id. Rows
+built in a loop need one each, such as `("row", index)`.
+
 If a `gap` seems to do nothing, the `div()` lacks `.flex()`: without it,
 children are only stacked, as in CSS.
 

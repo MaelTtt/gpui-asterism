@@ -114,7 +114,7 @@ impl AiChat {
             .footer_action(
                 DropdownMenu::new("ai-chat-mode")
                     .button(
-                        Button::new("ai-chat-mode-button", label)
+                        Button::new("ai-chat-mode", label)
                             .variant(ButtonVariant::Ghost)
                             .size(ElementSize::Sm),
                     )
@@ -132,18 +132,15 @@ impl AiChat {
                         HStack::new()
                             .gap(SpacingStep::S1)
                             .wrap(StackWrap::Wrap)
-                            .child(Token::new("ai-chat-file-1", "auth-service.ts"))
-                            .child(Token::new("ai-chat-file-2", "middleware.ts")),
+                            .child(Token::new("file-1", "auth-service.ts"))
+                            .child(Token::new("file-2", "middleware.ts")),
                     )
                     .child(
                         ChatMessageBubble::new()
-                            .metadata(
-                                ChatMessageMetadata::new("ai-chat-review-meta")
-                                    .timestamp(time("ai-chat-review-time", 0)),
-                            )
+                            .metadata(ChatMessageMetadata::new("meta").timestamp(time(0)))
                             .child(
                                 ChatTokenizedText::new(
-                                    "ai-chat-review-text",
+                                    "text",
                                     "@agent Can you review these auth files? The JWT refresh \
                                      logic seems broken — tokens expire but the middleware \
                                      doesn't catch it.",
@@ -161,7 +158,7 @@ impl AiChat {
                     ))
                     .child(
                         ChatToolCalls::new(
-                            "ai-chat-reading",
+                            "reading",
                             [
                                 ChatToolCall::new("read")
                                     .target("auth-service.ts")
@@ -177,16 +174,16 @@ impl AiChat {
                         )
                         .default_open(true),
                     )
-                    .child(ghost().child(prose("ai-chat-found-text", FOUND)))
+                    .child(ghost().child(prose(FOUND)))
                     .child(
                         ghost().child(
-                            CodeBlock::new("ai-chat-fix", FIX.trim_end())
+                            CodeBlock::new("fix", FIX.trim_end())
                                 .title("middleware.ts")
                                 .language("typescript"),
                         ),
                     )
                     .child(ChatToolCalls::new(
-                        "ai-chat-editing",
+                        "editing",
                         [ChatToolCall::new("edit")
                             .target("middleware.ts")
                             .duration("85ms")
@@ -194,13 +191,11 @@ impl AiChat {
                             .deletions(2)],
                     ))
                     .child(
-                        ChatMessageMetadata::new("ai-chat-found-meta")
-                            .timestamp(time("ai-chat-found-time", 30))
-                            .footer(
-                                Text::new("Agent")
-                                    .role(TextRole::Supporting)
-                                    .color(TextColor::Secondary),
-                            ),
+                        ChatMessageMetadata::new("meta").timestamp(time(30)).footer(
+                            Text::new("Agent")
+                                .role(TextRole::Supporting)
+                                .color(TextColor::Secondary),
+                        ),
                     ),
             )
             .child(
@@ -214,8 +209,8 @@ impl AiChat {
                         ChatMessageBubble::new()
                             .group(ChatBubbleGroup::Last)
                             .metadata(
-                                ChatMessageMetadata::new("ai-chat-ask-test-meta")
-                                    .timestamp(time("ai-chat-ask-test-time", 60))
+                                ChatMessageMetadata::new("meta")
+                                    .timestamp(time(60))
                                     .status(ChatMessageStatus::Delivered),
                             )
                             .child("Can you also add a test for the refresh path?"),
@@ -225,7 +220,7 @@ impl AiChat {
                 agent("ai-chat-tested")
                     .child(
                         ChatToolCalls::new(
-                            "ai-chat-testing",
+                            "testing",
                             [
                                 ChatToolCall::new("read")
                                     .target("middleware.test.ts")
@@ -243,27 +238,21 @@ impl AiChat {
                         )
                         .default_open(true),
                     )
-                    .child(ghost().child(prose("ai-chat-tested-text", TESTED)))
+                    .child(ghost().child(prose(TESTED)))
                     .child(
                         ghost().child(
-                            CodeBlock::new("ai-chat-test", TEST.trim_end())
+                            CodeBlock::new("test", TEST.trim_end())
                                 .title("middleware.test.ts")
                                 .language("typescript"),
                         ),
                     )
-                    .child(
-                        ChatMessageMetadata::new("ai-chat-tested-meta")
-                            .timestamp(time("ai-chat-tested-time", 105)),
-                    ),
+                    .child(ChatMessageMetadata::new("meta").timestamp(time(105))),
             )
             .child(ChatSystemMessage::new("Changes saved to workspace"))
             .child(
                 ChatMessage::new("ai-chat-ask-doc", ChatMessageSender::User).child(
                     ChatMessageBubble::new()
-                        .metadata(
-                            ChatMessageMetadata::new("ai-chat-ask-doc-meta")
-                                .timestamp(time("ai-chat-ask-doc-time", 180)),
-                        )
+                        .metadata(ChatMessageMetadata::new("meta").timestamp(time(180)))
                         .child(
                             "Looks solid. Before I open the PR, can you write up a short design \
                              doc explaining the token-refresh flow for the team?",
@@ -272,14 +261,11 @@ impl AiChat {
             )
             .child(
                 agent("ai-chat-drafted")
-                    .child(ghost().child(prose("ai-chat-drafted-text", DRAFTED)))
+                    .child(ghost().child(prose(DRAFTED)))
                     .child(
                         ghost()
                             .width(relative(1.0))
-                            .metadata(
-                                ChatMessageMetadata::new("ai-chat-drafted-meta")
-                                    .timestamp(time("ai-chat-drafted-time", 220)),
-                            )
+                            .metadata(ChatMessageMetadata::new("meta").timestamp(time(220)))
                             .child(Self::document_card(cx)),
                     ),
             )
@@ -287,8 +273,8 @@ impl AiChat {
                 ChatMessage::new("ai-chat-ask-more", ChatMessageSender::User).child(
                     ChatMessageBubble::new()
                         .metadata(
-                            ChatMessageMetadata::new("ai-chat-ask-more-meta")
-                                .timestamp(time("ai-chat-ask-more-time", 300))
+                            ChatMessageMetadata::new("meta")
+                                .timestamp(time(300))
                                 .status(ChatMessageStatus::Delivered),
                         )
                         .child(
@@ -299,18 +285,15 @@ impl AiChat {
             )
             .child(
                 agent("ai-chat-adding")
-                    .child(ghost().child(prose("ai-chat-adding-text", ADDING)))
+                    .child(ghost().child(prose(ADDING)))
                     .child(ChatToolCalls::new(
-                        "ai-chat-running",
+                        "running",
                         [ChatToolCall::new("edit")
                             .target("docs/token-refresh.md")
                             .status(ChatToolCallStatus::Running)
                             .node("cli:remote-server")],
                     ))
-                    .child(
-                        ChatMessageMetadata::new("ai-chat-adding-meta")
-                            .timestamp(time("ai-chat-adding-time", 330)),
-                    ),
+                    .child(ChatMessageMetadata::new("meta").timestamp(time(330))),
             )
     }
 
@@ -367,7 +350,7 @@ impl AiChat {
                     .end(
                         DropdownMenu::new("ai-chat-version")
                             .button(
-                                Button::new("ai-chat-version-button", "v2")
+                                Button::new("ai-chat-version", "v2")
                                     .variant(ButtonVariant::Ghost)
                                     .size(ElementSize::Sm),
                             )
@@ -556,7 +539,7 @@ fn title_and(line: &'static str) -> Stack {
 }
 
 fn document(id: &'static str) -> impl IntoElement {
-    let text = Markdown::new((ElementId::from(id), "text"), DOCUMENT);
+    let text = Markdown::new("text", DOCUMENT);
     ScrollableArea::new(id, "Document")
         .flex_1()
         .h_full()
@@ -575,22 +558,21 @@ fn document(id: &'static str) -> impl IntoElement {
 }
 
 fn agent(id: &'static str) -> ChatMessage {
-    ChatMessage::new(id, ChatMessageSender::Assistant)
-        .avatar(Avatar::new((ElementId::from(id), "avatar")).name("Agent"))
+    ChatMessage::new(id, ChatMessageSender::Assistant).avatar(Avatar::new("avatar").name("Agent"))
 }
 
 fn ghost() -> ChatMessageBubble {
     ChatMessageBubble::new().variant(ChatMessageBubbleVariant::Ghost)
 }
 
-fn prose(id: &'static str, text: &'static str) -> Markdown {
-    Markdown::new(id, text).density(MarkdownDensity::Compact)
+fn prose(text: &'static str) -> Markdown {
+    Markdown::new("text", text).density(MarkdownDensity::Compact)
 }
 
 /// The time `seconds` after the conversation began, April 29, 2026 at 10:15.
-fn time(id: &'static str, seconds: u64) -> Timestamp {
+fn time(seconds: u64) -> Timestamp {
     let began = SystemTime::UNIX_EPOCH + Duration::from_secs(1_777_457_700);
-    Timestamp::new(id, began + Duration::from_secs(seconds))
+    Timestamp::new("time", began + Duration::from_secs(seconds))
         .format(TimestampFormat::Time)
         .time_zone("UTC")
 }
