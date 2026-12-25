@@ -758,6 +758,9 @@
         "--*"
       ]
     },
+    "power-search": {
+      "reads": []
+    },
     "progress-bar": {
       "reads": [
         "--*"

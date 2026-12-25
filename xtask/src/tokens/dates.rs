@@ -53,6 +53,13 @@ pub(super) fn render(json: &Value, out: &mut String) -> Result<()> {
             let pattern = text(&data["patterns"][name], &format!("{name} pattern"))?;
             write!(patterns, "{name}: {pattern}, ").map_err(|e| e.to_string())?;
         }
+        let mut ranges = String::new();
+        for differs in ["days", "months", "years"] {
+            let range = &data["ranges"][differs];
+            let what = format!("{differs} range");
+            let (first, last) = (text(&range[0], &what)?, text(&range[1], &what)?);
+            write!(ranges, "{differs}: ({first}, {last}), ").map_err(|e| e.to_string())?;
+        }
         let mut offsets = String::new();
         for (field, key) in [
             ("zero", "zero"),
@@ -118,7 +125,7 @@ pub(super) fn render(json: &Value, out: &mut String) -> Result<()> {
         writeln!(
             out,
             "    DateLocale {{ locale: {tag:?}, patterns: DatePatterns {{ {patterns} }}, \
-             month_capitalized: {month_capitalized}, weekdays: [{}], week: {}, \
+             ranges: DateRangePatterns {{ {ranges} }}, month_capitalized: {month_capitalized}, weekdays: [{}], week: {}, \
              zone_offsets: ZoneOffsets {{ {offsets} }}, zone_names: &[{}], \
              {relative}now_long: {}, now_narrow: {}, yesterday: {}, \
              typed: DateLexicon {{ {typed} }}, time: TimeLexicon {{ {time} }} }},",

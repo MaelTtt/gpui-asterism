@@ -379,6 +379,7 @@ fn update_results(
             return;
         }
         Source::Search { search, version } => (search, *version),
+        Source::Staged { .. } => return,
     };
     if state.version.get() == Some(version) {
         return;

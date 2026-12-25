@@ -204,7 +204,7 @@ fn table_page_swipe(cx: &mut BenchAppContext<'_, '_>) {
     swipe(&mut window, &handle);
 }
 
-/// The overview under a mouse wheel: a step every eight frames, gliding.
+/// The overview under a mouse wheel: a step every few frames, gliding.
 #[gpui::bench]
 fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
     let (mut window, handle) = gallery("components", cx);
@@ -215,6 +215,9 @@ fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
     // machine, longer than the slowest takes to draw one, or a slow one would
     // count them further along.
     const APART: Duration = Duration::from_millis(30);
+    // The next step comes before the last one's glide of 150ms is over: a
+    // frame in which nothing moves draws nothing, which Criterion rejects.
+    const STEP: usize = 4;
     let counts = counted_pass().is_some();
     let mut drawn = Instant::now();
     // Spaced out, they last long enough for the overview's skeletons to pulse.
@@ -224,9 +227,9 @@ fn overview_wheel(cx: &mut BenchAppContext<'_, '_>) {
             drawn = Instant::now();
         }
         lowest = lowest.min(f32::from(handle.offset().y));
-        if frame.is_multiple_of(8) {
+        if frame.is_multiple_of(STEP) {
             // Ten steps down, ten back up.
-            let lines = if (frame / 80).is_multiple_of(2) {
+            let lines = if (frame / (10 * STEP)).is_multiple_of(2) {
                 -3.0
             } else {
                 3.0

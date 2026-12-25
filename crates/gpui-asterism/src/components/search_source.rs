@@ -16,6 +16,7 @@ pub struct SearchableItem {
     pub(super) id: SharedString,
     pub(super) label: SharedString,
     pub(super) group: Option<SharedString>,
+    pub(super) photo: Option<SharedString>,
     keywords: Vec<SharedString>,
 }
 
@@ -27,8 +28,17 @@ impl SearchableItem {
             id: id.into(),
             label: label.into(),
             group: None,
+            photo: None,
             keywords: Vec::new(),
         }
+    }
+
+    /// A picture of the item, a URL or a path, which the token of a
+    /// [`PowerSearch`](crate::PowerSearch) filter shows.
+    #[must_use]
+    pub fn photo(mut self, photo: impl Into<SharedString>) -> Self {
+        self.photo = Some(photo.into());
+        self
     }
 
     /// The heading the item is listed under, as Astryx's
@@ -61,11 +71,38 @@ impl SearchableItem {
 }
 
 type Search = Rc<dyn Fn(&str, &mut Window, &mut App) -> Task<Vec<SearchableItem>>>;
+/// Adds items to those a search in stages found so far.
+pub(super) type Found = Rc<dyn Fn(Vec<SearchableItem>, &mut Window, &mut App)>;
+pub(super) type StagedSearch =
+    Rc<dyn Fn(&str, Found, &mut Window, &mut App) -> (Vec<SearchableItem>, Option<Task<()>>)>;
 
 #[derive(Clone)]
 pub(super) enum Source {
     Fixed(Rc<[SearchableItem]>),
-    Search { search: Search, version: u64 },
+    Search {
+        search: Search,
+        version: u64,
+    },
+    /// Finds some items at once, and maybe more until its task is over.
+    Staged {
+        search: StagedSearch,
+        version: u64,
+    },
+}
+
+impl Source {
+    /// What tells this source from the one of another frame.
+    fn version(&self) -> Option<u64> {
+        match self {
+            Self::Fixed(_) => None,
+            Self::Search { version, .. } | Self::Staged { version, .. } => Some(*version),
+        }
+    }
+
+    /// Whether it finds what `last`, of an earlier frame, did.
+    pub(super) fn continues(&self, last: &Self) -> bool {
+        self.version().is_some() && self.version() == last.version()
+    }
 }
 
 /// Where a searching component gets its items: a fixed list, or a search of
@@ -103,6 +140,46 @@ impl SearchSource {
             search: Rc::new(search),
             version: 0,
         })
+    }
+
+    /// A search that answers at once with what it knows, then hands on what
+    /// it finds later until its task is over.
+    pub(super) fn staged(
+        search: impl Fn(&str, Found, &mut Window, &mut App) -> (Vec<SearchableItem>, Option<Task<()>>)
+        + 'static,
+        version: u64,
+    ) -> Self {
+        Self(Source::Staged {
+            search: Rc::new(search),
+            version,
+        })
+    }
+
+    /// What it finds for `query`.
+    pub(super) fn find(
+        &self,
+        query: &str,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Task<Vec<SearchableItem>> {
+        match &self.0 {
+            Source::Fixed(items) => Task::ready(matching(items, query)),
+            Source::Search { search, .. } => search(query, window, cx),
+            Source::Staged { search, .. } => {
+                Task::ready(search(query, Rc::new(|_, _, _| {}), window, cx).0)
+            }
+        }
+    }
+
+    /// Whether `other` is a copy of this one.
+    pub(super) fn is_same(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Source::Fixed(a), Source::Fixed(b)) => Rc::ptr_eq(a, b),
+            (Source::Search { search: a, .. }, Source::Search { search: b, .. }) => {
+                Rc::ptr_eq(a, b)
+            }
+            _ => false,
+        }
     }
 
     /// Tells one [`search`](Self::search) from another: when `version`
@@ -186,10 +263,7 @@ mod tests {
 
     #[test]
     fn a_version_belongs_to_a_search() {
-        let version = |source: SearchSource| match source.0 {
-            Source::Fixed(_) => None,
-            Source::Search { version, .. } => Some(version),
-        };
+        let version = |source: SearchSource| source.0.version();
         let search = SearchSource::search(|_, _, _| Task::ready(Vec::new()));
         assert_eq!(version(search.version(3)), Some(3));
         assert_eq!(version(SearchSource::new([]).version(3)), None);

@@ -705,6 +705,7 @@ fn search_items(
             return;
         }
         Source::Search { search, .. } => search.clone(),
+        Source::Staged { .. } => return,
     };
     let debounce = this.read(cx).props.debounce;
     let weak = this.downgrade();

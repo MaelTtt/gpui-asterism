@@ -63,7 +63,7 @@ const MIN_TEXT_WIDTH: f32 = 40.0;
 /// The room of the caret in an empty text after tokens (`INPUT_CARET_ROOM`).
 const CARET_ROOM: f32 = 2.0;
 /// Astryx's disabled opacity of a field.
-const DISABLED_OPACITY: f32 = 0.5;
+pub(super) const DISABLED_OPACITY: f32 = 0.5;
 
 /// What a [`Tokenizer`] shows of tokens that do not fit on one line, as
 /// Astryx's `tokenOverflowBehavior`.
@@ -160,7 +160,16 @@ pub struct Tokenizer {
     on_open_change: Option<OpenChange>,
     on_focus: Option<FocusChangeHandler>,
     on_blur: Option<FocusChangeHandler>,
+    /// What a field that composes this one gives it: which items a person
+    /// can remove, what is said once all of those are, and the text it
+    /// opens with.
+    removable: Option<Removable>,
+    cleared_message: Option<SharedString>,
+    opening_query: SharedString,
+    text_focus: Option<Rc<RefCell<Option<FocusHandle>>>>,
 }
+
+type Removable = Rc<dyn Fn(&SearchableItem) -> bool>;
 
 impl Tokenizer {
     /// A field that finds the items of `source`; `label` is shown above it
@@ -196,7 +205,38 @@ impl Tokenizer {
             on_open_change: None,
             on_focus: None,
             on_blur: None,
+            removable: None,
+            cleared_message: None,
+            opening_query: SharedString::default(),
+            text_focus: None,
         }
+    }
+
+    /// Lets a person remove only the items `removable` says so of, and says
+    /// `cleared` once the button that removes them all did.
+    #[must_use]
+    pub(super) fn removable(
+        mut self,
+        removable: impl Fn(&SearchableItem) -> bool + 'static,
+        cleared: SharedString,
+    ) -> Self {
+        self.removable = Some(Rc::new(removable));
+        self.cleared_message = Some(cleared);
+        self
+    }
+
+    /// The text it opens with, which it searches once it has focus.
+    #[must_use]
+    pub(super) fn opening_query(mut self, query: SharedString) -> Self {
+        self.opening_query = query;
+        self
+    }
+
+    /// Keeps in `slot` what focuses the text.
+    #[must_use]
+    pub(super) fn text_focus(mut self, slot: Rc<RefCell<Option<FocusHandle>>>) -> Self {
+        self.text_focus = Some(slot);
+        self
     }
 
     /// The items it holds, each with an id of its own.
@@ -419,9 +459,16 @@ struct TokenizerState {
     /// This render's items and handler, for the events between renders.
     value: RefCell<Vec<SearchableItem>>,
     on_change: RefCell<Option<TokenizerHandler>>,
+    removable: RefCell<Option<Removable>>,
+    cleared_message: RefCell<Option<SharedString>>,
 }
 
 impl TokenizerState {
+    fn can_remove(&self, item: &SearchableItem) -> bool {
+        let removable = self.removable.borrow();
+        removable.as_ref().is_none_or(|removable| removable(item))
+    }
+
     fn report(
         &self,
         items: Vec<SearchableItem>,
@@ -478,12 +525,16 @@ impl TokenizerState {
     }
 
     fn clear(&self, window: &mut Window, cx: &mut App) {
-        let Some(last) = self.value.borrow().last().cloned() else {
+        let items = self.value.borrow().clone();
+        let (mut removed, kept): (Vec<_>, Vec<_>) =
+            items.into_iter().partition(|item| self.can_remove(item));
+        let Some(last) = removed.pop() else {
             return;
         };
         let kind = TokenizerChangeKind::Remove;
-        self.report(Vec::new(), last, kind, window, cx);
-        let all = translate(cx, "@astryx.tokenizer.allRemoved", &[]);
+        self.report(kept, last, kind, window, cx);
+        let message = self.cleared_message.borrow().clone();
+        let all = message.unwrap_or_else(|| translate(cx, "@astryx.tokenizer.allRemoved", &[]));
         self.list.say(all);
         self.focus_text(window, cx);
         window.refresh();
@@ -540,9 +591,10 @@ impl RenderOnce for Tokenizer {
         });
         let state = {
             let (editor, search) = (slot.read(cx).editor.clone(), search.clone());
+            let opening = self.opening_query;
             let state = window.use_keyed_state(f.named("state"), cx, move |_, cx| {
                 Rc::new(TokenizerState {
-                    list: Rc::new(SearchList::new(search)),
+                    list: Rc::new(SearchList::new(search).opened_with(opening)),
                     editor,
                     within: cx.focus_handle(),
                     status: cx.focus_handle(),
@@ -550,6 +602,8 @@ impl RenderOnce for Tokenizer {
                     revealed: Cell::default(),
                     value: RefCell::default(),
                     on_change: RefCell::default(),
+                    removable: RefCell::default(),
+                    cleared_message: RefCell::default(),
                 })
             });
             state.read(cx).clone()
@@ -558,6 +612,11 @@ impl RenderOnce for Tokenizer {
         list.sync(search, window, cx);
         *state.value.borrow_mut() = self.value.clone();
         *state.on_change.borrow_mut() = self.on_change;
+        if let Some(slot) = self.text_focus {
+            *slot.borrow_mut() = Some(state.editor.read(cx).focus_handle(cx));
+        }
+        *state.removable.borrow_mut() = self.removable;
+        *state.cleared_message.borrow_mut() = self.cleared_message;
 
         let in_layer = self.overflow == TokenizerOverflowBehavior::UnfocusedLayer;
         // The layer's open field lies over the group's row, not in it.
@@ -755,21 +814,28 @@ impl RenderOnce for Tokenizer {
             rem + t.space.s1 + if holds && !bare { text_inset } else { 0.0 }
         });
         // The open field's icon stands on the baseline of a line of the text
-        // around it, whose descent lifts it off the middle.
-        let lift = {
+        // around it, whose descent lifts it off the middle. It reaches above
+        // that line where the text does not go as high, and can so be taller
+        // than a small token.
+        let (above, line_height) = {
             let (stack, body) = (cx.theme().body_font(), &t.text.body);
             let mut face = font(stack.family.clone());
             face.fallbacks = Some(stack.fallbacks.clone());
             face.weight = FontWeight(body.weight);
             let line = ChromeLine::of(&face, px(body.size), body.line_height(), window);
-            (body.line_height() - line.baseline) / 2.0
+            (line.baseline - rem, body.line_height())
         };
         let start = start.map(|icon| {
-            start_icon(icon, disabled, &t, window).when(!bare, |this| {
-                this.relative()
-                    .top(px(-lift))
-                    .when(holds, |this| this.ml(px(text_inset)))
-            })
+            let icon = start_icon(icon, disabled, &t, window);
+            if bare {
+                return icon;
+            }
+            div()
+                .flex_none()
+                .h(px(line_height - above.min(0.0)))
+                .pt(px(above.max(0.0)))
+                .when(holds, |this| this.ml(px(text_inset)))
+                .child(icon)
         });
 
         let pressed = list.clone();
@@ -789,11 +855,12 @@ impl RenderOnce for Tokenizer {
                 .child(input)
         } else {
             let text = div().flex_grow(1.0).flex_shrink(1.0);
+            let shows_caret = has_text_focus && !disabled;
             if grouped {
                 text.min_w(px(MIN_TEXT_WIDTH))
                     .flex_basis(px(MIN_TEXT_WIDTH))
                     .pl(px(text_inset))
-            } else if blank && (disabled || !has_text_focus) {
+            } else if blank && !shows_caret {
                 // It claims no room, not even the gap, so that it never adds
                 // a line of its own.
                 text.min_w_0()
@@ -801,16 +868,23 @@ impl RenderOnce for Tokenizer {
                     .ml(px(-t.space.s1))
                     .overflow_hidden()
             } else if blank {
-                text.min_w(px(text_inset + CARET_ROOM))
+                // The caret's room lies outside its box, so that a parent that
+                // fits this field to its content does not count it.
+                text.min_w(px(text_inset))
                     .flex_basis(px(0.0))
-                    .mr(px(-CARET_ROOM))
                     .pl(px(text_inset))
             } else {
                 text.min_w(px(MIN_TEXT_WIDTH))
                     .flex_basis(px(MIN_TEXT_WIDTH))
                     .pl(px(text_inset))
             }
-            .child(input)
+            .child(
+                div()
+                    .when(blank && shows_caret && !grouped, |this| {
+                        this.mr(px(-CARET_ROOM))
+                    })
+                    .child(input),
+            )
         }
         // Focus opens the list by itself; a press in a text that has it opens
         // one that was closed.
@@ -837,7 +911,8 @@ impl RenderOnce for Tokenizer {
                 div().flex_none().size(side).into_any_element()
             })
         };
-        let clear = (self.has_clear && holds && !disabled).then(|| {
+        let can_clear = self.value.iter().any(|item| state.can_remove(item));
+        let clear = (self.has_clear && can_clear && !disabled).then(|| {
             let state = state.clone();
             clear_button(
                 f.named("clear"),
@@ -1011,7 +1086,8 @@ impl RenderOnce for Tokenizer {
                 let text = editor.read(cx);
                 let empty = text.value().is_empty() && !text.is_composing();
                 let last = state.value.borrow().last().cloned();
-                if let Some(last) = last.filter(|_| empty && !disabled) {
+                let last = last.filter(|last| empty && !disabled && state.can_remove(last));
+                if let Some(last) = last {
                     cx.stop_propagation();
                     state.remove(&last, window, cx);
                 }

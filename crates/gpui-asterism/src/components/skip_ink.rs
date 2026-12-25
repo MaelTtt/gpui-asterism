@@ -1,7 +1,7 @@
 //! The gaps CSS's `text-decoration-skip-ink: auto` leaves in an underline
 //! around the letters that cross it.
 
-use std::{borrow::Cow, collections::HashMap, ops::Range, rc::Rc};
+use std::{borrow::Cow, cell::RefCell, collections::HashMap, ops::Range, rc::Rc};
 
 use gpui::{App, Font, FontId, FontStyle, Global, GlyphId, Pixels, ScaledPixels, Window, px};
 use skrifa::{
@@ -113,6 +113,37 @@ impl Outlines {
             })
             .collect()
     }
+}
+
+thread_local! {
+    /// The [`char_widths`] of the installed fonts asked for so far.
+    static WIDTHS: RefCell<HashMap<Font, Option<(f32, f32)>>> = RefCell::default();
+}
+
+/// How wide the average character of an installed font is, in ems, and the
+/// box that holds any of them, which GPUI does not tell. None where the file
+/// it draws the font from is not found, as everywhere but on Linux.
+pub(crate) fn char_widths(font: &Font, cx: &App) -> Option<(f32, f32)> {
+    if let Some(known) = WIDTHS.with_borrow(|known| known.get(font).copied()) {
+        return known;
+    }
+    let text = cx.text_system();
+    let font_id = text.resolve_font(font);
+    let drawn = |face: &FontRef<'_>| {
+        draws_with(face, |c| {
+            let advance = text.advance(font_id, px(1.0), c);
+            advance.ok().map(|advance| advance.width.into())
+        })
+    };
+    let widths = nearest(installed(font), font, drawn).and_then(|file| {
+        let face = file.face()?;
+        let (em, head) = (units_per_em(&face), face.head().ok()?);
+        let average = f32::from(face.os2().ok()?.x_avg_char_width());
+        let widest = f32::from(head.x_max()) - f32::from(head.x_min());
+        Some((average / em, widest / em))
+    });
+    WIDTHS.with_borrow_mut(|known| known.insert(font.clone(), widths));
+    widths
 }
 
 impl FontFile {

@@ -91,6 +91,7 @@ pub struct Typeahead {
     disabled_message: Option<SharedString>,
     on_change_query: Option<ChangeHandler>,
     on_open_change: Option<OpenChange>,
+    opening_query: SharedString,
 }
 
 impl Typeahead {
@@ -119,7 +120,15 @@ impl Typeahead {
             disabled_message: None,
             on_change_query: None,
             on_open_change: None,
+            opening_query: SharedString::default(),
         }
+    }
+
+    /// The text it opens with, which it searches once it has focus.
+    #[must_use]
+    pub(super) fn opening_query(mut self, query: SharedString) -> Self {
+        self.opening_query = query;
+        self
     }
 
     /// The item picked, shown in place of the text.
@@ -363,9 +372,10 @@ impl RenderOnce for Typeahead {
         let state = {
             let (editor, search) = (slot.read(cx).editor.clone(), search.clone());
             let (autofocus, holds) = (f.autofocus, self.value.is_some());
+            let opening = self.opening_query;
             let state = window.use_keyed_state(f.named("state"), cx, move |_, cx| {
                 Rc::new(TypeaheadState {
-                    list: Rc::new(SearchList::new(search)),
+                    list: Rc::new(SearchList::new(search).opened_with(opening)),
                     editor,
                     within: cx.focus_handle(),
                     token: cx.focus_handle(),

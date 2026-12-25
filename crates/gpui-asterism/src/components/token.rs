@@ -6,8 +6,8 @@ use asterism_tokens::TypeStyle;
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, FocusHandle, InteractiveElement as _,
     IntoElement, MouseButton, ParentElement as _, Refineable as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
-    px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, accesskit::HasPopup,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{self, div};
@@ -80,7 +80,10 @@ pub struct Token {
     /// What a field around the token gives it: its accessible name, and the
     /// focus the field moves to it.
     name: Option<SharedString>,
+    remove_name: Option<SharedString>,
     focus: Option<FocusHandle>,
+    /// Whether the dialog its action opens is open.
+    opens_dialog: Option<bool>,
     /// The opacity of what a disabled token is in, on top of its own.
     around: f32,
     style: StyleRefinement,
@@ -102,7 +105,9 @@ impl Token {
             end_content: None,
             label_hidden: false,
             name: None,
+            remove_name: None,
             focus: None,
+            opens_dialog: None,
             around: 1.0,
             style: StyleRefinement::default(),
         }
@@ -121,6 +126,21 @@ impl Token {
     #[must_use]
     pub(super) fn named(mut self, name: SharedString) -> Self {
         self.name = Some(name);
+        self
+    }
+
+    /// Names the remove button after `name` instead of the label.
+    #[must_use]
+    pub(super) fn remove_named(mut self, name: SharedString) -> Self {
+        self.remove_name = Some(name);
+        self
+    }
+
+    /// Says that the token's action opens a dialog, and whether it is
+    /// `open`.
+    #[must_use]
+    pub(super) fn opens_dialog(mut self, open: bool) -> Self {
+        self.opens_dialog = Some(open);
         self
     }
 
@@ -252,6 +272,7 @@ impl RenderOnce for Token {
         let fade = self
             .disabled
             .then(|| Fade::new(DISABLED_OPACITY * self.around, cx));
+        let unfaded = fg;
         let (bg, fg, ring) = match fade {
             Some(fade) => (
                 fade.color(bg),
@@ -265,6 +286,7 @@ impl RenderOnce for Token {
                 .flex()
                 .flex_none()
                 .opacity(fade.opacity)
+                .text_color(unfaded.hsla())
                 .child(element)
                 .into_any_element(),
             None => element,
@@ -325,6 +347,10 @@ impl RenderOnce for Token {
                 .when_some(self.description.clone(), |this, description| {
                     this.aria_description(description)
                 })
+                .when_some(self.opens_dialog, |this, open| {
+                    this.aria_expanded(open)
+                        .aria(|node| node.set_has_popup(HasPopup::Dialog))
+                })
                 .min_w_0()
                 .justify_start()
                 .overflow_hidden()
@@ -342,7 +368,10 @@ impl RenderOnce for Token {
             let name = translate(
                 cx,
                 "@astryx.token.remove",
-                &[("label", self.label.clone().into())],
+                &[(
+                    "label",
+                    self.remove_name.unwrap_or(self.label.clone()).into(),
+                )],
             );
             let remove_group = hover_group("token-remove", &id);
             let (remove_hover, remove_pressed) = (c.overlay_hover.hsla(), c.overlay_pressed.hsla());

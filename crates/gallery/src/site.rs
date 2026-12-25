@@ -73,6 +73,7 @@ fn category(title: &str) -> &'static str {
         | "Selector"
         | "MultiSelector"
         | "NumberInput"
+        | "PowerSearch"
         | "Slider"
         | "TextArea"
         | "TextInput"
@@ -132,6 +133,9 @@ fn usage(title: &str) -> String {
         "TreeList" => "TreeList, TreeListItem".to_owned(),
         "CommandPalette" => "CommandPalette, SearchableItem".to_owned(),
         "FileInput" => "FileInput, FileInputMode".to_owned(),
+        "PowerSearch" => {
+            "PowerSearch, PowerSearchConfig, PowerSearchField, PowerSearchFilter".to_owned()
+        }
         "Tokenizer" => "SearchableItem, Tokenizer".to_owned(),
         "Typeahead" => "SearchableItem, Typeahead, TypeaheadItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),

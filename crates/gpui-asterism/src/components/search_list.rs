@@ -34,7 +34,7 @@ use super::{
     icon::{Glyph, icon},
     option_layer::{OptionLayer, option_group, reveals},
     popover::Placed,
-    search_source::{SearchSource, SearchableItem, Source, matching, ready},
+    search_source::{Found, SearchSource, SearchableItem, Source, StagedSearch, matching, ready},
     selector_field::Motion,
     text_field::ChangeHandler,
     wrapped_text::wrapped_content,
@@ -173,6 +173,12 @@ impl SearchList {
         }
     }
 
+    /// A list whose field opens with the text `query`.
+    pub(super) fn opened_with(self, query: SharedString) -> Self {
+        *self.query.borrow_mut() = query;
+        self
+    }
+
     fn props(&self) -> Rc<SearchProps> {
         self.props.borrow().clone()
     }
@@ -227,8 +233,7 @@ impl SearchList {
             window.defer(cx, move |window, cx| this.reload(was_answered, window, cx));
         }
         match (&last.source.0, &next.source.0) {
-            (Source::Search { version: last, .. }, Source::Search { version: next, .. })
-                if last == next => {}
+            (last, next) if next.continues(last) => {}
             // Read again at each frame, so a changed list shows at once.
             (_, Source::Fixed(_)) if self.is_open() => {
                 if let Some(answered) = self.answered.borrow().clone() {
@@ -417,6 +422,10 @@ impl SearchList {
                 return;
             }
             Source::Search { search, .. } => search,
+            Source::Staged { search, .. } => {
+                self.search_in_stages(&query, search.clone(), window, cx);
+                return;
+            }
         };
         let mut task = search(&query, window, cx);
         if let Some(items) = ready(&mut task) {
@@ -438,6 +447,73 @@ impl SearchList {
         window.refresh();
     }
 
+    /// Lists what the source knows of `query` at once, then what it finds
+    /// later after that, where the highlight stays.
+    fn search_in_stages(
+        self: &Rc<Self>,
+        query: &SharedString,
+        search: StagedSearch,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let found: Rc<RefCell<Vec<SearchableItem>>> = Rc::default();
+        let add: Found = {
+            let (weak, found, query) = (Rc::downgrade(self), found.clone(), query.clone());
+            Rc::new(move |items, window, cx| {
+                let Some(this) = weak.upgrade().filter(|_| !items.is_empty()) else {
+                    return;
+                };
+                let is_first = found.borrow().is_empty();
+                found.borrow_mut().extend(items);
+                this.fill(found.borrow().clone(), &query, &this.props());
+                *this.answered.borrow_mut() = Some(query.clone());
+                if is_first {
+                    this.highlight_first();
+                }
+                this.show(window, cx);
+            })
+        };
+        let (items, rest) = search(query, add, window, cx);
+        let Some(rest) = rest else {
+            self.answer(query.clone(), items, window, cx);
+            return;
+        };
+        self.busy.set(true);
+        if !items.is_empty() {
+            found.borrow_mut().clone_from(&items);
+            self.answer(query.clone(), items, window, cx);
+            *self.said.borrow_mut() = None;
+        }
+        let (weak, query) = (Rc::downgrade(self), query.clone());
+        let pending = window.spawn(cx, async move |cx| {
+            rest.await;
+            let _ = cx.update(|window, cx| {
+                let Some(this) = weak.upgrade() else {
+                    return;
+                };
+                this.cancel();
+                let found = found.take();
+                if found.is_empty() {
+                    this.answer(query, found, window, cx);
+                } else {
+                    let count = this.fill(found, &query, &this.props());
+                    this.say_count(count, cx);
+                    window.refresh();
+                }
+            });
+        });
+        *self.pending.borrow_mut() = Some(pending);
+        window.refresh();
+    }
+
+    fn say_count(&self, found: usize, cx: &App) {
+        let count = i64::try_from(found).unwrap_or(i64::MAX);
+        *self.said.borrow_mut() = (found > 0).then(|| {
+            let count = &[("count", count.into())];
+            translate(cx, "@astryx.typeahead.resultCount", count)
+        });
+    }
+
     fn answer(
         &self,
         query: SharedString,
@@ -450,13 +526,9 @@ impl SearchList {
         *self.answered.borrow_mut() = Some(query);
         self.highlight_first();
         self.scroll.set_offset(point(px(0.0), px(0.0)));
-        let count = i64::try_from(found).unwrap_or(i64::MAX);
         // What a field said of a pick stays while the list behind it reloads.
         if typed {
-            *self.said.borrow_mut() = (found > 0).then(|| {
-                let count = &[("count", count.into())];
-                translate(cx, "@astryx.typeahead.resultCount", count)
-            });
+            self.say_count(found, cx);
         }
         if typed || found > 0 {
             self.show(window, cx);

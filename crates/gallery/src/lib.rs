@@ -166,6 +166,8 @@ pub struct Gallery {
     /// The Typeahead examples' values.
     on_watch: Option<SearchableItem>,
     berth: Option<SearchableItem>,
+    /// The PowerSearch example's filters.
+    voyages: Vec<PowerSearchFilter>,
     /// The Tokenizer examples' values.
     boarding: Vec<SearchableItem>,
     cargo: Vec<SearchableItem>,
@@ -339,6 +341,11 @@ impl Gallery {
             palette_ran: None,
             on_watch: Some(SearchableItem::new("grace", "Grace Hopper")),
             berth: None,
+            voyages: vec![PowerSearchFilter::new(
+                "status",
+                "is",
+                PowerSearchValue::Enum("sea".into()),
+            )],
             boarding: [
                 ("ada", "Ada Lovelace"),
                 ("grace", "Grace Hopper"),
@@ -1674,6 +1681,76 @@ impl Render for Gallery {
                     .value(SearchableItem::new("oslo", "Oslo"))
                     .disabled(true)
                     .disabled_message("Set by the ship's papers"),
+                )
+        });
+        let power_searches = shown.has("PowerSearch").then(|| {
+            let found: Vec<_> = VOYAGES
+                .iter()
+                .filter(|voyage| self.voyages.iter().all(|filter| voyage.matches(filter)))
+                .collect();
+            let crew = PowerSearchInput::Integer(PowerSearchNumbers {
+                min: Some(0.0),
+                units: Some("people".into()),
+                ..Default::default()
+            });
+            let config = PowerSearchConfig::new([
+                PowerSearchField::new(
+                    "ship",
+                    "Ship",
+                    [
+                        PowerSearchOperator::new(
+                            "contains",
+                            "contains",
+                            PowerSearchInput::string(),
+                        ),
+                        PowerSearchOperator::new("is", "is", PowerSearchInput::string()),
+                    ],
+                ),
+                PowerSearchField::options(
+                    "status",
+                    "Status",
+                    [("port", "In port"), ("sea", "At sea"), ("late", "Late")],
+                )
+                .value_only_match(["is"]),
+                PowerSearchField::new(
+                    "crew",
+                    "Crew",
+                    [
+                        PowerSearchOperator::new("over", "is more than", crew.clone()),
+                        PowerSearchOperator::new("under", "is less than", crew),
+                    ],
+                ),
+                PowerSearchField::boolean("cargo", "Carries cargo"),
+            ])
+            .content_search_field("ship");
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .w(px(560.0))
+                .child(
+                    PowerSearch::new("voyages", config)
+                        .label("Search voyages")
+                        .placeholder("Ship, status, crew…")
+                        .start_icon_named("search")
+                        .filters(self.voyages.clone())
+                        .result_count(found.len())
+                        .on_change(cx.listener(|this, change: &PowerSearchChange, _, cx| {
+                            this.voyages.clone_from(&change.filters);
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    List::new("voyages-found").items(found.into_iter().map(|voyage| {
+                        let status = match voyage.status {
+                            "port" => "in port",
+                            "sea" => "at sea",
+                            _ => "late",
+                        };
+                        let cargo = if voyage.has_cargo { ", cargo" } else { "" };
+                        ListItem::new(voyage.ship, voyage.ship)
+                            .description(format!("{} people, {status}{cargo}", voyage.crew))
+                    })),
                 )
         });
         let tokenizers = shown.has("Tokenizer").then(|| {
@@ -5998,6 +6075,11 @@ impl Render for Gallery {
                 typeaheads,
             ),
             Demo::new(
+                "PowerSearch",
+                "Type a field (\"crew\") and Enter to give it a value, or a value (\"late\") to pick its filter from the list; press a token to edit it, Backspace to take the last one off.",
+                power_searches,
+            ),
+            Demo::new(
                 "Tokenizer",
                 "Type to search and Enter to add; each item is a token, on as many lines as they take, on one until the field has focus, or on one that scrolls in a group.",
                 tokenizers,
@@ -6205,6 +6287,52 @@ const PICTURES: [(&str, &str, &str); 3] = [
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" fill="#cfe8c9"/><path d="M0 96q64-40 128 0v32H0z" fill="#5e9b55"/><path d="M28 92l14-40 14 40z" fill="#2f5d34"/><path d="M58 84l12-34 12 34z" fill="#3a6f3d"/><path d="M86 94l14-44 14 44z" fill="#2f5d34"/></svg>"##,
     ),
 ];
+
+/// A row of the PowerSearch example.
+struct Voyage {
+    ship: &'static str,
+    status: &'static str,
+    crew: i64,
+    has_cargo: bool,
+}
+
+const VOYAGES: [Voyage; 5] = [
+    Voyage::new("Northern Light", "sea", 24, true),
+    Voyage::new("Albatross", "port", 9, false),
+    Voyage::new("Morning Star", "sea", 12, false),
+    Voyage::new("Northwind", "late", 31, true),
+    Voyage::new("Kittiwake", "port", 6, true),
+];
+
+impl Voyage {
+    const fn new(ship: &'static str, status: &'static str, crew: i64, has_cargo: bool) -> Self {
+        Self {
+            ship,
+            status,
+            crew,
+            has_cargo,
+        }
+    }
+
+    fn matches(&self, filter: &PowerSearchFilter) -> bool {
+        use PowerSearchValue as Value;
+        match (filter.operator.as_ref(), &filter.value) {
+            ("contains", Value::String(text)) => {
+                self.ship.to_lowercase().contains(&text.to_lowercase())
+            }
+            ("is", Value::String(text)) => self.ship.eq_ignore_ascii_case(text),
+            ("is", Value::Enum(status)) => self.status == status.as_ref(),
+            ("is_not", Value::Enum(status)) => self.status != status.as_ref(),
+            ("is_any_of", Value::EnumList(any)) => any.iter().any(|s| s == self.status),
+            ("is_none_of", Value::EnumList(none)) => none.iter().all(|s| s != self.status),
+            ("over", Value::Integer(crew)) => self.crew > *crew,
+            ("under", Value::Integer(crew)) => self.crew < *crew,
+            ("is_true", _) => self.has_cargo,
+            ("is_false", _) => !self.has_cargo,
+            _ => true,
+        }
+    }
+}
 
 /// The Lightbox example's captions, one for each of the [`PICTURES`].
 const CAPTIONS: [&str; 3] = [

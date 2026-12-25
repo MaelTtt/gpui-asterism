@@ -347,7 +347,7 @@ impl Timestamp {
 
 /// The zone `id` names: `None` for the viewer's, which an unknown zone
 /// falls back to (Astryx's `resolveTimezoneID`).
-fn resolve_zone(id: Option<&str>) -> Option<(SharedString, TimeZone)> {
+pub(super) fn resolve_zone(id: Option<&str>) -> Option<(SharedString, TimeZone)> {
     let id = id.filter(|id| !id.eq_ignore_ascii_case(LOCAL_ZONE))?;
     TimeZone::get(id)
         .ok()

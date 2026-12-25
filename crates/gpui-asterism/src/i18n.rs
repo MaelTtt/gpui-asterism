@@ -870,6 +870,19 @@ fn number_in(n: f64, style: &NumberStyle, rules: &Rules) -> String {
     out
 }
 
+/// `n` in `locale`'s digits and decimal mark, without digit groups and with
+/// all its decimals.
+pub(crate) fn plain_number(locale: &str, n: f64) -> String {
+    let rules = rules(locale);
+    let ascii = plain_digits(n.abs());
+    let digits = ascii.chars().map(|c| match c.to_digit(10) {
+        Some(digit) => char::from_u32(rules.zero as u32 + digit).unwrap_or(c),
+        None => rules.decimal,
+    });
+    let sign = if n < 0.0 { rules.minus } else { "" };
+    sign.chars().chain(digits).collect()
+}
+
 /// `n` in ASCII digits without a trailing `.0`.
 fn plain_digits(n: f64) -> String {
     if n.fract() == 0.0 && n.abs() < 1e15 {

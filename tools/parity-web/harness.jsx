@@ -45,6 +45,7 @@ const PINNED_CLOCK = new Set([
   'DateInput',
   'DateRangeInput',
   'DateTimeInput',
+  'PowerSearch',
   'Timer',
   'Timestamp',
 ]);
@@ -460,6 +461,24 @@ function searchProps({searchSource, renderItem, renderToken, ...rest}) {
   };
 }
 
+// A PowerSearch's `config` holds the icons of its fields as elements, and the
+// `searchSource` of an operator's value as searchProps reads one.
+function powerSearchProps({config, ...rest}) {
+  const operator = ({value, ...own}) => ({
+    ...own,
+    value: value.searchSource == null ? value : searchProps(value),
+  });
+  const field = ({operators, ...own}) => ({
+    ...props(own),
+    operators: operators.map(operator),
+  });
+  return {
+    ...props(rest),
+    config: {...config, fields: config.fields.map(field)},
+    onChange: () => {},
+  };
+}
+
 // A trigger of a ChatComposerInput writes as `deserialize` the tokens it
 // knows. Choosing an item inserts the one whose value is the trigger's
 // character and the item's id, or that text.
@@ -514,6 +533,7 @@ function caseProps(component, raw) {
   if (component === 'ChatComposerInput') {
     return {...raw, triggers: raw.triggers?.map(triggerProps)};
   }
+  if (component === 'PowerSearch') return powerSearchProps(raw);
   if (component === 'FileInput') return fileProps(raw);
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);
@@ -552,9 +572,11 @@ function caseElement(component, c, i) {
   // A CollapsibleGroup without dividers renders its items as siblings in a
   // fragment, as a ChatMessageBubble does its name and metadata; a page puts
   // them in a block, not the case frame's row. The parts of a conversation
-  // span the column they are in.
+  // span the column they are in, and so does a PowerSearch, which has no width
+  // of its own.
   const placed =
     (component === 'CollapsibleGroup' && !c.props?.hasDividers) ||
+    component === 'PowerSearch' ||
     CHAT_BLOCKS.has(component)
       ? h('div', {style: {width: '100%'}}, el)
       : component === 'ChatComposerDrawer'

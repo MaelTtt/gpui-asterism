@@ -7,6 +7,8 @@
  * - `patterns`: the CLDR pattern `Intl.DateTimeFormat` picks for each option
  *   bag Astryx formats an instant with, rebuilt from `formatToParts`
  *   (Gregorian). ICU4X fills them in, with its own names, on the Rust side.
+ * - `ranges`: how `formatRange` writes two dates whose days, months or years
+ *   differ, as the pattern of its first date, then that of its last.
  * - `zoneOffsets`: how a zone without a short name of its own is written
  *   (`GMT-7`, `UTC−3:30`), with `{h}` and `{mm}` for the offset's hours and
  *   minutes; and `zoneNames`, every short name that is not that, as
@@ -93,6 +95,36 @@ function extract(locales) {
         }
       })
       .join('');
+  }
+
+  // Two dates whose days, months or years are the first to differ, each
+  // with a one-digit day and month.
+  const RANGES = {
+    days: [Date.UTC(2025, 0, 3), Date.UTC(2025, 0, 5)],
+    months: [Date.UTC(2025, 0, 3), Date.UTC(2025, 1, 5)],
+    years: [Date.UTC(2025, 0, 3), Date.UTC(2026, 1, 5)],
+  };
+
+  // A range written with the `date` bag, as the pattern filled in with its
+  // first date, then the one filled in with its last: a field both share
+  // reads the same in either. The first date ends at the last field written
+  // again later; Chrome's own `source` credits a Persian first month to both.
+  function range(locale, [start, end]) {
+    const parts = format(locale, BAGS.date).formatRangeToParts(start, end);
+    const again = ({type}, i) => type !== 'literal' && parts.slice(i + 1).some(later => later.type === type);
+    const split = parts.findLastIndex(again) + 1;
+    if (split === 0) throw new Error(`${locale}: a range writes no field twice`);
+    const written = parts.map(({type, value}) => {
+      const n = DIGITS.test(value) ? value.length : 0;
+      switch (type) {
+        case 'literal': return quote(value);
+        case 'year': return n === 2 ? 'yy' : 'y';
+        case 'month': return n ? 'M'.repeat(n) : 'MMM';
+        case 'day': return 'd'.repeat(n);
+        default: throw new Error(`${locale}: no range field for the ${type} part`);
+      }
+    });
+    return [written.slice(0, split).join(''), written.slice(split).join('')];
   }
 
   const part = (f, instant, type) => f.formatToParts(instant).find(p => p.type === type)?.value ?? null;
@@ -216,11 +248,18 @@ function extract(locales) {
   const INSTANTS = [1742565113, 1733198706];
   const ZONES = ['UTC', 'America/Los_Angeles', 'America/St_Johns', 'Asia/Kolkata', 'Europe/London', 'Europe/Paris'];
   const COUNTS = [-1, -2, -3, -5, -11, -21, -101, 1, 2, 3, 5, 21];
+  const RANGE_SAMPLES = [
+    ['2025-03-03', '2025-03-03'],
+    ['2025-03-03', '2025-03-05'],
+    ['2025-03-21', '2025-12-04'],
+    ['2024-12-30', '2025-01-02'],
+  ];
   const dates = {};
-  const samples = {formats: [], relative: [], months: []};
+  const samples = {formats: [], relative: [], months: [], ranges: []};
   for (const locale of locales) {
     dates[locale] = {
       patterns: Object.fromEntries(Object.entries(BAGS).map(([name, bag]) => [name, pattern(locale, bag)])),
+      ranges: Object.fromEntries(Object.entries(RANGES).map(([differs, dates]) => [differs, range(locale, dates)])),
       ...zones(locale),
       ...relative(locale),
       week: new Intl.DisplayNames(locale, {type: 'dateTimeField'}).of('weekOfYear'),
@@ -228,6 +267,9 @@ function extract(locales) {
     for (const instant of MONTHS) {
       const [month, day] = [BAGS.month_year, BAGS.date_full].map(bag => format(locale, bag).format(instant));
       samples.months.push([locale, new Date(instant).toISOString().slice(0, 10), month, day]);
+    }
+    for (const [start, end] of RANGE_SAMPLES) {
+      samples.ranges.push([locale, start, end, format(locale, BAGS.date).formatRange(Date.parse(start), Date.parse(end))]);
     }
     for (const seconds of INSTANTS) {
       for (const zone of ZONES) {

@@ -731,6 +731,13 @@ fn capture(
             window.render_frame(cx);
         })
         .map_err(|e| e.to_string())?;
+        if case.overlay {
+            // What comes next goes to the layer this one opened, as a key
+            // after another does.
+            for _ in 0..3 {
+                page.frame(cx)?;
+            }
+        }
     }
     if case.state == Some(State::Focus) {
         tab_once(cx, handle, &page.bounds, k, case.overlay)?;
@@ -917,6 +924,7 @@ fn gpui_key(web: &str) -> Result<&'static str, String> {
         "PageDown" => Ok("pagedown"),
         "Enter" => Ok("enter"),
         "Tab" => Ok("tab"),
+        "Shift+Tab" => Ok("shift-tab"),
         _ => Err(format!(
             "keys: no GPUI name for `{web}` in crates/parity/src/render.rs"
         )),

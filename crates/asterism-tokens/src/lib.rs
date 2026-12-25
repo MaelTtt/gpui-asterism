@@ -764,6 +764,7 @@ pub struct DateLocale {
     /// The BCP 47 tag, such as `"fr-FR"`.
     pub locale: &'static str,
     pub patterns: DatePatterns,
+    pub ranges: DateRangePatterns,
     /// Whether a month name that stands alone ([`DatePatterns::month_year`])
     /// starts with a capital, though `Intl` writes it as in running text.
     pub month_capitalized: bool,
@@ -901,6 +902,19 @@ pub struct DatePatterns {
     pub full: &'static str,
     /// `full` with the zone's long name.
     pub full_long: &'static str,
+}
+
+/// How a locale writes two dates as one range, in the fields of
+/// [`DatePatterns::date`]: the pattern filled in with the first date, then the
+/// one filled in with the last ("Mar 3", then " – 5, 2025").
+#[derive(Debug, PartialEq)]
+pub struct DateRangePatterns {
+    /// Two days of one month.
+    pub days: (&'static str, &'static str),
+    /// Days in two months of one year.
+    pub months: (&'static str, &'static str),
+    /// Days in two years.
+    pub years: (&'static str, &'static str),
 }
 
 /// A zone's offset as its short name ("GMT-7", "UTC+5:30"), with `{h}` for

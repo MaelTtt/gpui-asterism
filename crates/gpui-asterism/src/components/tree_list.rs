@@ -110,6 +110,7 @@ type Toggle = Rc<dyn Fn(&mut Window, &mut App)>;
 pub struct TreeListItem {
     id: SharedString,
     label: SharedString,
+    content: Option<AnyElement>,
     description: Option<SharedString>,
     start_content: Option<AnyElement>,
     end_content: Option<AnyElement>,
@@ -128,6 +129,7 @@ impl TreeListItem {
         Self {
             id: id.into(),
             label: label.into(),
+            content: None,
             description: None,
             start_content: None,
             end_content: None,
@@ -138,6 +140,14 @@ impl TreeListItem {
             selected: false,
             expanded: false,
         }
+    }
+
+    /// Draws `content` where the label's text goes; the label still names
+    /// the row.
+    #[must_use]
+    pub(super) fn content(mut self, content: impl IntoElement) -> Self {
+        self.content = Some(content.into_any_element());
+        self
     }
 
     /// Supporting text under the label.
@@ -737,7 +747,10 @@ impl RowStyle<'_> {
             .child(
                 div()
                     .text_color(shown(fade, c.text_primary, fill).hsla())
-                    .child(wrapped_text(item.label.clone())),
+                    .child(match item.content {
+                        Some(content) => scope(scoped.clone(), content),
+                        None => wrapped_text(item.label.clone()).into_any_element(),
+                    }),
             )
             .when_some(item.description.clone(), |this, description| {
                 this.child(

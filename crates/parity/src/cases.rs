@@ -47,7 +47,10 @@ use gpui_asterism::{
     NumberInput, Outline, OutlineDensity, OutlineItem, OverflowCollapse, OverflowList, Overlay,
     OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize,
     PaginationVariant, ParentElement as _, PillPlacement, Popover, PopoverAlignment,
-    PopoverPlacement, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
+    PopoverPlacement, PowerSearch, PowerSearchConfig, PowerSearchDateUnit, PowerSearchDay,
+    PowerSearchEntity, PowerSearchField, PowerSearchFilter, PowerSearchInput, PowerSearchNumbers,
+    PowerSearchOperator, PowerSearchOption, PowerSearchRelativeDate, PowerSearchResultCount,
+    PowerSearchValue, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
     Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis,
     ScrollableArea, ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider,
     SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
@@ -206,6 +209,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TypeaheadProps>("Typeahead", false, typeahead),
     mapping::<TypeaheadItemProps>("TypeaheadItem", false, typeahead_item),
     mapping::<TokenizerProps>("Tokenizer", false, tokenizer),
+    mapping::<PowerSearchProps>("PowerSearch", false, power_search),
     mapping::<FileInputProps>("FileInput", false, file_input),
     mapping::<CommandPaletteProps>("CommandPalette", false, command_palette),
     mapping::<CommandPaletteInputProps>("CommandPaletteInput", false, command_palette_input),
@@ -355,11 +359,14 @@ pub(crate) fn build(
     SPACING.with(|spacing| spacing.set(tokens.map(|t| t.space)));
     let element = node(component, &case.props, case.children.as_ref(), id)?;
     Ok(match component {
-        // The block the harness gives the parts of a conversation; the others
-        // fill the case's row by themselves.
-        "ChatComposer" | "ChatComposerInput" | "ChatLayoutScrollButton" | "ChatToolCalls" => {
-            div().w_full().child(element).into_any_element()
-        }
+        // The block the harness gives the parts of a conversation, and a
+        // PowerSearch, which has no width of its own; the others fill the
+        // case's row by themselves.
+        "ChatComposer"
+        | "ChatComposerInput"
+        | "ChatLayoutScrollButton"
+        | "ChatToolCalls"
+        | "PowerSearch" => div().w_full().child(element).into_any_element(),
         // With room for the edge it tucks under the composer.
         "ChatComposerDrawer" => div()
             .w_full()
@@ -5631,6 +5638,489 @@ fn search_row(rows: &SearchRows, item: &SearchableItem, id: &ElementId) -> AnyEl
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PowerSearchProps {
+    config: PowerSearchConfigProp,
+    filters: Vec<PowerSearchFilterProp>,
+    label: Option<String>,
+    is_label_hidden: Option<bool>,
+    placeholder: Option<String>,
+    #[serde(default)]
+    has_auto_focus: bool,
+    has_clear: Option<bool>,
+    #[serde(default)]
+    is_read_only: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    start_icon: Option<String>,
+    max_token_length: Option<usize>,
+    max_operator_menu_items: Option<usize>,
+    max_search_results: Option<usize>,
+    menu_width: Option<f32>,
+    popover_save_button_label: Option<String>,
+    #[serde(rename = "timezoneID")]
+    timezone_id: Option<String>,
+    end_content: Option<ElementProp>,
+    result_count: Option<ResultCountProp>,
+    size: Option<Astryx<ElementSize>>,
+    token_overflow_behavior: Option<Astryx<TokenizerOverflowBehavior>>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ResultCountProp {
+    Count(usize),
+    Text(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PowerSearchConfigProp {
+    /// Not shown anywhere.
+    #[serde(rename = "name")]
+    _name: String,
+    fields: Vec<PowerSearchFieldProp>,
+    content_search_field_key: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PowerSearchFieldProp {
+    key: String,
+    label: String,
+    operators: Vec<PowerSearchOperatorProp>,
+    icon: Option<ElementProp>,
+    default_operator: Option<String>,
+    group: Option<String>,
+    description: Option<String>,
+    #[serde(default)]
+    typeahead_aliases: Vec<String>,
+    typeahead_min_query_length: Option<usize>,
+    is_value_match_allowed: Option<bool>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PowerSearchOperatorProp {
+    key: String,
+    label: Option<String>,
+    i18n_key: Option<String>,
+    value: PowerSearchInputProp,
+    #[serde(default)]
+    is_value_only_match_allowed: bool,
+}
+
+/// Astryx's `OperatorValue`.
+#[derive(Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum PowerSearchInputProp {
+    Empty,
+    String {
+        search_source: Option<SearchSourceProp>,
+    },
+    StringList {
+        search_source: Option<SearchSourceProp>,
+        is_arbitrary_string_allowed: Option<bool>,
+    },
+    Integer {
+        min_value: Option<f64>,
+        max_value: Option<f64>,
+        units: Option<String>,
+    },
+    Float {
+        min_value: Option<f64>,
+        max_value: Option<f64>,
+        units: Option<String>,
+    },
+    Time {
+        min_value: Option<IsoTime>,
+        max_value: Option<IsoTime>,
+    },
+    DateAbsolute {
+        is_date_only: Option<bool>,
+    },
+    DateRelative {
+        is_past_allowed: Option<bool>,
+        is_future_allowed: Option<bool>,
+    },
+    DateRange,
+    Enum {
+        values: Vec<PowerSearchOptionProp>,
+    },
+    EnumList {
+        values: Vec<PowerSearchOptionProp>,
+    },
+    EntityList {
+        search_source: SearchSourceProp,
+    },
+    Nested,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PowerSearchOptionProp {
+    value: String,
+    label: String,
+}
+
+impl PowerSearchInputProp {
+    fn build(self) -> PowerSearchInput {
+        let numbers = |min, max, units: Option<String>| PowerSearchNumbers {
+            min,
+            max,
+            units: units.map(Into::into),
+        };
+        let options = |values: Vec<PowerSearchOptionProp>| {
+            values
+                .into_iter()
+                .map(|option| PowerSearchOption::new(option.value, option.label))
+        };
+        match self {
+            Self::Empty => PowerSearchInput::Empty,
+            Self::String { search_source } => PowerSearchInput::String {
+                source: search_source.map(SearchSourceProp::build),
+            },
+            Self::StringList {
+                search_source,
+                is_arbitrary_string_allowed,
+            } => PowerSearchInput::StringList {
+                has_create: search_source.is_none() || is_arbitrary_string_allowed == Some(true),
+                source: search_source.map(SearchSourceProp::build),
+            },
+            Self::Integer {
+                min_value,
+                max_value,
+                units,
+            } => PowerSearchInput::Integer(numbers(min_value, max_value, units)),
+            Self::Float {
+                min_value,
+                max_value,
+                units,
+            } => PowerSearchInput::Float(numbers(min_value, max_value, units)),
+            Self::Time {
+                min_value,
+                max_value,
+            } => PowerSearchInput::Time {
+                min: min_value.map(|time| time.0),
+                max: max_value.map(|time| time.0),
+            },
+            Self::DateAbsolute {
+                is_date_only: Some(false),
+            } => PowerSearchInput::DateTime,
+            Self::DateAbsolute { .. } => PowerSearchInput::Date,
+            Self::DateRelative {
+                is_past_allowed,
+                is_future_allowed,
+            } => PowerSearchInput::RelativeDate {
+                has_past: is_past_allowed.unwrap_or(true),
+                has_future: is_future_allowed.unwrap_or(true),
+            },
+            Self::DateRange => PowerSearchInput::DateRange,
+            Self::Enum { values } => PowerSearchInput::one_of(options(values)),
+            Self::EnumList { values } => PowerSearchInput::any_of(options(values)),
+            Self::EntityList { search_source } => PowerSearchInput::entities(search_source.build()),
+            Self::Nested => PowerSearchInput::Nested,
+        }
+    }
+}
+
+impl PowerSearchFieldProp {
+    fn build(self, id: &ElementId) -> Result<PowerSearchField, String> {
+        let operators = self
+            .operators
+            .into_iter()
+            .map(|operator| {
+                let input = operator.value.build();
+                let built = match (operator.label, operator.i18n_key) {
+                    (Some(label), None) => PowerSearchOperator::new(operator.key, label, input),
+                    (None, Some(message)) => {
+                        PowerSearchOperator::translated(operator.key, message, input)
+                    }
+                    _ => return Err(format!("{}: one of label and i18nKey", operator.key)),
+                };
+                Ok(built.value_only_match(operator.is_value_only_match_allowed))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let icon_id = ElementId::Name(format!("{id}-{}", self.key).into());
+        let mut field = PowerSearchField::new(self.key, self.label, operators)
+            .aliases(self.typeahead_aliases)
+            .value_match(self.is_value_match_allowed.unwrap_or(true));
+        if let Some(icon) = self.icon {
+            // Built once here to report a mistake in the case.
+            icon.build(&icon_id, "icon")?;
+            field = field.icon(move || {
+                let drawn = icon.build(&icon_id, "icon");
+                drawn.unwrap_or_else(|_| gpui_asterism::Empty.into_any_element())
+            });
+        }
+        if let Some(operator) = self.default_operator {
+            field = field.default_operator(operator);
+        }
+        if let Some(group) = self.group {
+            field = field.group(group);
+        }
+        if let Some(description) = self.description {
+            field = field.description(description);
+        }
+        if let Some(length) = self.typeahead_min_query_length {
+            field = field.min_query_length(length);
+        }
+        Ok(field)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct PowerSearchFilterProp {
+    field: String,
+    operator: String,
+    value: PowerSearchValueProp,
+    #[serde(default)]
+    is_read_only: bool,
+}
+
+/// Astryx's `FilterValue`.
+#[derive(Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum PowerSearchValueProp {
+    Empty,
+    String { value: String },
+    StringList { value: Vec<String> },
+    Integer { value: i64 },
+    Float { value: f64 },
+    Time { value: IsoTime },
+    DateAbsolute { unix_seconds: i64 },
+    DateRelative { value: String },
+    DateRange { value: PowerSearchRangeProp },
+    Enum { value: String },
+    EnumList { value: Vec<String> },
+    EntityList { value: Vec<PowerSearchEntityProp> },
+    Nested { value: Vec<PowerSearchFilterProp> },
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PowerSearchEntityProp {
+    id: String,
+    label: String,
+    photo: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PowerSearchRangeProp {
+    start: PowerSearchDayProp,
+    end: PowerSearchDayProp,
+}
+
+/// Astryx's `DateTimeRangePart`.
+#[derive(Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "UPPERCASE",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum PowerSearchDayProp {
+    Now,
+    Absolute { unix_seconds: i64 },
+    Relative { back_value: u64, unit: String },
+}
+
+/// How the dates of a case's filters are read: Astryx writes them all as
+/// instants, and its config says which stand for a day.
+struct PowerSearchDates {
+    zone: jiff::tz::TimeZone,
+    /// The operators, by field, whose dates have a time.
+    timed: Vec<(String, String)>,
+}
+
+impl PowerSearchDates {
+    fn day(&self, unix_seconds: i64) -> Result<Date, String> {
+        jiff::Timestamp::from_second(unix_seconds)
+            .map(|at| self.zone.to_datetime(at).date())
+            .map_err(|e| e.to_string())
+    }
+
+    fn range_day(&self, day: &PowerSearchDayProp) -> Result<PowerSearchDay, String> {
+        Ok(match day {
+            PowerSearchDayProp::Now => PowerSearchDay::Now,
+            PowerSearchDayProp::Absolute { unix_seconds } => {
+                PowerSearchDay::Date(self.day(*unix_seconds)?)
+            }
+            PowerSearchDayProp::Relative { back_value, unit } => {
+                let seconds = match unit.as_str() {
+                    "hour" => 3600,
+                    "day" => 86_400,
+                    "week" => 7 * 86_400,
+                    _ => return Err(format!("unit {unit:?} is not mapped")),
+                };
+                PowerSearchDay::Ago(std::time::Duration::from_secs(back_value * seconds))
+            }
+        })
+    }
+}
+
+/// Astryx's relative dates: `3d_ago`, `1w_from_now`.
+fn relative_date(text: &str) -> Option<PowerSearchRelativeDate> {
+    let (span, direction) = text.split_once('_')?;
+    let (amount, unit) = span.split_at(span.len().checked_sub(1)?);
+    let unit = match unit {
+        "d" => PowerSearchDateUnit::Day,
+        "w" => PowerSearchDateUnit::Week,
+        "m" => PowerSearchDateUnit::Month,
+        _ => return None,
+    };
+    let amount = amount.parse().ok()?;
+    match direction {
+        "ago" => Some(PowerSearchRelativeDate::ago(amount, unit)),
+        "from_now" => Some(PowerSearchRelativeDate::from_now(amount, unit)),
+        _ => None,
+    }
+}
+
+impl PowerSearchFilterProp {
+    fn build(self, dates: &PowerSearchDates) -> Result<PowerSearchFilter, String> {
+        use PowerSearchValueProp as Prop;
+        let texts = |texts: Vec<String>| texts.into_iter().map(Into::into).collect();
+        let value = match self.value {
+            Prop::Empty => PowerSearchValue::Empty,
+            Prop::String { value } => PowerSearchValue::String(value.into()),
+            Prop::StringList { value } => PowerSearchValue::StringList(texts(value)),
+            Prop::Integer { value } => PowerSearchValue::Integer(value),
+            Prop::Float { value } => PowerSearchValue::Float(value),
+            Prop::Time { value } => PowerSearchValue::Time(value.0),
+            Prop::DateAbsolute { unix_seconds } => {
+                let is_timed = dates
+                    .timed
+                    .iter()
+                    .any(|(field, operator)| *field == self.field && *operator == self.operator);
+                if is_timed {
+                    PowerSearchValue::DateTime(epoch_millis(unix_seconds * 1000))
+                } else {
+                    PowerSearchValue::Date(dates.day(unix_seconds)?)
+                }
+            }
+            Prop::DateRelative { value } => PowerSearchValue::RelativeDate(
+                relative_date(&value).ok_or_else(|| format!("relative date {value:?}"))?,
+            ),
+            Prop::DateRange { value } => PowerSearchValue::DateRange {
+                start: dates.range_day(&value.start)?,
+                end: dates.range_day(&value.end)?,
+            },
+            Prop::Enum { value } => PowerSearchValue::Enum(value.into()),
+            Prop::EnumList { value } => PowerSearchValue::EnumList(texts(value)),
+            Prop::EntityList { value } => PowerSearchValue::EntityList(
+                value
+                    .into_iter()
+                    .map(|entity| {
+                        let named = PowerSearchEntity::new(entity.id, entity.label);
+                        match entity.photo {
+                            Some(photo) => named.photo(photo),
+                            None => named,
+                        }
+                    })
+                    .collect(),
+            ),
+            Prop::Nested { value } => PowerSearchValue::Nested(
+                value
+                    .into_iter()
+                    .map(|filter| filter.build(dates))
+                    .collect::<Result<_, _>>()?,
+            ),
+        };
+        Ok(PowerSearchFilter::new(self.field, self.operator, value).read_only(self.is_read_only))
+    }
+}
+
+fn power_search(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: PowerSearchProps = parse(props)?;
+    let mut timed = Vec::new();
+    for field in &p.config.fields {
+        for operator in &field.operators {
+            if let PowerSearchInputProp::DateAbsolute {
+                is_date_only: Some(false),
+            } = operator.value
+            {
+                timed.push((field.key.clone(), operator.key.clone()));
+            }
+        }
+    }
+    let zone = match &p.timezone_id {
+        Some(zone) => jiff::tz::TimeZone::get(zone).map_err(|e| e.to_string())?,
+        None => jiff::tz::TimeZone::UTC,
+    };
+    let dates = PowerSearchDates { zone, timed };
+    let filters = p
+        .filters
+        .into_iter()
+        .map(|filter| filter.build(&dates))
+        .collect::<Result<Vec<_>, _>>()?;
+    let fields = p
+        .config
+        .fields
+        .into_iter()
+        .map(|field| field.build(&id))
+        .collect::<Result<Vec<_>, _>>()?;
+    let config = match p.config.content_search_field_key {
+        Some(key) => PowerSearchConfig::new(fields).content_search_field(key),
+        None => PowerSearchConfig::new(fields),
+    };
+    let end = p.end_content.map(|end| end.build(&id, "end")).transpose()?;
+    Ok(PowerSearch::new(id, config)
+        .filters(filters)
+        .autofocus(p.has_auto_focus)
+        .read_only(p.is_read_only)
+        .disabled(p.is_disabled)
+        .when_some(p.label, PowerSearch::label)
+        .when_some(p.is_label_hidden, PowerSearch::label_hidden)
+        .when_some(p.placeholder, PowerSearch::placeholder)
+        .when_some(p.has_clear, PowerSearch::has_clear)
+        .when_some(p.disabled_message, PowerSearch::disabled_message)
+        .when_some(p.status, |field, status| field.status(status.status()))
+        .when_some(p.status_variant, |field, v| field.status_variant(v.0))
+        .when_some(p.start_icon, |field, name| field.start_icon_named(&name))
+        .when_some(p.max_token_length, PowerSearch::max_token_length)
+        .when_some(
+            p.max_operator_menu_items,
+            PowerSearch::max_operator_menu_items,
+        )
+        .when_some(p.max_search_results, PowerSearch::max_search_results)
+        .when_some(p.menu_width, |field, width| field.menu_width(px(width)))
+        .when_some(p.popover_save_button_label, PowerSearch::save_button_label)
+        .when_some(p.timezone_id, PowerSearch::timezone)
+        .when_some(end, PowerSearch::end_content)
+        .when_some(p.result_count, |field, count| match count {
+            ResultCountProp::Count(count) => field.result_count(count),
+            ResultCountProp::Text(text) => {
+                field.result_count(PowerSearchResultCount::Text(text.into()))
+            }
+        })
+        .when_some(p.size, |field, size| field.size(size.0))
+        .when_some(p.token_overflow_behavior, |field, v| {
+            field.token_overflow_behavior(v.0)
+        })
+        .into_any_element())
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct SearchItemProp {
     id: String,
@@ -9615,6 +10105,17 @@ mod tests {
             ("TextInput", "size", names::<ElementSize>()),
             ("FileInput", "mode", names::<FileInputMode>()),
             ("FileInput", "statusVariant", names::<FieldStatusVariant>()),
+            ("PowerSearch", "size", names::<ElementSize>()),
+            (
+                "PowerSearch",
+                "statusVariant",
+                names::<FieldStatusVariant>(),
+            ),
+            (
+                "PowerSearch",
+                "tokenOverflowBehavior",
+                names::<TokenizerOverflowBehavior>(),
+            ),
             ("Tokenizer", "size", names::<ElementSize>()),
             ("Tokenizer", "statusVariant", names::<FieldStatusVariant>()),
             (

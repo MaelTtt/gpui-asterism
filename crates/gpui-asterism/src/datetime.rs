@@ -135,6 +135,23 @@ pub(crate) fn shared_date(date: civil::Date, format: InstantFormat, locale: &str
         .unwrap_or_default()
 }
 
+/// The days from `start` to `end` as [`InstantFormat::Date`] writes them,
+/// with what both share written once: "Mar 3 – 5, 2025"
+/// (`Intl.DateTimeFormat.formatRange`).
+pub(crate) fn date_range(start: civil::Date, end: civil::Date, locale: &str) -> String {
+    let data = date_locale(locale);
+    let (first, last) = if start == end {
+        return format_date(start, data.patterns.date, locale);
+    } else if start.year() != end.year() {
+        data.ranges.years
+    } else if start.month() != end.month() {
+        data.ranges.months
+    } else {
+        data.ranges.days
+    };
+    format_date(start, first, locale) + &format_date(end, last, locale)
+}
+
 /// How a date typed in `locale` reads.
 pub(crate) fn typed_lexicon(locale: &str) -> &'static DateLexicon {
     &date_locale(locale).typed
@@ -607,6 +624,24 @@ mod tests {
         );
         assert_eq!(weekday_names("de")[1], "Mo");
         assert_eq!(week_name("de"), "Woche");
+    }
+
+    #[test]
+    fn date_ranges_follow_intl() {
+        let samples = samples();
+        let rows = samples["ranges"].as_array().unwrap();
+        assert_eq!(rows.len(), 4 * DATE_LOCALES.len());
+        let mut misses = Vec::new();
+        for row in rows {
+            let [locale, start, end, expected] = [0, 1, 2, 3].map(|i| row[i].as_str().unwrap());
+            let got = date_range(start.parse().unwrap(), end.parse().unwrap(), locale);
+            // The Persian month name gap of `calendar_labels_follow_astryx`.
+            let persian_gap = locale == "fa-IR" && got == expected.replace('\u{654}', "");
+            if got != expected && !persian_gap {
+                misses.push(format!("{locale} {start} {end}: {got:?} != {expected:?}"));
+            }
+        }
+        assert!(misses.is_empty(), "{}", misses.join("\n"));
     }
 
     #[test]

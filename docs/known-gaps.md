@@ -78,10 +78,10 @@
   installed font on macOS and Windows.
 - A browser sizes an input nothing else sizes, such as a `TextInput` or a
   `Typeahead` without a width in a row, by its font's average and widest
-  characters. GPUI does not tell the average of an installed font, nor on
-  Linux the widest, so in those the width comes from a digit's and the
-  widest advance: 10px less than Chrome's in Liberation Sans, which the
-  default theme draws in on Linux. The bundled fonts' are exact.
+  characters. GPUI does not tell the average, so it is read from the font's
+  file: exact in the bundled fonts, and on Linux in installed ones. For a
+  font the app adds to GPUI itself, and an installed one on macOS and
+  Windows, the width comes from a digit's, some pixels off a browser's.
 - Selected text in a field is marked with the theme's muted accent, where
   Astryx leaves it to the browser: Chrome marks it in its own blue. Parity
   has no field with selected text for that reason.
@@ -820,6 +820,19 @@
   a translucent one would not match. A disabled one that overflows there is
   not a tab stop of its own, where Astryx lets the keyboard scroll it; the
   pointer does.
+- `PowerSearch` always edits in a popover: Astryx's bottom sheet for small
+  screens (`presentation`) is not ported. Nor are its `components`
+  overrides (`PowerSearchInput::Custom` and `entities_drawn` draw an input
+  and an item of your own), icons on the options of an enum, presets for a
+  date range, and the `applyFilters` helper that runs filters over an
+  array: an app matches its own data. Entities come from a source rather
+  than as any text. A group can hold a filter whose operator takes no value
+  ("is true"), which Astryx never counts complete, so that its Apply button
+  stays disabled. Focus follows the desktop: a press that
+  opens the editor shows no focus ring, where Chrome shows one in a text
+  field, and a date range opens on the day the arrow keys start from, where
+  Astryx focuses a button of its calendar that Tab does not reach. Parity
+  opens those editors from the keyboard.
 - `Lightbox` plays no video, as GPUI has no player: `LightboxMedia::content`
   shows one of your own, and `hasAutoPlay` has nothing to start. A caption is
   plain text. What is behind the viewer is dimmed but not blurred, and GPUI

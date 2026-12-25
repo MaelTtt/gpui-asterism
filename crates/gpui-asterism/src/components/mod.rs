@@ -81,6 +81,7 @@ mod overflow_list;
 mod overlay;
 mod pagination;
 mod popover;
+mod power_search;
 mod progress_bar;
 mod radio;
 mod resizable;
@@ -97,7 +98,7 @@ mod selector;
 mod selector_field;
 mod side_nav;
 mod skeleton;
-mod skip_ink;
+pub(crate) mod skip_ink;
 mod slider;
 mod spinner;
 mod stack;
@@ -230,6 +231,13 @@ pub use overflow_list::{OverflowCollapse, OverflowList};
 pub use overlay::{Overlay, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn};
 pub use pagination::{PageRangeItem, Pagination, PaginationSize, PaginationVariant, page_range};
 pub use popover::{Popover, PopoverAlignment, PopoverPlacement};
+pub use power_search::{
+    PowerSearch, PowerSearchChange, PowerSearchChangeKind, PowerSearchConfig,
+    PowerSearchCustomField, PowerSearchCustomInput, PowerSearchDateUnit, PowerSearchDay,
+    PowerSearchEntity, PowerSearchField, PowerSearchFilter, PowerSearchHandle, PowerSearchInput,
+    PowerSearchNumbers, PowerSearchOperator, PowerSearchOption, PowerSearchRelativeDate,
+    PowerSearchRenderItem, PowerSearchResultCount, PowerSearchValue,
+};
 pub use progress_bar::{ProgressBar, ProgressBarVariant};
 pub use radio::{RadioList, RadioListItem};
 pub use resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition};
@@ -309,6 +317,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     drawer::init(cx);
     dropdown_menu::init(cx);
     menu_bar::init(cx);
+    power_search::init(cx);
     selection::init(cx);
     selector_field::init(cx);
     tabs::init(cx);

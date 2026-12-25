@@ -293,10 +293,15 @@ impl FontStack {
     pub(crate) fn default_input_width(&self, size: f32, scale: f32, cx: &App) -> f32 {
         const CHARS: f32 = 20.0;
         let size = size * scale;
-        let (average, widest) = self.char_widths(size).unwrap_or_else(|| {
+        let installed = || {
+            let font = gpui::font(self.family.clone());
+            let widths = crate::components::skip_ink::char_widths(&font, cx);
+            widths.map(|(average, widest)| (average * size, widest * size))
+        };
+        let widths = self.char_widths(size).or_else(installed);
+        let (average, widest) = widths.unwrap_or_else(|| {
             // GPUI does not tell the average of an installed font, which is
-            // near the width of a digit, nor on Linux the box that holds any
-            // character, but the widest advance.
+            // near the width of a digit.
             let fonts = cx.text_system();
             let font = fonts.resolve_font(&gpui::font(self.family.clone()));
             let zero = fonts.ch_width(font, px(size));
