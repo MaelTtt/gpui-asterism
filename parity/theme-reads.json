@@ -1060,11 +1060,9 @@
         "border-color",
         "border-radius",
         "padding",
+        "padding-block",
         "padding-inline"
-      ],
-      "unread": {
-        "padding-block": "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing"
-      }
+      ]
     },
     "thumbnail": {
       "reads": [
@@ -1183,6 +1181,21 @@
         "border-radius",
         "border-style",
         "color"
+      ]
+    },
+    "transfer-list": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "transfer-list-item": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "transfer-list-panel": {
+      "reads": [
+        "--*"
       ]
     },
     "tree-list": {

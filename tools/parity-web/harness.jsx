@@ -358,6 +358,22 @@ function listProps(raw) {
   return {...props(rest), reorderable: reorderables.get(spec)};
 }
 
+// `reorderable` as a List's, and `renderOption` as the element it returns,
+// whose `{label}` takes the option's label.
+function transferListProps({renderOption, ...raw}) {
+  const template = JSON.stringify(renderOption);
+  return {
+    ...listProps(raw),
+    onChange: () => {},
+    ...(renderOption == null
+      ? {}
+      : {
+          renderOption: option =>
+            children(JSON.parse(template.replaceAll('{label}', option.label))),
+        }),
+  };
+}
+
 // A ResizeHandle needs a live region: `resizable` is written as
 // useResizable's options, and the case lays the region's pane, its handle
 // and the rest out in a frame (`ResizeHandleCase` in
@@ -541,6 +557,7 @@ function caseProps(component, raw) {
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'OverflowList') return overflowListProps(raw);
   if (component === 'List') return listProps(raw);
+  if (component === 'TransferList') return transferListProps(raw);
   if (component === 'TreeList') return treeListProps(raw);
   if (component === 'TopNavMenu') return topNavMenuProps(raw);
   if (component === 'ChatTokenizedText') return {...raw, tokens: raw.tokens?.map(props)};
@@ -572,11 +589,12 @@ function caseElement(component, c, i) {
   // A CollapsibleGroup without dividers renders its items as siblings in a
   // fragment, as a ChatMessageBubble does its name and metadata; a page puts
   // them in a block, not the case frame's row. The parts of a conversation
-  // span the column they are in, and so does a PowerSearch, which has no width
-  // of its own.
+  // span the column they are in, and so do a PowerSearch and a TransferList,
+  // which have no width of their own.
   const placed =
     (component === 'CollapsibleGroup' && !c.props?.hasDividers) ||
     component === 'PowerSearch' ||
+    component === 'TransferList' ||
     CHAT_BLOCKS.has(component)
       ? h('div', {style: {width: '100%'}}, el)
       : component === 'ChatComposerDrawer'

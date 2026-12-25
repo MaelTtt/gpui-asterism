@@ -63,6 +63,7 @@ pub struct Link {
     /// overlay, and the outline around the text's content area as Chrome
     /// draws an inline element's.
     inline: bool,
+    min_height: Option<f32>,
 }
 
 impl Link {
@@ -86,7 +87,15 @@ impl Link {
             max_lines: 0,
             color: TextColor::Accent,
             inline: false,
+            min_height: None,
         }
+    }
+
+    /// The least height it takes a press over, its text centered in it.
+    #[must_use]
+    pub(super) fn min_height(mut self, height: f32) -> Self {
+        self.min_height = Some(height);
+        self
     }
 
     /// Its accessible name, when the text shown does not describe it.
@@ -310,6 +319,7 @@ impl RenderOnce for Link {
             .items_center()
             .justify_start()
             .max_w_full()
+            .when_some(self.min_height, |this, height| this.min_h(px(height)))
             .gap(px(t.space.s0_5))
             .when(self.standalone, |this| {
                 this.font_stack(theme.body_font()).type_style(&t.text.body)

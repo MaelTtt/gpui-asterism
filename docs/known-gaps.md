@@ -818,6 +818,12 @@
   a translucent one would not match. A disabled one that overflows there is
   not a tab stop of its own, where Astryx lets the keyboard scroll it; the
   pointer does.
+- `TransferList` takes its option's `description` and its `empty_search_text`
+  as text, not elements. Its reorder handles always show, at the rows' end:
+  `Reorderable` has no `handle.placement` and no `revealBehavior`. A disabled
+  list's buttons leave the tab order, where Astryx web keeps them reachable.
+  Each list keeps 15 pixels for its scrollbar, as Chrome does on Linux and
+  Windows; on macOS, where scrollbars lie over the page, Chrome keeps none.
 - `PowerSearch` always edits in a popover: Astryx's bottom sheet for small
   screens (`presentation`) is not ported. Nor are its `components`
   overrides (`PowerSearchInput::Custom` and `entities_drawn` draw an input

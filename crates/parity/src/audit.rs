@@ -25,11 +25,6 @@ const IGNORED: &[(&str, &str, &str)] = &[
         "Astryx's Field root is a layout wrapper with no fill, border or clip, so its radius paints nothing",
     ),
     (
-        "text-input",
-        "padding-block",
-        "a one-line field's height is fixed by its size and its line is centered (Astryx Field/inputStyles.stylex.ts), so block padding moves nothing",
-    ),
-    (
         "number-input",
         "padding-block",
         "a one-line field's height is fixed by its size, its line is centered and the stepper column cancels the block padding edge by edge (Astryx NumberInput.tsx), so block padding moves nothing",

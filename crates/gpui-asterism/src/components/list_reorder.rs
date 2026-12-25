@@ -108,6 +108,14 @@ impl Reorderable {
         self.is_reorderable = Some(Rc::new(is_reorderable));
         self
     }
+
+    pub(super) fn can_move(&self, key: &str) -> bool {
+        self.is_reorderable.as_ref().is_none_or(|f| f(key))
+    }
+
+    pub(super) fn report(&self, step: &ReorderMove, window: &mut Window, cx: &mut App) {
+        (self.on_reorder)(step, window, cx);
+    }
 }
 
 /// A list's reorder across frames.

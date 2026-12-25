@@ -79,6 +79,7 @@ fn category(title: &str) -> &'static str {
         | "TextInput"
         | "TimeInput"
         | "Tokenizer"
+        | "TransferList"
         | "Typeahead"
         | "InputGroup" => "Form Controls",
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
@@ -137,6 +138,7 @@ fn usage(title: &str) -> String {
             "PowerSearch, PowerSearchConfig, PowerSearchField, PowerSearchFilter".to_owned()
         }
         "Tokenizer" => "SearchableItem, Tokenizer".to_owned(),
+        "TransferList" => "Reorderable, TransferList, TransferListOption".to_owned(),
         "Typeahead" => "SearchableItem, Typeahead, TypeaheadItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),
         other => other.replace(" and ", ", "),

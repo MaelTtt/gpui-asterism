@@ -1,9 +1,9 @@
-use std::rc::Rc;
+use std::{cell::RefCell, rc::Rc};
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, ElementId, Focusable as _, InteractiveElement as _, IntoElement, MouseButton,
-    ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
+    AnyElement, App, ElementId, FocusHandle, Focusable as _, InteractiveElement as _, IntoElement,
+    MouseButton, ParentElement as _, RenderOnce, SharedString, Styled as _, Window,
     base::input::{Enter, Input, InputState},
     prelude::FluentBuilder as _,
     px,
@@ -131,9 +131,26 @@ pub struct TextInput {
     has_clear: bool,
     status_variant: FieldStatusVariant,
     disabled_message: Option<SharedString>,
+    text_focus: Option<Rc<RefCell<Option<FocusHandle>>>>,
+    fits_content: bool,
 }
 
 impl TextInput {
+    /// Keeps in `slot` what focuses the text.
+    #[must_use]
+    pub(super) fn text_focus(mut self, slot: Rc<RefCell<Option<FocusHandle>>>) -> Self {
+        self.text_focus = Some(slot);
+        self
+    }
+
+    /// As tall as its text and padding, not its size: how a field that
+    /// shares out a column's height (Astryx's `flex: 1` on it) comes out.
+    #[must_use]
+    pub(super) fn fits_content(mut self) -> Self {
+        self.fits_content = true;
+        self
+    }
+
     /// A text input; `label` is shown above it and names it.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
@@ -146,6 +163,8 @@ impl TextInput {
             has_clear: false,
             status_variant: FieldStatusVariant::default(),
             disabled_message: None,
+            text_focus: None,
+            fits_content: false,
         }
     }
 
@@ -250,6 +269,9 @@ impl RenderOnce for TextInput {
         let editor = slot.read(cx).editor.clone();
 
         let focus = editor.read(cx).focus_handle(cx);
+        if let Some(slot) = &self.text_focus {
+            *slot.borrow_mut() = Some(focus.clone());
+        }
         let disabled = f.disabled;
         let status = f.status_type();
         let frame = FieldFrame::new(
@@ -262,12 +284,15 @@ impl RenderOnce for TextInput {
         .join(member, &themed, &t, cx);
         let border_width = frame.border_width;
         let [pad_start, pad_end] = super::themed_padding_inline(&themed).unwrap_or([t.space.s2; 2]);
-        let height = f
-            .size
-            .element(&t)
-            .max(t.text.body.line_height() + 2.0 * border_width);
-        let group = hover_group("text-input", &f.id);
         let rem = f32::from(window.rem_size());
+        let line = t.text.body.line_height();
+        let height = if self.fits_content {
+            let [top, bottom] = super::themed_padding_block(&themed).unwrap_or([t.space.s1; 2]);
+            line.max(rem) + top + bottom + 2.0 * border_width
+        } else {
+            f.size.element(&t).max(line + 2.0 * border_width)
+        };
+        let group = hover_group("text-input", &f.id);
         let clear =
             (self.has_clear && !f.value.is_empty() && !disabled && !f.read_only).then(|| {
                 let label = translate(

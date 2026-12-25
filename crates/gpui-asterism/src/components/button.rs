@@ -97,6 +97,8 @@ pub struct Button {
     padding_inline: Option<[f32; 2]>,
     outline_hidden: bool,
     inert: bool,
+    /// Whether what holds the button dims it already.
+    undimmed: bool,
     current: Option<AriaCurrent>,
 }
 
@@ -130,8 +132,17 @@ impl Button {
             padding_inline: None,
             outline_hidden: false,
             inert: false,
+            undimmed: false,
             current: None,
         }
+    }
+
+    /// Keeps a disabled button's full colors, in a row that dims all it
+    /// holds.
+    #[must_use]
+    pub(crate) fn undimmed(mut self, undimmed: bool) -> Self {
+        self.undimmed = undimmed;
+        self
     }
 
     /// The current one among its siblings, to assistive technology
@@ -456,7 +467,8 @@ impl RenderOnce for Button {
         } else {
             1.0
         };
-        let fade = (disabled || self.inert).then(|| Fade::new(0.5 * group_fade, cx));
+        let fade =
+            ((disabled || self.inert) && !self.undimmed).then(|| Fade::new(0.5 * group_fade, cx));
         // A spinner's translucent track over the fill: what the faded group
         // shows there, worked out before the fill and label are faded.
         let spinner_paint = fade.map(|fade| {
@@ -879,6 +891,20 @@ impl IconButton {
     #[must_use]
     pub(crate) fn inert(mut self, inert: bool) -> Self {
         self.button = self.button.inert(inert);
+        self
+    }
+
+    /// See [`Button::undimmed`].
+    #[must_use]
+    pub(crate) fn undimmed(mut self, undimmed: bool) -> Self {
+        self.button = self.button.undimmed(undimmed);
+        self
+    }
+
+    /// See [`Button::focus_handle`].
+    #[must_use]
+    pub(crate) fn focus_handle(mut self, handle: FocusHandle) -> Self {
+        self.button = self.button.focus_handle(handle);
         self
     }
 

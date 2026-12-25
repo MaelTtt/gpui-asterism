@@ -16,7 +16,7 @@ use gpui::{
 use crate::mirror::{self, div};
 
 use super::{
-    AstryxValue as _, astryx_values,
+    AstryxValue as _, Tooltip, astryx_values,
     focus::ControlFocus,
     glide::Glide,
     list_reorder::{MOVING_OPACITY, Reorderable, RowReorder, Session},
@@ -175,6 +175,7 @@ pub enum ItemAlign {
 astryx_values!(ItemAlign { Center => "center", Start => "start", FirstLine => "first-line" });
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+type ThemeProps = Vec<(&'static str, &'static str)>;
 type BuildItem = Box<dyn Fn(usize, &mut Window, &mut App) -> ListItem>;
 
 /// An Astryx list: a column of [`ListItem`] rows, with optional dividers,
@@ -304,6 +305,15 @@ impl List {
     pub fn header(mut self, header: impl IntoElement + 'static) -> Self {
         self.header_text = plain_text(&header);
         self.header = Some(header.into_any_element());
+        self
+    }
+
+    /// Names the list without drawing a header, whose space under it stays,
+    /// as with a `VisuallyHidden` header of Astryx's.
+    #[must_use]
+    pub(super) fn hidden_header(mut self, name: SharedString) -> Self {
+        self.header_text = Some(name);
+        self.header = Some(div().into_any_element());
         self
     }
 
@@ -611,6 +621,11 @@ pub struct ListItem {
     item_key: Option<SharedString>,
     control: Option<RowControl>,
     rtl: Option<bool>,
+    /// What stands in the row's place among the others: a group's heading.
+    heading: Option<AnyElement>,
+    padding_inline: Option<f32>,
+    handle_tooltip: Option<SharedString>,
+    themed_as: Option<(Component, ThemeProps)>,
     row: RowContext,
 }
 
@@ -646,8 +661,41 @@ impl ListItem {
             item_key: None,
             control: None,
             rtl: None,
+            heading: None,
+            padding_inline: None,
+            handle_tooltip: None,
+            themed_as: None,
             row: RowContext::default(),
         }
+    }
+
+    /// Takes a theme's rules for `component` too, which draws the row.
+    #[must_use]
+    pub(super) fn themed_as(mut self, component: Component, props: ThemeProps) -> Self {
+        self.themed_as = Some((component, props));
+        self
+    }
+
+    /// A heading over the rows after it, drawn alone in a row's place.
+    #[must_use]
+    pub(super) fn heading(id: impl Into<ElementId>, heading: impl IntoElement) -> Self {
+        let mut row = Self::new(id, "");
+        row.heading = Some(heading.into_any_element());
+        row
+    }
+
+    /// The room at the row's sides, unless the theme sets its own.
+    #[must_use]
+    pub(super) fn padding_inline(mut self, padding: f32) -> Self {
+        self.padding_inline = Some(padding);
+        self
+    }
+
+    /// A tooltip on the row's reorder handle.
+    #[must_use]
+    pub(super) fn handle_tooltip(mut self, tooltip: SharedString) -> Self {
+        self.handle_tooltip = Some(tooltip);
+        self
     }
 
     /// Lays the row out right to left if `rtl` and left to right if not, in
@@ -798,7 +846,10 @@ struct Number {
 }
 
 impl RenderOnce for ListItem {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if let Some(heading) = self.heading.take() {
+            return heading;
+        }
         let base = cx.tokens();
         let props = self.theme_props(self.row.density);
         let mut row = self.row;
@@ -806,10 +857,18 @@ impl RenderOnce for ListItem {
         let themed = base.component(Component::Item, &props);
         // A theme's item rules (a selected row's secondary text) reach the
         // row's content.
-        let scoped = scoped_tokens(&base, Component::Item, &props, cx);
+        let own = self
+            .themed_as
+            .take()
+            .and_then(|(component, props)| scoped_tokens(&base, component, &props, cx));
+        let scoped =
+            scoped_tokens(own.as_ref().unwrap_or(&base), Component::Item, &props, cx).or(own);
         let t = scoped.clone().unwrap_or_else(|| base.clone());
         let c = &t.color;
-        let [inset_start, inset_end] = insets(&t, &themed, row.density, row.edge);
+        let [inset_start, inset_end] = match self.padding_inline {
+            Some(padding) if themed_padding_inline(&themed).is_none() => [padding; 2],
+            _ => insets(&t, &themed, row.density, row.edge),
+        };
         let [reach_start, reach_end] = row.reach;
         let (margin, padding) = match row.edge {
             // The row steps back in by what its inset does not fill of the
@@ -885,7 +944,13 @@ impl RenderOnce for ListItem {
         let in_row = self.end_content.is_none().then_some(self.align);
         let mut handle = reorder
             .as_ref()
-            .map(|r| r.handle(&self.label, disabled, in_row, inset_end, &t, window, cx));
+            .map(|r| r.handle(&self.label, disabled, in_row, inset_end, &t, window, cx))
+            .map(|handle| match self.handle_tooltip {
+                Some(tooltip) => Tooltip::new((self.id.clone(), "handle-tooltip"), handle)
+                    .content(tooltip)
+                    .into_any_element(),
+                None => handle,
+            });
         let dragged = reorder.as_ref().is_some_and(|r| r.is_dragged(cx));
         let handle_pressed = reorder.as_ref().is_some_and(|r| r.is_pressed(cx));
         let mut children: Vec<AnyElement> = Vec::new();

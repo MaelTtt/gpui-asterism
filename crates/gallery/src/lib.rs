@@ -171,6 +171,8 @@ pub struct Gallery {
     /// The Tokenizer examples' values.
     boarding: Vec<SearchableItem>,
     cargo: Vec<SearchableItem>,
+    /// The TransferList example's value.
+    columns: Vec<SharedString>,
     /// The FileInput examples' values.
     license: Vec<PathBuf>,
     logs: Vec<PathBuf>,
@@ -354,6 +356,7 @@ impl Gallery {
             .map(|(id, name)| SearchableItem::new(id, name))
             .into(),
             cargo: vec![SearchableItem::new("Fragile", "Fragile")],
+            columns: vec!["ship".into(), "status".into(), "departs".into()],
             license: vec!["captains-license.pdf".into()],
             logs: Vec::new(),
             drawer_host: 0,
@@ -1810,6 +1813,42 @@ impl Render for Gallery {
                         .child(boards(grouped, cx))
                         .child(Button::new("boarding-send", "Notify")),
                 )
+        });
+        let transfer_lists = shown.has("TransferList").then(|| {
+            let options = [
+                TransferListOption::new("ship", "Ship")
+                    .transfer_disabled(true)
+                    .disabled_message("Always shown"),
+                TransferListOption::new("status", "Status"),
+                TransferListOption::new("captain", "Captain").group("People"),
+                TransferListOption::new("crew", "Crew").group("People"),
+                TransferListOption::new("passengers", "Passengers").group("People"),
+                TransferListOption::new("departs", "Departs").group("Dates"),
+                TransferListOption::new("arrives", "Arrives").group("Dates"),
+            ];
+            let reorderable = Reorderable::new(cx.listener(|this, step: &ReorderMove, _, cx| {
+                let columns = &mut this.columns;
+                if let Some(at) = columns.iter().position(|column| *column == step.key) {
+                    let column = columns.remove(at);
+                    columns.insert(step.to, column);
+                    cx.notify();
+                }
+            }))
+            .is_reorderable(|key| key != "ship");
+            div().w(px(680.0)).max_w_full().child(
+                TransferList::new("voyage-columns", "Voyage columns")
+                    .description("Choose the columns to show, and their order.")
+                    .options(options)
+                    .value(self.columns.clone())
+                    .has_search(true)
+                    .has_select_all(true)
+                    .has_clear(true)
+                    .reorderable(reorderable)
+                    .on_change(cx.listener(|this, columns: &[SharedString], _, cx| {
+                        this.columns = columns.to_vec();
+                        cx.notify();
+                    })),
+            )
         });
         let file_inputs = shown.has("FileInput").then(|| {
             div()
@@ -6083,6 +6122,11 @@ impl Render for Gallery {
                 "Tokenizer",
                 "Type to search and Enter to add; each item is a token, on as many lines as they take, on one until the field has focus, or on one that scrolls in a group.",
                 tokenizers,
+            ),
+            Demo::new(
+                "TransferList",
+                "Move options across with their buttons, search both lists, and put the chosen ones in order by their handles.",
+                transfer_lists,
             ),
             Demo::new(
                 "FileInput",

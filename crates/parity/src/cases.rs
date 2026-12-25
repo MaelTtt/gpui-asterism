@@ -72,8 +72,9 @@ use gpui_asterism::{
     Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
     Tokenizer, TokenizerOverflowBehavior, Toolbar, Tooltip, TooltipFocusTrigger, TopNav,
     TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
-    TopNavMenu, TopNavMenuItem, TreeList, TreeListDensity, TreeListItem, TreeListVariant,
-    Typeahead, TypeaheadItem, VStack, ViewElement, Weekday, Window, div,
+    TopNavMenu, TopNavMenuItem, TransferList, TransferListOption, TreeList, TreeListDensity,
+    TreeListItem, TreeListVariant, Typeahead, TypeaheadItem, VStack, ViewElement, Weekday, Window,
+    div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -176,6 +177,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SegmentedControlProps>("SegmentedControl", true, segmented_control),
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<ListProps>("List", true, list),
+    mapping::<TransferListProps>("TransferList", false, transfer_list),
     mapping::<TreeListProps>("TreeList", false, tree_list),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
@@ -360,13 +362,14 @@ pub(crate) fn build(
     let element = node(component, &case.props, case.children.as_ref(), id)?;
     Ok(match component {
         // The block the harness gives the parts of a conversation, and a
-        // PowerSearch, which has no width of its own; the others fill the
-        // case's row by themselves.
+        // PowerSearch and a TransferList, which have no width of their own;
+        // the others fill the case's row by themselves.
         "ChatComposer"
         | "ChatComposerInput"
         | "ChatLayoutScrollButton"
         | "ChatToolCalls"
-        | "PowerSearch" => div().w_full().child(element).into_any_element(),
+        | "PowerSearch"
+        | "TransferList" => div().w_full().child(element).into_any_element(),
         // With room for the edge it tucks under the composer.
         "ChatComposerDrawer" => div()
             .w_full()
@@ -4834,6 +4837,13 @@ struct ReorderableProp {
     fixed_keys: Vec<String>,
 }
 
+impl ReorderableProp {
+    fn build(self) -> Reorderable {
+        let fixed = self.fixed_keys;
+        Reorderable::new(|_, _, _| {}).is_reorderable(move |key| !fixed.iter().any(|f| f == key))
+    }
+}
+
 /// A component that fills its parent (a List, a Banner), which a case
 /// shrinks to fit; `style` gives it a width, as a page would.
 #[derive(Deserialize)]
@@ -4878,11 +4888,7 @@ fn list(
         .when_some(p.start, List::start)
         .when_some(header, List::header)
         .when_some(p.reorderable, |list, reorderable| {
-            let fixed = reorderable.fixed_keys;
-            list.reorderable(
-                Reorderable::new(|_, _, _| {})
-                    .is_reorderable(move |key| !fixed.iter().any(|f| f == key)),
-            )
+            list.reorderable(reorderable.build())
         })
         .when_some(p.style, |list, style| list.w(px(style.width)));
     for (i, child) in children.components()?.into_iter().enumerate() {
@@ -4916,6 +4922,102 @@ fn list(
                 .when_some(start, ListItem::start_content)
                 .when_some(end, ListItem::end_content),
         );
+    }
+    Ok(list.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TransferListProps {
+    label: String,
+    #[serde(default)]
+    is_label_hidden: bool,
+    description: Option<String>,
+    options: Vec<TransferListOptionProps>,
+    value: Vec<String>,
+    selected_label: Option<String>,
+    available_label: Option<String>,
+    #[serde(default)]
+    has_search: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    search_label: Option<String>,
+    search_placeholder: Option<String>,
+    reorderable: Option<ReorderableProp>,
+    #[serde(default)]
+    has_select_all: bool,
+    #[serde(default)]
+    has_clear: bool,
+    /// Astryx's `renderOption`, written as the element it returns, with
+    /// `{label}` for the option's label (the web harness does the same).
+    render_option: Option<Value>,
+    selected_empty_text: Option<String>,
+    available_empty_text: Option<String>,
+    empty_search_text: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TransferListOptionProps {
+    value: String,
+    label: String,
+    description: Option<String>,
+    group: Option<String>,
+    #[serde(default)]
+    is_transfer_disabled: bool,
+    disabled_message: Option<String>,
+}
+
+fn transfer_list(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TransferListProps = parse(props)?;
+    let options = p.options.into_iter().map(|given| {
+        let mut option = TransferListOption::new(given.value, given.label)
+            .transfer_disabled(given.is_transfer_disabled);
+        if let Some(description) = given.description {
+            option = option.description(description);
+        }
+        if let Some(group) = given.group {
+            option = option.group(group);
+        }
+        if let Some(message) = given.disabled_message {
+            option = option.disabled_message(message);
+        }
+        option
+    });
+    let mut list = TransferList::new(id.clone(), p.label)
+        .label_hidden(p.is_label_hidden)
+        .options(options)
+        .value(p.value)
+        .has_search(p.has_search)
+        .disabled(p.is_disabled)
+        .has_select_all(p.has_select_all)
+        .has_clear(p.has_clear)
+        .when_some(p.description, TransferList::description)
+        .when_some(p.selected_label, TransferList::selected_label)
+        .when_some(p.available_label, TransferList::available_label)
+        .when_some(p.search_label, TransferList::search_label)
+        .when_some(p.search_placeholder, TransferList::search_placeholder)
+        .when_some(p.selected_empty_text, TransferList::selected_empty_text)
+        .when_some(p.available_empty_text, TransferList::available_empty_text)
+        .when_some(p.empty_search_text, TransferList::empty_search_text)
+        .when_some(p.reorderable, |list, reorderable| {
+            list.reorderable(reorderable.build())
+        });
+    if let Some(template) = p.render_option {
+        let render = move |label: &str| -> Result<AnyElement, String> {
+            let written = template.to_string().replace("{label}", label);
+            serde_json::from_str::<ElementProp>(&written)
+                .map_err(|e| format!("renderOption: {e}"))?
+                .build(&id, label)
+        };
+        render("label")?;
+        list = list.render_option(move |option, _, _| {
+            render(option.label()).expect("the renderer built when the case was read")
+        });
     }
     Ok(list.into_any_element())
 }
