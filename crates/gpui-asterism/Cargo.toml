@@ -61,5 +61,10 @@ gpui = { workspace = true, features = ["bench-support"] }
 # Reads the `Intl` date samples (`parity/intl-dates.json`).
 serde_json = "1"
 
+# `cargo test` skips an example's own tests unless told.
+[[example]]
+name = "desktop"
+test = true
+
 [lints]
 workspace = true

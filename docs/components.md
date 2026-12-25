@@ -117,17 +117,19 @@ Pointer, keyboard (Tab, Enter, Space), focus and accessibility labels come
 from `gpui-base`, GPUI Kit's unstyled layer. Astryx's focus outline is drawn
 only for keyboard focus, like `:focus-visible`.
 
-## Desktop windows
+## Extras for desktop windows
 
-Astryx is made for the web and has nothing for a window's frame. These are
-additions, drawn with its tokens, that parity has nothing to compare with.
-`cargo run -p gpui-asterism --example desktop` uses them all in a small app.
+Astryx is made for the web and has nothing for a window's frame. These extras
+are not part of it: they are drawn with its tokens, and parity has nothing to
+compare them with. `cargo run -p gpui-asterism --example desktop` uses them
+all in a small app, which also opens its window where it was left
+([`window_placement.rs`](../crates/gpui-asterism/examples/desktop/window_placement.rs),
+a file to copy).
 
 | Item | What it does |
 | --- | --- |
 | `TitleBar` | the bar across a window's top, for a window opened with `TitleBar::window_options`: a centered title, content at the start (a `MenuBar`) and the end; drag to move, double click to maximize, right click for the system's window menu; minimize, maximize and close buttons on Windows and Linux, there in the order and choice the desktop is set to; the system's own buttons on macOS; on Linux, the window's border and edges to resize it by; where a Linux compositor draws the title bar itself, only its content, or nothing |
 | `MenuBar` | the menus given to `cx.set_menus`, on Linux and Windows; macOS shows them at the top of the screen, so nothing is drawn there; shortcuts from the key bindings; check marks, sub-menus and separators; actions nothing handles are disabled, and the others run where the focus was; F10, arrow keys, Escape, and hover from one open menu to the next |
-| `WindowPlacement` | a window's size, position, display and maximized or full screen state, as a line of text to save; `observe` reports it once the window rests and as it closes, `apply` opens a window there again, moved and shrunk to fit the displays there are |
 | `shortcut` | a key binding written as `Kbd` writes one, `mod` being Command on macOS and Control elsewhere |
 
 GPUI fixes a menu's check marks when `cx.set_menus` is called: call it again

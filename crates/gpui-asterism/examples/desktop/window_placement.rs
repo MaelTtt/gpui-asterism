@@ -1,3 +1,6 @@
+//! Opens a window where it was left. It needs only GPUI: copy this file into
+//! an app that wants it.
+
 use std::{
     cell::RefCell,
     fmt::{self, Display, Formatter},
@@ -6,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-use gpui::{
+use gpui_asterism::{
     App, AppContext as _, Bounds, Context, Entity, Pixels, PlatformDisplay, Subscription, Task,
     Window, WindowBounds, WindowOptions, point, px, size,
 };
@@ -19,34 +22,11 @@ const SETTLE: Duration = Duration::from_millis(500);
 /// display, and whether it was maximized or full screen.
 ///
 /// Turn it into text with `to_string` to save it, and back with `parse`.
-/// Astryx, a web design system, has no counterpart.
-///
-/// ```no_run
-/// # use gpui_asterism::*;
-/// # struct App1;
-/// # impl Render for App1 {
-/// #     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement { div() }
-/// # }
-/// # fn open(cx: &mut App) {
-/// let saved = std::fs::read_to_string("window.txt").ok();
-/// let mut options = WindowOptions::default();
-/// if let Some(placement) = saved.and_then(|text| text.parse::<WindowPlacement>().ok()) {
-///     options = placement.apply(options, cx);
-/// }
-/// gpui_asterism::open_window(options, cx, |window, cx| {
-///     WindowPlacement::observe(window, cx, |placement, _| {
-///         std::fs::write("window.txt", placement.to_string()).ok();
-///     });
-///     cx.new(|_| App1)
-/// })
-/// .detach_and_log_err(cx);
-/// # }
-/// ```
 ///
 /// Wayland never tells an app where its windows are and places them itself,
 /// so there only the size and the maximized state come back.
 #[derive(Clone, Debug, PartialEq)]
-pub struct WindowPlacement {
+pub(crate) struct WindowPlacement {
     /// The state, with the bounds the window has when it is neither
     /// maximized nor full screen.
     pub bounds: WindowBounds,
@@ -60,7 +40,7 @@ impl WindowPlacement {
     /// bounds rather than the ones it returns to;
     /// [`observe`](Self::observe) remembers those.
     #[must_use]
-    pub fn of(window: &Window, cx: &App) -> Self {
+    pub(crate) fn of(window: &Window, cx: &App) -> Self {
         Self {
             bounds: window.inner_window_bounds(),
             display: window
@@ -73,7 +53,7 @@ impl WindowPlacement {
     /// the displays connected now. A window whose display is gone opens
     /// centered on the main one.
     #[must_use]
-    pub fn apply(&self, options: WindowOptions, cx: &App) -> WindowOptions {
+    pub(crate) fn apply(&self, options: WindowOptions, cx: &App) -> WindowOptions {
         let displays = cx.displays();
         let own = displays
             .iter()
@@ -109,7 +89,7 @@ impl WindowPlacement {
     /// Calls `save` with the window's placement each time it has moved,
     /// changed size or been maximized and then rested for half a second, and
     /// as it closes or the app quits with a change not yet reported.
-    pub fn observe(
+    pub(crate) fn observe(
         window: &mut Window,
         cx: &mut App,
         save: impl Fn(&WindowPlacement, &mut App) + 'static,
@@ -241,7 +221,7 @@ impl Display for WindowPlacement {
 
 /// The text is not a [`WindowPlacement`]'s.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct WindowPlacementError;
+pub(crate) struct WindowPlacementError;
 
 impl Display for WindowPlacementError {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -296,9 +276,68 @@ fn pair(text: &str, separator: char) -> Result<(f32, f32), WindowPlacementError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use gpui_asterism::{Empty, TestAppContext};
 
     fn bounds(x: f32, y: f32, width: f32, height: f32) -> Bounds<Pixels> {
         Bounds::new(point(px(x), px(y)), size(px(width), px(height)))
+    }
+
+    #[gpui::test]
+    fn a_window_placement_reports_once_the_window_rests(cx: &mut TestAppContext) {
+        let saved: Rc<RefCell<Vec<WindowPlacement>>> = Rc::default();
+        let (_, cx) = cx.add_window_view(|_, _| Empty);
+        cx.update({
+            let saved = saved.clone();
+            |window, cx| {
+                WindowPlacement::observe(window, cx, move |placement, _| {
+                    saved.borrow_mut().push(placement.clone());
+                });
+            }
+        });
+        for width in [500.0, 600.0, 700.0] {
+            cx.simulate_resize(size(px(width), px(400.0)));
+        }
+        assert!(saved.borrow().is_empty());
+        cx.executor().advance_clock(Duration::from_millis(600));
+        cx.run_until_parked();
+        let widths = |saved: &[WindowPlacement]| -> Vec<f32> {
+            saved
+                .iter()
+                .map(|placement| placement.bounds.get_bounds().size.width.into())
+                .collect()
+        };
+        assert_eq!(widths(&saved.borrow()), [700.0]);
+
+        // A change just before the window closes is not lost.
+        cx.simulate_resize(size(px(800.0), px(400.0)));
+        cx.update(|window, _| window.remove_window());
+        cx.run_until_parked();
+        assert_eq!(widths(&saved.borrow()), [700.0, 800.0]);
+    }
+
+    #[gpui::test]
+    fn a_window_placement_fits_the_displays_there_are(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            // The test display is 1920 by 1080.
+            let display = cx.primary_display().unwrap();
+            let mut placement = WindowPlacement {
+                bounds: WindowBounds::Maximized(bounds(1700.0, 100.0, 800.0, 2000.0)),
+                display: Some(display.uuid().unwrap().to_string()),
+            };
+            let options = placement.apply(WindowOptions::default(), cx);
+            assert_eq!(options.display_id, Some(display.id()));
+            assert_eq!(
+                options.window_bounds,
+                Some(WindowBounds::Maximized(bounds(1120.0, 0.0, 800.0, 1080.0)))
+            );
+            // Its display is gone: centered on the main one.
+            placement.display = Some("unplugged".to_owned());
+            let options = placement.apply(WindowOptions::default(), cx);
+            assert_eq!(
+                options.window_bounds,
+                Some(WindowBounds::Maximized(bounds(560.0, 0.0, 800.0, 1080.0)))
+            );
+        });
     }
 
     #[test]

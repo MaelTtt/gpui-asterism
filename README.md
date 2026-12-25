@@ -108,10 +108,12 @@ Open it on a theme or a page with, for example,
 | Status | `Badge`, `Banner`, `EmptyState`, `FieldStatus`, `ProgressBar`, `Skeleton`, `Spinner`, `StatusDot`, `Toast`, `Token` |
 | Media and people | `AspectRatio`, `Avatar`, `AvatarGroup`, `CommentPin`, `Lightbox`, `MediaTheme`, `Overlay`, `Thumbnail` |
 | Layout | `AppShell`, `Card`, `Center`, `ClickableCard`, `Collapsible`, `Divider`, `Grid`, `Layout`, `OverflowList`, `Resizable`, `ScrollableArea`, `Section`, `SelectableCard`, `Stack` |
-| Windows (not in Astryx) | `MenuBar`, `TitleBar`, `WindowPlacement` |
+| Extras (not in Astryx) | `MenuBar`, `TitleBar` |
 
-The last row is what a native window needs and a web page does not:
-`cargo run -p gpui-asterism --example desktop` shows it in a small app.
+The extras are the two visual parts a native window needs and a web page does
+not. The rest of an app (settings, updates, installers, remembering where a
+window was) is left to the app. `cargo run -p gpui-asterism --example desktop`
+is a small one.
 
 What GPUI cannot draw yet, or a port leaves out, is written down in
 [Known gaps](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/known-gaps.md).

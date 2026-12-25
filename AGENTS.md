@@ -8,6 +8,12 @@ An unofficial port of Astryx (Meta's MIT-licensed design system) to GPUI.
 Never claim affiliation with Meta. Keep the "Unofficial" wording in crate
 descriptions, docs and README.
 
+The library is Astryx for GPUI and nothing more: components, themes, fonts and
+translations. `TitleBar`, `MenuBar` and `shortcut` are its only extras, the
+visual parts a native window needs. What an app does around them (settings,
+updates, installers, remembering where a window was) belongs to the app or a
+starter in a repository of its own; `examples/desktop` may show it.
+
 ## Commands
 
 ```sh

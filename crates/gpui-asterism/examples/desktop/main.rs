@@ -3,9 +3,12 @@
 //!
 //! `cargo run -p gpui-asterism --example desktop`
 
+mod window_placement;
+
 use std::path::PathBuf;
 
 use gpui_asterism::{prelude::FluentBuilder as _, tokens::Mode, *};
+use window_placement::WindowPlacement;
 
 actions!(notes, [NewWindow, CloseWindow, Clear, ToggleDarkMode, Quit]);
 

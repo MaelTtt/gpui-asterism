@@ -68,7 +68,6 @@ mod scope;
 mod styled;
 pub mod theme;
 mod theme_file;
-mod window_placement;
 
 /// Rust's own `#[test]`. GPUI's macro of the same name would otherwise come
 /// with `use gpui_asterism::*` and take its place, itself included: `#[test]`
@@ -159,7 +158,6 @@ pub use jiff::civil::{Date, DateTime, Time, Weekday};
 pub use styled::AsterismStyled;
 pub use theme::{ActiveTheme, ColorExt, Theme, ThemeSource};
 pub use tokens::Mode;
-pub use window_placement::{WindowPlacement, WindowPlacementError};
 
 /// Initialize GPUI Kit's foundation and the Astryx theme.
 ///
