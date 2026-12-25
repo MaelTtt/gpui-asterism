@@ -9,6 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window,
+    accesskit::HasPopup,
     base::{CheckboxState, actions::Confirm},
     prelude::FluentBuilder as _,
     px,
@@ -948,7 +949,7 @@ impl RenderOnce for MultiSelector {
         });
         let trailing = trailing_icon(
             &id,
-            TARGETS,
+            TARGETS.indicator_icon,
             self.status.as_ref(),
             status_variant,
             open,
@@ -976,6 +977,7 @@ impl RenderOnce for MultiSelector {
         let trigger_box = TriggerBox {
             id: &id,
             label: self.label.clone(),
+            popup: HasPopup::Listbox,
             description: described_by([
                 self.description.as_ref(),
                 self.status.as_ref().and_then(InputStatus::message_text),
@@ -984,6 +986,7 @@ impl RenderOnce for MultiSelector {
             variant: self.variant,
             size: self.size,
             fixed_height: true,
+            plain_frame: false,
             status: status_type,
             disabled,
             can_open,

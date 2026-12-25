@@ -211,6 +211,7 @@ const STATES = new Set([':hover', ':active', ':focus-visible']);
 const STATE_ALIASES = new Map([
   [':not(.astryx-input-group *)', null],
   [':hover:not([data-disabled], [data-readonly], .astryx-input-group *)', ':hover'],
+  [':hover:not(:has(> :is(:disabled, [aria-disabled="true"])))', ':hover'],
 ]);
 // The ancestors a ported component knows it is in, as a condition of its own:
 // a ChatSendButton reads its composer's context.

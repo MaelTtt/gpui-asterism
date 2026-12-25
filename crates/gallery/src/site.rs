@@ -72,6 +72,7 @@ fn category(title: &str) -> &'static str {
         | "RadioList"
         | "Selector"
         | "MultiSelector"
+        | "ComplexSelector"
         | "NumberInput"
         | "PowerSearch"
         | "Slider"

@@ -305,6 +305,31 @@
         "color"
       ]
     },
+    "complex-selector": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "border-width",
+        "color",
+        "padding",
+        "padding-block",
+        "padding-inline"
+      ]
+    },
+    "complex-selector-indicator-icon": {
+      "reads": [
+        "color",
+        "font-size"
+      ]
+    },
+    "complex-selector-popup": {
+      "reads": [
+        "--*"
+      ]
+    },
     "context-menu": {
       "reads": [
         "--*"

@@ -386,7 +386,7 @@ pub(super) fn track_open(
 /// while the list is open. A read-only trigger has no list to show.
 pub(super) fn trailing_icon(
     id: &ElementId,
-    targets: Targets,
+    indicator_icon: Component,
     status: Option<&InputStatus>,
     status_variant: FieldStatusVariant,
     open: bool,
@@ -414,7 +414,7 @@ pub(super) fn trailing_icon(
     }
     let degrees = if open { 180.0 } else { 0.0 };
     let (chevron, color) = open_state_icon(
-        targets.indicator_icon,
+        indicator_icon,
         Glyph::ChevronDown,
         open,
         degrees,
@@ -476,6 +476,8 @@ pub(super) enum Trailing {
 pub(super) struct TriggerBox<'a> {
     pub(super) id: &'a ElementId,
     pub(super) label: SharedString,
+    /// What it opens.
+    pub(super) popup: HasPopup,
     /// Its help text, status message and disabled reason.
     pub(super) description: Option<SharedString>,
     pub(super) variant: SelectorVariant,
@@ -483,6 +485,10 @@ pub(super) struct TriggerBox<'a> {
     /// Whether taller content leaves the box its height (`MultiSelector`)
     /// or makes it grow (`Selector`).
     pub(super) fixed_height: bool,
+    /// Whether an input trigger's frame is the plain field's, as in
+    /// `ComplexSelector`: a status leaves its border alone, and keyboard
+    /// focus outlines it.
+    pub(super) plain_frame: bool,
     pub(super) status: Option<InputStatusType>,
     pub(super) disabled: bool,
     pub(super) can_open: bool,
@@ -531,6 +537,7 @@ impl TriggerBox<'_> {
             read_only: !disabled && !can_open,
             invalid: self.status == Some(InputStatusType::Error),
         };
+        let popup = self.popup;
         let button = mirror::Button::new(named(id, "trigger"))
             .role(Role::ComboBox)
             .track_focus(&focus.handle)
@@ -541,7 +548,7 @@ impl TriggerBox<'_> {
             .aria_expanded(self.open)
             .aria(move |node| {
                 states.write(node);
-                node.set_has_popup(HasPopup::Listbox);
+                node.set_has_popup(popup);
             })
             .flex()
             .flex_1()
@@ -607,8 +614,13 @@ impl TriggerBox<'_> {
             let surface = t.color.background_surface;
             let over_surface = |color| shown(fade, color, surface);
             let focused = shows_focus(&focus.handle, disabled, window);
-            let field = FieldFrame::new(t, themed, self.status, focused, disabled);
+            let status = self.status.filter(|_| !self.plain_frame);
+            let field = FieldFrame::new(t, themed, status, focused, disabled);
             let bw = field.border_width;
+            let ring = self
+                .plain_frame
+                .then(|| focus.ring(t, t.focus.outline_color, field.corners[0], 0.0))
+                .flatten();
             let text_color = if has_value {
                 t.color.text_primary
             } else {
@@ -642,16 +654,19 @@ impl TriggerBox<'_> {
                             }
                         })),
                 )
+                .children(ring)
                 .into_any_element();
         }
 
+        // A theme's color takes the placeholder too.
         let text_color = if has_value {
-            themed
-                .color(Property::Color, t.color.text_primary)
-                .unwrap_or(t.color.text_primary)
+            t.color.text_primary
         } else {
             t.color.text_secondary
         };
+        let text_color = themed
+            .color(Property::Color, t.color.text_primary)
+            .unwrap_or(text_color);
         let resting_bg = themed
             .color(Property::BackgroundColor, text_color)
             .unwrap_or(if variant == SelectorVariant::Secondary {
@@ -662,11 +677,17 @@ impl TriggerBox<'_> {
         let mut themed_box = ThemedBox::new(themed, t.radius.element, text_color, window);
         let bw = themed_box.border.0;
         let radius = themed_box.corners[0];
-        let hover_bg = themed
-            .state(":hover")
-            .color(Property::BackgroundColor, text_color)
-            .unwrap_or_else(|| t.color.overlay_hover.over(resting_bg));
-        let active_bg = t.color.overlay_pressed.over(resting_bg);
+        // Astryx lays its overlay, a background image, over the theme's fill.
+        let hovered = themed.state(":hover");
+        let fill_in = |style: &ComponentStyle<'_>| {
+            let fill = style.color(Property::BackgroundColor, text_color);
+            fill.unwrap_or(resting_bg)
+        };
+        let hover_bg = t.color.overlay_hover.over(fill_in(&hovered));
+        let active_bg = t
+            .color
+            .overlay_pressed
+            .over(fill_in(&hovered.state(":active")));
         let over_fill = |color| shown(fade, color, resting_bg);
         themed_box.border.1 = over_fill(themed_box.border.1);
         let fill = fade.map_or(resting_bg, |fade| fade.color(resting_bg));

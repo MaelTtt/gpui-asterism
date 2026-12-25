@@ -374,6 +374,16 @@ function transferListProps({renderOption, ...raw}) {
   };
 }
 
+// A ComplexSelector opens only when asked: `handleRef: "open"` asks through
+// its handle once it has mounted.
+function complexSelectorProps({handleRef, ...raw}) {
+  return {
+    ...props(raw),
+    ...(handleRef === 'open' ? {handleRef: openOnMount} : {}),
+  };
+}
+const openOnMount = handle => handle && queueMicrotask(() => handle.open());
+
 // A ResizeHandle needs a live region: `resizable` is written as
 // useResizable's options, and the case lays the region's pane, its handle
 // and the rest out in a frame (`ResizeHandleCase` in
@@ -554,6 +564,7 @@ function caseProps(component, raw) {
   if (component === 'Citation') return citationProps(raw);
   if (component === 'Selector') return selectorProps(raw);
   if (component === 'MultiSelector') return multiSelectorProps(raw);
+  if (component === 'ComplexSelector') return complexSelectorProps(raw);
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'OverflowList') return overflowListProps(raw);
   if (component === 'List') return listProps(raw);
@@ -582,7 +593,11 @@ function caseElement(component, c, i) {
       ? h(TableWithPlugins, {rawProps: c.props, rawChildren: c.children})
       : component === 'ResizeHandle'
         ? h(ResizeHandleCase, {rawProps: c.props ?? {}})
-        : h(Component, caseProps(component, c.props ?? {}), children(c.children));
+        : h(
+            Component,
+            caseProps(component, c.props ?? {}),
+            component === 'ComplexSelector' ? () => children(c.children) : children(c.children),
+          );
   // The slot's height is rounded up to a whole pixel once laid out, so every
   // case starts on whole pixels: Chrome snaps paint to the device pixel grid
   // by page position, and GPUI's capture does the same.

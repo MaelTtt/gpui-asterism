@@ -606,6 +606,9 @@ pub struct Popover {
     light_dismiss: bool,
     close_button: bool,
     close_button_label: Option<SharedString>,
+    target: Component,
+    fills: bool,
+    max_height: Option<Pixels>,
 }
 
 impl Popover {
@@ -623,7 +626,28 @@ impl Popover {
             light_dismiss: true,
             close_button: true,
             close_button_label: None,
+            target: Component::Popover,
+            fills: false,
+            max_height: None,
         }
+    }
+
+    /// The theme target of the surface, in place of `astryx-popover`.
+    pub(super) fn themed_as(mut self, target: Component) -> Self {
+        self.target = target;
+        self
+    }
+
+    /// Lays the trigger out in a column that takes the width it is given.
+    pub(super) fn fills(mut self, fills: bool) -> Self {
+        self.fills = fills;
+        self
+    }
+
+    /// A cap on the surface's height, under the window's own.
+    pub(super) fn max_height(mut self, height: Pixels) -> Self {
+        self.max_height = Some(height);
+        self
     }
 
     #[must_use]
@@ -716,6 +740,7 @@ impl RenderOnce for Popover {
         let trigger = self.trigger;
         let content = self.content;
         let (width, padding) = (self.width, self.padding);
+        let (target, fills, max_height) = (self.target, self.fills, self.max_height);
         let close_label = self.close_button.then(|| {
             self.close_button_label
                 .unwrap_or_else(|| translate(cx, "@astryx.popover.close", &[]))
@@ -766,6 +791,7 @@ impl RenderOnce for Popover {
                     div()
                         .relative()
                         .flex()
+                        .when(fills, |this| this.flex_col().w_full())
                         .child(trigger)
                         .child(placed.measure_trigger(open))
                         .into_any_element()
@@ -820,6 +846,7 @@ impl RenderOnce for Popover {
                 let room = viewport.width - px(2.0 * t.space.s4);
                 let padding = px(padding.unwrap_or(t.space.s3));
                 let cap = viewport.height - px(2.0 * t.space.s4);
+                let cap = max_height.map_or(cap, |height| height.min(cap));
                 let content = content.map(|content| {
                     publish_scoped(
                         AlignsEdges(false),
@@ -862,7 +889,7 @@ impl RenderOnce for Popover {
                 let step = (toward.0 * entering.step, toward.1 * entering.step);
                 // Themes recolor text inside the surface (`astryx-popover`).
                 scope(
-                    scoped_tokens(&t, Component::Popover, &[], cx),
+                    scoped_tokens(&t, target, &[], cx),
                     placed.exactly(surface, step),
                 )
             })

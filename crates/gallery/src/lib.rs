@@ -5,7 +5,7 @@ mod site;
 mod templates;
 mod themes;
 
-use std::{path::PathBuf, time::Duration};
+use std::{path::PathBuf, rc::Rc, time::Duration};
 
 use gpui_asterism::{prelude::FluentBuilder as _, tokens::custom::ThemeFile, *};
 
@@ -173,6 +173,8 @@ pub struct Gallery {
     cargo: Vec<SearchableItem>,
     /// The TransferList example's value.
     columns: Vec<SharedString>,
+    /// The ComplexSelector example's value.
+    mooring: SharedString,
     /// The FileInput examples' values.
     license: Vec<PathBuf>,
     logs: Vec<PathBuf>,
@@ -357,6 +359,7 @@ impl Gallery {
             .into(),
             cargo: vec![SearchableItem::new("Fragile", "Fragile")],
             columns: vec!["ship".into(), "status".into(), "departs".into()],
+            mooring: "North 2".into(),
             license: vec!["captains-license.pdf".into()],
             logs: Vec::new(),
             drawer_host: 0,
@@ -1849,6 +1852,78 @@ impl Render for Gallery {
                         cx.notify();
                     })),
             )
+        });
+        let complex_selectors = shown.has("ComplexSelector").then(|| {
+            let this = cx.entity().downgrade();
+            let mooring = self.mooring.clone();
+            let berths = move |close: Rc<dyn Fn(&mut Window, &mut App)>| {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .children(["North", "South"].map(|quay| {
+                        row()
+                            .child(div().w(px(56.0)).child(Text::new(quay)))
+                            .children((1..=4).map(|number| {
+                                let name = SharedString::from(format!("{quay} {number}"));
+                                let (this, close) = (this.clone(), close.clone());
+                                Button::new(name.clone(), name.clone())
+                                    .size(ElementSize::Sm)
+                                    .variant(if name == mooring {
+                                        ButtonVariant::Primary
+                                    } else {
+                                        ButtonVariant::Secondary
+                                    })
+                                    .on_click(move |_, window, cx| {
+                                        let _ = this.update(cx, |this, cx| {
+                                            this.mooring = name.clone();
+                                            cx.notify();
+                                        });
+                                        close(window, cx);
+                                    })
+                            }))
+                    }))
+            };
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .w(px(320.0))
+                .child(
+                    ComplexSelector::new("berth", "Berth")
+                        .description("Where the ship ties up tonight.")
+                        .trigger_label(self.mooring.clone())
+                        .content({
+                            let berths = berths.clone();
+                            move |close, _, _| berths(close)
+                        }),
+                )
+                .child(
+                    row()
+                        .child(
+                            ComplexSelector::new("berth-secondary", "Berth")
+                                .label_hidden(true)
+                                .variant(SelectorVariant::Secondary)
+                                .trigger_label(self.mooring.clone())
+                                .width(px(160.0))
+                                .content({
+                                    let berths = berths.clone();
+                                    move |close, _, _| berths(close)
+                                }),
+                        )
+                        .child(
+                            ComplexSelector::new("berth-ghost", "Berth")
+                                .label_hidden(true)
+                                .variant(SelectorVariant::Ghost)
+                                .trigger_label(self.mooring.clone())
+                                .content(move |close, _, _| berths(close)),
+                        ),
+                )
+                .child(
+                    ComplexSelector::new("berth-disabled", "Winter berth")
+                        .disabled(true)
+                        .disabled_message("The harbor master assigns it"),
+                )
         });
         let file_inputs = shown.has("FileInput").then(|| {
             div()
@@ -5991,6 +6066,11 @@ impl Render for Gallery {
                 "Selector",
                 "Controlled dropdown field; arrows, typeahead, search and clear.",
                 selectors,
+            ),
+            Demo::new(
+                "ComplexSelector",
+                "A selector's field over a popup of your own; here a berth to pick on either quay.",
+                complex_selectors,
             ),
             Demo::new(
                 "MultiSelector",

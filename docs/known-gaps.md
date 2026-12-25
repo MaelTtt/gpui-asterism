@@ -40,8 +40,8 @@
   Button's extra children, a disabled SegmentedControl's icons and a
   disabled List row's end content (a Badge's label there shows less
   contrast than on Astryx web).
-- GPUI cannot transform an element, so a pressed `Button` does not shrink
-  to 98% as on Astryx web; it looks as Astryx's does under reduced motion
+- GPUI cannot transform an element, so a pressed `Button`, or a pressed
+  secondary or ghost trigger of the selectors, does not shrink to 98% as on Astryx web; it looks as Astryx's does under reduced motion
   (the pressed overlay alone). Its parity cases press it with reduced motion.
 - Text is selectable only where `Text::selectable` or `Heading::selectable`
   asks for it, and not when `max_lines` cuts it. The words components draw
@@ -299,6 +299,13 @@
   field one.
 - A `CommentUser`'s `kind` and `href` only matter to Astryx's Comments
   family, which is not ported.
+- `ComplexSelector` leaves the value to the app, where Astryx's hands it to
+  the content with a function that changes it (`value`, `onChange`,
+  `changeAction`). Its trigger shows text only (`triggerLabel` and
+  `placeholder` take any content in Astryx), and it takes no trigger of your
+  own (`renderTrigger`): use `Popover`. `open` and `on_open_change` stand in
+  for `handleRef`. Disabling it closes an open popup, which Astryx leaves
+  open with its choices ignored.
 - `ContextMenu` has no bottom-sheet presentation and no long press, as
   GPUI reports no touch input (`presentation` is not ported), and
   `triggerAs` is not ported (GPUI has no inline elements). A disabled

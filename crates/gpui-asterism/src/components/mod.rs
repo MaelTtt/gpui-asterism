@@ -28,6 +28,7 @@ mod code_tokens;
 mod collapsible;
 mod command_palette;
 mod comment_pin;
+mod complex_selector;
 mod context_menu;
 mod copied;
 mod dashed;
@@ -178,6 +179,7 @@ pub use command_palette::{
     CommandPaletteInput, CommandPaletteItem, CommandPaletteList,
 };
 pub use comment_pin::{CommentPin, CommentUser, CommentUserKind};
+pub use complex_selector::ComplexSelector;
 pub use context_menu::{
     ContextMenu, ContextMenuCheckboxItem, ContextMenuDivider, ContextMenuGroup, ContextMenuItem,
     ContextMenuRadioGroup, ContextMenuRadioItem, ContextMenuSubMenu, OpenContextMenu,

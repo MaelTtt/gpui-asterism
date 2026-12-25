@@ -144,6 +144,12 @@ pub enum Component {
     CommandPaletteList,
     /// `comment-pin`
     CommentPin,
+    /// `complex-selector`
+    ComplexSelector,
+    /// `complex-selector-indicator-icon`
+    ComplexSelectorIndicatorIcon,
+    /// `complex-selector-popup`
+    ComplexSelectorPopup,
     /// `context-menu`
     ContextMenu,
     /// `date-input`
@@ -562,7 +568,7 @@ pub enum Component {
 
 impl Component {
     /// How many components there are.
-    pub const COUNT: usize = 270;
+    pub const COUNT: usize = 273;
 
     /// Every component, in declaration order.
     pub const ALL: [Self; Self::COUNT] = [
@@ -629,6 +635,9 @@ impl Component {
         Self::CommandPaletteItem,
         Self::CommandPaletteList,
         Self::CommentPin,
+        Self::ComplexSelector,
+        Self::ComplexSelectorIndicatorIcon,
+        Self::ComplexSelectorPopup,
         Self::ContextMenu,
         Self::DateInput,
         Self::DateInputToggleIcon,
@@ -905,6 +914,9 @@ impl Component {
             Self::CommandPaletteItem => "command-palette-item",
             Self::CommandPaletteList => "command-palette-list",
             Self::CommentPin => "comment-pin",
+            Self::ComplexSelector => "complex-selector",
+            Self::ComplexSelectorIndicatorIcon => "complex-selector-indicator-icon",
+            Self::ComplexSelectorPopup => "complex-selector-popup",
             Self::ContextMenu => "context-menu",
             Self::DateInput => "date-input",
             Self::DateInputToggleIcon => "date-input-toggle-icon",
@@ -4486,6 +4498,9 @@ const DEFAULT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
 ];
 const DEFAULT_LIGHT_COLOR: ColorTokens = ColorTokens {
     accent: Color::rgba(0x0064E0FF),
@@ -6549,6 +6564,30 @@ const BUTTER_DARK_CLICKABLE_CARD_RULES: &[ComponentRule] = &[
         declarations: APP_SHELL_1,
     },
 ];
+const BUTTER_LIGHT_COMPLEX_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_1,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_2,
+    },
+];
+const BUTTER_DARK_COMPLEX_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_5,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_6,
+    },
+];
 const DATE_INPUT_0: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-text-primary"),
@@ -7534,6 +7573,9 @@ const BUTTER_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    BUTTER_LIGHT_COMPLEX_SELECTOR_RULES,
+    &[],
+    &[],
     BUTTER_LIGHT_AVATAR_RULES,
     BUTTER_LIGHT_DATE_INPUT_RULES,
     &[],
@@ -7804,6 +7846,9 @@ const BUTTER_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    BUTTER_DARK_COMPLEX_SELECTOR_RULES,
     &[],
     &[],
     BUTTER_DARK_AVATAR_RULES,
@@ -9519,7 +9564,7 @@ const CHOCOLATE_DARK_CARD_RULES: &[ComponentRule] = &[
         declarations: CARD_11,
     },
 ];
-const CHOCOLATE_MULTI_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
+const CHOCOLATE_COMPLEX_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[("variant", "secondary")],
     state: None,
     declarations: BUTTON_10,
@@ -9635,6 +9680,9 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_COMPLEX_SELECTOR_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -9713,7 +9761,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    CHOCOLATE_MULTI_SELECTOR_RULES,
+    CHOCOLATE_COMPLEX_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -9752,7 +9800,7 @@ const CHOCOLATE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    CHOCOLATE_MULTI_SELECTOR_RULES,
+    CHOCOLATE_COMPLEX_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -9907,6 +9955,9 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    CHOCOLATE_COMPLEX_SELECTOR_RULES,
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -9985,7 +10036,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    CHOCOLATE_MULTI_SELECTOR_RULES,
+    CHOCOLATE_COMPLEX_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -10024,7 +10075,7 @@ const CHOCOLATE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
-    CHOCOLATE_MULTI_SELECTOR_RULES,
+    CHOCOLATE_COMPLEX_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -11815,6 +11866,11 @@ const GOTHIC_CLICKABLE_CARD_RULES: &[ComponentRule] = &[
         declarations: APP_SHELL_2,
     },
 ];
+const GOTHIC_COMPLEX_SELECTOR_RULES: &[ComponentRule] = &[ComponentRule {
+    when: &[("variant", "secondary")],
+    state: None,
+    declarations: BUTTON_11,
+}];
 const GOTHIC_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
@@ -12020,6 +12076,9 @@ const GOTHIC_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    GOTHIC_COMPLEX_SELECTOR_RULES,
     &[],
     &[],
     GOTHIC_AVATAR_RULES,
@@ -13650,6 +13709,9 @@ const MATCHA_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     BUTTER_HEADING_RULES,
     &[],
     &[],
@@ -13849,6 +13911,9 @@ const MATCHA_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     MATCHA_DARK_CARD_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -15648,6 +15713,9 @@ const NEUTRAL_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    &[],
     NEUTRAL_LIGHT_FILE_INPUT_RULES,
     &[],
     &[],
@@ -15862,6 +15930,9 @@ const NEUTRAL_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     NEUTRAL_DARK_CITATION_RULES,
+    &[],
+    &[],
+    &[],
     &[],
     &[],
     &[],
@@ -17612,6 +17683,18 @@ const STONE_DARK_CARD_RULES: &[ComponentRule] = &[
         declarations: CARD_35,
     },
 ];
+const STONE_COMPLEX_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_14,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_15,
+    },
+];
 const DATE_INPUT_7: &[Declaration] = &[
     Declaration {
         property: Property::Token("--color-border-success"),
@@ -17987,6 +18070,9 @@ const STONE_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    STONE_COMPLEX_SELECTOR_RULES,
+    &[],
+    &[],
     &[],
     STONE_LIGHT_DATE_INPUT_RULES,
     &[],
@@ -18257,6 +18343,9 @@ const STONE_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    STONE_COMPLEX_SELECTOR_RULES,
     &[],
     &[],
     &[],
@@ -19886,6 +19975,18 @@ const Y2K_DARK_CLICKABLE_CARD_RULES: &[ComponentRule] = &[
         declarations: APP_SHELL_4,
     },
 ];
+const Y2K_COMPLEX_SELECTOR_RULES: &[ComponentRule] = &[
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: None,
+        declarations: BUTTON_18,
+    },
+    ComponentRule {
+        when: &[("variant", "secondary")],
+        state: Some(":hover"),
+        declarations: BUTTON_19,
+    },
+];
 const Y2K_FIELD_RULES: &[ComponentRule] = &[ComponentRule {
     when: &[],
     state: None,
@@ -20200,6 +20301,9 @@ const Y2K_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    Y2K_COMPLEX_SELECTOR_RULES,
+    &[],
+    &[],
     Y2K_LIGHT_AVATAR_RULES,
     Y2K_LIGHT_AVATAR_RULES,
     &[],
@@ -20470,6 +20574,9 @@ const Y2K_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
+    &[],
+    Y2K_COMPLEX_SELECTOR_RULES,
     &[],
     &[],
     Y2K_DARK_AVATAR_RULES,

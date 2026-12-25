@@ -8,8 +8,8 @@ use asterism_tokens::{Component, Icons, Tokens};
 use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
     MouseButton, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, base::actions::Confirm,
-    prelude::FluentBuilder as _, px,
+    StatefulInteractiveElement as _, Styled as _, Window, accesskit::HasPopup,
+    base::actions::Confirm, prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{Div, div};
@@ -987,7 +987,7 @@ impl RenderOnce for Selector {
 
         let trailing = trailing_icon(
             &id,
-            TARGETS,
+            TARGETS.indicator_icon,
             self.status.as_ref(),
             status_variant,
             open,
@@ -1006,6 +1006,7 @@ impl RenderOnce for Selector {
         let trigger_box = TriggerBox {
             id: &id,
             label: self.label.clone(),
+            popup: HasPopup::Listbox,
             description: described_by([
                 self.description.as_ref(),
                 self.status.as_ref().and_then(InputStatus::message_text),
@@ -1014,6 +1015,7 @@ impl RenderOnce for Selector {
             variant: self.variant,
             size: self.size,
             fixed_height: false,
+            plain_frame: false,
             status: status_type,
             disabled,
             can_open,

@@ -28,10 +28,10 @@ use gpui_asterism::{
     CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
     ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
     CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
-    CommentUserKind, ContextMenu, ControlSize, Date, DateInput, DateInputFormat, DateRange,
-    DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader, DialogPosition,
-    DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader, DrawerSide,
-    DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
+    CommentUserKind, ComplexSelector, ContextMenu, ControlSize, Date, DateInput, DateInputFormat,
+    DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
+    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
     DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
@@ -208,6 +208,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<MetadataListProps>("MetadataList", true, metadata_list),
     mapping::<SelectorProps>("Selector", false, selector),
     mapping::<MultiSelectorProps>("MultiSelector", false, multi_selector),
+    mapping::<ComplexSelectorProps>("ComplexSelector", true, complex_selector),
     mapping::<TypeaheadProps>("Typeahead", false, typeahead),
     mapping::<TypeaheadItemProps>("TypeaheadItem", false, typeahead_item),
     mapping::<TokenizerProps>("Tokenizer", false, tokenizer),
@@ -7929,6 +7930,83 @@ fn multi_selector(
         .into_any_element())
 }
 
+/// Astryx's `handleRef` as a case writes it: what it asks of the selector
+/// once it has mounted.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum SelectorHandleRef {
+    Open,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct ComplexSelectorProps {
+    label: String,
+    /// Handed to the content, which a case writes without it.
+    value: Option<String>,
+    trigger_label: Option<String>,
+    placeholder: Option<String>,
+    #[serde(default)]
+    is_label_hidden: bool,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    disabled_message: Option<String>,
+    #[serde(default)]
+    is_loading: bool,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    #[serde(default)]
+    variant: Astryx<SelectorVariant>,
+    start_icon: Option<String>,
+    width: Option<f32>,
+    #[serde(default)]
+    placement: Astryx<PopoverPlacement>,
+    #[serde(default)]
+    alignment: Astryx<PopoverAlignment>,
+    handle_ref: Option<SelectorHandleRef>,
+}
+
+fn complex_selector(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: ComplexSelectorProps = parse(props)?;
+    let _ = p.value;
+    let content = children.elements(&ElementId::Name(format!("{id}-content").into()))?;
+    Ok(ComplexSelector::new(id, p.label)
+        .when_some(p.trigger_label, ComplexSelector::trigger_label)
+        .when_some(p.placeholder, ComplexSelector::placeholder)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.description, ComplexSelector::description)
+        .when_some(p.label_tooltip, ComplexSelector::label_tooltip)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .disabled(p.is_disabled)
+        .when_some(p.disabled_message, ComplexSelector::disabled_message)
+        .loading(p.is_loading)
+        .when_some(p.status, |sel, status| sel.status(status.status()))
+        .when_some(p.status_variant, |sel, v| sel.status_variant(v.0))
+        .size(p.size.0)
+        .variant(p.variant.0)
+        .when_some(p.start_icon, |sel, name| sel.start_icon_named(&name))
+        .when_some(p.width, |sel, w| sel.width(px(w)))
+        .placement(p.placement.0)
+        .alignment(p.alignment.0)
+        .default_open(matches!(p.handle_ref, Some(SelectorHandleRef::Open)))
+        // A control keeps its own width, as in a browser's block.
+        .content(move |_, _, _| div().flex().children(content))
+        .into_any_element())
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct InfoTipProps {
@@ -10351,6 +10429,15 @@ mod tests {
             ),
             ("Selector", "placement", names::<PopoverPlacement>()),
             ("SelectorOption", "layout", names::<SelectorOptionLayout>()),
+            ("ComplexSelector", "size", names::<ElementSize>()),
+            ("ComplexSelector", "variant", names::<SelectorVariant>()),
+            (
+                "ComplexSelector",
+                "statusVariant",
+                names::<FieldStatusVariant>(),
+            ),
+            ("ComplexSelector", "placement", names::<PopoverPlacement>()),
+            ("ComplexSelector", "alignment", names::<PopoverAlignment>()),
             ("MultiSelector", "size", names::<ElementSize>()),
             ("MultiSelector", "variant", names::<SelectorVariant>()),
             (
