@@ -480,13 +480,14 @@ impl Render for AiChat {
                 .size_full(),
             )
             .child(
-                div()
+                Section::new()
+                    .padding(0.0)
+                    .when(beside, |this| this.padding_inline_end(t.space.s2))
                     .flex()
                     .flex_col()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .when(beside, |this| this.pr(px(t.space.s2)))
                     .child(
                         ChatLayout::new("ai-chat", self.composer(cx))
                             .density(ChatDensity::Spacious)

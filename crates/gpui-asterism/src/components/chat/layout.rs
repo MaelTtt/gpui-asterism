@@ -9,10 +9,12 @@ use gpui::{
         TestSupportExt as _,
         motion::{self, Transition},
     },
-    canvas, point,
+    canvas, fill, linear_color_stop, linear_gradient, point,
     prelude::FluentBuilder as _,
     px, relative,
 };
+
+use asterism_tokens::Color;
 
 use crate::mirror::div;
 
@@ -25,6 +27,7 @@ use crate::{
         scrollable_area::key_scroll,
     },
     container::publish_scoped,
+    fade::current_backdrop,
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -262,6 +265,7 @@ impl RenderOnce for ChatLayout {
             .child(Dock {
                 child: dock,
                 scroll: scroll.clone(),
+                veil: Veil::new(self.density, current_backdrop(cx)),
             })
             .show_scrollbar(&scroll)
             .map(|mut this| {
@@ -289,16 +293,64 @@ fn wheel_up(held: impl Fn(&mut App) + 'static) -> impl IntoElement {
     .size_0()
 }
 
+/// Hides the messages passing beside and under the composer. Astryx blurs
+/// them there (`styles.blurLayer`); GPUI has no backdrop filter, so what is
+/// behind the layout is painted over them, as strongly as Astryx's mask lets
+/// the blur show.
+#[derive(Clone, Copy)]
+struct Veil {
+    height: f32,
+    /// How far down it fades in.
+    ramp: f32,
+    backdrop: Color,
+}
+
+impl Veil {
+    fn new(density: ChatDensity, backdrop: Color) -> Self {
+        let (height, ramp) = match density {
+            ChatDensity::Compact => (80.0, 24.0),
+            ChatDensity::Balanced => (100.0, 36.0),
+            ChatDensity::Spacious => (120.0, 48.0),
+        };
+        Self {
+            height,
+            ramp,
+            backdrop,
+        }
+    }
+
+    /// Paints at the bottom of `dock`.
+    fn paint(self, dock: Bounds<Pixels>, window: &mut Window) {
+        let color = self.backdrop.hsla();
+        let top = dock.bottom() - px(self.height);
+        let knee = top + px(self.ramp);
+        let band = |from: Pixels, to: Pixels| {
+            Bounds::from_corners(point(dock.left(), from), point(dock.right(), to))
+        };
+        window.paint_quad(fill(
+            band(top, knee),
+            linear_gradient(
+                180.0,
+                linear_color_stop(color.opacity(0.0), 0.0),
+                linear_color_stop(color, 1.0),
+            ),
+        ));
+        window.paint_quad(fill(band(knee, dock.bottom()), color));
+    }
+}
+
 /// The composer and what lies above it, after the messages in the scrolling
 /// column and kept in view at its bottom (`position: sticky`).
 struct Dock {
     child: AnyElement,
     scroll: ScrollHandle,
+    veil: Veil,
 }
 
 impl Element for Dock {
     type RequestLayoutState = ();
-    type PrepaintState = ();
+    /// Where it is, while messages pass behind it.
+    type PrepaintState = Option<Bounds<Pixels>>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -334,13 +386,14 @@ impl Element for Dock {
         (): &mut (),
         window: &mut Window,
         cx: &mut App,
-    ) {
+    ) -> Self::PrepaintState {
         // The container records its bounds before its content prepaints.
         let view = self.scroll.bounds();
         let up = (view.bottom() - bounds.bottom()).min(px(0.0));
         window.with_element_offset(point(px(0.0), up), |window| {
             self.child.prepaint(window, cx);
         });
+        (up < px(0.0)).then(|| bounds + point(px(0.0), up))
     }
 
     fn paint(
@@ -349,10 +402,13 @@ impl Element for Dock {
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
         (): &mut (),
-        (): &mut (),
+        passing: &mut Self::PrepaintState,
         window: &mut Window,
         cx: &mut App,
     ) {
+        if let Some(dock) = *passing {
+            self.veil.paint(dock, window);
+        }
         self.child.paint(window, cx);
     }
 }

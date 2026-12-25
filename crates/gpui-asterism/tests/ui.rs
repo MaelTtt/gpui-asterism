@@ -3174,6 +3174,36 @@ fn a_conversation_opens_at_its_newest_message_and_follows(cx: &mut TestAppContex
 }
 
 #[gpui::test]
+fn messages_fade_out_under_the_composer_only_while_they_pass_behind_it(cx: &mut TestAppContext) {
+    let count = Rc::new(Cell::new(10));
+    let cx = mount_conversation(cx, &count);
+    settle(cx);
+    // Whether the page's color covers the 64px at the bottom, under the 36px
+    // it fades in over.
+    let veiled = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let page = gpui::Background::from(cx.tokens().color.background_body.hsla());
+            let scale = window.scale_factor();
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .filter(|quad| quad.background == page)
+                .map(|quad| quad.bounds.size.height.0 / scale)
+                .any(|height| height == 64.0)
+        })
+    };
+    assert!(!veiled(cx), "nothing is behind it at the bottom");
+    cx.simulate_event(gpui::ScrollEvent {
+        position: point(px(100.0), px(100.0)),
+        delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(120.0))),
+        ..Default::default()
+    });
+    settle(cx);
+    assert!(veiled(cx), "100px, the first 36 of them fading in");
+}
+
+#[gpui::test]
 fn scrolling_up_leaves_a_conversation_where_it_is_until_its_button_is_pressed(
     cx: &mut TestAppContext,
 ) {

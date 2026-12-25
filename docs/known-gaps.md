@@ -220,7 +220,8 @@
   dealt with the key, for `preventDefault`; `paste_limit` and `paste_token`
   stand for `pasteAsToken`.
 - `ChatLayout` does not blur the messages that pass behind its composer, as
-  GPUI has no backdrop filter: they show sharp around it. It always scrolls
+  GPUI has no backdrop filter: they fade into the color behind the layout
+  around it. It always scrolls
   by itself (`scrollRef` is not ported), and does not make room for a
   software keyboard. GPUI does not say when a scroll ends, so it follows
   again 150ms after the last move to the bottom. It tells a new message by
