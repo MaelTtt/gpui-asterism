@@ -15,6 +15,9 @@
 //! - `bench [name...] [--check | --save]`: how long the gallery's frames take;
 //!   `--check` fails when a frame makes over 10% more heap allocations than
 //!   `crates/bench/allocations.json` records, which `--save` rewrites.
+//! - `check [--parity]`: format, then run what CI runs, side by side.
+//! - `refresh`: make the generated Rust, the coverage page and the list of
+//!   theme rules read again, after porting a component.
 //! - `astryx [Component]`: what Astryx documents for a component (props,
 //!   theme targets) and which props its parity cases exercise.
 //!
@@ -25,6 +28,7 @@
 
 mod astryx;
 mod bench;
+mod check;
 mod parity;
 mod shot;
 mod tokens;
@@ -45,6 +49,8 @@ const USAGE: &str = "usage: cargo xtask <command>
   parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh] [--rtl]
   shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]
   bench [name...] [--check | --save]
+  check [--parity]                 what CI runs, before a commit
+  refresh                          the files that follow from the ported components
   astryx [Component]";
 
 fn main() -> ExitCode {
@@ -78,6 +84,11 @@ fn run() -> Result<()> {
         "theme" => tokens::custom::run(&tokens::custom::Args::parse(&mut parser)?),
         "parity" => parity::run(&parity::Args::parse(&mut parser)?),
         "shot" => shot::run(&shot::Args::parse(&mut parser)?),
+        "check" => check::run(&check::Args::parse(&mut parser)?),
+        "refresh" => match parser.next()? {
+            Some(arg) => Err(arg.unexpected().into()),
+            None => check::refresh(),
+        },
         "bench" => bench::run(&bench::Args::parse(&mut parser)?),
         "astryx" => {
             let component = match parser.next()? {

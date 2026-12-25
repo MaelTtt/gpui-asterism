@@ -5,9 +5,7 @@ to port a component, for people as well as coding agents. Before you open a
 pull request, run:
 
 ```sh
-cargo fmt --all
-cargo clippy --workspace --all-targets -- --deny warnings
-cargo test --workspace
+cargo xtask check                 # formats, then clippy, tests, docs and the rest of CI
 cargo xtask parity <Component>    # for each component you changed
 ```
 
@@ -21,14 +19,27 @@ license in [NOTICE](NOTICE), also when Astryx brings it.
 
 The `driver` feature (GPUI Kit's, also a feature of `gpui-asterism` for apps)
 drives the real window in debug builds: clicks, keys, scrolling and element
-queries by role or label. Its screenshots and recordings do not work on
-Linux, where GPUI cannot read a window back; `cargo xtask shot` renders
-without a window instead.
+queries by role or label.
 
 ```sh
 printf 'wait 500\nfind role:button\nquit\n' |
   GPUI_KIT_DRIVER=stdin cargo run --features driver -- --page components/Dialog
 ```
+
+On Linux the driver's screenshots, recordings and typing do not work.
+`tools/real-window.py` makes up for the pictures and the typing: it takes the
+same commands, runs the app in a compositor of its own that shows nothing on
+the screen (labwc), photographs it with grim and types with wtype.
+
+```sh
+tools/real-window.py -- --page components/PowerSearch <<'EOF'
+click label:"Search voyages"
+type crew
+screenshot target/shots/typed.png
+EOF
+```
+
+`cargo xtask shot` renders pages without a window, on every system.
 
 ## Repository layout
 
@@ -43,7 +54,7 @@ printf 'wait 500\nfind role:button\nquit\n' |
 | `crates/parity` | the parity check against Astryx web, and `gallery-shot` (headless gallery screenshots) |
 | `parity` | parity cases and `contracts.json`, Astryx's documented props per component |
 | `tools/parity-web` | the web side of the parity check: headless Chrome and the DOM walker |
-| `xtask` | `cargo xtask tokens` (Rust codegen), `export-tokens` (Node + codegen), `theme` (an app's own theme), `parity`, `shot`, `bench`, `astryx` |
+| `xtask` | `cargo xtask tokens` (Rust codegen), `export-tokens` (Node + codegen), `theme` (an app's own theme), `parity`, `shot`, `bench`, `astryx`, `check` (what CI runs), `refresh` (every generated file) |
 
 ### Updating Astryx
 

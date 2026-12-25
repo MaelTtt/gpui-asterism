@@ -224,9 +224,7 @@ fn every_theme_rule_is_read(cx: &mut TestAppContext) {
         if std::env::var_os("UPDATE_THEME_READS").is_some() {
             fs::write(&path, json).expect("write parity/theme-reads.json");
         } else {
-            panic!(
-                "parity/theme-reads.json is out of date; run `UPDATE_THEME_READS=1 cargo test -p asterism-parity every_theme_rule_is_read`"
-            );
+            panic!("parity/theme-reads.json is out of date; run `cargo xtask refresh`");
         }
     }
 }

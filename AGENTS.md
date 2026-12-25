@@ -14,8 +14,8 @@ descriptions, docs and README.
 cargo run                                  # gallery (default member)
 cargo run -- --theme <name> --mode <light|dark>
 cargo run -- --theme-file <file.json>      # draw with a JSON theme, again at each save
-cargo fmt --all
-cargo clippy --workspace --all-targets -- --deny warnings
+cargo xtask check [--parity]               # before a commit: formats, then runs what CI runs, side by side
+cargo xtask refresh                        # after porting or mapping: every generated file, coverage, README count
 cargo test --workspace                     # unit, headless UI (tests/ui.rs), doc
 cargo xtask tokens [--check]               # tokens.json -> generated.rs
 cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> generated.rs
@@ -55,9 +55,8 @@ cargo deny check
   a porting mistake, and to justify a comparator rule, not as the target.
 - Never edit `crates/asterism-tokens/src/generated.rs` or `data/tokens.json` by
   hand. Change the exporter or xtask and regenerate. The `custom_theme`
-  example's `acme_theme.rs` is generated too: run `cargo xtask theme` on its
-  `acmeTheme.ts` after a change to the exporter, the tokens or the ported
-  components.
+  example's `acme_theme.rs` is generated too: run `cargo xtask refresh` after
+  a change to the exporter, the tokens or the ported components.
 - `tools/token-export/vendor/css-values.mjs` is a verbatim copy of Astryx's
   `packages/native/scripts/css-values.mjs`; update it only by copying a newer
   upstream file.
@@ -80,9 +79,10 @@ cargo deny check
 
 ## Committing
 
-Commit and push each feature once it is finished and tested: formatting,
-clippy, `cargo test --workspace` and, for a component, its parity run all
-pass. Keep one feature per commit, titled like the existing ones
+Commit and push each feature once it is finished and tested: `cargo xtask
+check` and, for a component, its parity run pass (`check --parity` runs them
+all). For focus, typing or pointer behavior, also try the real window with
+`tools/real-window.py`. Keep one feature per commit, titled like the existing ones
 ("Port Stepper").
 
 ## Matching Astryx: the parity loop
@@ -108,9 +108,8 @@ glyphs and colors across all themes and modes (details in
    (`astryx_values!`) with Astryx's names, so an `Astryx<T>` field reads
    them; add each one to the contract test there, which fails when Astryx
    documents a value the enum lacks. `docs/coverage.md` comes from
-   these structs; refresh it with
-   `UPDATE_COVERAGE=1 cargo test -p asterism-parity coverage`, and give the
-   component a row in `docs/components.md` and its name in the README.
+   these structs; `cargo xtask refresh` rewrites it. Give the component a
+   row in `docs/components.md` and its name in the README.
    `cargo test` fails on a mapped prop no case sets
    (`crates/parity/src/coverage.rs`).
 3. Run `cargo xtask parity <Component>` (narrow with `--theme`/`--mode`/`--case` while

@@ -478,5 +478,4 @@ the components with cases, plus the ones they render inside (`COMPOSED` and
 `UNLISTED_TARGETS` in `xtask/src/tokens/mod.rs`), and generates rules for
 those alone. It writes
 `parity/theme-reads.json`, which `cargo xtask astryx <Component>` prints
-under the theme targets; after a change, refresh it with
-`UPDATE_THEME_READS=1 cargo test -p asterism-parity every_theme_rule_is_read`.
+under the theme targets; after a change, `cargo xtask refresh` rewrites it.
