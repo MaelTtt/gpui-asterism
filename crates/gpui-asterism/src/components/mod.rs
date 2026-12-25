@@ -133,6 +133,7 @@ mod tooltip;
 mod top_nav;
 mod top_nav_menu;
 mod transfer_list;
+mod transfer_list_selector;
 mod tree_list;
 mod truncate;
 mod type_to_select;
@@ -307,6 +308,7 @@ pub use top_nav_menu::{
     TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem,
 };
 pub use transfer_list::{TransferList, TransferListOption};
+pub use transfer_list_selector::{TransferListCommitBehavior, TransferListSelector};
 pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
 pub use typeahead::{Typeahead, TypeaheadItem};
 

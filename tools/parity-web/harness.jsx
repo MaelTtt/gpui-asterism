@@ -384,6 +384,18 @@ function complexSelectorProps({handleRef, ...raw}) {
 }
 const openOnMount = handle => handle && queueMicrotask(() => handle.open());
 
+// A TransferListSelector has no handle: `ref: "open"` presses its trigger.
+function transferListSelectorProps({ref, ...raw}) {
+  return {...transferListProps(raw), ...(ref === 'open' ? {ref: pressOnMount} : {})};
+}
+// Once each: React hands a ref over again as the popup opens.
+const pressed = new WeakSet();
+const pressOnMount = trigger => {
+  if (!trigger || pressed.has(trigger)) return;
+  pressed.add(trigger);
+  queueMicrotask(() => trigger.click());
+};
+
 // A ResizeHandle needs a live region: `resizable` is written as
 // useResizable's options, and the case lays the region's pane, its handle
 // and the rest out in a frame (`ResizeHandleCase` in
@@ -569,6 +581,7 @@ function caseProps(component, raw) {
   if (component === 'OverflowList') return overflowListProps(raw);
   if (component === 'List') return listProps(raw);
   if (component === 'TransferList') return transferListProps(raw);
+  if (component === 'TransferListSelector') return transferListSelectorProps(raw);
   if (component === 'TreeList') return treeListProps(raw);
   if (component === 'TopNavMenu') return topNavMenuProps(raw);
   if (component === 'ChatTokenizedText') return {...raw, tokens: raw.tokens?.map(props)};

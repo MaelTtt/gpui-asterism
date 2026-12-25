@@ -72,9 +72,9 @@ use gpui_asterism::{
     Toast, ToastType, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token, TokenColor,
     Tokenizer, TokenizerOverflowBehavior, Toolbar, Tooltip, TooltipFocusTrigger, TopNav,
     TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
-    TopNavMenu, TopNavMenuItem, TransferList, TransferListOption, TreeList, TreeListDensity,
-    TreeListItem, TreeListVariant, Typeahead, TypeaheadItem, VStack, ViewElement, Weekday, Window,
-    div,
+    TopNavMenu, TopNavMenuItem, TransferList, TransferListCommitBehavior, TransferListOption,
+    TransferListSelector, TreeList, TreeListDensity, TreeListItem, TreeListVariant, Typeahead,
+    TypeaheadItem, VStack, ViewElement, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -178,6 +178,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<TabListProps>("TabList", true, tab_list),
     mapping::<ListProps>("List", true, list),
     mapping::<TransferListProps>("TransferList", false, transfer_list),
+    mapping::<TransferListSelectorProps>("TransferListSelector", false, transfer_list_selector),
     mapping::<TreeListProps>("TreeList", false, tree_list),
     mapping::<TextInputProps>("TextInput", false, text_input),
     mapping::<TextAreaProps>("TextArea", false, text_area),
@@ -4969,29 +4970,33 @@ struct TransferListOptionProps {
     disabled_message: Option<String>,
 }
 
+impl TransferListOptionProps {
+    fn option(self) -> TransferListOption {
+        let mut option = TransferListOption::new(self.value, self.label)
+            .transfer_disabled(self.is_transfer_disabled);
+        if let Some(description) = self.description {
+            option = option.description(description);
+        }
+        if let Some(group) = self.group {
+            option = option.group(group);
+        }
+        if let Some(message) = self.disabled_message {
+            option = option.disabled_message(message);
+        }
+        option
+    }
+}
+
 fn transfer_list(
     props: &Map<String, Value>,
     _: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TransferListProps = parse(props)?;
-    let options = p.options.into_iter().map(|given| {
-        let mut option = TransferListOption::new(given.value, given.label)
-            .transfer_disabled(given.is_transfer_disabled);
-        if let Some(description) = given.description {
-            option = option.description(description);
-        }
-        if let Some(group) = given.group {
-            option = option.group(group);
-        }
-        if let Some(message) = given.disabled_message {
-            option = option.disabled_message(message);
-        }
-        option
-    });
-    let mut list = TransferList::new(id.clone(), p.label)
+    let render = render_transfer_option(p.render_option, &id)?;
+    Ok(TransferList::new(id, p.label)
         .label_hidden(p.is_label_hidden)
-        .options(options)
+        .options(p.options.into_iter().map(TransferListOptionProps::option))
         .value(p.value)
         .has_search(p.has_search)
         .disabled(p.is_disabled)
@@ -5007,20 +5012,136 @@ fn transfer_list(
         .when_some(p.empty_search_text, TransferList::empty_search_text)
         .when_some(p.reorderable, |list, reorderable| {
             list.reorderable(reorderable.build())
-        });
-    if let Some(template) = p.render_option {
-        let render = move |label: &str| -> Result<AnyElement, String> {
-            let written = template.to_string().replace("{label}", label);
-            serde_json::from_str::<ElementProp>(&written)
-                .map_err(|e| format!("renderOption: {e}"))?
-                .build(&id, label)
-        };
-        render("label")?;
-        list = list.render_option(move |option, _, _| {
+        })
+        .when_some(render, TransferList::render_option)
+        .into_any_element())
+}
+
+/// Astryx's `renderOption`, written as the element it returns, with
+/// `{label}` for the option's label (the web harness does the same).
+fn render_transfer_option(
+    template: Option<Value>,
+    id: &ElementId,
+) -> Result<Option<impl Fn(&TransferListOption, &mut Window, &mut App) -> AnyElement + use<>>, String>
+{
+    let Some(template) = template else {
+        return Ok(None);
+    };
+    let id = id.clone();
+    let render = move |label: &str| -> Result<AnyElement, String> {
+        let written = template.to_string().replace("{label}", label);
+        serde_json::from_str::<ElementProp>(&written)
+            .map_err(|e| format!("renderOption: {e}"))?
+            .build(&id, label)
+    };
+    render("label")?;
+    Ok(Some(
+        move |option: &TransferListOption, _: &mut Window, _: &mut App| {
             render(option.label()).expect("the renderer built when the case was read")
-        });
-    }
-    Ok(list.into_any_element())
+        },
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TransferListSelectorProps {
+    label: String,
+    #[serde(default)]
+    is_label_hidden: bool,
+    description: Option<String>,
+    label_tooltip: Option<String>,
+    #[serde(default)]
+    is_optional: bool,
+    #[serde(default)]
+    is_required: bool,
+    #[serde(default)]
+    is_disabled: bool,
+    #[serde(default)]
+    is_loading: bool,
+    status: Option<StatusProps>,
+    status_variant: Option<Astryx<FieldStatusVariant>>,
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    width: Option<f32>,
+    #[serde(default)]
+    placement: Astryx<PopoverPlacement>,
+    trigger_label: Option<String>,
+    options: Vec<TransferListOptionProps>,
+    value: Vec<String>,
+    #[serde(default)]
+    commit_behavior: Astryx<TransferListCommitBehavior>,
+    apply_label: Option<String>,
+    cancel_label: Option<String>,
+    selected_label: Option<String>,
+    available_label: Option<String>,
+    #[serde(default)]
+    has_search: bool,
+    search_label: Option<String>,
+    search_placeholder: Option<String>,
+    reorderable: Option<ReorderableProp>,
+    #[serde(default)]
+    has_select_all: bool,
+    #[serde(default)]
+    has_clear: bool,
+    render_option: Option<Value>,
+    selected_empty_text: Option<String>,
+    available_empty_text: Option<String>,
+    empty_search_text: Option<String>,
+    /// Astryx's `ref` to the trigger, written as what a case asks of it.
+    r#ref: Option<SelectorHandleRef>,
+}
+
+fn transfer_list_selector(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: TransferListSelectorProps = parse(props)?;
+    let render = render_transfer_option(p.render_option, &id)?;
+    Ok(TransferListSelector::new(id, p.label)
+        .label_hidden(p.is_label_hidden)
+        .when_some(p.description, TransferListSelector::description)
+        .when_some(p.label_tooltip, TransferListSelector::label_tooltip)
+        .optional(p.is_optional)
+        .required(p.is_required)
+        .disabled(p.is_disabled)
+        .loading(p.is_loading)
+        .when_some(p.status, |sel, status| sel.status(status.status()))
+        .when_some(p.status_variant, |sel, v| sel.status_variant(v.0))
+        .size(p.size.0)
+        .when_some(p.width, |sel, w| sel.width(px(w)))
+        .placement(p.placement.0)
+        .when_some(p.trigger_label, TransferListSelector::trigger_label)
+        .options(p.options.into_iter().map(TransferListOptionProps::option))
+        .value(p.value)
+        .commit_behavior(p.commit_behavior.0)
+        .when_some(p.apply_label, TransferListSelector::apply_label)
+        .when_some(p.cancel_label, TransferListSelector::cancel_label)
+        .when_some(p.selected_label, TransferListSelector::selected_label)
+        .when_some(p.available_label, TransferListSelector::available_label)
+        .has_search(p.has_search)
+        .when_some(p.search_label, TransferListSelector::search_label)
+        .when_some(
+            p.search_placeholder,
+            TransferListSelector::search_placeholder,
+        )
+        .when_some(p.reorderable, |sel, reorderable| {
+            sel.reorderable(reorderable.build())
+        })
+        .has_select_all(p.has_select_all)
+        .has_clear(p.has_clear)
+        .when_some(render, TransferListSelector::render_option)
+        .when_some(
+            p.selected_empty_text,
+            TransferListSelector::selected_empty_text,
+        )
+        .when_some(
+            p.available_empty_text,
+            TransferListSelector::available_empty_text,
+        )
+        .when_some(p.empty_search_text, TransferListSelector::empty_search_text)
+        .default_open(matches!(p.r#ref, Some(SelectorHandleRef::Open)))
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -8003,7 +8124,7 @@ fn complex_selector(
         .alignment(p.alignment.0)
         .default_open(matches!(p.handle_ref, Some(SelectorHandleRef::Open)))
         // A control keeps its own width, as in a browser's block.
-        .content(move |_, _, _| div().flex().children(content))
+        .content(move |_, _, _| HStack::new().children(content))
         .into_any_element())
 }
 
@@ -9918,7 +10039,7 @@ mod tests {
         TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
         TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
         ToastType, ToggleButtonGroupType, TokenColor, TokenizerOverflowBehavior,
-        TooltipFocusTrigger, TreeListDensity, TreeListVariant,
+        TooltipFocusTrigger, TransferListCommitBehavior, TreeListDensity, TreeListVariant,
     };
     use serde_json::{Map, Value, json};
 
@@ -10429,6 +10550,22 @@ mod tests {
             ),
             ("Selector", "placement", names::<PopoverPlacement>()),
             ("SelectorOption", "layout", names::<SelectorOptionLayout>()),
+            (
+                "TransferListSelector",
+                "commitBehavior",
+                names::<TransferListCommitBehavior>(),
+            ),
+            ("TransferListSelector", "size", names::<ElementSize>()),
+            (
+                "TransferListSelector",
+                "statusVariant",
+                names::<FieldStatusVariant>(),
+            ),
+            (
+                "TransferListSelector",
+                "placement",
+                names::<PopoverPlacement>(),
+            ),
             ("ComplexSelector", "size", names::<ElementSize>()),
             ("ComplexSelector", "variant", names::<SelectorVariant>()),
             (

@@ -97,6 +97,7 @@ pub struct Button {
     padding_inline: Option<[f32; 2]>,
     outline_hidden: bool,
     inert: bool,
+    states: ControlStates,
     /// Whether what holds the button dims it already.
     undimmed: bool,
     current: Option<AriaCurrent>,
@@ -132,6 +133,7 @@ impl Button {
             padding_inline: None,
             outline_hidden: false,
             inert: false,
+            states: ControlStates::default(),
             undimmed: false,
             current: None,
         }
@@ -653,13 +655,16 @@ impl RenderOnce for Button {
             })
             .when_some(self.expanded, |this, open| this.aria_expanded(open))
             .when(link.is_some(), |this| this.role(Role::Link))
-            .when(loading || self.inert || self.current.is_some(), |this| {
+            .map(|this| {
                 let states = ControlStates {
-                    disabled: self.inert,
-                    busy: loading,
-                    ..ControlStates::default()
+                    disabled: self.inert || self.states.disabled,
+                    busy: loading || self.states.busy,
+                    ..self.states
                 };
                 let current = self.current;
+                if states == ControlStates::default() && current.is_none() {
+                    return this;
+                }
                 this.aria(move |node| {
                     states.write(node);
                     if let Some(current) = current {
@@ -891,6 +896,13 @@ impl IconButton {
     #[must_use]
     pub(crate) fn inert(mut self, inert: bool) -> Self {
         self.button = self.button.inert(inert);
+        self
+    }
+
+    /// Announces `states` and looks the same.
+    #[must_use]
+    pub(super) fn announces(mut self, states: ControlStates) -> Self {
+        self.button.states = states;
         self
     }
 

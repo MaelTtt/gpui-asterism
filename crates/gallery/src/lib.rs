@@ -1817,8 +1817,8 @@ impl Render for Gallery {
                         .child(Button::new("boarding-send", "Notify")),
                 )
         });
-        let transfer_lists = shown.has("TransferList").then(|| {
-            let options = [
+        let voyage_columns = || {
+            [
                 TransferListOption::new("ship", "Ship")
                     .transfer_disabled(true)
                     .disabled_message("Always shown"),
@@ -1828,7 +1828,43 @@ impl Render for Gallery {
                 TransferListOption::new("passengers", "Passengers").group("People"),
                 TransferListOption::new("departs", "Departs").group("Dates"),
                 TransferListOption::new("arrives", "Arrives").group("Dates"),
-            ];
+            ]
+        };
+        let transfer_list_selectors = shown.has("TransferListSelector").then(|| {
+            div()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    TransferListSelector::new("columns-staged", "Voyage columns")
+                        .description("Shown once you apply them.")
+                        .options(voyage_columns())
+                        .value(self.columns.clone())
+                        .commit_behavior(TransferListCommitBehavior::Staged)
+                        .width(px(320.0))
+                        .has_search(true)
+                        .has_select_all(true)
+                        .has_clear(true)
+                        // A staged move comes with the other changes.
+                        .reorderable(
+                            Reorderable::new(|_, _, _| {}).is_reorderable(|key| key != "ship"),
+                        )
+                        .on_change(cx.listener(|this, columns: &[SharedString], _, cx| {
+                            this.columns = columns.to_vec();
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    TransferListSelector::new("columns-wide", "Printed columns")
+                        .options(voyage_columns())
+                        .value(self.columns.clone())
+                        .on_change(cx.listener(|this, columns: &[SharedString], _, cx| {
+                            this.columns = columns.to_vec();
+                            cx.notify();
+                        })),
+                )
+        });
+        let transfer_lists = shown.has("TransferList").then(|| {
             let reorderable = Reorderable::new(cx.listener(|this, step: &ReorderMove, _, cx| {
                 let columns = &mut this.columns;
                 if let Some(at) = columns.iter().position(|column| *column == step.key) {
@@ -1841,7 +1877,7 @@ impl Render for Gallery {
             div().w(px(680.0)).max_w_full().child(
                 TransferList::new("voyage-columns", "Voyage columns")
                     .description("Choose the columns to show, and their order.")
-                    .options(options)
+                    .options(voyage_columns())
                     .value(self.columns.clone())
                     .has_search(true)
                     .has_select_all(true)
@@ -6207,6 +6243,11 @@ impl Render for Gallery {
                 "TransferList",
                 "Move options across with their buttons, search both lists, and put the chosen ones in order by their handles.",
                 transfer_lists,
+            ),
+            Demo::new(
+                "TransferListSelector",
+                "A TransferList in a field's popup; changes wait for Apply, or are made as you go.",
+                transfer_list_selectors,
             ),
             Demo::new(
                 "FileInput",

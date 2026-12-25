@@ -831,6 +831,9 @@
   list's buttons leave the tab order, where Astryx web keeps them reachable.
   Each list keeps 15 pixels for its scrollbar, as Chrome does on Linux and
   Windows; on macOS, where scrollbars lie over the page, Chrome keeps none.
+- `TransferListSelector` has no `changeAction`: set `loading` while a change
+  is saved. Its `trigger_label` is text, not an element, and its `width` is in
+  pixels, where Astryx also takes a CSS length.
 - `PowerSearch` always edits in a popover: Astryx's bottom sheet for small
   screens (`presentation`) is not ported. Nor are its `components`
   overrides (`PowerSearchInput::Custom` and `entities_drawn` draw an input

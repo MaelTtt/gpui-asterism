@@ -11,6 +11,11 @@ use crate::cases;
 /// Props a case sets that Astryx does not document, and why.
 const UNDOCUMENTED: &[(&str, &str, &str)] = &[
     (
+        "TransferListSelector",
+        "ref",
+        "a case opens the popup through it; Astryx passes it to the trigger",
+    ),
+    (
         "ResizeHandle",
         "position",
         "ResizeHandle.tsx takes it and Resizable.doc.mjs describes it; the contract omits it",

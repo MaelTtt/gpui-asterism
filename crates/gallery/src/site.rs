@@ -81,6 +81,7 @@ fn category(title: &str) -> &'static str {
         | "TimeInput"
         | "Tokenizer"
         | "TransferList"
+        | "TransferListSelector"
         | "Typeahead"
         | "InputGroup" => "Form Controls",
         "Breadcrumbs" | "Pagination" | "SideNav" | "TabList" | "NavIcon" | "Outline"
@@ -140,6 +141,10 @@ fn usage(title: &str) -> String {
         }
         "Tokenizer" => "SearchableItem, Tokenizer".to_owned(),
         "TransferList" => "Reorderable, TransferList, TransferListOption".to_owned(),
+        "TransferListSelector" => {
+            "Reorderable, TransferListCommitBehavior, TransferListOption, TransferListSelector"
+                .to_owned()
+        }
         "Typeahead" => "SearchableItem, Typeahead, TypeaheadItem".to_owned(),
         "SelectableCardGroup" => "SelectableCard, SelectableCardGroup".to_owned(),
         other => other.replace(" and ", ", "),

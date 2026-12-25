@@ -2,7 +2,7 @@
 
 # Coverage
 
-166 of 209 Astryx components are ported. For each, the Astryx props its
+167 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -86,6 +86,7 @@ yet:
 | `TabList` | `value`, `size`, `layout`, `hasDivider`, `edge`, `isFullBleed`, `overflow`, `children` | `onChange`, `role`, `xstyle` |
 | `List` | `children`, `density`, `hasDividers`, `reorderable`, `edge`, `edgeCompensation`, `header`, `listStyle`, `start` | `animatedLayout`, `xstyle` |
 | `TransferList` | `label`, `isLabelHidden`, `description`, `options`, `value`, `selectedLabel`, `availableLabel`, `hasSearch`, `isDisabled`, `searchLabel`, `searchPlaceholder`, `reorderable`, `hasSelectAll`, `hasClear`, `renderOption`, `selectedEmptyText`, `availableEmptyText`, `emptySearchText` | `onChange`, `xstyle` |
+| `TransferListSelector` | `label`, `options`, `value`, `commitBehavior`, `triggerLabel`, `description`, `isLabelHidden`, `selectedLabel`, `availableLabel`, `hasSearch`, `searchLabel`, `searchPlaceholder`, `reorderable`, `hasSelectAll`, `hasClear`, `renderOption`, `selectedEmptyText`, `availableEmptyText`, `emptySearchText`, `applyLabel`, `cancelLabel`, `size`, `width`, `placement`, `isOptional`, `isRequired`, `isDisabled`, `isLoading`, `status`, `statusVariant`, `labelTooltip` | `onChange`, `changeAction`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle`, `data-testid` |
 | `TreeList` | `items`, `density`, `variant`, `header` | `animatedLayout`, `xstyle` |
 | `TextInput` | `type`, `label`, `value`, `size`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `labelTooltip`, `startIcon`, `status`, `statusVariant`, `hasClear`, `hasAutoFocus`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `onChange`, `changeAction`, `onEnter`, `onKeyDown`, `htmlName`, `autoComplete`, `inputMode`, `hasSpellCheck`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `TextArea` | `label`, `value`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `isReadOnly`, `disabledMessage`, `isLoading`, `placeholder`, `rows`, `maxLength`, `status`, `statusVariant`, `labelTooltip`, `startIcon`, `hasAutoFocus`, `size`, `width`, `enterKeyHint`, `autoCapitalize`, `hasAutoCorrect` | `ref`, `onChange`, `changeAction`, `htmlMaxLength`, `hasSpellCheck`, `onPaste`, `htmlName`, `onFocus`, `onBlur`, `autoComplete`, `inputMode`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |

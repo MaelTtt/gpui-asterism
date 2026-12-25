@@ -9,7 +9,10 @@ use gpui::{
     StatefulInteractiveElement as _, Styled as _, Window, canvas, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror;
+use crate::{
+    aria::{Aria as _, ControlStates},
+    mirror,
+};
 
 use super::{
     AstryxValue as _, Text, TextColor, TextRole, TextSize, TextWeight, Tooltip,
@@ -64,6 +67,7 @@ pub struct Link {
     /// draws an inline element's.
     inline: bool,
     min_height: Option<f32>,
+    states: ControlStates,
 }
 
 impl Link {
@@ -88,7 +92,15 @@ impl Link {
             color: TextColor::Accent,
             inline: false,
             min_height: None,
+            states: ControlStates::default(),
         }
+    }
+
+    /// Announces `states` and looks the same.
+    #[must_use]
+    pub(super) fn announces(mut self, states: ControlStates) -> Self {
+        self.states = states;
+        self
     }
 
     /// The least height it takes a press over, its text centered in it.
@@ -345,6 +357,10 @@ impl RenderOnce for Link {
             })
             .when(self.href.is_some(), |this| this.role(Role::Link))
             .accessibility_label(name)
+            .when(self.states != ControlStates::default(), |this| {
+                let states = self.states;
+                this.aria(move |node| states.write(node))
+            })
             .when_some(self.tooltip.clone(), |this, tooltip| {
                 this.aria_description(tooltip)
             })

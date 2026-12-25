@@ -26,6 +26,7 @@ use super::{
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
+    aria::ControlStates,
     i18n::translate,
     mirror::{self, Div, div},
     scope::{scope, scoped_tokens},
@@ -323,10 +324,26 @@ pub struct TransferList {
     available_empty_text: Option<SharedString>,
     empty_search_text: Option<SharedString>,
     disabled: bool,
+    busy: bool,
+    corners: f32,
     style: StyleRefinement,
 }
 
 impl TransferList {
+    /// Ignores its buttons and handles, which stay as they are and keep
+    /// focus (`TransferListBusyContext`).
+    pub(super) fn busy(mut self, busy: bool) -> Self {
+        self.busy = busy;
+        self
+    }
+
+    /// The radius of the surface it fills. GPUI does not clip to one, so a
+    /// heading with a fill of its own at its top takes it.
+    pub(super) fn corners(mut self, radius: f32) -> Self {
+        self.corners = radius;
+        self
+    }
+
     /// A transfer list; `label` is shown above it and names it.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
@@ -350,6 +367,8 @@ impl TransferList {
             available_empty_text: None,
             empty_search_text: None,
             disabled: false,
+            busy: false,
+            corners: 0.0,
             style: StyleRefinement::default(),
         }
     }
@@ -500,11 +519,22 @@ impl Styled for TransferList {
 /// Asks the list's owner for the values selected next.
 #[derive(Clone)]
 struct Requests {
+    busy: bool,
     state: Entity<State>,
     on_change: Option<ChangeHandler>,
 }
 
 impl Requests {
+    /// What a button says while its presses are ignored: all are disabled,
+    /// and those that `can_act` otherwise are busy.
+    fn states(&self, can_act: bool) -> ControlStates {
+        ControlStates {
+            disabled: self.busy,
+            busy: self.busy && can_act,
+            ..ControlStates::default()
+        }
+    }
+
     fn add(&self, options: Vec<SharedString>, message: Message, window: &mut Window, cx: &mut App) {
         let mut next = self.state.read(cx).current.clone();
         let added: Vec<_> = options.into_iter().filter(|v| !next.contains(v)).collect();
@@ -533,7 +563,7 @@ impl Requests {
         window: &mut Window,
         cx: &mut App,
     ) {
-        if values.is_empty() {
+        if self.busy || values.is_empty() {
             return;
         }
         self.state.update(cx, |state, cx| {
@@ -671,7 +701,9 @@ impl RenderOnce for TransferList {
 
         let measured = state.read(cx).width;
         let narrow = measured > 0.0 && measured <= NARROW * f32::from(window.rem_size());
+        let busy = self.busy;
         let requests = Requests {
+            busy,
             state: state.clone(),
             on_change: self.on_change,
         };
@@ -697,6 +729,9 @@ impl RenderOnce for TransferList {
             let (owner, checks) = (owner.clone(), owner.clone());
             let state = state.clone();
             Reorderable::new(move |step, window, cx| {
+                if busy {
+                    return;
+                }
                 if let Some(to) = moved_to(&state.read(cx).current, &shown, step) {
                     let key = step.key.clone();
                     owner.report(&ReorderMove { key, to }, window, cx);
@@ -734,6 +769,7 @@ impl RenderOnce for TransferList {
                 translate(cx, "@astryx.transferList.clear", &[]),
             )
             .disabled(!enabled)
+            .announces(requests.states(enabled))
             .on_click(move |_, window, cx| {
                 let message = counted("@astryx.transferList.announceBulkRemoved", removable.len());
                 requests.remove(removable.clone(), message, window, cx);
@@ -747,6 +783,7 @@ impl RenderOnce for TransferList {
                 translate(cx, "@astryx.transferList.addAll", &[]),
             )
             .disabled(!enabled)
+            .announces(requests.states(enabled))
             .on_click(move |_, window, cx| {
                 let message = counted("@astryx.transferList.announceBulkAdded", addable.len());
                 requests.add(addable.clone(), message, window, cx);
@@ -764,6 +801,11 @@ impl RenderOnce for TransferList {
             reorder,
             empty: empty_text(selected_empty),
             narrow,
+            corners: if self.has_search || !self.label_hidden || self.description.is_some() {
+                0.0
+            } else {
+                self.corners
+            },
         }
         .draw(window, cx);
         let available_panel = Panel {
@@ -776,6 +818,7 @@ impl RenderOnce for TransferList {
             reorder: None,
             empty: empty_text(available_empty),
             narrow,
+            corners: 0.0,
         }
         .draw(window, cx);
 
@@ -952,6 +995,7 @@ impl Row<'_> {
         .when_some(focus, IconButton::focus_handle)
         // The row dims all it holds.
         .undimmed(self.disabled && !adds)
+        .announces(self.requests.states(!stays))
         .when(moves == Some(false), |this| this.mr(px(self.grip)))
         .on_click(move |_, window, cx| {
             let label = label.clone();
@@ -1000,6 +1044,8 @@ struct Panel {
     reorder: Option<Reorderable>,
     empty: SharedString,
     narrow: bool,
+    /// The radius of its heading's top corners, when that has a fill.
+    corners: f32,
 }
 
 impl Panel {
@@ -1021,7 +1067,10 @@ impl Panel {
             .items_center()
             .justify_between()
             .gap(px(t.space.s2))
-            .when(narrow, |this| this.bg(t.color.background_body.hsla()))
+            .when(narrow, |this| {
+                this.bg(t.color.background_body.hsla())
+                    .rounded_t(px(self.corners))
+            })
             .py(px(t.space.s2))
             .px(px(t.space.s3))
             .border_b(border)

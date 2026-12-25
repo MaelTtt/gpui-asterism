@@ -1,0 +1,68 @@
+{
+  "component": "TransferListSelector",
+  "cases": [
+    {"name": "count", "props": {"label": "Columns", "options": [{"value": "ship", "label": "Ship"}, {"value": "crew", "label": "Crew"}], "value": ["ship"], "width": 280}},
+    {"name": "own-width", "props": {"label": "Columns", "options": [{"value": "ship", "label": "Ship"}], "value": []}},
+    {"name": "trigger-label", "props": {"label": "Columns", "triggerLabel": "Ship and crew", "size": "lg", "options": [{"value": "ship", "label": "Ship"}], "value": ["ship"], "width": 280}},
+    {"name": "small-described", "props": {"label": "Columns", "description": "What the table shows", "isOptional": true, "size": "sm", "options": [{"value": "ship", "label": "Ship"}], "value": ["ship"], "width": 280}},
+    {"name": "required-tooltip", "props": {"label": "Columns", "isRequired": true, "labelTooltip": "In the table and its exports", "options": [{"value": "ship", "label": "Ship"}], "value": ["ship"], "width": 280}},
+    {"name": "label-hidden-loading", "props": {"label": "Columns", "isLabelHidden": true, "isLoading": true, "options": [{"value": "ship", "label": "Ship"}], "value": ["ship"], "width": 280}},
+    {"name": "disabled", "props": {"label": "Columns", "isDisabled": true, "options": [{"value": "ship", "label": "Ship"}], "value": ["ship"], "width": 280}},
+    {"name": "error", "props": {"label": "Columns", "status": {"type": "error", "message": "Choose one column at least"}, "options": [{"value": "ship", "label": "Ship"}], "value": [], "width": 280}},
+    {"name": "warning-detached", "props": {"label": "Columns", "status": {"type": "warning", "message": "Too many to print"}, "statusVariant": "detached", "options": [{"value": "ship", "label": "Ship"}], "value": ["ship"], "width": 280}},
+    {
+      "name": "open",
+      "overlay": true,
+      "props": {
+        "label": "Columns", "ref": "open", "value": ["ship", "crew"],
+        "options": [{"value": "ship", "label": "Ship"}, {"value": "crew", "label": "Crew"}, {"value": "captain", "label": "Captain"}, {"value": "port", "label": "Port"}]
+      }
+    },
+    {
+      "name": "open-staged",
+      "overlay": true,
+      "props": {
+        "label": "Columns", "ref": "open", "commitBehavior": "staged", "hasSearch": true, "hasSelectAll": true, "hasClear": true, "value": ["ship", "crew"],
+        "reorderable": {"fixedKeys": ["ship"]},
+        "options": [{"value": "ship", "label": "Ship", "isTransferDisabled": true}, {"value": "crew", "label": "Crew"}, {"value": "captain", "label": "Captain", "group": "People"}, {"value": "port", "label": "Port", "group": "Places"}]
+      }
+    },
+    {
+      "name": "open-staged-words",
+      "overlay": true,
+      "props": {
+        "label": "Columns", "ref": "open", "commitBehavior": "staged", "applyLabel": "Show them", "cancelLabel": "Never mind", "value": [],
+        "selectedLabel": "Shown", "availableLabel": "Hidden", "hasSearch": true, "searchLabel": "Find a column", "searchPlaceholder": "Find…",
+        "selectedEmptyText": "The table is empty", "availableEmptyText": "Nothing is hidden", "emptySearchText": "No such column", "options": []
+      }
+    },
+    {
+      "name": "open-loading",
+      "overlay": true,
+      "reducedMotion": true,
+      "props": {
+        "label": "Columns", "ref": "open", "commitBehavior": "staged", "isLoading": true, "hasSelectAll": true, "hasClear": true, "value": ["ship", "crew"],
+        "reorderable": {},
+        "options": [{"value": "ship", "label": "Ship"}, {"value": "crew", "label": "Crew"}, {"value": "captain", "label": "Captain"}]
+      }
+    },
+    {
+      "name": "open-narrow",
+      "overlay": true,
+      "props": {
+        "label": "Columns", "ref": "open", "commitBehavior": "staged", "width": 320, "value": ["ship"],
+        "renderOption": {"component": "Text", "props": {"weight": "bold"}, "children": "{label}"},
+        "options": [{"value": "ship", "label": "Ship"}, {"value": "crew", "label": "Crew"}, {"value": "port", "label": "Port"}]
+      }
+    },
+    {
+      "name": "open-above",
+      "overlay": true,
+      "at": [24, 420],
+      "props": {
+        "label": "Columns", "ref": "open", "placement": "above", "width": 320, "value": ["ship"],
+        "options": [{"value": "ship", "label": "Ship"}, {"value": "crew", "label": "Crew"}]
+      }
+    }
+  ]
+}

@@ -83,9 +83,17 @@ pub struct ComplexSelector {
     default_open: bool,
     on_open_change: Option<OpenChangeHandler>,
     content: Option<Content>,
+    bare_popup: Option<Pixels>,
 }
 
 impl ComplexSelector {
+    /// Gives the popup this width and no padding, for content that keeps to
+    /// the window's height and scrolls on its own.
+    pub(super) fn bare_popup(mut self, width: Pixels) -> Self {
+        self.bare_popup = Some(width);
+        self
+    }
+
     /// A selector; `label` is shown above it, and names it and its popup.
     pub fn new(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Self {
         Self {
@@ -114,6 +122,7 @@ impl ComplexSelector {
             default_open: false,
             on_open_change: None,
             content: None,
+            bare_popup: None,
         }
     }
 
@@ -397,7 +406,10 @@ impl RenderOnce for ComplexSelector {
         let popover = Popover::new(named(&id, "popup"), trigger)
             .themed_as(Component::ComplexSelectorPopup)
             .fills(self.variant != SelectorVariant::Ghost)
-            .max_height(px(CONTENT_MAX_HEIGHT))
+            .map(|popover| match self.bare_popup {
+                Some(width) => popover.width(width).padding(0.0),
+                None => popover.max_height(px(CONTENT_MAX_HEIGHT)),
+            })
             .has_close_button(false)
             .placement(self.placement)
             .alignment(self.alignment)
