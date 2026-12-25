@@ -33,6 +33,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    container::current_size,
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -412,7 +413,7 @@ pub struct Selector {
     has_clear: bool,
     on_clear: Option<ClearHandler>,
     placeholder: Option<SharedString>,
-    size: ElementSize,
+    size: Option<ElementSize>,
     variant: SelectorVariant,
     status: Option<InputStatus>,
     status_variant: Option<FieldStatusVariant>,
@@ -451,7 +452,7 @@ impl Selector {
             has_clear: false,
             on_clear: None,
             placeholder: None,
-            size: ElementSize::default(),
+            size: None,
             variant: SelectorVariant::default(),
             status: None,
             status_variant: None,
@@ -523,7 +524,7 @@ impl Selector {
 
     #[must_use]
     pub fn size(mut self, size: ElementSize) -> Self {
-        self.size = size;
+        self.size = Some(size);
         self
     }
 
@@ -724,8 +725,8 @@ impl RenderOnce for Selector {
         let base = cx.tokens();
         let status_type = self.status.as_ref().map(InputStatus::status_type);
         let status_variant = resolve_status_variant(self.variant, self.status_variant);
-        let theme_props =
-            trigger_theme_props(self.variant, self.size, status_type, disabled, read_only);
+        let size = self.size.or_else(|| current_size(cx)).unwrap_or_default();
+        let theme_props = trigger_theme_props(self.variant, size, status_type, disabled, read_only);
         let scoped = scoped_tokens(&base, TARGETS.root, &theme_props, cx);
         let t = scoped.clone().unwrap_or_else(|| base.clone());
         let themed = base.component(TARGETS.root, &theme_props);
@@ -1013,7 +1014,7 @@ impl RenderOnce for Selector {
                 self.disabled_message.as_ref().filter(|_| disabled),
             ]),
             variant: self.variant,
-            size: self.size,
+            size,
             fixed_height: false,
             plain_frame: false,
             status: status_type,
@@ -1039,7 +1040,6 @@ impl RenderOnce for Selector {
 
         let popup_id = id.clone();
         let selector_label = self.label.clone();
-        let size = self.size;
         let variant = self.variant;
         let indicator_position = self.indicator_position;
         let loading = self.loading;
@@ -1373,7 +1373,7 @@ impl RenderOnce for Selector {
             &id,
             wrapper,
             popover.into_any_element(),
-            self.size,
+            size,
             self.status,
             status_variant,
             self.disabled_message.filter(|_| disabled),
@@ -1533,7 +1533,7 @@ mod tests {
             .on_clear(|_, _, _| {})
             .on_open_change(|_, _, _| {});
         assert_eq!(selector.value.as_deref(), Some("apple"));
-        assert_eq!(selector.size, ElementSize::Lg);
+        assert_eq!(selector.size, Some(ElementSize::Lg));
         assert_eq!(selector.variant, SelectorVariant::Secondary);
         assert!(selector.disabled && selector.read_only && selector.loading);
         assert!(selector.has_clear && selector.has_search && selector.default_open);

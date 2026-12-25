@@ -2,6 +2,7 @@
   "component": "Stack",
   "cases": [
     {"name":"vertical","props":{"width":200},"children":[{"component":"Text","props":{},"children":"One"},{"component":"Divider","props":{}},{"component":"Text","props":{},"children":"Two"}]},
+    {"name":"hidden-title","props":{"gap":4,"width":200},"children":[{"component":"VisuallyHidden","props":{"as":"h1"},"children":"Files"},{"component":"Text","props":{},"children":"One"},{"component":"Text","props":{},"children":"Two"}]},
     {"name":"horizontal-gap","props":{"direction":"horizontal","gap":2},"children":[{"component":"Skeleton","props":{"width":48,"height":24,"radius":2}},{"component":"Skeleton","props":{"width":64,"height":24,"radius":2}},{"component":"Skeleton","props":{"width":32,"height":24,"radius":2}}]},
     {"name":"gap-half","props":{"gap":0.5,"align":"start"},"children":[{"component":"Skeleton","props":{"width":48,"height":24,"radius":2}},{"component":"Skeleton","props":{"width":64,"height":24,"radius":2}}]},
     {"name":"gap-wide","props":{"direction":"horizontal","gap":10},"children":[{"component":"Skeleton","props":{"width":48,"height":24,"radius":2}},{"component":"Skeleton","props":{"width":48,"height":24,"radius":2}}]},

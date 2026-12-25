@@ -22,6 +22,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    container::current_size,
     fade::{Fade, shown},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
@@ -113,7 +114,7 @@ pub struct SegmentedControl {
     label: SharedString,
     value: Option<SharedString>,
     items: Vec<SegmentedControlItem>,
-    size: ElementSize,
+    size: Option<ElementSize>,
     layout: SegmentedControlLayout,
     disabled: bool,
     disabled_message: Option<SharedString>,
@@ -129,7 +130,7 @@ impl SegmentedControl {
             label: label.into(),
             value: None,
             items: Vec::new(),
-            size: ElementSize::default(),
+            size: None,
             layout: SegmentedControlLayout::default(),
             disabled: false,
             disabled_message: None,
@@ -160,7 +161,7 @@ impl SegmentedControl {
 
     #[must_use]
     pub fn size(mut self, size: ElementSize) -> Self {
-        self.size = size;
+        self.size = Some(size);
         self
     }
 
@@ -233,7 +234,8 @@ struct Sliding {
 impl RenderOnce for SegmentedControl {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
-        let size_name = self.size.astryx_name();
+        let size = self.size.or_else(|| current_size(cx)).unwrap_or_default();
+        let size_name = size.astryx_name();
         let track_props = [("size", size_name)];
         let track = t.component(Component::SegmentedControl, &track_props);
         let padding = track.edges(Property::Padding).unwrap_or([t.space.s0_5; 4]);
@@ -244,7 +246,7 @@ impl RenderOnce for SegmentedControl {
         // padding. Astryx's theme compiler copies a theme's track radius and
         // padding into the variables it subtracts.
         let radius = (track_corners[0] - padding[0]).max(0.0);
-        let (type_style, pad_inline, icon_size) = match self.size {
+        let (type_style, pad_inline, icon_size) = match size {
             ElementSize::Sm => (t.text.supporting, t.space.s2, 14.0),
             ElementSize::Md => (t.text.label, t.space.s3, 16.0),
             ElementSize::Lg => (t.text.label, t.space.s3, 18.0),
@@ -411,7 +413,7 @@ impl RenderOnce for SegmentedControl {
                 // `max(<height>, 1lh)`, in Astryx and in a theme's height:
                 // a label line taller than the size grows the segment.
                 let height = themed_height
-                    .unwrap_or_else(|| self.size.element(&t) - 4.0)
+                    .unwrap_or_else(|| size.element(&t) - 4.0)
                     .max(type_style.line_height());
                 let weight = if is_selected {
                     t.font.weight.semibold
@@ -657,7 +659,7 @@ mod tests {
         assert_eq!(control.items.len(), 2);
         assert!(control.items[0].icon.is_some());
         assert!(control.items[1].label_hidden && control.items[1].disabled);
-        assert_eq!(control.size, ElementSize::Lg);
+        assert_eq!(control.size, Some(ElementSize::Lg));
         assert_eq!(control.layout, SegmentedControlLayout::Fill);
         assert!(control.disabled);
         assert!(control.on_change.is_some());

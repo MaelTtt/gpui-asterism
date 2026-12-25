@@ -145,6 +145,7 @@ mod type_to_select;
 mod typeahead;
 mod unfold;
 mod virtual_rows;
+mod visually_hidden;
 pub(crate) mod wrapped_text;
 mod zoom_stage;
 
@@ -320,6 +321,7 @@ pub use transfer_list::{TransferList, TransferListOption};
 pub use transfer_list_selector::{TransferListCommitBehavior, TransferListSelector};
 pub use tree_list::{TreeList, TreeListDensity, TreeListItem, TreeListVariant};
 pub use typeahead::{Typeahead, TypeaheadItem};
+pub use visually_hidden::VisuallyHidden;
 
 /// Registers what components need once per app: key bindings.
 pub(crate) fn init(cx: &mut gpui::App) {

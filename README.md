@@ -13,7 +13,7 @@ a pattern of stars, and the typographic mark ⁂.
 
 ![Gallery previews of Badge, Banner, Token, ButtonGroup, SegmentedControl, AlertDialog, FieldStatus, Kbd and Collapsible](https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/components-light.png)
 
-- **170 of Astryx's 209 components**, from buttons and form fields to tables,
+- **171 of Astryx's 209 components**, from buttons and form fields to tables,
   calendars, dialogs, menus and a command palette.
 - **8 themes, light and dark**, and [your own](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/theming.md),
   made in the gallery, at runtime or from an Astryx `defineTheme`.
@@ -98,7 +98,7 @@ Open it on a theme or a page with, for example,
 | | |
 | --- | --- |
 | Actions | `Button`, `ButtonGroup`, `IconButton`, `Link`, `MoreMenu`, `ToggleButton`, `Toolbar` |
-| Text | `Blockquote`, `Citation`, `Code`, `CodeBlock`, `Heading`, `Kbd`, `Markdown`, `Text` |
+| Text | `Blockquote`, `Citation`, `Code`, `CodeBlock`, `Heading`, `Kbd`, `Markdown`, `Text`, `VisuallyHidden` |
 | Chat | `ChatComposer`, `ChatComposerDrawer`, `ChatComposerInput`, `ChatLayout`, `ChatLayoutScrollButton`, `ChatMessage`, `ChatMessageBubble`, `ChatMessageList`, `ChatMessageMetadata`, `ChatSendButton`, `ChatSystemMessage`, `ChatTokenizedText`, `ChatToolCalls` |
 | Fields | `Checkbox`, `CheckboxList`, `ComplexSelector`, `FileInput`, `FormLayout`, `InputGroup`, `MultiSelector`, `NumberInput`, `PowerSearch`, `RadioList`, `SegmentedControl`, `Selector`, `Slider`, `Switch`, `TextArea`, `TextInput`, `Tokenizer`, `TransferList`, `TransferListSelector`, `Typeahead` |
 | Dates and times | `Calendar`, `DateInput`, `DateRangeInput`, `DateTimeInput`, `TimeInput`, `Timer`, `Timestamp` |

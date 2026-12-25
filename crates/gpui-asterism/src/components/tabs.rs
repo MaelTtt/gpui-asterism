@@ -331,7 +331,7 @@ pub struct TabList {
     label: Option<SharedString>,
     value: Option<SharedString>,
     entries: Vec<Entry>,
-    size: ElementSize,
+    size: Option<ElementSize>,
     layout: TabListLayout,
     divider: bool,
     overflow: TabListOverflow,
@@ -348,7 +348,7 @@ impl TabList {
             label: None,
             value: None,
             entries: Vec::new(),
-            size: ElementSize::default(),
+            size: None,
             layout: TabListLayout::default(),
             divider: false,
             overflow: TabListOverflow::default(),
@@ -397,7 +397,7 @@ impl TabList {
     /// The tabs' height: the theme's element size.
     #[must_use]
     pub fn size(mut self, size: ElementSize) -> Self {
-        self.size = size;
+        self.size = Some(size);
         self
     }
 
@@ -528,7 +528,8 @@ impl RenderOnce for TabList {
         let t = cx.tokens();
         let font = cx.theme().body_font().clone();
         let c = &t.color;
-        let (element, icon_size) = match self.size {
+        let size = self.size.or_else(|| container::current_size(cx));
+        let (element, icon_size) = match size.unwrap_or_default() {
             ElementSize::Sm => (t.size.element_sm, 14.0),
             ElementSize::Md => (t.size.element_md, 16.0),
             ElementSize::Lg => (t.size.element_lg, 18.0),
@@ -2001,7 +2002,7 @@ mod tests {
         assert_eq!(entry.text(Some(&"c".into())).as_deref(), Some("C"));
         assert_eq!(entry.text(Some(&"b".into())).as_deref(), Some("More"));
         assert!(entry.holds(&"c".into()) && !entry.holds(&"b".into()));
-        assert_eq!(list.size, ElementSize::Lg);
+        assert_eq!(list.size, Some(ElementSize::Lg));
         assert_eq!(list.layout, TabListLayout::Fill);
         assert!(list.divider);
         assert!(list.on_change.is_some());

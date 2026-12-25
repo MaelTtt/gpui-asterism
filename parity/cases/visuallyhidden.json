@@ -1,0 +1,7 @@
+{
+  "component": "VisuallyHidden",
+  "cases": [
+    {"name": "default", "children": "3 unread messages"},
+    {"name": "heading", "props": {"as": "h1"}, "children": "Files"}
+  ]
+}

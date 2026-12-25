@@ -2,7 +2,7 @@
 
 # Coverage
 
-170 of 209 Astryx components are ported. For each, the Astryx props its
+171 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -59,6 +59,7 @@ yet:
 | `SelectableCardGroup` | `label`, `type`, `value`, `isLabelHidden`, `description`, `isDisabled`, `orientation`, `children` | `onChange`, `htmlName`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Thumbnail` | `src`, `alt`, `label`, `onRemove`, `onClick`, `isLoading`, `isDisabled`, `showRemoveOn` | `xstyle`, `className`, `style`, `data-testid` |
 | `Heading` | `level`, `type`, `weight`, `children`, `accessibilityLevel`, `color`, `maxLines`, `justify`, `hasStrikethrough`, `style` | `display`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle`, `className`, `ref` |
+| `VisuallyHidden` | `children`, `as` | none |
 | `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `size`, `weight`, `color`, `maxLines`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `display`, `ref` |
 | `Switch` | `label`, `value`, `isLoading`, `isLabelHidden`, `description`, `isDisabled`, `size`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |
 | `CheckboxInput` | `label`, `isLabelHidden`, `description`, `value`, `isLoading`, `isDisabled`, `disabledMessage`, `isReadOnly`, `isOptional`, `isRequired`, `size`, `labelIcon`, `status`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |

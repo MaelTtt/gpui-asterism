@@ -16873,6 +16873,32 @@ fn a_heading_is_announced_at_the_level_the_page_gives_it(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn visually_hidden_text_is_announced_and_takes_no_room(cx: &mut TestAppContext) {
+    use gpui_asterism::VisuallyHidden;
+
+    let cx = mount(cx, || {
+        VStack::new()
+            .gap(SpacingStep::S4)
+            .child(VisuallyHidden::new("Files").heading(1))
+            .child(VisuallyHidden::new("3 unread"))
+            .child(Button::new("first", "First"))
+            .into_any_element()
+    });
+    let heading = &nodes_with_role(cx, "Heading")[0];
+    assert_eq!(
+        (&heading["label"], &heading["level"]),
+        (&"Files".into(), &1.into())
+    );
+    let read = nodes_with_role(cx, "Label");
+    assert!(
+        read.iter().any(|node| node["value"] == "3 unread"),
+        "{read:?}"
+    );
+    let top = cx.update(|window, _| window.find_by_label("First").bounds().top());
+    assert_eq!(top, px(0.0), "no gap is left for what is hidden");
+}
+
+#[gpui::test]
 fn markdown_tasks_are_read_only_checkboxes_named_by_their_text(cx: &mut TestAppContext) {
     let checked = |cx: &mut VisualTestContext| {
         let mut boxes: Vec<_> = nodes_with_role(cx, "CheckBox")

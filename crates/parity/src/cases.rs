@@ -76,7 +76,7 @@ use gpui_asterism::{
     TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
     TopNavMenu, TopNavMenuItem, TransferList, TransferListCommitBehavior, TransferListOption,
     TransferListSelector, TreeList, TreeListDensity, TreeListItem, TreeListVariant, Typeahead,
-    TypeaheadItem, VStack, ViewElement, Weekday, Window, div,
+    TypeaheadItem, VStack, ViewElement, VisuallyHidden, Weekday, Window, div,
     prelude::FluentBuilder as _,
     px,
     tokens::{SpaceTokens, Tokens},
@@ -153,6 +153,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SelectableCardGroupProps>("SelectableCardGroup", true, selectable_card_group),
     mapping::<ThumbnailProps>("Thumbnail", false, thumbnail),
     mapping::<HeadingProps>("Heading", true, heading),
+    mapping::<VisuallyHiddenProps>("VisuallyHidden", true, visually_hidden),
     mapping::<LinkProps>("Link", true, link),
     mapping::<SwitchProps>("Switch", false, switch),
     mapping::<CheckboxProps>("CheckboxInput", false, checkbox),
@@ -3127,6 +3128,27 @@ fn heading(
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct VisuallyHiddenProps {
+    r#as: Option<String>,
+}
+
+fn visually_hidden(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    _: ElementId,
+) -> Result<AnyElement, String> {
+    let p: VisuallyHiddenProps = parse(props)?;
+    let hidden = VisuallyHidden::new(children.text()?);
+    let level = match p.r#as.as_deref() {
+        None | Some("span" | "div") => return Ok(hidden.into_any_element()),
+        Some(tag) => tag.strip_prefix('h').and_then(|level| level.parse().ok()),
+    };
+    let level = level.ok_or("`as` is a heading, a span or a div")?;
+    Ok(hidden.heading(level).into_any_element())
+}
+
+#[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct SwitchProps {
     label: String,
@@ -4731,8 +4753,7 @@ fn radio_list(
 struct SegmentedControlProps {
     label: String,
     value: String,
-    #[serde(default)]
-    size: Astryx<ElementSize>,
+    size: Option<Astryx<ElementSize>>,
     #[serde(default)]
     layout: Astryx<SegmentedControlLayout>,
     #[serde(default)]
@@ -4760,7 +4781,7 @@ fn segmented_control(
     let p: SegmentedControlProps = parse(props)?;
     let mut control = SegmentedControl::new(id, p.label)
         .value(p.value)
-        .size(p.size.0)
+        .when_some(p.size, |control, size| control.size(size.0))
         .layout(p.layout.0)
         .disabled(p.is_disabled)
         .when_some(p.disabled_message, SegmentedControl::disabled_message);
@@ -4791,8 +4812,7 @@ fn segmented_control(
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct TabListProps {
     value: String,
-    #[serde(default)]
-    size: Astryx<ElementSize>,
+    size: Option<Astryx<ElementSize>>,
     #[serde(default)]
     layout: Astryx<TabListLayout>,
     #[serde(default)]
@@ -4852,7 +4872,7 @@ fn typed_tab_list(
     let p: TabListProps = parse(props)?;
     let mut list = TabList::new(id.clone())
         .value(p.value)
-        .size(p.size.0)
+        .when_some(p.size, |list, size| list.size(size.0))
         .layout(p.layout.0)
         .divider(p.has_divider)
         .overflow(p.overflow.0)
@@ -8047,8 +8067,7 @@ struct SelectorProps {
     empty_text: Option<String>,
     empty_search_text: Option<String>,
     placeholder: Option<String>,
-    #[serde(default)]
-    size: Astryx<ElementSize>,
+    size: Option<Astryx<ElementSize>>,
     #[serde(default)]
     variant: Astryx<SelectorVariant>,
     #[serde(default)]
@@ -8095,7 +8114,7 @@ fn selector(
         .when_some(p.empty_text, Selector::empty_text)
         .when_some(p.empty_search_text, Selector::empty_search_text)
         .when_some(p.placeholder, Selector::placeholder)
-        .size(p.size.0)
+        .when_some(p.size, |sel, size| sel.size(size.0))
         .variant(p.variant.0)
         .disabled(p.is_disabled)
         .read_only(p.is_read_only)
@@ -8141,8 +8160,7 @@ struct MultiSelectorProps {
     #[serde(default)]
     has_create: bool,
     placeholder: Option<String>,
-    #[serde(default)]
-    size: Astryx<ElementSize>,
+    size: Option<Astryx<ElementSize>>,
     #[serde(default)]
     variant: Astryx<SelectorVariant>,
     #[serde(default)]
@@ -8196,7 +8214,7 @@ fn multi_selector(
         .when_some(p.empty_search_text, MultiSelector::empty_search_text)
         .has_create(p.has_create)
         .when_some(p.placeholder, MultiSelector::placeholder)
-        .size(p.size.0)
+        .when_some(p.size, |sel, size| sel.size(size.0))
         .variant(p.variant.0)
         .disabled(p.is_disabled)
         .read_only(p.is_read_only)

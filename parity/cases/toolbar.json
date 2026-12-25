@@ -94,6 +94,19 @@
         {"component": "Button", "props": {"label": "Copy", "variant": "secondary"}}
       ],
       "endContent": {"component": "Button", "props": {"label": "Done", "variant": "primary", "size": "sm"}}}},
+    {"name": "size-sm-controls", "props": {"label": "Editing", "size": "sm", "style": {"width": 700},
+      "startContent": [
+        {"component": "SegmentedControl", "props": {"label": "View", "value": "week"}, "children": [
+          {"component": "SegmentedControlItem", "props": {"value": "day", "label": "Day"}},
+          {"component": "SegmentedControlItem", "props": {"value": "week", "label": "Week"}}]},
+        {"component": "TabList", "props": {"value": "home"}, "children": [
+          {"component": "Tab", "props": {"value": "home", "label": "Home"}},
+          {"component": "Tab", "props": {"value": "files", "label": "Files"}}]}
+      ],
+      "endContent": [
+        {"component": "Selector", "props": {"label": "Fruit", "isLabelHidden": true, "options": ["Apple"], "value": "Apple", "width": 140}},
+        {"component": "MultiSelector", "props": {"label": "Teams", "isLabelHidden": true, "options": ["Design", "Web"], "value": [], "width": 140}}
+      ]}},
     {"name": "section", "props": {"label": "Editing", "variant": "section", "style": {"width": 320},
       "startContent": {"component": "Button", "props": {"label": "Cut", "variant": "ghost"}},
       "endContent": {"component": "Button", "props": {"label": "Save", "variant": "secondary"}}}},

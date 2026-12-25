@@ -42,6 +42,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    container::current_size,
     fade::Fade,
     i18n::{join_list_as, locale, translate},
     scope::{scope, scoped_tokens},
@@ -132,7 +133,7 @@ pub struct MultiSelector {
     on_change: Option<ValuesHandler>,
     has_clear: bool,
     placeholder: Option<SharedString>,
-    size: ElementSize,
+    size: Option<ElementSize>,
     variant: SelectorVariant,
     status: Option<InputStatus>,
     status_variant: Option<FieldStatusVariant>,
@@ -176,7 +177,7 @@ impl MultiSelector {
             on_change: None,
             has_clear: false,
             placeholder: None,
-            size: ElementSize::default(),
+            size: None,
             variant: SelectorVariant::default(),
             status: None,
             status_variant: None,
@@ -251,7 +252,7 @@ impl MultiSelector {
 
     #[must_use]
     pub fn size(mut self, size: ElementSize) -> Self {
-        self.size = size;
+        self.size = Some(size);
         self
     }
 
@@ -654,8 +655,8 @@ impl RenderOnce for MultiSelector {
         let base = cx.tokens();
         let status_type = self.status.as_ref().map(InputStatus::status_type);
         let status_variant = resolve_status_variant(self.variant, self.status_variant);
-        let theme_props =
-            trigger_theme_props(self.variant, self.size, status_type, disabled, read_only);
+        let size = self.size.or_else(|| current_size(cx)).unwrap_or_default();
+        let theme_props = trigger_theme_props(self.variant, size, status_type, disabled, read_only);
         let scoped = scoped_tokens(&base, TARGETS.root, &theme_props, cx);
         let t = scoped.clone().unwrap_or_else(|| base.clone());
         let themed = base.component(TARGETS.root, &theme_props);
@@ -984,7 +985,7 @@ impl RenderOnce for MultiSelector {
                 self.disabled_message.as_ref().filter(|_| disabled),
             ]),
             variant: self.variant,
-            size: self.size,
+            size,
             fixed_height: true,
             plain_frame: false,
             status: status_type,
@@ -1009,7 +1010,7 @@ impl RenderOnce for MultiSelector {
 
         let list = List {
             id: id.clone(),
-            size: self.size,
+            size,
             indicator_position: self.indicator_position,
             rich,
             value,
@@ -1208,7 +1209,7 @@ impl RenderOnce for MultiSelector {
             &id,
             wrapper,
             popover.into_any_element(),
-            self.size,
+            size,
             self.status,
             status_variant,
             self.disabled_message.filter(|_| disabled),
