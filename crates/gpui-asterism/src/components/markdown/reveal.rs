@@ -10,10 +10,8 @@ use asterism_tokens::MotionTokens;
 use gpui::SharedString;
 use unicode_segmentation::GraphemeCursor;
 
-use super::{
-    ast::{Block, Inline},
-    flow::Shade,
-};
+use super::ast::{Block, Inline};
+use crate::components::flow::Shade;
 
 /// How much of the source each tick adds, in UTF-16 units.
 const UNITS_PER_TICK: usize = 10;

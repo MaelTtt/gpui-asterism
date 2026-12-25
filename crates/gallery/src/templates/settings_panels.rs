@@ -447,11 +447,14 @@ impl SettingsPanels {
                                             Text::new("Committed to privacy")
                                                 .weight(TextWeight::Bold),
                                         )
-                                        .child(with_link(
-                                            "We're committed to keeping your data protected. See \
-                                             details in our",
-                                            "Privacy Policy",
-                                        )),
+                                        .child(
+                                            with_link(
+                                                "We're committed to keeping your data protected. \
+                                                 See details in our",
+                                                "Privacy Policy",
+                                            )
+                                            .text("."),
+                                        ),
                                 ),
                         ),
                     ),
@@ -598,12 +601,10 @@ fn action(text: &'static str) -> Link {
 }
 
 /// `text` with a link after it.
-fn with_link(text: &'static str, link: &'static str) -> Stack {
-    HStack::new()
-        .gap(SpacingStep::S1)
-        .wrap(StackWrap::Wrap)
-        .child(secondary(text))
-        .child(action(link).role(TextRole::Supporting))
+fn with_link(text: &'static str, link: &'static str) -> Text {
+    secondary(text)
+        .text(" ")
+        .link(action(link).role(TextRole::Supporting))
 }
 
 fn icon_box(icon: &'static [u8], cx: &App) -> Center {

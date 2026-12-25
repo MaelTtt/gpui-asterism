@@ -16,9 +16,6 @@ use crate::mirror::{as_direction, div, in_direction, is_rtl, text_align};
 use super::{
     MarkdownDensity, Settings,
     ast::{self, Align, Block, Inline, blocks_read_rtl, plain_text, reads_rtl},
-    flow::{
-        BoxAlign, BoxContent, BoxPiece, Fill, Flow, FlowFont, FlowLink, Piece, Shade, TextPiece,
-    },
     reveal::Fade,
     table::Grid,
 };
@@ -26,7 +23,11 @@ use crate::{
     components::{
         Blockquote, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, CodeBlock,
         ControlSize, List, ListDensity, ListEdge, ListItem, ScrollAxis, ScrollableArea,
-        decoration::DecorationLine, list::ListMarker,
+        decoration::DecorationLine,
+        flow::{
+            BoxAlign, BoxContent, BoxPiece, Fill, Flow, FlowFont, FlowLink, Piece, Shade, TextPiece,
+        },
+        list::ListMarker,
     },
     i18n::translate,
     scope::scoped_tokens,
@@ -77,18 +78,11 @@ impl Prose {
 
     /// The text around an inline Markdown.
     pub(super) fn around(window: &Window) -> Self {
-        let style = window.text_style();
-        let rem = window.rem_size();
-        let size = f32::from(style.font_size.to_pixels(rem));
-        let line_height = f32::from(style.line_height.to_pixels(style.font_size, rem));
+        let font = FlowFont::around(window);
         Self {
-            font: FlowFont {
-                font: style.font(),
-                size,
-                line_height,
-            },
-            leading: line_height / size,
-            color: style.color,
+            leading: font.line_height / font.size,
+            font,
+            color: window.text_style().color,
             align: text_align(window),
         }
     }

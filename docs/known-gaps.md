@@ -460,6 +460,11 @@
   alone names only such a scroll region. Parity cannot see the accessibility
   tree, so a unit test covers the role a region takes. Its `padding` and the
   regions' are in pixels, where Astryx takes a step of the spacing scale.
+- `Text` takes links among its words (`link`, `text`), not other elements.
+  GPUI starts an element on a device pixel, so such a link sits up to half a
+  one away from where Chrome has it. One wider than the text runs past its
+  edge, where the web wraps it inside the link; `max_lines` does not cut a
+  text with links.
 - `Link` has no `display`. With an `href` it opens the URL with the platform,
   so `target`, `rel`, `download` and `referrerPolicy` are not ported.
 - `List` has no swipe actions

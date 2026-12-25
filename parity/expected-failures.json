@@ -212,5 +212,29 @@
     "findings": [
       "text \"Choosefile\" screenshot ink right: web 103.49999, gpui 105 (+1.50)"
     ]
+  },
+  {
+    "component": "Text",
+    "case": "links-wrapped",
+    "captures": [
+      "gothic-light",
+      "gothic-dark"
+    ],
+    "reason": "GPUI starts an element on a device pixel, so a link between words starts at 37px where Chrome has 36.94 (docs/known-gaps.md, Text)",
+    "findings": [
+      "glyph 'o' ink right: web 82.65, gpui 83.5 (+0.85)"
+    ]
+  },
+  {
+    "component": "Text",
+    "case": "links-of-other-types",
+    "captures": [
+      "neutral-light",
+      "neutral-dark"
+    ],
+    "reason": "GPUI starts an element on a device pixel, so a link between words starts at 59.5px where Chrome has 59.42, and its underline breaks off a step away from Chrome's (docs/known-gaps.md, Text)",
+    "findings": [
+      "<a> solid underline breaks off: web 8.5+2, gpui 1+1 9+1.5 (px from its start + width)"
+    ]
   }
 ]

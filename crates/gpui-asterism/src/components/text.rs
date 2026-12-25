@@ -4,15 +4,16 @@ use gpui::{
     RenderOnce, SharedString, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
 };
 
-use crate::mirror::{Div, div};
+use crate::mirror::{Div, div, text_align};
 use gpui_kit::base::SelectableText;
 
 use crate::{
     AsterismStyled as _,
     aria::read_as,
     components::{
-        AstryxValue as _, astryx_values,
+        AstryxValue as _, Link, astryx_values,
         decoration::{Decoration, DecorationLine, paint_decoration},
+        flow::{BoxAlign, BoxContent, BoxPiece, Flow, FlowFont, Piece, TextPiece},
         truncate::truncated_line,
         wrapped_text::{clamped_lines, shown_lines, wrapped_text},
     },
@@ -32,7 +33,7 @@ pub(crate) fn plain_text(element: &dyn std::any::Any) -> Option<SharedString> {
     } else if let Some(text) = element.downcast_ref::<String>() {
         Some(text.clone().into())
     } else if let Some(text) = element.downcast_ref::<Text>() {
-        Some(text.content.clone())
+        Some(text.words())
     } else {
         element
             .downcast_ref::<Heading>()
@@ -195,10 +196,42 @@ fn themed_type(
     (font, type_style)
 }
 
+/// What follows a [`Text`]'s first words.
+enum TextPart {
+    Words(SharedString),
+    Link(Link),
+}
+
+impl TextPart {
+    fn words(&self) -> SharedString {
+        match self {
+            Self::Words(words) => words.clone(),
+            Self::Link(link) => link.content(),
+        }
+    }
+}
+
 /// Astryx text: a type style, a color role and an optional weight.
+///
+/// [`link`](Self::link) and [`text`](Self::text) go on with the sentence:
+///
+/// ```
+/// # use gpui_asterism::*;
+/// # fn terms() -> Text {
+/// Text::new("You agree to our ")
+///     .role(TextRole::Supporting)
+///     .link(
+///         Link::new("terms", "Terms of Service")
+///             .href("https://example.com/terms")
+///             .role(TextRole::Supporting),
+///     )
+///     .text(".")
+/// # }
+/// ```
 #[derive(IntoElement)]
 pub struct Text {
     content: SharedString,
+    rest: Vec<TextPart>,
     role: TextRole,
     /// `None` for the role's default color.
     color: Option<TextColor>,
@@ -216,13 +249,24 @@ pub struct Text {
     selectable: Option<ElementId>,
     /// Not read by screen readers: what it is in says the same.
     silent: bool,
+    level: Option<u8>,
 }
 
 impl Text {
+    /// Announced as a heading of this level, from 1 to 6 (`as="h1"` in
+    /// Astryx), for a title drawn in a text's style. A text with links is
+    /// announced as text.
+    #[must_use]
+    pub fn heading(mut self, level: u8) -> Self {
+        self.level = Some(level.clamp(1, 6));
+        self
+    }
+
     /// Body text.
     pub fn new(content: impl Into<SharedString>) -> Self {
         Self {
             content: content.into(),
+            rest: Vec::new(),
             role: TextRole::Body,
             color: None,
             weight: None,
@@ -236,7 +280,34 @@ impl Text {
             overlay: None,
             selectable: None,
             silent: false,
+            level: None,
         }
+    }
+
+    /// Goes on with a link, which keeps its own type and color. The text
+    /// wraps around it, the link never breaking across lines, as on the
+    /// web; [`max_lines`](Self::max_lines) does not cut a text with links.
+    #[must_use]
+    pub fn link(mut self, link: Link) -> Self {
+        self.rest.push(TextPart::Link(link));
+        self
+    }
+
+    /// Goes on with more words, after a [`link`](Self::link).
+    #[must_use]
+    pub fn text(mut self, words: impl Into<SharedString>) -> Self {
+        self.rest.push(TextPart::Words(words.into()));
+        self
+    }
+
+    /// All its words, those of its links included.
+    fn words(&self) -> SharedString {
+        if self.rest.is_empty() {
+            return self.content.clone();
+        }
+        let mut words = self.content.to_string();
+        words.extend(self.rest.iter().map(|part| part.words().to_string()));
+        words.into()
     }
 
     /// Keeps the text from screen readers, for one that names the control it
@@ -399,13 +470,18 @@ impl RenderOnce for Text {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let style = std::mem::take(&mut self.style);
         let decoration = line_through(self.strikethrough).or(self.underline.take());
-        let read = (!self.silent).then(|| self.content.clone());
+        let words = self.words();
+        let sentence = Sentence::of(&mut self);
+        let read = (!self.silent && sentence.is_none()).then(|| words.clone());
         let text = self
             .styled_box(cx)
             .map(|this| {
+                if let Some(sentence) = sentence {
+                    return justified(this, self.justify).child(sentence);
+                }
                 lines(
                     this,
-                    self.content,
+                    words,
                     self.justify,
                     self.max_lines,
                     decoration,
@@ -418,15 +494,93 @@ impl RenderOnce for Text {
                 this
             });
         match read {
-            Some(content) => read_as(text, &content, None, window, cx),
+            Some(content) => read_as(text, &content, self.level, window, cx),
             None => text.into_any_element(),
         }
+    }
+}
+
+/// The words and links of a [`Text`] with links, laid out in the text style
+/// around it.
+#[derive(IntoElement)]
+struct Sentence {
+    id: ElementId,
+    parts: Vec<TextPart>,
+    strikethrough: bool,
+    selectable: bool,
+}
+
+impl Sentence {
+    /// The one in `text`, if it has links.
+    fn of(text: &mut Text) -> Option<Self> {
+        let first = text.rest.iter().find_map(|part| match part {
+            TextPart::Link(link) => Some(link.id().clone()),
+            TextPart::Words(_) => None,
+        })?;
+        let mut parts = std::mem::take(&mut text.rest);
+        parts.insert(0, TextPart::Words(text.content.clone()));
+        let selectable = text.selectable.take();
+        Some(Self {
+            selectable: selectable.is_some(),
+            id: selectable.unwrap_or_else(|| (first, "sentence").into()),
+            parts,
+            strikethrough: text.strikethrough,
+        })
+    }
+}
+
+impl RenderOnce for Sentence {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let font = FlowFont::around(window);
+        let color = window.text_style().color;
+        let mut decorations = Vec::new();
+        if self.strikethrough {
+            decorations.push((DecorationLine::LineThrough, color));
+        }
+        let mut pieces = Vec::with_capacity(self.parts.len());
+        for part in self.parts {
+            pieces.push(match part {
+                TextPart::Words(text) => Piece::Text(TextPiece {
+                    text,
+                    shades: Vec::new(),
+                    font: font.clone(),
+                    color,
+                    decorations: decorations.clone(),
+                    link: None,
+                    fill: None,
+                }),
+                TextPart::Link(link) => {
+                    let text = link.content();
+                    let mut typed = link.typed(text.clone()).styled_box(cx);
+                    let style = typed.text_style().clone();
+                    let font =
+                        window.with_text_style(Some(style), |window| FlowFont::around(window));
+                    Piece::Box(BoxPiece {
+                        content: BoxContent::Element(link.into_any_element()),
+                        align: BoxAlign::Text(font),
+                        link: None,
+                        text,
+                    })
+                }
+            });
+        }
+        Flow::new(self.id, font, pieces, Vec::new())
+            .align(text_align(window))
+            .selectable(self.selectable)
     }
 }
 
 /// Astryx's `hasStrikethrough`.
 fn line_through(strikethrough: bool) -> Option<Decoration> {
     strikethrough.then(|| Decoration::new(DecorationLine::LineThrough))
+}
+
+fn justified(this: Div, justify: TextJustify) -> Div {
+    match justify {
+        TextJustify::Start => this,
+        TextJustify::Center => this.text_center(),
+        TextJustify::End => this.text_right(),
+    }
 }
 
 /// Astryx's `justify` and `maxLines` on a text element, which then takes
@@ -439,12 +593,7 @@ fn lines(
     decoration: Option<Decoration>,
     selectable: Option<ElementId>,
 ) -> Div {
-    this.map(|this| match justify {
-        TextJustify::Start => this,
-        TextJustify::Center => this.text_center(),
-        TextJustify::End => this.text_right(),
-    })
-    .map(|this| match max_lines {
+    justified(this, justify).map(|this| match max_lines {
         0 => match selectable {
             Some(id) => {
                 let over =

@@ -4,12 +4,12 @@ use gpui::{
     AnyElement, ElementId, IntoElement, ParentElement as _, SharedString, Styled as _, Window, px,
 };
 
-use crate::mirror::div;
-
-use super::{
-    flow::{BoxAlign, BoxContent, BoxPiece, Flow, Piece, TextPiece},
-    render::Prose,
+use crate::{
+    components::flow::{BoxAlign, BoxContent, BoxPiece, Flow, Piece, TextPiece},
+    mirror::div,
 };
+
+use super::render::Prose;
 
 /// A part of a text with chips.
 pub(in crate::components) enum ChipText {

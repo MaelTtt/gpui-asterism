@@ -10,8 +10,10 @@ use gpui::{
     transparent_black,
 };
 
-use super::flow::{Flow, FlowFont, Measured};
-use crate::mirror::{is_rtl, turned};
+use crate::{
+    components::flow::{Flow, FlowFont, Measured},
+    mirror::{is_rtl, turned},
+};
 
 pub(super) struct Grid {
     pub id: ElementId,

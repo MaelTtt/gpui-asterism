@@ -442,6 +442,52 @@ fn avatar_clicks_by_pointer_and_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_text_wraps_around_its_links(cx: &mut TestAppContext) {
+    let width = Rc::new(Cell::new(290.0));
+    let cx = mount(cx, {
+        let width = width.clone();
+        move || {
+            div()
+                .w(px(width.get()))
+                .child(
+                    Text::new("See ")
+                        .link(Link::new("terms", "Terms").href("https://example.com/terms"))
+                        .text(" and ")
+                        .link(Link::new("privacy", "Privacy").href("https://example.com/privacy"))
+                        .text("."),
+                )
+                // Two such texts do not get in each other's way.
+                .child(Text::new("Or ").link(Link::new("help", "Help")))
+                .into_any_element()
+        }
+    });
+    let (terms, privacy) = (center_of(cx, "Terms"), center_of(cx, "Privacy"));
+    assert_eq!(terms.1, privacy.1, "on one line where there is room");
+    click(cx, terms.0, terms.1);
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/terms")
+    );
+    let labels = nodes_with_role(cx, "Label");
+    assert!(
+        labels
+            .iter()
+            .any(|node| node["value"] == "See Terms and Privacy."),
+        "read as one sentence: {labels:?}"
+    );
+
+    width.set(100.0);
+    settle(cx);
+    let (terms, privacy) = (center_of(cx, "Terms"), center_of(cx, "Privacy"));
+    assert!(privacy.1 > terms.1, "the second link wraps");
+    click(cx, privacy.0, privacy.1);
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/privacy")
+    );
+}
+
+#[gpui::test]
 fn a_link_avatar_opens_its_href(cx: &mut TestAppContext) {
     let cx = mount(cx, || {
         Avatar::new("jane")
@@ -16862,6 +16908,7 @@ fn a_heading_is_announced_at_the_level_the_page_gives_it(cx: &mut TestAppContext
         div()
             .child(Heading::new(4, "Files"))
             .child(Heading::new(4, "Done").accessibility_level(2))
+            .child(Text::new("Welcome").role(TextRole::Display1).heading(1))
             .into_any_element()
     });
     let mut levels: Vec<_> = nodes_with_role(cx, "Heading")
@@ -16871,7 +16918,8 @@ fn a_heading_is_announced_at_the_level_the_page_gives_it(cx: &mut TestAppContext
     levels.sort();
     assert_eq!(
         levels,
-        [("\"Done\"", "2"), ("\"Files\"", "4")].map(|(a, b)| (a.to_owned(), b.to_owned()))
+        [("\"Done\"", "2"), ("\"Files\"", "4"), ("\"Welcome\"", "1")]
+            .map(|(a, b)| (a.to_owned(), b.to_owned()))
     );
 }
 

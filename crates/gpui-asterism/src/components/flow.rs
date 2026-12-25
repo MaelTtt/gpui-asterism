@@ -46,6 +46,19 @@ pub(super) struct FlowFont {
     pub line_height: f32,
 }
 
+impl FlowFont {
+    /// The font of the text around what is drawn.
+    pub(super) fn around(window: &Window) -> Self {
+        let style = window.text_style();
+        let rem = window.rem_size();
+        Self {
+            font: style.font(),
+            size: f32::from(style.font_size.to_pixels(rem)),
+            line_height: f32::from(style.line_height.to_pixels(style.font_size, rem)),
+        }
+    }
+}
+
 /// What a run of code has behind it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Fill {
@@ -88,8 +101,10 @@ pub(super) enum BoxAlign {
     /// At the top of a line of the block's own font, for a box as tall as
     /// one (`top`, which would also follow a taller line).
     Line,
-    /// Raised as a footnote mark. Its own baseline is that of the one line
-    /// of text centered in it, in this font.
+    /// The baseline of the one line of text centered in it, in this font, on
+    /// the line's own.
+    Text(FlowFont),
+    /// As [`Text`](Self::Text), raised as a footnote mark.
     Super(FlowFont),
 }
 
@@ -132,6 +147,7 @@ pub(super) struct Flow {
     pieces: Vec<Piece>,
     links: Vec<FlowLink>,
     align: TextAlign,
+    selectable: bool,
     rtl: bool,
     /// Its text for assistive technology.
     name: SharedString,
@@ -164,6 +180,7 @@ impl Flow {
             pieces,
             links,
             align: TextAlign::Left,
+            selectable: true,
             rtl: mirror::is_rtl(),
             measured: None,
             room: None,
@@ -185,6 +202,13 @@ impl Flow {
     #[must_use]
     pub(super) fn align(mut self, align: TextAlign) -> Self {
         self.align = align;
+        self
+    }
+
+    /// Whether the pointer selects its text, as it does by default.
+    #[must_use]
+    pub(super) fn selectable(mut self, selectable: bool) -> Self {
+        self.selectable = selectable;
         self
     }
 }
@@ -963,6 +987,10 @@ impl Flow {
                             BoxAlignment::Middle(x_height / 2.0)
                         }
                         BoxAlign::Line => BoxAlignment::Line(strut.above),
+                        BoxAlign::Text(font) => BoxAlignment::Super {
+                            raised: 0.0,
+                            line: Metrics::new(font, window),
+                        },
                         BoxAlign::Super(font) => BoxAlignment::Super {
                             // `ComputeBaselineShift` in Blink, whose pixel is
                             // a device's.
@@ -1262,7 +1290,9 @@ impl Element for Flow {
         let measured = &layout.measured;
         let rows = layout.rows.borrow();
         let rows = &rows.1.rows;
-        let selection = global_id.map(|id| flow_selection(id, window, cx));
+        let selection = global_id
+            .filter(|_| self.selectable)
+            .map(|id| flow_selection(id, window, cx));
         let selected = selection.as_ref().and_then(|selection| {
             let text_bounds = prepaint.runs.iter().map(TextSelectionRun::bounds).collect();
             let registration = TextSelectionRegistration::new(prepaint.hitbox.clone(), bounds)
@@ -1278,7 +1308,9 @@ impl Element for Flow {
                 .map_or_else(String::new, |range| measured.copied(range));
             selected
         });
-        window.set_cursor_style(CursorStyle::IBeam, &prepaint.hitbox);
+        if self.selectable {
+            window.set_cursor_style(CursorStyle::IBeam, &prepaint.hitbox);
+        }
 
         let seen = window.content_mask().bounds;
         let visible = |row: &&Row| {

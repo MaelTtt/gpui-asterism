@@ -2389,6 +2389,7 @@ struct TextProps {
     display: Option<Display>,
     #[serde(default, rename = "type")]
     role: Astryx<TextRole>,
+    r#as: Option<String>,
     color: Option<Astryx<TextColor>>,
     size: Option<Astryx<TextSize>>,
     weight: Option<Astryx<TextWeight>>,
@@ -2401,14 +2402,50 @@ struct TextProps {
     style: Option<WidthStyle>,
 }
 
+/// Words and links, as a list of children holds them.
+fn sentence(parts: &[Value], parent: &ElementId) -> Result<Text, String> {
+    parts
+        .iter()
+        .enumerate()
+        .try_fold(Text::new(""), |text, (i, part)| {
+            if let Value::String(words) = part {
+                return Ok(text.text(words.clone()));
+            }
+            let mut link = Children {
+                value: Some(part),
+                used: false,
+            };
+            let [link] = &link.components()?[..] else {
+                return Err(format!("a sentence holds words and links, got {part}"));
+            };
+            if link.component != "Link" {
+                return Err(format!("a sentence cannot hold a {}", link.component));
+            }
+            let mut words = Children {
+                value: link.children,
+                used: false,
+            };
+            let id = ElementId::Name(format!("{parent}-{i}").into());
+            Ok(text.link(link_of(link.props, &mut words, id)?))
+        })
+}
+
 fn text(
     props: &Map<String, Value>,
     children: &mut Children<'_>,
-    _: ElementId,
+    id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TextProps = parse(props)?;
-    Ok(Text::new(children.text()?)
+    let text = match children.value {
+        Some(Value::Array(parts)) => {
+            children.used = true;
+            sentence(parts, &id)?
+        }
+        _ => Text::new(children.text()?),
+    };
+    Ok(text
         .role(p.role.0)
+        .when_some(heading_level(p.r#as.as_deref())?, Text::heading)
         .when_some(p.color, |text, color| text.color(color.0))
         .when_some(p.size, |text, size| text.size(size.0))
         .when_some(p.weight, |text, weight| text.weight(weight.0))
@@ -3069,8 +3106,19 @@ fn link(
     children: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
+    let width = parse::<LinkProps>(props)?.style.map(|style| style.width);
+    // Astryx sizes the link's root; this one fills the box it is given up
+    // to its text's width.
+    Ok(sized(link_of(props, children, id)?, width))
+}
+
+fn link_of(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<Link, String> {
     let p: LinkProps = parse(props)?;
-    let link = Link::new(id, children.text()?)
+    Ok(Link::new(id, children.text()?)
         .when_some(p.label, Link::label)
         .when_some(p.href, Link::href)
         .underline(p.has_underline)
@@ -3084,10 +3132,7 @@ fn link(
         .when_some(p.weight, |link, weight| link.weight(weight.0))
         .when_some(p.color, |link, color| link.color(color.0))
         .when_some(p.size, |link, size| link.size(size.0))
-        .when_some(p.max_lines, Link::max_lines);
-    // Astryx sizes the link's root; this one fills the box it is given up
-    // to its text's width.
-    Ok(sized(link, p.style.map(|style| style.width)))
+        .when_some(p.max_lines, Link::max_lines))
 }
 
 #[derive(Deserialize)]
@@ -3139,13 +3184,22 @@ fn visually_hidden(
     _: ElementId,
 ) -> Result<AnyElement, String> {
     let p: VisuallyHiddenProps = parse(props)?;
-    let hidden = VisuallyHidden::new(children.text()?);
-    let level = match p.r#as.as_deref() {
-        None | Some("span" | "div") => return Ok(hidden.into_any_element()),
-        Some(tag) => tag.strip_prefix('h').and_then(|level| level.parse().ok()),
-    };
-    let level = level.ok_or("`as` is a heading, a span or a div")?;
-    Ok(hidden.heading(level).into_any_element())
+    Ok(VisuallyHidden::new(children.text()?)
+        .when_some(heading_level(p.r#as.as_deref())?, VisuallyHidden::heading)
+        .into_any_element())
+}
+
+/// The heading an `as` prop makes of a text, if it does.
+fn heading_level(tag: Option<&str>) -> Result<Option<u8>, String> {
+    match tag {
+        None | Some("span" | "div" | "p") => Ok(None),
+        Some(tag) => match tag.strip_prefix('h').and_then(|level| level.parse().ok()) {
+            Some(level) => Ok(Some(level)),
+            None => Err(format!(
+                "`as` is a heading, a span, a div or a p, got {tag}"
+            )),
+        },
+    }
 }
 
 #[derive(Deserialize)]

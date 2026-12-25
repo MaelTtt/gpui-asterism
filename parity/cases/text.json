@@ -7,6 +7,7 @@
     {"name": "supporting", "props": {"type": "supporting"}, "children": "Helper text below a field"},
     {"name": "code", "props": {"type": "code"}, "children": "const x = 1;"},
     {"name": "display-1", "props": {"type": "display-1"}, "children": "Hero"},
+    {"name": "display-1-as-heading", "props": {"type": "display-1", "as": "h1"}, "children": "Welcome back"},
     {"name": "display-2", "props": {"type": "display-2"}, "children": "$1.2M"},
     {"name": "display-3", "props": {"type": "display-3"}, "children": "Revenue"},
     {"name": "secondary", "props": {"color": "secondary"}, "children": "Secondary color"},
@@ -35,6 +36,10 @@
     {"name": "no-break-spaces", "props": {"display": "block", "style": {"width": 130}}, "children": "To Yarmouth, 12\u00a0T of tea at 7\u00a0A.M. To\u00a0Ayr, 40\u00a0V"},
     {"name": "no-break-spaces-max-lines-1", "props": {"maxLines": 1, "hasStrikethrough": true, "style": {"width": 150}}, "children": "To\u00a0Yarmouth, 12\u00a0T of tea"},
     {"name": "no-break-spaces-max-lines-2", "props": {"maxLines": 2, "hasStrikethrough": true, "style": {"width": 130}}, "children": "To Yarmouth, 12\u00a0T of tea at 7\u00a0A.M. To\u00a0Ayr, 40\u00a0V"},
+    {"name": "links", "props": {"type": "supporting"}, "children": ["By clicking continue, you agree to our ", {"component": "Link", "props": {"href": "#", "type": "supporting"}, "children": "Terms of Service"}, " and ", {"component": "Link", "props": {"href": "#", "type": "supporting"}, "children": "Privacy Policy"}, "."]},
+    {"name": "links-wrapped", "props": {"display": "block", "type": "supporting", "style": {"width": 190}}, "children": ["By clicking continue, you agree to our ", {"component": "Link", "props": {"href": "#", "type": "supporting"}, "children": "Terms of Service"}, " and ", {"component": "Link", "props": {"href": "#", "type": "supporting"}, "children": "Privacy Policy"}, "."]},
+    {"name": "links-center", "props": {"display": "block", "justify": "center", "type": "supporting", "style": {"width": 240}}, "children": ["By clicking continue, you agree to our ", {"component": "Link", "props": {"href": "#", "type": "supporting"}, "children": "Terms of Service"}, " and ", {"component": "Link", "props": {"href": "#", "type": "supporting"}, "children": "Privacy Policy"}, "."]},
+    {"name": "links-of-other-types", "props": {"display": "block", "style": {"width": 220}}, "children": ["Read the ", {"component": "Link", "props": {"href": "#", "type": "large", "hasUnderline": true}, "children": "guide"}, " or the ", {"component": "Link", "props": {"href": "#", "type": "supporting", "color": "secondary"}, "children": "changelog"}, " before you update the app."]},
     {"name": "tabular-numbers", "props": {"hasTabularNumbers": true}, "children": "1,111.11 / 8,808.10"},
     {"name": "max-lines-1", "props": {"maxLines": 1, "style": {"width": 120}}, "children": "Quarterly revenue report"},
     {"name": "max-lines-2", "props": {"maxLines": 2, "style": {"width": 160}}, "children": "One two three four five six seven eight nine ten eleven twelve"}

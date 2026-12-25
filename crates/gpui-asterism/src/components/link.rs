@@ -217,6 +217,25 @@ impl Link {
 }
 
 impl Link {
+    /// Tells it from its siblings.
+    pub(super) fn id(&self) -> &ElementId {
+        &self.id
+    }
+
+    /// The words it shows.
+    pub(super) fn content(&self) -> SharedString {
+        self.content.clone()
+    }
+
+    /// `content` in the type its words are set in.
+    pub(super) fn typed(&self, content: SharedString) -> Text {
+        Text::new(content)
+            .role(self.role)
+            .color(TextColor::Inherit)
+            .when_some(self.weight, Text::weight)
+            .when_some(self.size, Text::size)
+    }
+
     /// Draws it as a plain inline anchor (a timestamp's): no pressed
     /// overlay, and the focus outline around the text's content area, the
     /// font's rounded ascent and descent, rather than its line box.
@@ -278,12 +297,9 @@ impl RenderOnce for Link {
                 t.focus.outline_offset + t.focus.outline_width,
             )
         });
-        let label = Text::new(self.content)
+        let label = self
+            .typed(self.content.clone())
             .silent()
-            .role(self.role)
-            .color(TextColor::Inherit)
-            .when_some(self.weight, Text::weight)
-            .when_some(self.size, Text::size)
             .max_lines(self.max_lines)
             .min_w_0()
             .underline_when(move |window| {
