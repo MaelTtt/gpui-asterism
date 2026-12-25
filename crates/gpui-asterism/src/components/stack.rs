@@ -127,7 +127,8 @@ pub struct Stack {
     justify: Option<StackAlign>,
     align: Option<StackAlign>,
     wrap: StackWrap,
-    scroll: Option<ElementId>,
+    id: Option<ElementId>,
+    scrolls: bool,
     style: StyleRefinement,
     children: Vec<AnyElement>,
 }
@@ -153,7 +154,8 @@ impl Stack {
             justify: None,
             align: None,
             wrap: StackWrap::NoWrap,
-            scroll: None,
+            id: None,
+            scrolls: false,
             style: StyleRefinement::default(),
             children: Vec::new(),
         }
@@ -261,11 +263,20 @@ impl Stack {
         self
     }
 
-    /// Scrolls content that overflows it (`isScrollable`); `id` keeps its
-    /// scroll offset across frames.
+    /// Tells it from its siblings, so that rows which repeat may hold
+    /// controls with the same ids.
+    #[must_use]
+    pub fn id(mut self, id: impl Into<ElementId>) -> Self {
+        self.id = Some(id.into());
+        self
+    }
+
+    /// Scrolls content that overflows it (`isScrollable`); `id` is its
+    /// [`id`](Self::id), which keeps its scroll offset across frames.
     #[must_use]
     pub fn scrollable(mut self, id: impl Into<ElementId>) -> Self {
-        self.scroll = Some(id.into());
+        self.scrolls = true;
+        self.id = Some(id.into());
         self
     }
 
@@ -363,8 +374,8 @@ impl RenderOnce for Stack {
             })
             .children(self.children);
         stack.style().refine(&self.style);
-        match self.scroll {
-            Some(id) => {
+        match self.id {
+            Some(id) if self.scrolls => {
                 let handle = scroll_handle(&id, window, cx);
                 stack
                     .id(id)
@@ -374,6 +385,7 @@ impl RenderOnce for Stack {
                     .show_scrollbar(&handle)
                     .into_any_element()
             }
+            Some(id) => stack.id(id).into_any_element(),
             None => stack.into_any_element(),
         }
     }
@@ -549,7 +561,7 @@ mod tests {
         assert_eq!(stack.direction, Axis::Horizontal);
         assert_eq!(stack.gap, Some(SpacingStep::S2));
         assert_eq!(stack.wrap, StackWrap::Wrap);
-        assert!(stack.scroll.is_some());
+        assert!(stack.scrolls && stack.id.is_some());
         let item = StackItem::new()
             .size(StackItemSize::Fill)
             .cross_align_self(StackAlign::Center)
