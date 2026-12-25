@@ -23,3 +23,7 @@ would fix it, and is marked once the library changed.
 | Settings Panels | In a narrow window, the labels of `Switch` and `CheckboxInput` ran out of their row instead of wrapping. | Let them shrink, as Astryx's do. | fixed |
 | Settings Panels | Rows that repeat hold a link with the same id, and a `Stack` cannot take an id to tell them apart. It took a `div` around each row. | Give `Stack` an `id`. | fixed |
 | Settings Panels | A sentence with a link in it ("See details in our Privacy Policy") cannot be one `Text`, which takes only a string. A wrapping `HStack` moves the whole link to the next line, never part of it. | Let `Text` take links among its words. | open |
+| Kanban Board | A `Toolbar` in a `LayoutHeader`, or a `Section` in a `Stack`, did not reach the edges it should, so the header was 80 px tall instead of 48. | Tell a container's children which of them is first and last. | fixed |
+| Kanban Board | A `Heading` was announced at the level it looks like, so small card titles broke the page's outline. | Port `accessibilityLevel`. | fixed |
+| Kanban Board | The theme's shadows could be read but not named by an app, so a carried card could not take one. | Export `shadows`. | fixed |
+| Kanban Board | Dropping a card between two others takes knowing where each card is, and GPUI tells a drop only the pointer's place. The page notes the bounds of every card and column with a `canvas` in each. | Nothing in Astryx does this either (its page uses a drag library), so it stays with the app. | by design |

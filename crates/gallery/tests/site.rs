@@ -5,8 +5,8 @@ extern crate gpui_kit as gpui;
 
 use gallery::{Gallery, Page, Template};
 use gpui_asterism::{
-    Entity, Modifiers, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
-    point, px, size, test::TestQueryExt as _,
+    Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext,
+    VisualTestContext, point, px, size, test::TestQueryExt as _,
 };
 
 fn mount(cx: &mut TestAppContext) -> (Entity<Gallery>, &mut VisualTestContext) {
@@ -339,6 +339,76 @@ fn narrow_settings_show_their_list_or_a_section(cx: &mut TestAppContext) {
     click_label(cx, BACK, |x| x < 100.0);
     frames(cx);
     assert!(shows(cx, "Travel for work"));
+}
+
+/// The menu buttons of the Kanban Board's cards, from left to right and top
+/// to bottom: one in each card's top right corner.
+fn cards(cx: &mut VisualTestContext) -> Vec<(f32, f32)> {
+    let mut cards: Vec<_> = cx.update(|window, _| {
+        window
+            .find_all_by_label("Work item actions")
+            .into_iter()
+            .map(|menu| menu.bounds().center())
+            .map(|at| (f32::from(at.x).round(), f32::from(at.y).round()))
+            .collect()
+    });
+    cards.sort_by(|a, b| a.partial_cmp(b).expect("numbers"));
+    cards
+}
+
+/// How many cards each of the board's columns holds.
+fn columns(cx: &mut VisualTestContext) -> [usize; 4] {
+    let mut counts = [0; 4];
+    for (x, _) in cards(cx) {
+        counts[((x - 16.0) / 316.0) as usize] += 1;
+    }
+    counts
+}
+
+fn drag_card(cx: &mut VisualTestContext, from: (f32, f32), to: (f32, f32)) {
+    let at = |(x, y): (f32, f32)| point(px(x), px(y));
+    let left = Some(MouseButton::Left);
+    cx.simulate_mouse_move(at(from), None, Modifiers::default());
+    cx.simulate_mouse_down(at(from), MouseButton::Left, Modifiers::default());
+    let near = (from.0 + 10.0, from.1 + 10.0);
+    for step in [near, to, to] {
+        cx.simulate_mouse_move(at(step), left, Modifiers::default());
+        frames(cx);
+    }
+}
+
+fn let_go(cx: &mut VisualTestContext, at: (f32, f32)) {
+    let at = point(px(at.0), px(at.1));
+    cx.simulate_mouse_up(at, MouseButton::Left, Modifiers::default());
+    frames(cx);
+}
+
+#[gpui::test]
+fn a_card_is_dragged_to_another_column(cx: &mut TestAppContext) {
+    let cx = mount_template(cx, Template::KanbanBoard, 1440.0);
+    assert_eq!(columns(cx), [2, 2, 0, 3]);
+    let first = cards(cx)[0];
+    // Off its menu, on its text.
+    let grip = (first.0 - 150.0, first.1 + 60.0);
+    let review = (first.0 + 2.0 * 316.0 - 150.0, first.1 + 60.0);
+
+    drag_card(cx, grip, review);
+    let_go(cx, review);
+    assert_eq!(columns(cx), [1, 2, 1, 3]);
+
+    // Let go off the board, a card goes back to where it was.
+    let board = cards(cx);
+    drag_card(cx, grip, (600.0, 10.0));
+    let_go(cx, (600.0, 10.0));
+    assert_eq!(cards(cx), board);
+
+    // A press on the menu opens it, and does not pick the card up.
+    let menu = cards(cx)[0];
+    cx.simulate_click(point(px(menu.0), px(menu.1)), Modifiers::default());
+    frames(cx);
+    click_label(cx, "Move to Done", |_| true);
+    frames(cx);
+    assert_eq!(columns(cx), [0, 2, 1, 4]);
 }
 
 fn mount_template(

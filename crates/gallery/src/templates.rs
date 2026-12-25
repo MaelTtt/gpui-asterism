@@ -1,11 +1,14 @@
 //! Page templates built from gpui-asterism components, like the templates on
-//! Astryx's website. AI Chat and Settings Panels are Astryx's own.
+//! Astryx's website. AI Chat, Kanban Board and Settings Panels are Astryx's
+//! own.
 
 mod ai_chat;
 mod icons;
+mod kanban_board;
 mod settings_panels;
 
 pub(crate) use ai_chat::AiChat;
+pub(crate) use kanban_board::KanbanBoard;
 pub(crate) use settings_panels::SettingsPanels;
 
 use gpui_asterism::{prelude::FluentBuilder as _, tokens::Tokens, *};
@@ -19,6 +22,8 @@ pub enum Template {
     AiChat,
     /// A store's analytics dashboard: navigation, stats, a chart, orders.
     Dashboard,
+    /// A sprint's tasks as cards, dragged between columns.
+    KanbanBoard,
     /// A sign-in page: a form beside a testimonial panel.
     Login,
     /// An account's settings: sections beside their list, edited in place.
@@ -26,9 +31,10 @@ pub enum Template {
 }
 
 impl Template {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::AiChat,
         Self::Dashboard,
+        Self::KanbanBoard,
         Self::Login,
         Self::SettingsPanels,
     ];
@@ -38,6 +44,7 @@ impl Template {
         match self {
             Self::AiChat => "AI Chat",
             Self::Dashboard => "Dashboard",
+            Self::KanbanBoard => "Kanban Board",
             Self::Login => "Login",
             Self::SettingsPanels => "Settings Panels",
         }
@@ -49,6 +56,7 @@ impl Template {
         match self {
             Self::AiChat => "ai-chat",
             Self::Dashboard => "dashboard",
+            Self::KanbanBoard => "kanban-board",
             Self::Login => "login",
             Self::SettingsPanels => "settings-panels",
         }
@@ -65,6 +73,7 @@ impl Template {
         match self {
             Self::AiChat => "A conversation with an agent beside the document it wrote.",
             Self::Dashboard => "Store analytics with navigation, stats, a chart and recent orders.",
+            Self::KanbanBoard => "A sprint's tasks as cards, dragged between columns.",
             Self::Login => "A sign-in form beside a testimonial panel.",
             Self::SettingsPanels => "Account settings beside their list, edited in place.",
         }
@@ -74,7 +83,7 @@ impl Template {
     /// telling part shows.
     pub(crate) fn thumbnail_offset(self) -> (f32, f32) {
         match self {
-            Self::AiChat | Self::SettingsPanels => (0.0, 0.0),
+            Self::AiChat | Self::KanbanBoard | Self::SettingsPanels => (0.0, 0.0),
             Self::Dashboard => (-200.0, -8.0),
             Self::Login => (-87.0, -86.0),
         }
@@ -129,6 +138,11 @@ impl Gallery {
                 .clone()
                 .into_any_element(),
             Template::Dashboard => self.dashboard(cx),
+            Template::KanbanBoard => self
+                .kanban_board
+                .get_or_insert_with(|| cx.new(|_| KanbanBoard::new()))
+                .clone()
+                .into_any_element(),
             Template::Login => self.login(cx),
             Template::SettingsPanels => self
                 .settings_panels

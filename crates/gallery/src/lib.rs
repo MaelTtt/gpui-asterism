@@ -73,6 +73,7 @@ pub struct Gallery {
     outline_scroll: ScrollHandle,
     /// The AI Chat template, once shown.
     ai_chat: Option<Entity<templates::AiChat>>,
+    kanban_board: Option<Entity<templates::KanbanBoard>>,
     settings_panels: Option<Entity<templates::SettingsPanels>>,
     /// The Dashboard template's state.
     dash_range: SharedString,
@@ -271,6 +272,7 @@ impl Gallery {
             nav: None,
             theme_editor: None,
             ai_chat: None,
+            kanban_board: None,
             settings_panels: None,
             tile_tops: site::TileTops::default(),
             outline_scroll: ScrollHandle::new(),

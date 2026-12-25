@@ -1,7 +1,15 @@
 //! The icons Astryx's templates bring besides the theme's
 //! (`@astryxdesign/template-icons`): Heroicons 2.2.0, 24px outline.
 
+pub(super) const ADD: &[u8] = include_bytes!("icons/plus.svg");
+pub(super) const ARROWS_UP_DOWN: &[u8] = include_bytes!("icons/arrows-up-down.svg");
 pub(super) const ARROW_LEFT: &[u8] = include_bytes!("icons/arrow-left.svg");
+pub(super) const CHECKLIST: &[u8] = include_bytes!("icons/clipboard-document-check.svg");
+pub(super) const FUNNEL: &[u8] = include_bytes!("icons/funnel.svg");
+pub(super) const INBOX: &[u8] = include_bytes!("icons/inbox.svg");
+pub(super) const REFRESH: &[u8] = include_bytes!("icons/arrow-path.svg");
+pub(super) const SEARCH: &[u8] = include_bytes!("icons/magnifying-glass.svg");
+pub(super) const SUCCESS: &[u8] = include_bytes!("icons/check-circle.svg");
 pub(super) const ATTACH: &[u8] = include_bytes!("icons/paper-clip.svg");
 pub(super) const BELL: &[u8] = include_bytes!("icons/bell.svg");
 pub(super) const BRIEFCASE: &[u8] = include_bytes!("icons/briefcase.svg");
