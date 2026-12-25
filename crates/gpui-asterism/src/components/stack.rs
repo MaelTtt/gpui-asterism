@@ -4,8 +4,8 @@
 use asterism_tokens::{SpaceTokens, Tokens};
 use gpui::{
     AnyElement, App, Axis, ElementId, InteractiveElement as _, IntoElement, ParentElement,
-    Refineable as _, RenderOnce, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    prelude::FluentBuilder as _, px,
+    Refineable as _, RenderOnce, ScrollHandle, StatefulInteractiveElement as _, StyleRefinement,
+    Styled, Window, prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{Div, div};
@@ -129,6 +129,7 @@ pub struct Stack {
     wrap: StackWrap,
     id: Option<ElementId>,
     scrolls: bool,
+    scroll_handle: Option<ScrollHandle>,
     style: StyleRefinement,
     children: Vec<AnyElement>,
 }
@@ -156,6 +157,7 @@ impl Stack {
             wrap: StackWrap::NoWrap,
             id: None,
             scrolls: false,
+            scroll_handle: None,
             style: StyleRefinement::default(),
             children: Vec::new(),
         }
@@ -280,6 +282,14 @@ impl Stack {
         self
     }
 
+    /// Scrolls with `handle` once it is [`scrollable`](Self::scrollable), so
+    /// that the app can read and set how far.
+    #[must_use]
+    pub fn scroll_handle(mut self, handle: &ScrollHandle) -> Self {
+        self.scroll_handle = Some(handle.clone());
+        self
+    }
+
     /// The main- and cross-axis alignment, resolved as Astryx resolves its
     /// screen-term and axis-term props.
     fn alignment(&self) -> (Option<StackAlign>, Option<StackAlign>) {
@@ -388,7 +398,9 @@ impl RenderOnce for Stack {
         stack.style().refine(&self.style);
         match self.id {
             Some(id) if self.scrolls => {
-                let handle = scroll_handle(&id, window, cx);
+                let handle = self
+                    .scroll_handle
+                    .unwrap_or_else(|| scroll_handle(&id, window, cx));
                 stack
                     .id(id)
                     .overflow_scroll()
@@ -424,6 +436,7 @@ pub struct StackItem {
     size: StackItemSize,
     cross_align_self: Option<StackAlign>,
     scroll: Option<ElementId>,
+    scroll_handle: Option<ScrollHandle>,
     style: StyleRefinement,
     children: Vec<AnyElement>,
 }
@@ -440,6 +453,7 @@ impl StackItem {
             size: StackItemSize::Static,
             cross_align_self: None,
             scroll: None,
+            scroll_handle: None,
             style: StyleRefinement::default(),
             children: Vec::new(),
         }
@@ -464,6 +478,14 @@ impl StackItem {
     #[must_use]
     pub fn scrollable(mut self, id: impl Into<ElementId>) -> Self {
         self.scroll = Some(id.into());
+        self
+    }
+
+    /// Scrolls with `handle` once it is [`scrollable`](Self::scrollable), so
+    /// that the app can read and set how far.
+    #[must_use]
+    pub fn scroll_handle(mut self, handle: &ScrollHandle) -> Self {
+        self.scroll_handle = Some(handle.clone());
         self
     }
 }
@@ -500,7 +522,9 @@ impl RenderOnce for StackItem {
         item.style().refine(&self.style);
         match self.scroll {
             Some(id) => {
-                let handle = scroll_handle(&id, window, cx);
+                let handle = self
+                    .scroll_handle
+                    .unwrap_or_else(|| scroll_handle(&id, window, cx));
                 item.id(id)
                     .overflow_scroll()
                     .track_scroll(&handle)
@@ -577,9 +601,10 @@ mod tests {
         let item = StackItem::new()
             .size(StackItemSize::Fill)
             .cross_align_self(StackAlign::Center)
-            .scrollable("item");
+            .scrollable("item")
+            .scroll_handle(&ScrollHandle::new());
         assert_eq!(item.size, StackItemSize::Fill);
         assert_eq!(item.cross_align_self, Some(StackAlign::Center));
-        assert!(item.scroll.is_some());
+        assert!(item.scroll.is_some() && item.scroll_handle.is_some());
     }
 }

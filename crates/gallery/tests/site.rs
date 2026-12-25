@@ -356,6 +356,19 @@ fn folders_open_in_columns_side_by_side(cx: &mut TestAppContext) {
     assert!(shows(cx, "Projects") && !shows(cx, "README.md"));
 }
 
+#[gpui::test]
+fn a_folder_opened_past_the_window_s_edge_scrolls_into_view(cx: &mut TestAppContext) {
+    let cx = mount_template(cx, Template::FileExplorer, 600.0);
+    click_label(cx, "Desktop", |_| true);
+    frames(cx);
+    let projects = center_of(cx, "Projects").x;
+    click_label(cx, "Projects", |_| true);
+    frames(cx);
+    assert!(center_of(cx, "Projects").x < projects, "the page scrolls");
+    let readme = center_of(cx, "README.md").x;
+    assert_eq!(readme, px(600.0 - 120.0), "the whole column shows");
+}
+
 /// The menu buttons of the Kanban Board's cards, from left to right and top
 /// to bottom: one in each card's top right corner.
 fn cards(cx: &mut VisualTestContext) -> Vec<(f32, f32)> {

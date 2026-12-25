@@ -161,12 +161,14 @@ static HOME: &[Item] = &[
 pub(crate) struct FileExplorer {
     /// The place of what is picked in each column, from the first on.
     path: Vec<usize>,
+    scroll: ScrollHandle,
 }
 
 impl FileExplorer {
     pub(crate) fn new() -> Self {
         Self {
             path: vec![0, 0, 0],
+            scroll: ScrollHandle::new(),
         }
     }
 
@@ -186,6 +188,15 @@ impl FileExplorer {
     fn pick(&mut self, column: usize, ix: usize) {
         self.path.truncate(column);
         self.path.push(ix);
+        // What opens beside it may be past the window's edge. An empty
+        // folder opens nothing.
+        let opens = self
+            .picked()
+            .last()
+            .is_some_and(|item| item.children.is_none() || item.opens().is_some());
+        if opens {
+            self.scroll.scroll_to_item(column + 1);
+        }
     }
 
     fn toolbar(&self, cx: &mut Context<'_, Self>) -> Toolbar {
@@ -367,6 +378,7 @@ impl Render for FileExplorer {
         let columns = HStack::new()
             .h_full()
             .scrollable("columns")
+            .scroll_handle(&self.scroll)
             .children(columns.collect::<Vec<_>>())
             .children(file.map(|file| Self::details(file, cx)));
         div()
