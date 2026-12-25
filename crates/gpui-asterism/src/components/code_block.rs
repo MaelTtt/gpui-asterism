@@ -70,8 +70,11 @@ astryx_values!(CodeBlockContainer { Card => "card", Section => "section" });
 /// [`selectable`](crate::Text::selectable) can, without its line numbers,
 /// and its copy button copies all of it.
 ///
-/// JSON (`json`) and Rust (`rust`, `rs`) are drawn in the theme's syntax
-/// colors; another language only names the block.
+/// The [`language`](Self::language)s Astryx has a grammar for are drawn in
+/// the theme's syntax colors, by their names or usual file extensions: Bash,
+/// C, C++, CSS, Go, Hack, HTML, JavaScript, JSON, Kotlin, Markdown, PHP,
+/// Python, Rust, SQL, Swift, TypeScript and YAML. Another one only names the
+/// block.
 ///
 /// [`Text`]: crate::Text
 #[derive(IntoElement)]
@@ -309,13 +312,41 @@ impl Collapse {
 }
 
 /// The lines Astryx shows: a last line break ends its line, and does not
-/// start another.
+/// start another. GPUI draws a tab four columns wide wherever it is; spaces
+/// up to the next stop stand in for it.
 fn shown(code: &SharedString) -> SharedString {
-    match code.strip_suffix('\n') {
-        Some(lines) => SharedString::from(lines.to_owned()),
-        None => code.clone(),
+    let lines = code.strip_suffix('\n').unwrap_or(code);
+    if !lines.contains('\t') {
+        return if lines.len() == code.len() {
+            code.clone()
+        } else {
+            SharedString::from(lines.to_owned())
+        };
     }
+    let mut spaced = String::with_capacity(lines.len() * 2);
+    let mut column = 0;
+    for c in lines.chars() {
+        match c {
+            '\t' => {
+                let width = TAB_SIZE - column % TAB_SIZE;
+                spaced.extend(std::iter::repeat_n(' ', width));
+                column += width;
+            }
+            '\n' => {
+                spaced.push(c);
+                column = 0;
+            }
+            _ => {
+                spaced.push(c);
+                column += 1;
+            }
+        }
+    }
+    spaced.into()
 }
+
+/// The columns between tab stops (Astryx's `tabSize`).
+const TAB_SIZE: usize = 2;
 
 /// The tokens of the code last drawn, read again only when it changes.
 #[derive(Default)]
@@ -851,5 +882,10 @@ mod tests {
     fn one_last_line_break_shows_no_line() {
         assert_eq!(shown(&"a\n\n".into()), "a\n");
         assert_eq!(shown(&"a".into()), "a");
+    }
+
+    #[test]
+    fn a_tab_reaches_the_next_stop() {
+        assert_eq!(shown(&"\ta\tb\n\t\tcd\te".into()), "  a b\n    cd  e");
     }
 }

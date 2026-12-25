@@ -32,7 +32,7 @@
 | `EmptyState` | title, description, icon, actions; default and compact (actions stacked); the Table's default empty state |
 | `Banner` | info, warning, error, success; title and description; status or custom icon; end content that wraps to a row of its own when narrow, a ghost button pulled in to the edge; a dismiss button named after the title, focus going back where it came from; a content area, always shown or behind a toggle, controlled or uncontrolled; card or section container; elevation; an alert role for urgent messages |
 | `Code` | primary, secondary, inherited color; code size or inherited size and line height |
-| `CodeBlock` | read-only code in the theme's syntax colors (JSON and Rust), selected with the pointer without its line numbers; a title and language header, a copy button that confirms the copy and announces it, your own controls beside it; line numbers from any start, marked lines, wrapping, a height it scrolls past with the pointer or keys; collapsing behind its header from a number of lines on; two sizes, on its own card or as a section of another |
+| `CodeBlock` | read-only code in the theme's syntax colors (every language Astryx has built in), selected with the pointer without its line numbers; a title and language header, a copy button that confirms the copy and announces it, your own controls beside it; line numbers from any start, marked lines, wrapping, a height it scrolls past with the pointer or keys; collapsing behind its header from a number of lines on; two sizes, on its own card or as a section of another |
 | `Markdown`, `MarkdownSource` | a source read as Astryx reads it (CommonMark with GitHub's tables, tasks, strikethrough and, if asked, bare links): headings from any level, lists, task lists, tables that scroll when too wide, collapsible code, quotes, images; citations of your sources by title or number; block or inline; default and compact; a width for prose, at the start or centered; your own link handling; streaming, at a steady pace, fading in, with unfinished syntax held back; selected and copied across styles, paragraphs and cells |
 | `Blockquote` | text or elements beside an emphasized rule; cite as text or an element |
 | `Kbd` | shortcut strings joined by `+`; mod, ctrl, alt, shift, meta (⌘ ⌃ ⌥ ⇧ on macOS, Ctrl, Alt, Shift, Win elsewhere); enter, backspace, tab, escape, arrows, plus |
@@ -153,7 +153,8 @@ Text::new("Faster lists, new themes.").selectable("notes");
 ```
 
 Drag over it, double click a word or triple click a line, then copy with
-Ctrl-C or Cmd-C. A drag runs on through every selectable text of the window.
+Ctrl-C or Cmd-C. A drag runs on through every selectable text of the window,
+or of the `ChatLayout`, `LayoutContent` or `LayoutPanel` it starts in.
 The window needs the root `gpui_asterism::open_window` gives it, and the
 highlight is the theme's accent. A drag that selects text in a
 `ClickableCard`, a `SelectableCard` or a clickable row does not click it.
