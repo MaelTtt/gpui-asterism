@@ -73,6 +73,7 @@ pub struct Gallery {
     outline_scroll: ScrollHandle,
     /// The AI Chat template, once shown.
     ai_chat: Option<Entity<templates::AiChat>>,
+    settings_panels: Option<Entity<templates::SettingsPanels>>,
     /// The Dashboard template's state.
     dash_range: SharedString,
     dash_nav: SharedString,
@@ -270,6 +271,7 @@ impl Gallery {
             nav: None,
             theme_editor: None,
             ai_chat: None,
+            settings_panels: None,
             tile_tops: site::TileTops::default(),
             outline_scroll: ScrollHandle::new(),
             dash_range: "30d".into(),

@@ -280,9 +280,74 @@ fn the_sidebar_follows_the_search_and_the_page(cx: &mut TestAppContext) {
 
 /// Mounts the AI Chat template in a window `width` pixels wide.
 fn mount_chat(cx: &mut TestAppContext, width: f32) -> &mut VisualTestContext {
+    mount_template(cx, Template::AiChat, width)
+}
+
+#[gpui::test]
+fn a_setting_changes_only_when_it_is_saved(cx: &mut TestAppContext) {
+    let cx = mount_template(cx, Template::SettingsPanels, 1280.0);
+    // The first row, the legal name.
+    let open = |cx: &mut VisualTestContext| {
+        let edit = cx.update(|window, _| window.find_all_by_label("Edit")[0].bounds().center());
+        cx.simulate_click(edit, Modifiers::default());
+        frames(cx);
+        click_label(cx, "Legal name", |_| true);
+        frames(cx);
+    };
+    let edit = |cx: &mut VisualTestContext, typed: &str| {
+        open(cx);
+        cx.simulate_input(typed);
+        frames(cx);
+    };
+    let unchanged = |cx: &mut VisualTestContext| {
+        open(cx);
+        cx.simulate_keystrokes("secondary-a secondary-c");
+        let value = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+        click_label(cx, "Cancel", |_| true);
+        frames(cx);
+        value.expect("the field's text is copied") == "Alex Johnson"
+    };
+    assert!(unchanged(cx));
+    edit(cx, "x");
+    click_label(cx, "Cancel", |_| true);
+    frames(cx);
+    assert!(unchanged(cx), "Cancel drops what was typed");
+    edit(cx, "x");
+    click_label(cx, "Privacy", |_| true);
+    frames(cx);
+    click_label(cx, "Personal information", |_| true);
+    frames(cx);
+    assert!(unchanged(cx), "so does leaving the section");
+    edit(cx, "x");
+    click_label(cx, "Save", |_| true);
+    frames(cx);
+    assert!(!shows(cx, "Save"), "the row closes");
+    assert!(!unchanged(cx), "Save keeps what was typed");
+}
+
+#[gpui::test]
+fn narrow_settings_show_their_list_or_a_section(cx: &mut TestAppContext) {
+    const BACK: &str = "Back to Account settings";
+    let cx = mount_template(cx, Template::SettingsPanels, 600.0);
+    assert!(shows(cx, "Travel for work"));
+    assert!(!shows(cx, BACK));
+    click_label(cx, "Languages & currency", |_| true);
+    frames(cx);
+    assert!(!shows(cx, "Travel for work"));
+    // The toolbar around the button is named after it.
+    click_label(cx, BACK, |x| x < 100.0);
+    frames(cx);
+    assert!(shows(cx, "Travel for work"));
+}
+
+fn mount_template(
+    cx: &mut TestAppContext,
+    template: Template,
+    width: f32,
+) -> &mut VisualTestContext {
     cx.update(gpui_asterism::init);
-    let (_, cx) = cx
-        .add_window_view(|_, _| Gallery::new().with_page(Page::Templates(Some(Template::AiChat))));
+    let (_, cx) =
+        cx.add_window_view(|_, _| Gallery::new().with_page(Page::Templates(Some(template))));
     cx.simulate_resize(size(px(width), px(860.0)));
     frames(cx);
     cx

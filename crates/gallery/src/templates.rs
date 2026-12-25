@@ -1,10 +1,12 @@
 //! Page templates built from gpui-asterism components, like the templates on
-//! Astryx's website. AI Chat is one of Astryx's own.
+//! Astryx's website. AI Chat and Settings Panels are Astryx's own.
 
 mod ai_chat;
 mod icons;
+mod settings_panels;
 
 pub(crate) use ai_chat::AiChat;
+pub(crate) use settings_panels::SettingsPanels;
 
 use gpui_asterism::{prelude::FluentBuilder as _, tokens::Tokens, *};
 
@@ -19,10 +21,17 @@ pub enum Template {
     Dashboard,
     /// A sign-in page: a form beside a testimonial panel.
     Login,
+    /// An account's settings: sections beside their list, edited in place.
+    SettingsPanels,
 }
 
 impl Template {
-    pub const ALL: [Self; 3] = [Self::AiChat, Self::Dashboard, Self::Login];
+    pub const ALL: [Self; 4] = [
+        Self::AiChat,
+        Self::Dashboard,
+        Self::Login,
+        Self::SettingsPanels,
+    ];
 
     #[must_use]
     pub fn name(self) -> &'static str {
@@ -30,6 +39,7 @@ impl Template {
             Self::AiChat => "AI Chat",
             Self::Dashboard => "Dashboard",
             Self::Login => "Login",
+            Self::SettingsPanels => "Settings Panels",
         }
     }
 
@@ -40,6 +50,7 @@ impl Template {
             Self::AiChat => "ai-chat",
             Self::Dashboard => "dashboard",
             Self::Login => "login",
+            Self::SettingsPanels => "settings-panels",
         }
     }
 
@@ -55,6 +66,7 @@ impl Template {
             Self::AiChat => "A conversation with an agent beside the document it wrote.",
             Self::Dashboard => "Store analytics with navigation, stats, a chart and recent orders.",
             Self::Login => "A sign-in form beside a testimonial panel.",
+            Self::SettingsPanels => "Account settings beside their list, edited in place.",
         }
     }
 
@@ -62,11 +74,39 @@ impl Template {
     /// telling part shows.
     pub(crate) fn thumbnail_offset(self) -> (f32, f32) {
         match self {
-            Self::AiChat => (0.0, 0.0),
+            Self::AiChat | Self::SettingsPanels => (0.0, 0.0),
             Self::Dashboard => (-200.0, -8.0),
             Self::Login => (-87.0, -86.0),
         }
     }
+}
+
+/// What a template says in a toast where an app would act.
+fn demo(message: impl Into<SharedString>, cx: &mut App) {
+    let message = message.into();
+    show_toast(ToastOptions::new(message.clone()).unique_id(message), cx);
+}
+
+/// Fills its container unseen and keeps `width` at how wide it is, drawing
+/// `page` again when that changes.
+fn watch_width<V: 'static>(
+    page: Entity<V>,
+    width: impl Fn(&mut V) -> &mut Pixels + 'static,
+) -> impl IntoElement {
+    canvas(
+        move |bounds, _, cx| {
+            page.update(cx, |page, cx| {
+                let width = width(page);
+                if *width != bounds.size.width {
+                    *width = bounds.size.width;
+                    cx.notify();
+                }
+            });
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .size_full()
 }
 
 /// `value` with thousands separators.
@@ -112,6 +152,11 @@ impl Gallery {
                 .into_any_element(),
             Template::Dashboard => self.dashboard(cx),
             Template::Login => self.login(cx),
+            Template::SettingsPanels => self
+                .settings_panels
+                .get_or_insert_with(|| cx.new(|_| SettingsPanels::new()))
+                .clone()
+                .into_any_element(),
         }
     }
 

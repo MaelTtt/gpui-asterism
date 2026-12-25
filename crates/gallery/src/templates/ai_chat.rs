@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use gpui_asterism::{prelude::FluentBuilder as _, *};
 
-use super::icons;
+use super::{demo, icons, watch_width};
 
 /// Where the document stops fitting beside the conversation
 /// (`MOBILE_MAX_WIDTH` in the template).
@@ -203,7 +203,7 @@ impl AiChat {
                     .child(
                         ChatMessageBubble::new()
                             .group(ChatBubbleGroup::First)
-                            .child("Nice catch, that makes sense"),
+                            .child(said("Nice catch, that makes sense")),
                     )
                     .child(
                         ChatMessageBubble::new()
@@ -213,7 +213,7 @@ impl AiChat {
                                     .timestamp(time(60))
                                     .status(ChatMessageStatus::Delivered),
                             )
-                            .child("Can you also add a test for the refresh path?"),
+                            .child(said("Can you also add a test for the refresh path?")),
                     ),
             )
             .child(
@@ -253,10 +253,10 @@ impl AiChat {
                 ChatMessage::new("ai-chat-ask-doc", ChatMessageSender::User).child(
                     ChatMessageBubble::new()
                         .metadata(ChatMessageMetadata::new("meta").timestamp(time(180)))
-                        .child(
+                        .child(said(
                             "Looks solid. Before I open the PR, can you write up a short design \
                              doc explaining the token-refresh flow for the team?",
-                        ),
+                        )),
                 ),
             )
             .child(
@@ -277,10 +277,10 @@ impl AiChat {
                                 .timestamp(time(300))
                                 .status(ChatMessageStatus::Delivered),
                         )
-                        .child(
+                        .child(said(
                             "This is great. Can you add a section on rollout and monitoring at \
                              the end?",
-                        ),
+                        )),
                 ),
             )
             .child(
@@ -441,27 +441,12 @@ impl Render for AiChat {
                 this.panel = *next;
                 cx.notify();
             }));
-        let page = cx.entity();
         div()
             .relative()
             .flex()
             .size_full()
             .bg(t.color.background_surface.hsla())
-            .child(
-                canvas(
-                    move |bounds, _, cx| {
-                        page.update(cx, |this, cx| {
-                            if this.width != bounds.size.width {
-                                this.width = bounds.size.width;
-                                cx.notify();
-                            }
-                        });
-                    },
-                    |_, (), _, _| {},
-                )
-                .absolute()
-                .size_full(),
-            )
+            .child(watch_width(cx.entity(), |page| &mut page.width))
             .child(
                 Section::new()
                     .padding(0.0)
@@ -491,11 +476,6 @@ impl Render for AiChat {
             })
             .child(self.document_dialog(cx))
     }
-}
-
-/// What the template says in a toast where an app would act.
-fn demo(message: &'static str, cx: &mut App) {
-    show_toast(ToastOptions::new(message).unique_id(message), cx);
 }
 
 fn copy_document(cx: &mut App) {
@@ -551,10 +531,18 @@ fn document(id: &'static str) -> impl IntoElement {
                     .w_full()
                     .max_w(px(720.0))
                     .mx_auto()
-                    .child(Heading::new(1, TITLE))
+                    .child(Heading::new(1, TITLE).selectable("title"))
                     .child(text),
             ),
         )
+}
+
+/// What the user wrote, which can be selected as the agent's text can.
+fn said(text: impl Into<SharedString>) -> Text {
+    Text::new(text)
+        .role(TextRole::Inherit)
+        .color(TextColor::Inherit)
+        .selectable("text")
 }
 
 fn agent(id: &'static str) -> ChatMessage {
