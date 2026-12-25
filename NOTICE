@@ -15,6 +15,8 @@ It contains material derived from Astryx (https://github.com/meta/astryx):
   packages/native/scripts/css-values.mjs.
 - The components follow the visual specification of their Astryx
   counterparts, and draw some of their shapes from its path data.
+- crates/gallery/src/templates/ai_chat.rs, and the files in the folder of the
+  same name, remake one of its page templates with that template's text.
 
 Some of that material comes to Astryx from other projects:
 
@@ -23,7 +25,7 @@ Some of that material comes to Astryx from other projects:
   Astryx's own theme. Several come to Lucide from Feather
   (https://feathericons.com).
 - Heroicons (https://heroicons.com): the arrows-up-down and funnel icons of
-  Astryx's own theme.
+  Astryx's own theme, and those in crates/gallery/src/templates/icons.
 - Tabler Icons (https://tabler.io/icons): the clock icon of Astryx's own
   theme.
 - Akar Icons (https://akaricons.com): the copy icon of Astryx's own theme.

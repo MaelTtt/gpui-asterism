@@ -1,5 +1,10 @@
 //! Page templates built from gpui-asterism components, like the templates on
-//! Astryx's website.
+//! Astryx's website. AI Chat is one of Astryx's own.
+
+mod ai_chat;
+mod icons;
+
+pub(crate) use ai_chat::AiChat;
 
 use gpui_asterism::{prelude::FluentBuilder as _, tokens::Tokens, *};
 
@@ -8,6 +13,8 @@ use crate::Gallery;
 /// A page template the gallery shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Template {
+    /// A conversation with an agent beside the document it wrote.
+    AiChat,
     /// A store's analytics dashboard: navigation, stats, a chart, orders.
     Dashboard,
     /// A sign-in page: a form beside a testimonial panel.
@@ -15,11 +22,12 @@ pub enum Template {
 }
 
 impl Template {
-    pub const ALL: [Self; 2] = [Self::Dashboard, Self::Login];
+    pub const ALL: [Self; 3] = [Self::AiChat, Self::Dashboard, Self::Login];
 
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
+            Self::AiChat => "AI Chat",
             Self::Dashboard => "Dashboard",
             Self::Login => "Login",
         }
@@ -29,6 +37,7 @@ impl Template {
     #[must_use]
     pub fn slug(self) -> &'static str {
         match self {
+            Self::AiChat => "ai-chat",
             Self::Dashboard => "dashboard",
             Self::Login => "login",
         }
@@ -43,6 +52,7 @@ impl Template {
     #[must_use]
     pub fn description(self) -> &'static str {
         match self {
+            Self::AiChat => "A conversation with an agent beside the document it wrote.",
             Self::Dashboard => "Store analytics with navigation, stats, a chart and recent orders.",
             Self::Login => "A sign-in form beside a testimonial panel.",
         }
@@ -52,6 +62,7 @@ impl Template {
     /// telling part shows.
     pub(crate) fn thumbnail_offset(self) -> (f32, f32) {
         match self {
+            Self::AiChat => (0.0, 0.0),
             Self::Dashboard => (-200.0, -8.0),
             Self::Login => (-87.0, -86.0),
         }
@@ -94,6 +105,11 @@ impl Gallery {
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
         match template {
+            Template::AiChat => self
+                .ai_chat
+                .get_or_insert_with(|| cx.new(|_| AiChat::new()))
+                .clone()
+                .into_any_element(),
             Template::Dashboard => self.dashboard(cx),
             Template::Login => self.login(cx),
         }

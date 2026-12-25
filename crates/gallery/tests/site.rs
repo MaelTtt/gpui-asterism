@@ -278,6 +278,65 @@ fn the_sidebar_follows_the_search_and_the_page(cx: &mut TestAppContext) {
     assert_eq!(page(&gallery, cx), Page::Components(None));
 }
 
+/// Mounts the AI Chat template in a window `width` pixels wide.
+fn mount_chat(cx: &mut TestAppContext, width: f32) -> &mut VisualTestContext {
+    cx.update(gpui_asterism::init);
+    let (_, cx) = cx
+        .add_window_view(|_, _| Gallery::new().with_page(Page::Templates(Some(Template::AiChat))));
+    cx.simulate_resize(size(px(width), px(860.0)));
+    frames(cx);
+    cx
+}
+
+/// Draws enough frames for what a click opened or closed to settle.
+fn frames(cx: &mut VisualTestContext) {
+    for _ in 0..40 {
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(16));
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.draw(cx).clear(cx);
+        });
+        cx.run_until_parked();
+    }
+}
+
+fn shows(cx: &mut VisualTestContext, label: &str) -> bool {
+    cx.update(|window, _| window.try_find_by_label(label).is_some())
+}
+
+const OPEN_DOCUMENT: &str = "Open JWT Token Refresh: Design & Rollout";
+
+#[gpui::test]
+fn the_chat_opens_its_document_beside_it(cx: &mut TestAppContext) {
+    let cx = mount_chat(cx, 1280.0);
+    assert!(shows(cx, "Close document"), "open at first");
+    click_label(cx, "Close document", |_| true);
+    frames(cx);
+    assert!(!shows(cx, "Close document"));
+    click_label(cx, OPEN_DOCUMENT, |_| true);
+    frames(cx);
+    assert!(shows(cx, "Close document"));
+}
+
+#[gpui::test]
+fn the_chat_opens_its_document_over_a_narrow_window(cx: &mut TestAppContext) {
+    let cx = mount_chat(cx, 700.0);
+    assert!(!shows(cx, "Close document"), "no room beside the chat");
+    assert!(!shows(cx, "Document actions"));
+    click_label(cx, OPEN_DOCUMENT, |_| true);
+    frames(cx);
+    assert!(shows(cx, "Document actions"));
+    click_label(cx, "Close", |_| true);
+    frames(cx);
+    assert!(!shows(cx, "Document actions"));
+
+    // The document takes its place beside the chat once there is room.
+    cx.simulate_resize(size(px(1280.0), px(860.0)));
+    frames(cx);
+    assert!(shows(cx, "Close document"));
+}
+
 #[test]
 fn pages_parse_from_their_names() {
     assert_eq!(Page::parse("components"), Some(Page::Components(None)));

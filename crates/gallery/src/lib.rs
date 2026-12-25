@@ -71,6 +71,8 @@ pub struct Gallery {
     tile_tops: site::TileTops,
     /// The Outline example's article, which its outline follows.
     outline_scroll: ScrollHandle,
+    /// The AI Chat template, once shown.
+    ai_chat: Option<Entity<templates::AiChat>>,
     /// The Dashboard template's state.
     dash_range: SharedString,
     dash_nav: SharedString,
@@ -267,6 +269,7 @@ impl Gallery {
             themes_scroll: ScrollHandle::new(),
             nav: None,
             theme_editor: None,
+            ai_chat: None,
             tile_tops: site::TileTops::default(),
             outline_scroll: ScrollHandle::new(),
             dash_range: "30d".into(),
