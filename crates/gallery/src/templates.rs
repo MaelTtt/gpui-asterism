@@ -2,6 +2,7 @@
 //! Astryx's website. All but Dashboard and Login are Astryx's own.
 
 mod ai_chat;
+mod contact_form;
 mod file_explorer;
 mod icons;
 mod kanban_board;
@@ -9,6 +10,7 @@ mod login_pages;
 mod settings_panels;
 
 pub(crate) use ai_chat::AiChat;
+pub(crate) use contact_form::ContactForm;
 pub(crate) use file_explorer::FileExplorer;
 pub(crate) use kanban_board::KanbanBoard;
 pub(crate) use login_pages::LoginPage;
@@ -23,6 +25,8 @@ use crate::Gallery;
 pub enum Template {
     /// A conversation with an agent beside the document it wrote.
     AiChat,
+    /// A lead's details and project, checked when the form is sent.
+    ContactForm,
     /// A store's analytics dashboard: navigation, stats, a chart, orders.
     Dashboard,
     /// Folders opened side by side in columns, and a file's details.
@@ -40,8 +44,9 @@ pub enum Template {
 }
 
 impl Template {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::AiChat,
+        Self::ContactForm,
         Self::Dashboard,
         Self::FileExplorer,
         Self::KanbanBoard,
@@ -55,6 +60,7 @@ impl Template {
     pub fn name(self) -> &'static str {
         match self {
             Self::AiChat => "AI Chat",
+            Self::ContactForm => "Contact Form",
             Self::Dashboard => "Dashboard",
             Self::FileExplorer => "File Explorer",
             Self::KanbanBoard => "Kanban Board",
@@ -70,6 +76,7 @@ impl Template {
     pub fn slug(self) -> &'static str {
         match self {
             Self::AiChat => "ai-chat",
+            Self::ContactForm => "contact-form",
             Self::Dashboard => "dashboard",
             Self::FileExplorer => "file-explorer",
             Self::KanbanBoard => "kanban-board",
@@ -90,6 +97,7 @@ impl Template {
     pub fn description(self) -> &'static str {
         match self {
             Self::AiChat => "A conversation with an agent beside the document it wrote.",
+            Self::ContactForm => "A form of every kind of field, checked when it is sent.",
             Self::Dashboard => "Store analytics with navigation, stats, a chart and recent orders.",
             Self::FileExplorer => "Folders opened side by side in columns, and a file's details.",
             Self::KanbanBoard => "A sprint's tasks as cards, dragged between columns.",
@@ -104,6 +112,7 @@ impl Template {
     /// telling part shows.
     pub(crate) fn thumbnail_offset(self) -> (f32, f32) {
         match self {
+            Self::ContactForm => (-150.0, -120.0),
             Self::Dashboard => (-200.0, -8.0),
             Self::Login => (-87.0, -86.0),
             Self::LoginCard => (-364.0, -80.0),
@@ -158,6 +167,11 @@ impl Gallery {
             Template::AiChat => self
                 .ai_chat
                 .get_or_insert_with(|| cx.new(|_| AiChat::new()))
+                .clone()
+                .into_any_element(),
+            Template::ContactForm => self
+                .contact_form
+                .get_or_insert_with(|| cx.new(|_| ContactForm::default()))
                 .clone()
                 .into_any_element(),
             Template::Dashboard => self.dashboard(cx),

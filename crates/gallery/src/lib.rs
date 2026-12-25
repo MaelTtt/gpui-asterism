@@ -73,6 +73,7 @@ pub struct Gallery {
     outline_scroll: ScrollHandle,
     /// The AI Chat template, once shown.
     ai_chat: Option<Entity<templates::AiChat>>,
+    contact_form: Option<Entity<templates::ContactForm>>,
     file_explorer: Option<Entity<templates::FileExplorer>>,
     kanban_board: Option<Entity<templates::KanbanBoard>>,
     login_card: Option<Entity<templates::LoginPage>>,
@@ -275,6 +276,7 @@ impl Gallery {
             nav: None,
             theme_editor: None,
             ai_chat: None,
+            contact_form: None,
             file_explorer: None,
             kanban_board: None,
             login_card: None,

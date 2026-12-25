@@ -66,8 +66,16 @@ fn the_gallery_navigates_between_its_pages(cx: &mut TestAppContext) {
 
     click_label(cx, "Templates", |_| true);
     assert_eq!(page(&gallery, cx), Page::Templates(None));
-    // The filters are in the middle, the login pages' own buttons beside it.
-    click_label(cx, "Login", |x| (500.0..900.0).contains(&x));
+    // The filter is above the login pages' own buttons.
+    let filter = cx.update(|window, _| {
+        let named = window.find_all_by_label("Login").into_iter();
+        named
+            .map(|element| element.bounds().center())
+            .min_by(|a, b| f32::from(a.y).total_cmp(&f32::from(b.y)))
+            .expect("a Login filter")
+    });
+    cx.simulate_click(filter, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
     let dashboard = cx.update(|window, _| {
         window
             .try_find_by_label("Open the Dashboard template")
@@ -415,6 +423,36 @@ fn the_split_login_signs_in(cx: &mut TestAppContext) {
     frames(cx);
     sign_in(cx);
     assert!(!shows(cx, "Login") && !shows(cx, "Sign up"));
+}
+
+#[gpui::test]
+fn a_contact_form_sent_empty_says_what_is_missing(cx: &mut TestAppContext) {
+    let cx = mount_template(cx, Template::ContactForm, 1440.0);
+    // Tall enough for the whole form.
+    cx.simulate_resize(size(px(1440.0), px(1600.0)));
+    frames(cx);
+    // Each error takes room above what follows it.
+    let goals = |cx: &mut VisualTestContext| center_of(cx, "Trade Show").y;
+    let below_goals = |cx: &mut VisualTestContext| center_of(cx, "Social media").y - goals(cx);
+    let (goals_at, below) = (goals(cx), below_goals(cx));
+    click_label(cx, "Submit", |_| true);
+    frames(cx);
+    assert!(goals(cx) > goals_at, "the details are missing");
+    let all_missing = below_goals(cx);
+    assert!(all_missing > below, "so are the goals, launch and budget");
+
+    click_label(cx, "Trade Show", |_| true);
+    frames(cx);
+    let goal_chosen = below_goals(cx);
+    assert!(goal_chosen < all_missing, "a chosen goal clears its error");
+    assert!(goal_chosen > below, "but not the others'");
+    for field in ["Full Name", "Email", "Company", "Phone"] {
+        click_label(cx, field, |_| true);
+        frames(cx);
+        cx.simulate_input("x");
+        frames(cx);
+    }
+    assert_eq!(goals(cx), goals_at, "a filled field clears its own");
 }
 
 /// The menu buttons of the Kanban Board's cards, from left to right and top

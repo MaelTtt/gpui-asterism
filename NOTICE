@@ -16,9 +16,9 @@ It contains material derived from Astryx (https://github.com/meta/astryx):
 - The components follow the visual specification of their Astryx
   counterparts, and draw some of their shapes from its path data.
 - crates/gallery/src/templates/ai_chat.rs, with the files in the folder of the
-  same name, and file_explorer.rs, kanban_board.rs, login_pages.rs and
-  settings_panels.rs beside it remake six of its page templates with those
-  templates' text. The Apple and Google marks in icons/apple.svg and
+  same name, and contact_form.rs, file_explorer.rs, kanban_board.rs,
+  login_pages.rs and settings_panels.rs beside it remake seven of its page
+  templates with those templates' text. The Apple and Google marks in icons/apple.svg and
   icons/google.svg there are drawn as in its Login Card template; they are
   trademarks of their owners.
 

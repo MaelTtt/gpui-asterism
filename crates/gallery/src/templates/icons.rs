@@ -5,6 +5,8 @@
 pub(super) const APPLE: &[u8] = include_bytes!("icons/apple.svg");
 pub(super) const APPS: &[u8] = include_bytes!("icons/squares-plus.svg");
 pub(super) const GOOGLE: &[u8] = include_bytes!("icons/google.svg");
+pub(super) const RAISED_HAND: &[u8] = include_bytes!("icons/hand-raised.svg");
+pub(super) const ROCKET: &[u8] = include_bytes!("icons/rocket-launch.svg");
 pub(super) const PACKAGE: &[u8] = include_bytes!("icons/cube.svg");
 
 pub(super) const ADJUSTMENTS: &[u8] = include_bytes!("icons/adjustments-horizontal.svg");

@@ -31,3 +31,4 @@ would fix it, and is marked once the library changed.
 | File Explorer | A folder opened past the window's edge stays out of sight: a scrolling `Stack` cannot be told where to scroll. Astryx's page leaves it out of sight too. | `Stack` and `StackItem` take a `ScrollHandle` (`scroll_handle`); our page brings what opens into view. | fixed |
 | Login Split | A page title in a display `Text` was not announced as a heading, and a display `Heading` is heavier. | `Text` takes a heading level (`heading`), as Astryx's `as="h1"`. | fixed |
 | Login Card | An `Icon` draws in one color, so Google's mark took a GPUI `img` of the SVG in a box of its own size. | Astryx's page writes the mark's SVG by hand too, so it stays with the app. | by design |
+| Contact Form | The goals are `Token`s a click turns blue, so only their color says which are chosen: a `Token` cannot be announced as pressed. | Astryx's cannot either; a `ToggleButton` can, and looks different. | by design |
