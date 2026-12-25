@@ -13,7 +13,7 @@ would fix it, and is marked once the library changed.
 | AI Chat | A document put in a `LayoutContent` that does not scroll by itself was as tall as its text, so it neither scrolled nor said why. `flex_1` does nothing there, `h_full` does. | Astryx's content is a block too, so only its documentation says so now. | fixed |
 | AI Chat | Messages pass sharply behind the composer. Astryx blurs them, which GPUI cannot do. | Fade them into the page's background around the composer. | fixed |
 | AI Chat | A page that paints its own background with `bg` cannot tell the components in it, which fade into the theme's body color instead (`ChatLayout`, `Carousel`, disabled controls). Only `Card`, `Section` and the like say what they paint. | Paint it with a `Section`, or make the way they do it public. | open |
-| AI Chat | Showing the document beside the chat or over it depends on the page's own width. Astryx uses a container query; here it takes a `canvas` that stores its width and notifies. | A component that gives its content the width it has. | open |
+| AI Chat | Showing the document beside the chat or over it depends on the page's own width. Astryx uses a container query; here it took a `canvas` that stored its width and notified. | GPUI has `container_query`, which gives its content the size it has. The guides show it now. | fixed |
 | AI Chat | Nearly every part seemed to need an id unlike all others (16 for timestamps and metadata lines alone), and a `DropdownMenu` a second one for its button. | They only need to differ within one parent, so `"time"` can repeat in every message. The guides say so now. | fixed |
 | AI Chat | `padding` is a number of pixels on `Card`, `Dialog` and `Layout`, and a `SpacingStep` on `Stack` and `ScrollableArea`. | Take a `SpacingStep` everywhere. It changes the API, so before a release. | open |
 | AI Chat | Astryx's page has a title that only screen readers read. | Port `VisuallyHidden`. | open |
@@ -21,5 +21,5 @@ would fix it, and is marked once the library changed.
 | AI Chat | Selecting text in the chat went on into the document beside it. | A selection stays in the `ChatLayout`, `LayoutContent` or `LayoutPanel` it starts in. | fixed |
 | AI Chat | On Linux, scrolling with a touchpad stopped dead when the fingers lifted. | Let the content coast, as GPUI leaves it out. | fixed |
 | Settings Panels | In a narrow window, the labels of `Switch` and `CheckboxInput` ran out of their row instead of wrapping. | Let them shrink, as Astryx's do. | fixed |
-| Settings Panels | Rows that repeat hold a link with the same id, and a `Stack` cannot take an id to tell them apart. It takes a `div` around each row. | Give `Stack` an `id`. | open |
+| Settings Panels | Rows that repeat hold a link with the same id, and a `Stack` cannot take an id to tell them apart. It took a `div` around each row. | Give `Stack` an `id`. | fixed |
 | Settings Panels | A sentence with a link in it ("See details in our Privacy Policy") cannot be one `Text`, which takes only a string. A wrapping `HStack` moves the whole link to the next line, never part of it. | Let `Text` take links among its words. | open |

@@ -329,7 +329,8 @@ fn a_setting_changes_only_when_it_is_saved(cx: &mut TestAppContext) {
 fn narrow_settings_show_their_list_or_a_section(cx: &mut TestAppContext) {
     const BACK: &str = "Back to Account settings";
     let cx = mount_template(cx, Template::SettingsPanels, 600.0);
-    assert!(shows(cx, "Travel for work"));
+    let row = center_of(cx, "Travel for work");
+    assert_eq!(row.x, px(300.0), "the list is as wide as the window");
     assert!(!shows(cx, BACK));
     click_label(cx, "Languages & currency", |_| true);
     frames(cx);

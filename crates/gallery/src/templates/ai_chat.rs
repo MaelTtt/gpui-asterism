@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime};
 
 use gpui_asterism::{prelude::FluentBuilder as _, *};
 
-use super::{demo, icons, watch_width};
+use super::{demo, icons};
 
 /// Where the document stops fitting beside the conversation
 /// (`MOBILE_MAX_WIDTH` in the template).
@@ -432,6 +432,21 @@ impl AiChat {
 
 impl Render for AiChat {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let page = cx.entity();
+        div()
+            .size_full()
+            .bg(cx.tokens().color.background_surface.hsla())
+            .child(container_query(move |size, _, cx| {
+                page.update(cx, |page, cx| {
+                    page.width = size.width;
+                    page.layout(cx)
+                })
+            }))
+    }
+}
+
+impl AiChat {
+    fn layout(&self, cx: &mut Context<'_, Self>) -> Div {
         let t = cx.tokens();
         let beside = self.panel_open && !self.is_narrow();
         let panel = Resizable::new("ai-chat-panel", self.panel)
@@ -442,11 +457,8 @@ impl Render for AiChat {
                 cx.notify();
             }));
         div()
-            .relative()
             .flex()
             .size_full()
-            .bg(t.color.background_surface.hsla())
-            .child(watch_width(cx.entity(), |page| &mut page.width))
             .child(
                 Section::new()
                     .padding(0.0)

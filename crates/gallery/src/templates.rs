@@ -87,28 +87,6 @@ fn demo(message: impl Into<SharedString>, cx: &mut App) {
     show_toast(ToastOptions::new(message.clone()).unique_id(message), cx);
 }
 
-/// Fills its container unseen and keeps `width` at how wide it is, drawing
-/// `page` again when that changes.
-fn watch_width<V: 'static>(
-    page: Entity<V>,
-    width: impl Fn(&mut V) -> &mut Pixels + 'static,
-) -> impl IntoElement {
-    canvas(
-        move |bounds, _, cx| {
-            page.update(cx, |page, cx| {
-                let width = width(page);
-                if *width != bounds.size.width {
-                    *width = bounds.size.width;
-                    cx.notify();
-                }
-            });
-        },
-        |_, (), _, _| {},
-    )
-    .absolute()
-    .size_full()
-}
-
 /// `value` with thousands separators.
 fn thousands(value: f64) -> String {
     let digits = format!("{:.0}", value.round());

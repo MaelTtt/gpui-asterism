@@ -78,6 +78,31 @@ impl Render for MyApp {
 }
 ```
 
+## Adapt a page to its own width
+
+`container_query` gives its content the size it has on screen, as a CSS
+container query does. It fills its container, so give that one a size. Its
+content is only as large as it needs, unless you make it fill too:
+
+```rust
+use gpui_asterism::*;
+
+fn page() -> impl IntoElement {
+    div().size_full().child(container_query(|size, _, _| {
+        let narrow = size.width < px(640.0);
+        Stack::new()
+            .size_full()
+            .direction(if narrow { Axis::Vertical } else { Axis::Horizontal })
+            .gap(SpacingStep::S4)
+            .child(Text::new("The list"))
+            .child(Text::new("What is chosen in it"))
+    }))
+}
+```
+
+In a view, clone `cx.entity()` into it, and call `update` on that to reach the
+view's state and `cx.listener`.
+
 ## Ask before deleting, and say it is done
 
 The dialog shows while `open` is true. `show_toast` works from anywhere in

@@ -6,7 +6,7 @@
 
 use gpui_asterism::{prelude::FluentBuilder as _, *};
 
-use super::{demo, icons, watch_width};
+use super::{demo, icons};
 
 /// Where the list and a section no longer fit side by side.
 const NARROW: Pixels = px(768.0);
@@ -514,6 +514,21 @@ impl SettingsPanels {
 
 impl Render for SettingsPanels {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let page = cx.entity();
+        div()
+            .size_full()
+            .bg(cx.tokens().color.background_surface.hsla())
+            .child(container_query(move |size, _, cx| {
+                page.update(cx, |page, cx| {
+                    page.width = size.width;
+                    div().size_full().child(page.layout(cx))
+                })
+            }))
+    }
+}
+
+impl SettingsPanels {
+    fn layout(&self, cx: &mut Context<'_, Self>) -> Layout {
         let t = cx.tokens();
         let narrow = self.is_narrow();
         let layout = if narrow && !self.drilled {
@@ -549,12 +564,7 @@ impl Render for SettingsPanels {
                         .child(section),
                 )
         };
-        div()
-            .relative()
-            .size_full()
-            .bg(t.color.background_surface.hsla())
-            .child(watch_width(cx.entity(), |page| &mut page.width))
-            .child(layout.height(LayoutHeight::Fill))
+        layout.height(LayoutHeight::Fill)
     }
 }
 
@@ -639,7 +649,8 @@ fn group(title: &'static str) -> Stack {
 fn login(cx: &App) -> Stack {
     let block = px(cx.tokens().space.s4);
     let device = |label: &'static str, seen: &'static str, current: bool| {
-        let row = HStack::new()
+        HStack::new()
+            .id(label)
             .gap(SpacingStep::S3)
             .v_align(StackAlign::Start)
             .py(block)
@@ -657,8 +668,7 @@ fn login(cx: &App) -> Stack {
                         .child(secondary(seen)),
                 ),
             )
-            .when(!current, |this| this.child(action("Log out")));
-        div().id(label).child(row)
+            .when(!current, |this| this.child(action("Log out")))
     };
     VStack::new()
         .gap(SpacingStep::S8)
