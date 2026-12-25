@@ -59,7 +59,9 @@ fn category(title: &str) -> &'static str {
             "Container"
         }
         "Avatar" | "Blockquote" | "Citation" | "Code" | "CodeBlock" | "EmptyState" | "Markdown"
-        | "Typography" | "Kbd" | "Thumbnail" | "Timer" | "Timestamp" | "Token" => "Content",
+        | "Typography" | "Icon" | "Kbd" | "Thumbnail" | "Timer" | "Timestamp" | "Token" => {
+            "Content"
+        }
         "Badge" | "Banner" | "ProgressBar" | "Skeleton" | "Spinner" | "StatusDot"
         | "FieldStatus" | "Toast" => "Feedback & Status",
         "Switch and Checkbox"
@@ -123,6 +125,7 @@ fn usage(title: &str) -> String {
              TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem"
             .to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
+        "Icon" => "Icon, IconColor, IconName, IconSize".to_owned(),
         "Lightbox" => "Lightbox, LightboxMedia".to_owned(),
         "Grid" => "Grid, GridColumns, GridSpan".to_owned(),
         "Outline" => "Outline, OutlineItem".to_owned(),

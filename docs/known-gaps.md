@@ -255,6 +255,11 @@
   this one draws the theme's focus ring, and parity has no focus case. Its
   `src` image is drawn with GPUI's image element and, as with `Avatar`,
   parity does not compare image pixels; its icon cases use an element.
+- `Icon` has no `variant`: none of the published themes draws a second set.
+  It does not read an app theme's rules on Astryx's `icon` target (a color, or
+  a size of its own per size name), which no published theme has either. Its
+  SVGs draw in one color, as GPUI draws every SVG; parity compares the theme's
+  icons only.
 - `ClickableCard` tells a click on a control inside it from one on its
   surface by whether a focusable element took the press first (GPUI's
   `prevent_default` on mouse down), where Astryx looks for an interactive

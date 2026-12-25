@@ -580,6 +580,9 @@
         "--*"
       ]
     },
+    "icon": {
+      "reads": []
+    },
     "input-clear-button": {
       "reads": []
     },

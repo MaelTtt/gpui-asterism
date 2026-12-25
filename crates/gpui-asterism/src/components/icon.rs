@@ -6,15 +6,17 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 use asterism_tokens::{Icon, IconPaint, Icons, StrokeCap, StrokeJoin};
 
+use super::{AstryxValue as _, astryx_values};
 use crate::theme::ActiveTheme as _;
 use gpui::{
     AnyElement, App, Bounds, FillOptions, FillRule, Hsla, IntoElement, LineCap, LineJoin,
     PathBuilder, PathStyle, Pixels, Point, StrokeOptions, Styled as _, Window, canvas, point, px,
 };
 
-/// An icon every theme's registry provides.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Glyph {
+/// An icon every theme draws, by its meaning (Astryx's `IconName`), for
+/// [`Icon`](super::Icon).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Glyph {
     Success,
     Error,
     Warning,
@@ -45,40 +47,41 @@ pub(crate) enum Glyph {
     Upload,
 }
 
+astryx_values!(Glyph {
+    Success => "success",
+    Error => "error",
+    Warning => "warning",
+    Info => "info",
+    Close => "close",
+    ChevronDown => "chevronDown",
+    ChevronLeft => "chevronLeft",
+    ChevronRight => "chevronRight",
+    ChevronsLeft => "chevronsLeft",
+    ChevronsRight => "chevronsRight",
+    StepperDown => "numberInput:stepperDown",
+    Check => "check",
+    Search => "search",
+    ArrowUp => "arrowUp",
+    ArrowDown => "arrowDown",
+    ArrowsUpDown => "arrowsUpDown",
+    Funnel => "funnel",
+    ExternalLink => "externalLink",
+    MoreHorizontal => "moreHorizontal",
+    Menu => "menu",
+    Drag => "drag",
+    Copy => "copy",
+    Calendar => "calendar",
+    Clock => "clock",
+    CheckDouble => "checkDouble",
+    Wrench => "wrench",
+    Stop => "stop",
+    Upload => "upload",
+});
+
 impl Glyph {
     /// Looks up a semantic Astryx icon name in the exported set.
     pub(crate) fn by_name(name: &str) -> Option<Self> {
-        Some(match name {
-            "success" => Self::Success,
-            "error" => Self::Error,
-            "warning" => Self::Warning,
-            "info" => Self::Info,
-            "close" => Self::Close,
-            "chevronDown" => Self::ChevronDown,
-            "chevronLeft" => Self::ChevronLeft,
-            "chevronRight" => Self::ChevronRight,
-            "chevronsLeft" => Self::ChevronsLeft,
-            "chevronsRight" => Self::ChevronsRight,
-            "numberInput:stepperDown" => Self::StepperDown,
-            "check" => Self::Check,
-            "search" => Self::Search,
-            "arrowUp" => Self::ArrowUp,
-            "arrowDown" => Self::ArrowDown,
-            "arrowsUpDown" => Self::ArrowsUpDown,
-            "funnel" => Self::Funnel,
-            "externalLink" => Self::ExternalLink,
-            "moreHorizontal" => Self::MoreHorizontal,
-            "menu" => Self::Menu,
-            "drag" => Self::Drag,
-            "copy" => Self::Copy,
-            "calendar" => Self::Calendar,
-            "clock" => Self::Clock,
-            "checkDouble" => Self::CheckDouble,
-            "wrench" => Self::Wrench,
-            "stop" => Self::Stop,
-            "upload" => Self::Upload,
-            _ => return None,
-        })
+        Self::from_astryx_name(name)
     }
 
     /// The chevron to draw for this one, which points along the reading

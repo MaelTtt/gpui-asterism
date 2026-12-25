@@ -2,7 +2,7 @@
 
 # Coverage
 
-169 of 209 Astryx components are ported. For each, the Astryx props its
+170 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -70,6 +70,7 @@ yet:
 | `Spinner` | `size`, `shade`, `label`, `aria-label` | `xstyle` |
 | `StatusDot` | `variant`, `label`, `isPulsing`, `tooltip`, `icon` | `xstyle` |
 | `FieldStatus` | `type`, `message`, `variant` | `id` |
+| `Icon` | `icon`, `color`, `size`, `label` | `variant`, `xstyle`, `className`, `style`, `ref` |
 | `NavIcon` | `icon` | none |
 | `Breadcrumbs` | `children`, `separator`, `variant`, `label` | `xstyle` |
 | `Citation` | `source`, `number`, `variant` | none |

@@ -3676,6 +3676,38 @@ impl Render for Gallery {
                 )
         });
 
+        let icons = shown.has("Icon").then(|| {
+            const HEART: &[u8] = br#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 21 3.5 12.5a5.5 5.5 0 0 1 8.5-7 5.5 5.5 0 0 1 8.5 7z"/></svg>"#;
+            VStack::new()
+                .gap(SpacingStep::S4)
+                .child(
+                    row().gap_5().items_center().children(
+                        [IconSize::Xsm, IconSize::Sm, IconSize::Md, IconSize::Lg]
+                            .map(|size| Icon::new(IconName::Search).size(size)),
+                    ),
+                )
+                .child(
+                    row().gap_5().items_center().children(
+                        [
+                            (IconName::Success, IconColor::Success),
+                            (IconName::Warning, IconColor::Warning),
+                            (IconName::Error, IconColor::Error),
+                            (IconName::Info, IconColor::Info),
+                            (IconName::Calendar, IconColor::Accent),
+                            (IconName::Copy, IconColor::Secondary),
+                        ]
+                        .map(|(name, color)| Icon::new(name).color(color)),
+                    ),
+                )
+                .child(
+                    row()
+                        .gap(px(t.space.s2))
+                        .items_center()
+                        .child(Icon::svg(HEART).color(IconColor::Red))
+                        .child(Text::new("An SVG of the app's own")),
+                )
+        });
+
         let nav_icons = shown.has("NavIcon").then(|| {
             row()
                 .gap_5()
@@ -6135,6 +6167,11 @@ impl Render for Gallery {
                 "FieldStatus",
                 "A field's message, attached under a control or detached with an icon.",
                 field_statuses,
+            ),
+            Demo::new(
+                "Icon",
+                "The theme's icons by their meaning, or an SVG of your own.",
+                icons,
             ),
             Demo::new(
                 "NavIcon",

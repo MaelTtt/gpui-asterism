@@ -38,23 +38,24 @@ use gpui_asterism::{
     ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
     FieldStatusPlacement, FieldStatusVariant, FileInput, FileInputMode, FormLayout,
     FormLayoutDirection, FormOptionality, Grid, GridAlign, GridColumns, GridRepeat, GridSpan,
-    GridSpanColumns, HStack, Heading, HeadingType, HourFormat, HoverCard, IconButton, InfoTip,
-    InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign,
-    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Lightbox,
-    LightboxMedia, Link, List, ListDensity, ListEdge, ListItem, ListStyle, Markdown,
-    MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MarkdownSource, MediaTheme,
-    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
-    MobileNav, MobileNavSide, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon,
-    NumberInput, Outline, OutlineDensity, OutlineItem, OverflowCollapse, OverflowList, Overlay,
-    OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize,
-    PaginationVariant, ParentElement as _, PillPlacement, Popover, PopoverAlignment,
-    PopoverPlacement, PowerSearch, PowerSearchConfig, PowerSearchDateUnit, PowerSearchDay,
-    PowerSearchEntity, PowerSearchField, PowerSearchFilter, PowerSearchInput, PowerSearchNumbers,
-    PowerSearchOperator, PowerSearchOption, PowerSearchRelativeDate, PowerSearchResultCount,
-    PowerSearchValue, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
-    Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis,
-    ScrollableArea, ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider,
-    SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    GridSpanColumns, HStack, Heading, HeadingType, HourFormat, HoverCard, Icon, IconButton,
+    IconColor, IconName, IconSize, InfoTip, InfoTipSize, InputGroup, InputGroupText, InputStatus,
+    InputStatusType, IntoElement, ItemAlign, Kbd, Layout, LayoutContent, LayoutFooter,
+    LayoutHeader, LayoutHeight, LayoutPanel, Lightbox, LightboxMedia, Link, List, ListDensity,
+    ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign, MarkdownDensity,
+    MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode, MetadataLabelPosition,
+    MetadataList, MetadataListColumns, MetadataListItem, MobileNav, MobileNavSide, MoreMenu,
+    MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline, OutlineDensity,
+    OutlineItem, OverflowCollapse, OverflowList, Overlay, OverlayAlign, OverlayPosition,
+    OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
+    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, PowerSearch, PowerSearchConfig,
+    PowerSearchDateUnit, PowerSearchDay, PowerSearchEntity, PowerSearchField, PowerSearchFilter,
+    PowerSearchInput, PowerSearchNumbers, PowerSearchOperator, PowerSearchOption,
+    PowerSearchRelativeDate, PowerSearchResultCount, PowerSearchValue, ProgressBar,
+    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
+    ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider, SectionVariant,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
     SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
@@ -163,6 +164,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<SpinnerProps>("Spinner", false, spinner),
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
     mapping::<FieldStatusProps>("FieldStatus", false, field_status),
+    mapping::<IconProps>("Icon", false, icon),
     mapping::<NavIconProps>("NavIcon", false, nav_icon),
     mapping::<BreadcrumbsProps>("Breadcrumbs", true, breadcrumbs),
     mapping::<CitationProps>("Citation", false, citation),
@@ -3618,6 +3620,28 @@ fn stepper(
         stepper = stepper.step(step);
     }
     Ok(stepper.into_any_element())
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct IconProps {
+    icon: Astryx<IconName>,
+    size: Option<Astryx<IconSize>>,
+    color: Option<Astryx<IconColor>>,
+    label: Option<String>,
+}
+
+fn icon(
+    props: &Map<String, Value>,
+    _: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: IconProps = parse(props)?;
+    Ok(Icon::new(p.icon.0)
+        .when_some(p.size, |this, size| this.size(size.0))
+        .when_some(p.color, |this, color| this.color(color.0))
+        .when_some(p.label, |this, label| this.label(id, label))
+        .into_any_element())
 }
 
 #[derive(Deserialize)]
@@ -10162,22 +10186,22 @@ mod tests {
         DividerVariant, DrawerSide, DropdownMenuItemVariant, DropdownMenuSubMenuPresentation,
         EdgeCompensation, ElementSize, Elevation, EnterKeyHint, EntryErrorBehavior,
         FieldStatusPlacement, FieldStatusVariant, FileInputMode, FormLayoutDirection,
-        FormOptionality, GridAlign, HeadingType, HourFormat, InfoTipSize, InputStatusType,
-        ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle, MarkdownContentAlign,
-        MarkdownDensity, MarkdownDisplay, MediaThemeMode, MetadataLabelPosition,
-        MetadataListColumns, MobileNavSide, MultiSelectorTriggerDisplay, OutlineDensity,
-        OverflowCollapse, OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn,
-        PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment, PopoverPlacement,
-        ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant, SegmentedControlLayout,
-        SelectableCardGroupType, SelectorIndicatorPosition, SelectorOptionLayout, SelectorVariant,
-        SkeletonRadius, SliderValueDisplay, SpacingStep, SpinnerShade, SpinnerSize, StackAlign,
-        StackItemSize, StackWrap, StatusDotVariant, StepIndicator, StepIndicatorPosition,
-        StepStatus, StepperCollapsedVariant, StepperDensity, SwitchLabelPosition,
-        SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow, TableDensity,
-        TableDividers, TableFilterVariant, TablePaginationAlign, TablePaginationPosition,
-        TablePaginationVariant, TableTextOverflow, TableVerticalAlign, TextColor, TextJustify,
-        TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat, TimestampFormat,
-        ToastType, ToggleButtonGroupType, TokenColor, TokenizerOverflowBehavior,
+        FormOptionality, GridAlign, HeadingType, HourFormat, IconColor, IconSize, InfoTipSize,
+        InputStatusType, ItemAlign, LayoutHeight, ListDensity, ListEdge, ListStyle,
+        MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MediaThemeMode,
+        MetadataLabelPosition, MetadataListColumns, MobileNavSide, MultiSelectorTriggerDisplay,
+        OutlineDensity, OverflowCollapse, OverlayAlign, OverlayPosition, OverlayScrim,
+        OverlayShowOn, PaginationSize, PaginationVariant, PillPlacement, PopoverAlignment,
+        PopoverPlacement, ProgressBarVariant, ScrollAxis, ScrollableAreaRole, SectionVariant,
+        SegmentedControlLayout, SelectableCardGroupType, SelectorIndicatorPosition,
+        SelectorOptionLayout, SelectorVariant, SkeletonRadius, SliderValueDisplay, SpacingStep,
+        SpinnerShade, SpinnerSize, StackAlign, StackItemSize, StackWrap, StatusDotVariant,
+        StepIndicator, StepIndicatorPosition, StepStatus, StepperCollapsedVariant, StepperDensity,
+        SwitchLabelPosition, SwitchLabelSpacing, TabListEdge, TabListLayout, TabListOverflow,
+        TableDensity, TableDividers, TableFilterVariant, TablePaginationAlign,
+        TablePaginationPosition, TablePaginationVariant, TableTextOverflow, TableVerticalAlign,
+        TextColor, TextJustify, TextRole, TextSize, TextWeight, ThumbnailShowRemoveOn, TimerFormat,
+        TimestampFormat, ToastType, ToggleButtonGroupType, TokenColor, TokenizerOverflowBehavior,
         TooltipFocusTrigger, TransferListCommitBehavior, TreeListDensity, TreeListVariant,
     };
     use serde_json::{Map, Value, json};
@@ -10438,6 +10462,8 @@ mod tests {
                 names::<AvatarStatusDotVariant>(),
             ),
             ("StatusDot", "variant", names::<StatusDotVariant>()),
+            ("Icon", "size", names::<IconSize>()),
+            ("Icon", "color", names::<IconColor>()),
             ("InfoTip", "size", names::<InfoTipSize>()),
             ("Stack", "direction", names::<Axis>()),
             (

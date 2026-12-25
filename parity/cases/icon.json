@@ -1,0 +1,29 @@
+{
+  "component": "Icon",
+  "cases": [
+    {"name": "default", "props": {"icon": "search"}},
+    {"name": "xsm", "props": {"icon": "check", "size": "xsm"}},
+    {"name": "sm", "props": {"icon": "calendar", "size": "sm"}},
+    {"name": "md", "props": {"icon": "close", "size": "md"}},
+    {"name": "lg", "props": {"icon": "clock", "size": "lg"}},
+    {"name": "primary", "props": {"icon": "copy", "color": "primary"}},
+    {"name": "secondary", "props": {"icon": "menu", "color": "secondary"}},
+    {"name": "tertiary", "props": {"icon": "funnel", "color": "tertiary"}},
+    {"name": "disabled", "props": {"icon": "wrench", "color": "disabled"}},
+    {"name": "accent", "props": {"icon": "chevronRight", "color": "accent"}},
+    {"name": "info", "props": {"icon": "info", "color": "info", "label": "Information"}},
+    {"name": "success", "props": {"icon": "success", "color": "success"}},
+    {"name": "error", "props": {"icon": "error", "color": "error"}},
+    {"name": "warning", "props": {"icon": "warning", "color": "warning"}},
+    {"name": "blue", "props": {"icon": "upload", "color": "blue"}},
+    {"name": "red", "props": {"icon": "stop", "color": "red"}},
+    {"name": "green", "props": {"icon": "checkDouble", "color": "green"}},
+    {"name": "gray", "props": {"icon": "drag", "color": "gray"}},
+    {"name": "cyan", "props": {"icon": "externalLink", "color": "cyan"}},
+    {"name": "teal", "props": {"icon": "arrowsUpDown", "color": "teal"}},
+    {"name": "yellow", "props": {"icon": "moreHorizontal", "color": "yellow"}},
+    {"name": "orange", "props": {"icon": "arrowUp", "color": "orange"}},
+    {"name": "pink", "props": {"icon": "chevronsLeft", "color": "pink"}},
+    {"name": "purple", "props": {"icon": "chevronDown", "color": "purple"}}
+  ]
+}

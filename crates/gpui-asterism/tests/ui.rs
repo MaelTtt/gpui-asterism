@@ -18229,6 +18229,27 @@ mod transfer_list_selector {
     }
 }
 
+#[gpui::test]
+fn only_a_labeled_icon_is_read_out(cx: &mut TestAppContext) {
+    use gpui_asterism::{Icon, IconName};
+
+    let cx = mount(cx, || {
+        div()
+            .child(Icon::new(IconName::Search))
+            .child(Icon::new(IconName::Success).label("done", "Completed"))
+            .child(Icon::svg(b"<svg/>").label("logo", "Acme"))
+            .into_any_element()
+    });
+    let names: Vec<_> = nodes_with_role(cx, "Image")
+        .iter()
+        .map(|aria| aria["label"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(names.len(), 2, "{names:?}");
+    for name in ["Completed", "Acme"] {
+        assert!(names.iter().any(|n| n == name), "{names:?}");
+    }
+}
+
 mod bottom_sheet {
     use gpui_asterism::{
         BottomSheet, BottomSheetHeight, MouseDownEvent, MouseMoveEvent, MouseUpEvent,

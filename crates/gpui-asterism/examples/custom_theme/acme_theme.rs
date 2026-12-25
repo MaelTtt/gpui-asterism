@@ -15,7 +15,7 @@ use gpui_asterism::tokens::{
 const _: () = {
     const OUTDATED: &str =
         "generated for another version of gpui-asterism; run `cargo xtask theme` again";
-    assert!(Component::COUNT == 277, "{}", OUTDATED);
+    assert!(Component::COUNT == 278, "{}", OUTDATED);
     assert!(Component::Badge as usize == 13, "{}", OUTDATED);
     assert!(Component::Button as usize == 29, "{}", OUTDATED);
     assert!(Component::Calendar as usize == 31, "{}", OUTDATED);
@@ -84,20 +84,20 @@ const _: () = {
     );
     assert!(Component::FileInput as usize == 110, "{}", OUTDATED);
     assert!(Component::Heading as usize == 115, "{}", OUTDATED);
-    assert!(Component::Item as usize == 122, "{}", OUTDATED);
-    assert!(Component::ProgressBar as usize == 173, "{}", OUTDATED);
-    assert!(Component::ProgressBarFill as usize == 174, "{}", OUTDATED);
-    assert!(Component::Section as usize == 182, "{}", OUTDATED);
-    assert!(Component::SegmentedControl as usize == 183, "{}", OUTDATED);
+    assert!(Component::Item as usize == 123, "{}", OUTDATED);
+    assert!(Component::ProgressBar as usize == 174, "{}", OUTDATED);
+    assert!(Component::ProgressBarFill as usize == 175, "{}", OUTDATED);
+    assert!(Component::Section as usize == 183, "{}", OUTDATED);
+    assert!(Component::SegmentedControl as usize == 184, "{}", OUTDATED);
     assert!(
-        Component::SegmentedControlItem as usize == 184,
+        Component::SegmentedControlItem as usize == 185,
         "{}",
         OUTDATED
     );
-    assert!(Component::Switch as usize == 218, "{}", OUTDATED);
-    assert!(Component::Text as usize == 238, "{}", OUTDATED);
-    assert!(Component::TimeInput as usize == 244, "{}", OUTDATED);
-    assert!(Component::TreeListItem as usize == 269, "{}", OUTDATED);
+    assert!(Component::Switch as usize == 219, "{}", OUTDATED);
+    assert!(Component::Text as usize == 239, "{}", OUTDATED);
+    assert!(Component::TimeInput as usize == 245, "{}", OUTDATED);
+    assert!(Component::TreeListItem as usize == 270, "{}", OUTDATED);
 };
 
 const ACME_ICONS: &Icons = &Icons {
@@ -1538,6 +1538,7 @@ const ACME_LIGHT_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     &[],
+    &[],
     ACME_LIGHT_ITEM_RULES,
     &[],
     &[],
@@ -1811,6 +1812,7 @@ const ACME_DARK_COMPONENTS: &[&[ComponentRule]; Component::COUNT] = &[
     &[],
     &[],
     ACME_HEADING_RULES,
+    &[],
     &[],
     &[],
     &[],
