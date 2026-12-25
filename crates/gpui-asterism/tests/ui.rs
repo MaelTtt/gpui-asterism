@@ -3891,6 +3891,67 @@ fn a_mouse_wheel_step_glides_where_a_touchpad_follows_at_once(cx: &mut TestAppCo
         3.0 * step + 10.0,
         "a touchpad moves it at once"
     );
+    for _ in 0..10 {
+        frame_after(cx, 20);
+    }
+    assert_eq!(scrolled(cx), 3.0 * step + 10.0, "one move does not coast");
+
+    // macOS and Windows send a touchpad's momentum themselves.
+    if cfg!(not(target_os = "linux")) {
+        return;
+    }
+    let swipe = |cx: &mut VisualTestContext, by: f32| {
+        for _ in 0..4 {
+            wheel(cx, ScrollDelta::Pixels(point(px(0.0), px(by))));
+            cx.executor().advance_clock(Duration::from_millis(8));
+        }
+        scrolled(cx)
+    };
+    let coast = |cx: &mut VisualTestContext| {
+        for _ in 0..150 {
+            frame_after(cx, 20);
+        }
+        scrolled(cx)
+    };
+    let top = |cx: &mut VisualTestContext| {
+        wheel(cx, ScrollDelta::Pixels(point(px(0.0), px(1000.0))));
+        coast(cx);
+        assert_eq!(scrolled(cx), 0.0);
+    };
+    top(cx);
+    let lifted = swipe(cx, -2.0);
+    assert_eq!(lifted, 8.0);
+    let ended = coast(cx);
+    assert!(
+        ended > lifted + 40.0 && ended < 200.0,
+        "a lifted swipe coasts: {ended}"
+    );
+
+    top(cx);
+    let lifted = swipe(cx, -0.5);
+    assert_eq!(coast(cx), lifted, "a slow swipe stays where it is");
+
+    top(cx);
+    swipe(cx, -2.0);
+    frame_after(cx, 30);
+    frame_after(cx, 30);
+    let moving = scrolled(cx);
+    assert!(moving > 8.0);
+    cx.simulate_mouse_down(
+        point(px(20.0), px(45.0)),
+        gpui::MouseButton::Left,
+        gpui::Modifiers::default(),
+    );
+    assert_eq!(coast(cx), moving, "a press ends the coast");
+
+    top(cx);
+    swipe(cx, -20.0);
+    assert_eq!(coast(cx), 210.0, "a coast ends where the content does");
+
+    top(cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    let lifted = swipe(cx, -2.0);
+    assert_eq!(coast(cx), lifted, "reduced motion takes the coast away");
 }
 /// Shows `build`'s element in a window that already drew without it, as
 /// opening a page does, then runs only the frames components ask for.
@@ -14989,6 +15050,48 @@ fn a_selection_runs_across_selectable_texts(cx: &mut TestAppContext) {
     let cx = mount_in_root(cx, selectable_texts);
     drag(cx, (1.0, 10.0), (290.0, 90.0));
     assert_eq!(selected(cx), "Release notes\nFaster lists");
+}
+
+#[gpui::test]
+fn a_selection_stays_in_the_region_it_starts_in(cx: &mut TestAppContext) {
+    fn rows(names: [&'static str; 2]) -> impl Iterator<Item = gpui::Div> {
+        names
+            .into_iter()
+            .map(|name| div().h(px(40.0)).child(Text::new(name).selectable(name)))
+    }
+    let cx = mount_in_root(cx, || {
+        div()
+            .flex()
+            .size_full()
+            .child(div().w(px(90.0)).h_full().child(
+                gpui_asterism::ChatLayout::new("chat", div()).children(rows(["Hello", "Bye"])),
+            ))
+            .child(
+                div().w(px(180.0)).h_full().child(
+                    Layout::new()
+                        .start(
+                            LayoutPanel::new()
+                                .width(px(90.0))
+                                .padding(0.0)
+                                .children(rows(["Files", "Trash"])),
+                        )
+                        .content(
+                            LayoutContent::new()
+                                .padding(0.0)
+                                .children(rows(["Title", "Body"])),
+                        ),
+                ),
+            )
+            .into_any_element()
+    });
+    for (left, text) in [
+        (0.0, "Hello\nBye"),
+        (90.0, "Files\nTrash"),
+        (180.0, "Title\nBody"),
+    ] {
+        drag(cx, (left + 1.0, 10.0), (left + 85.0, 50.0));
+        assert_eq!(selected(cx), text);
+    }
 }
 
 #[gpui::test]

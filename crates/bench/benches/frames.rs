@@ -162,6 +162,9 @@ fn swipe(window: &mut BenchWindowContext<'_, '_>, handle: &ScrollHandle) {
     let max = f32::from(handle.max_offset().y);
     assert!(max > SWIPE * 4.0, "the content scrolls ({max}px)");
     start_apart(handle);
+    // A slow frame would pass for the fingers lifting, and the content would
+    // coast: which frames are counted would depend on the machine.
+    window.update(|_, cx| cx.set_reduce_motion(true));
     let mut direction = -1.0;
     let mut moved = 0.0_f32;
     frames(window, |window| {

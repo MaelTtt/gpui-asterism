@@ -99,6 +99,13 @@
   something that takes the wheel for a container (a cover over live
   content) shares its `ScrollGlide` (`contain_scroll_with`,
   `ScrollGlide::scroll`).
+- On Wayland, GPUI does not say when fingers leave a touchpad, which is when
+  an app starts the momentum macOS and Windows send themselves. These
+  containers take 24 ms without a move as the lift, so fingers that stop dead
+  and stay down let the content coast too, until they move again. Putting
+  them back down does not stop it; a move, a click or a key that scrolls does.
+  On X11, GPUI reports a touchpad as a mouse wheel, so there it glides by
+  steps.
 - Built-in text follows the locale's language but not its direction: an
   Arabic or Hebrew locale does not turn the layout right to left; setting
   gpui-base's `LayoutDirection` does. The components then mirror their rows,
@@ -269,12 +276,15 @@
   `--duration-fast` fade, and it has no touch press (Astryx's press
   controller). It has no `target`, and Ctrl or Cmd-click is an ordinary
   click: GPUI opens every link in the system browser.
-- `CodeBlock` colors JSON and Rust only; code in another language is drawn
-  in one color. A collapsed block's code opens and closes by its height
-  alone. Diffs (`isDiff`), custom tokenizers and
-  per-block syntax themes are not ported, and a theme's own rules for the
-  header, title or copy button (no bundled theme has any) are not read. A Rust raw string opened with more
-  than four `#` is not read as one string. A copy cannot fail in GPUI, so
+- `CodeBlock` colors the languages Astryx has built in. The ones it ships as
+  separate modules (`CodeBlock/languages`: Dockerfile, GraphQL, Java, Lua,
+  Objective-C, PowerShell, Ruby, Thrift, TOML) are drawn in one color. A
+  collapsed block's code opens and closes by its height alone. Diffs
+  (`isDiff`), custom tokenizers and per-block syntax themes are not ported,
+  and a theme's own rules for the header, title or copy button (no bundled
+  theme has any) are not read. A raw string is not read as one string when
+  it opens with more than four `#` in Rust or three in Swift, or with a
+  delimiter of its own in C++. A copy cannot fail in GPUI, so
   there is no `onCopyError`. All of the code is laid out at once, so a very
   long file costs more than its visible part. Wrapped code breaks as
   described under `TextArea`, and its parity cases avoid that edge. GPUI

@@ -248,8 +248,10 @@ impl Text {
 
     /// Let the pointer select the text, as on the web: drag over it, double
     /// click a word or triple click a line, then copy with Ctrl-C or Cmd-C.
-    /// A drag runs on through every selectable text of the window, in the
-    /// order they are drawn. `id` tells this text from its siblings.
+    /// A drag runs on through every selectable text of the window, or of the
+    /// [`ChatLayout`](crate::ChatLayout), [`LayoutContent`](crate::LayoutContent)
+    /// or [`LayoutPanel`](crate::LayoutPanel) it starts in, in the order they
+    /// are drawn. `id` tells this text from its siblings.
     ///
     /// Text cut by [`Text::max_lines`] is not selectable.
     #[must_use]

@@ -6,7 +6,7 @@ use gpui::{
     ParentElement, Pixels, Refineable as _, RenderOnce, ScrollEvent, ScrollHandle, SharedString,
     StatefulInteractiveElement as _, Style, StyleRefinement, Styled, Window,
     base::{
-        TestSupportExt as _,
+        ElementExt as _, TestSupportExt as _,
         motion::{self, Transition},
     },
     canvas, fill, linear_color_stop, linear_gradient, point,
@@ -238,6 +238,7 @@ impl RenderOnce for ChatLayout {
         let (followed, held) = (state.clone(), state);
         let drawn = last.clone();
         let style = self.style;
+        let selection = (self.id.clone(), "selection");
         div()
             .on_children_prepainted(move |_, window, cx| {
                 let last = drawn.0.borrow().clone();
@@ -272,6 +273,8 @@ impl RenderOnce for ChatLayout {
                 this.style().refine(&style);
                 this
             })
+            // Text selected in it leaves out the text beside it.
+            .contain_text_selection(selection)
     }
 }
 

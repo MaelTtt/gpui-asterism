@@ -9,8 +9,8 @@ use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement, ParentElement,
     Pixels, Refineable as _, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
-    px,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, base::ElementExt as _,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{Div, div};
@@ -412,9 +412,10 @@ impl ScrollRegion {
     }
 
     /// `region`, given `id`, scrolling as `scroll` says, with the role and
-    /// name.
+    /// name. Text selected in it leaves out the text beside it.
     fn apply(self, id: ElementId, region: Div, scroll: bool) -> AnyElement {
         let overflows = self.overflows;
+        let selection = (id.clone(), "selection");
         region
             .when_some(self.handle.clone(), |this, handle| {
                 this.on_children_prepainted(move |_, window, _| {
@@ -439,6 +440,7 @@ impl ScrollRegion {
             })
             .when_some(self.role, |this, role| this.role(role))
             .when_some(self.label, |this, label| this.aria_label(label))
+            .contain_text_selection(selection)
             .into_any_element()
     }
 }
