@@ -199,6 +199,16 @@
         "padding"
       ]
     },
+    "carousel": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "carousel-scroller": {
+      "reads": [
+        "--*"
+      ]
+    },
     "center": {
       "reads": []
     },

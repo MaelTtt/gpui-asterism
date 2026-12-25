@@ -286,6 +286,9 @@ async function applyState(page, i, state, keys = [], pointer = null, clicks = []
     }, i, point);
   const moveToPointer = async () => {
     const pos = await inCase(pointer);
+    // An anchored layer (a Carousel's buttons) follows a scroll in the next
+    // frame; the pointer would pass where it is not yet.
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
     await page.mouse.move(pos.x, pos.y);
   };
   for (const click of clicks) {

@@ -15,6 +15,7 @@ mod button_group;
 mod calendar;
 mod calendar_popup;
 mod card;
+mod carousel;
 mod center;
 mod chat;
 mod checkbox;
@@ -101,6 +102,7 @@ mod side_nav;
 mod skeleton;
 pub(crate) mod skip_ink;
 mod slider;
+mod smooth_scroll;
 mod spinner;
 mod stack;
 mod status_dot;
@@ -156,6 +158,7 @@ pub use button::{Button, ButtonVariant, IconButton};
 pub use button_group::ButtonGroup;
 pub use calendar::{Calendar, CalendarHandle, CalendarValue};
 pub use card::{Card, CardVariant};
+pub use carousel::{Carousel, CarouselHandle};
 pub use center::{Center, CenterAxis};
 pub use chat::{
     ChatBubbleGroup, ChatComposer, ChatComposerDrawer, ChatComposerFile, ChatComposerInput,

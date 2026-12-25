@@ -17,43 +17,44 @@ use gpui_asterism::{
     AvatarShape, AvatarSize, AvatarStatusDot, AvatarStatusDotVariant, Axis, Badge, BadgeVariant,
     Banner, BannerContainer, BannerStatus, Blockquote, BreadcrumbItem, Breadcrumbs,
     BreadcrumbsVariant, Button, ButtonGroup, ButtonVariant, Calendar, CalendarValue, Card,
-    CardVariant, Center, CenterAxis, ChatBubbleGroup, ChatComposer, ChatComposerDrawer,
-    ChatComposerInput, ChatComposerInsert, ChatComposerStatus, ChatComposerStatusPosition,
-    ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatLayout, ChatLayoutScrollButton,
-    ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata,
-    ChatMessageSender, ChatMessageStatus, ChatSendButton, ChatSystemMessage,
-    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
-    Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, ClickableCard, Code,
-    CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor, CodeSize, Collapsible,
-    CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup, CollapsibleGroupType,
-    ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter, CommandPaletteGroup,
-    CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin, CommentUser,
-    CommentUserKind, ComplexSelector, ContextMenu, ControlSize, Date, DateInput, DateInputFormat,
-    DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog, DialogHeader,
-    DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer, DrawerHeader,
-    DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider, DropdownMenuEntry,
-    DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup,
-    DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, EdgeCompensation,
-    ElementId, ElementSize, Elevation, EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus,
-    FieldStatusPlacement, FieldStatusVariant, FileInput, FileInputMode, FormLayout,
-    FormLayoutDirection, FormOptionality, Grid, GridAlign, GridColumns, GridRepeat, GridSpan,
-    GridSpanColumns, HStack, Heading, HeadingType, HourFormat, HoverCard, IconButton, InfoTip,
-    InfoTipSize, InputGroup, InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign,
-    Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Lightbox,
-    LightboxMedia, Link, List, ListDensity, ListEdge, ListItem, ListStyle, Markdown,
-    MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MarkdownSource, MediaTheme,
-    MediaThemeMode, MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem,
-    MobileNav, MobileNavSide, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon,
-    NumberInput, Outline, OutlineDensity, OutlineItem, OverflowCollapse, OverflowList, Overlay,
-    OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize,
-    PaginationVariant, ParentElement as _, PillPlacement, Popover, PopoverAlignment,
-    PopoverPlacement, PowerSearch, PowerSearchConfig, PowerSearchDateUnit, PowerSearchDay,
-    PowerSearchEntity, PowerSearchField, PowerSearchFilter, PowerSearchInput, PowerSearchNumbers,
-    PowerSearchOperator, PowerSearchOption, PowerSearchRelativeDate, PowerSearchResultCount,
-    PowerSearchValue, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
-    Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis,
-    ScrollableArea, ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider,
-    SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    CardVariant, Carousel, CarouselHandle, Center, CenterAxis, ChatBubbleGroup, ChatComposer,
+    ChatComposerDrawer, ChatComposerInput, ChatComposerInsert, ChatComposerStatus,
+    ChatComposerStatusPosition, ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatLayout,
+    ChatLayoutScrollButton, ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant,
+    ChatMessageList, ChatMessageMetadata, ChatMessageSender, ChatMessageStatus, ChatSendButton,
+    ChatSystemMessage, ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall,
+    ChatToolCallStatus, ChatToolCalls, Checkbox, CheckboxList, CheckboxListItem, Citation,
+    CitationVariant, ClickableCard, Code, CodeBlock, CodeBlockContainer, CodeBlockSize, CodeColor,
+    CodeSize, Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
+    CollapsibleGroupType, ColumnWidth, CommandPalette, CommandPaletteEmpty, CommandPaletteFooter,
+    CommandPaletteGroup, CommandPaletteInput, CommandPaletteItem, CommandPaletteList, CommentPin,
+    CommentUser, CommentUserKind, ComplexSelector, ContextMenu, ControlSize, Date, DateInput,
+    DateInputFormat, DateRange, DateRangeInput, DateRangePreset, DateTime, DateTimeInput, Dialog,
+    DialogHeader, DialogPosition, DialogPurpose, DialogVariant, Divider, DividerVariant, Drawer,
+    DrawerHeader, DrawerSide, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
+    DropdownMenuEntry, DropdownMenuGroup, DropdownMenuItem, DropdownMenuItemVariant,
+    DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSubMenu,
+    DropdownMenuSubMenuPresentation, EdgeCompensation, ElementId, ElementSize, Elevation,
+    EmptyState, EnterKeyHint, EntryErrorBehavior, FieldStatus, FieldStatusPlacement,
+    FieldStatusVariant, FileInput, FileInputMode, FormLayout, FormLayoutDirection, FormOptionality,
+    Grid, GridAlign, GridColumns, GridRepeat, GridSpan, GridSpanColumns, HStack, Heading,
+    HeadingType, HourFormat, HoverCard, IconButton, InfoTip, InfoTipSize, InputGroup,
+    InputGroupText, InputStatus, InputStatusType, IntoElement, ItemAlign, Kbd, Layout,
+    LayoutContent, LayoutFooter, LayoutHeader, LayoutHeight, LayoutPanel, Lightbox, LightboxMedia,
+    Link, List, ListDensity, ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign,
+    MarkdownDensity, MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode,
+    MetadataLabelPosition, MetadataList, MetadataListColumns, MetadataListItem, MobileNav,
+    MobileNavSide, MoreMenu, MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput,
+    Outline, OutlineDensity, OutlineItem, OverflowCollapse, OverflowList, Overlay, OverlayAlign,
+    OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant,
+    ParentElement as _, PillPlacement, Popover, PopoverAlignment, PopoverPlacement, PowerSearch,
+    PowerSearchConfig, PowerSearchDateUnit, PowerSearchDay, PowerSearchEntity, PowerSearchField,
+    PowerSearchFilter, PowerSearchInput, PowerSearchNumbers, PowerSearchOperator,
+    PowerSearchOption, PowerSearchRelativeDate, PowerSearchResultCount, PowerSearchValue,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
+    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
+    ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider, SectionVariant,
+    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
     SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
@@ -199,6 +200,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<DropdownMenuProps>("DropdownMenu", true, dropdown_menu),
     mapping::<MoreMenuProps>("MoreMenu", false, more_menu),
     mapping::<ContextMenuProps>("ContextMenu", true, context_menu),
+    mapping::<CarouselProps>("Carousel", true, carousel),
     mapping::<OverflowListProps>("OverflowList", true, overflow_list),
     mapping::<OverlayProps>("Overlay", true, overlay),
     mapping::<MediaThemeProps>("MediaTheme", true, media_theme),
@@ -1773,6 +1775,68 @@ fn overflow_list(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     typed_overflow_list(props, children, id).map(IntoElement::into_any_element)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CarouselProps {
+    label: Option<String>,
+    gap: Option<Step>,
+    padding: Option<Step>,
+    has_buttons: Option<bool>,
+    has_edge_fade: Option<bool>,
+    #[serde(default)]
+    has_loop: bool,
+    #[serde(default)]
+    has_snap: bool,
+    handle_ref: Option<CarouselHandleRef>,
+}
+
+/// Astryx's `handleRef` as a case writes it: the item it scrolls to once the
+/// carousel has mounted.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct CarouselHandleRef {
+    scroll_to: usize,
+}
+
+fn carousel(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: CarouselProps = parse(props)?;
+    let handle = CarouselHandle::new();
+    let once = ElementId::Name(format!("{id}-scrolled").into());
+    let carousel = Carousel::new(id.clone())
+        .when_some(p.label, Carousel::label)
+        .when_some(p.gap, |carousel, gap| carousel.gap(gap.0))
+        .when_some(p.padding, |carousel, padding| carousel.padding(padding.0))
+        .when_some(p.has_buttons, Carousel::has_buttons)
+        .when_some(p.has_edge_fade, Carousel::has_edge_fade)
+        .has_loop(p.has_loop)
+        .has_snap(p.has_snap)
+        .handle(&handle)
+        .children(children.elements(&id)?);
+    let Some(CarouselHandleRef { scroll_to }) = p.handle_ref else {
+        return Ok(carousel.into_any_element());
+    };
+    // Its items have places once it is laid out.
+    let scroll = gpui::canvas(
+        move |_, window, cx| {
+            let scrolled = window.use_keyed_state(once, cx, |_, _| false);
+            if !scrolled.update(cx, |scrolled, _| std::mem::replace(scrolled, true)) {
+                handle.scroll_to(scroll_to, window, cx);
+                window.request_animation_frame();
+            }
+        },
+        |_, (), _, _| {},
+    );
+    Ok(div()
+        .w_full()
+        .child(carousel)
+        .child(scroll.absolute().size_0())
+        .into_any_element())
 }
 
 fn typed_overflow_list(

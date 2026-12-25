@@ -2,7 +2,7 @@
 
 # Coverage
 
-167 of 209 Astryx components are ported. For each, the Astryx props its
+168 of 209 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -107,6 +107,7 @@ yet:
 | `DropdownMenu` | `button`, `isMenuOpen`, `menuWidth`, `menuMaxHeight`, `header`, `footer`, `placement`, `alignment`, `onClick`, `hasChevron`, `children` | `renderTrigger`, `items`, `presentation`, `onOpenChange` |
 | `MoreMenu` | `items`, `label`, `variant`, `size`, `icon`, `isDisabled`, `placement`, `alignment`, `isMenuOpen`, `onOpenChange` | `presentation`, `xstyle` |
 | `ContextMenu` | `children`, `items`, `menuContent`, `menuWidth`, `size`, `label`, `onOpenChange`, `isDisabled` | `presentation`, `triggerXstyle`, `triggerAs` |
+| `Carousel` | `children`, `gap`, `hasButtons`, `hasEdgeFade`, `hasLoop`, `hasSnap`, `padding`, `label`, `handleRef` | `ref`, `xstyle`, `className`, `style`, `data-testid` |
 | `OverflowList` | `children`, `overflowRenderer`, `gap`, `minVisibleItems`, `maxVisibleItems`, `maxRows`, `collapseFrom` | `onOverflowChange`, `behavior`, `xstyle` |
 | `Overlay` | `content`, `children`, `showOn`, `isOpen`, `scrim`, `position`, `align` | `xstyle`, `className`, `style`, `ref` |
 | `MediaTheme` | `mode`, `children` | `fallback` |

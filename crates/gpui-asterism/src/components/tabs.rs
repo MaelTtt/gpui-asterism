@@ -9,7 +9,7 @@ use std::{
     time::Instant,
 };
 
-use asterism_tokens::{Color, CubicBezier, TypeStyle};
+use asterism_tokens::{Color, TypeStyle};
 use gpui::{
     AnyElement, App, Bounds, ClickEvent, ContentMask, Element, ElementId, Entity, FocusHandle,
     Font, FontFeatures, FontStyle, FontWeight, GlobalElementId, InspectorElementId,
@@ -38,6 +38,7 @@ use super::{
     padding_box,
     popover::{Placed, anchor, place, toward},
     scroll_chain::ContainScroll as _,
+    smooth_scroll::{EDGE_TOLERANCE, SmoothScroll, scroll_position},
     tooltip::entrance,
     wrapped_text::wrapped_text,
 };
@@ -126,17 +127,6 @@ astryx_values!(TabListEdge {
 /// How much of the visible strip an arrow press scrolls, Astryx's
 /// `SCROLL_PAGE_RATIO` in `TabList.tsx`.
 const SCROLL_PAGE_RATIO: f32 = 0.8;
-/// How far past an edge the strip must be scrolled to fade that edge and
-/// show its arrow, the tolerance of Astryx's `useScrollOverflow`.
-const EDGE_TOLERANCE: f32 = 1.0;
-/// Chrome's curve for a smooth `scrollBy` on desktop
-/// (`ScrollOffsetAnimationCurve`), which an arrow press runs.
-const SMOOTH_SCROLL: CubicBezier = CubicBezier {
-    x1: 0.4,
-    y1: 0.0,
-    x2: 0.0,
-    y2: 1.0,
-};
 
 /// One tab of a [`TabList`]: a value, its label, and optional icons and
 /// trailing content.
@@ -495,32 +485,7 @@ struct StripScroll {
     width: Option<Pixels>,
     /// How far the strip scrolls, as Chrome rounds it.
     furthest: f32,
-    glide: Option<Glide>,
-}
-
-/// An arrow press's smooth scroll, in pixels scrolled from the start.
-#[derive(Clone, Copy)]
-struct Glide {
-    from: f32,
-    to: f32,
-    started: Instant,
-    /// In seconds.
-    duration: f32,
-}
-
-impl Glide {
-    /// Where the scroll is at `now`, and whether it has arrived.
-    fn at(&self, now: Instant) -> (f32, bool) {
-        let progress = if self.duration > 0.0 {
-            ((now - self.started).as_secs_f32() / self.duration).min(1.0)
-        } else {
-            1.0
-        };
-        (
-            self.from + (self.to - self.from) * SMOOTH_SCROLL.ease(progress),
-            progress >= 1.0,
-        )
-    }
+    glide: Option<SmoothScroll>,
 }
 
 impl RenderOnce for TabList {
@@ -1536,29 +1501,17 @@ fn scroll_by_page(state: &Entity<StripScroll>, direction: f32, window: &mut Wind
     state.update(cx, |s, _| {
         let width = f32::from(s.handle.bounds().size.width);
         let from = -f32::from(s.handle.offset().x);
-        let base = s.glide.map_or(from, |glide| glide.to);
+        let base = s.glide.map_or(from, |glide| glide.to());
         let to = scroll_position(base + direction * width * SCROLL_PAGE_RATIO, scale)
             .clamp(0.0, s.furthest);
         if reduce_motion {
             s.glide = None;
             s.handle.set_offset(point(px(-to), s.handle.offset().y));
         } else {
-            // Chrome's duration for a programmatic smooth scroll: the
-            // square root of the distance, in frames at 60 Hz, at most 1.5s.
-            s.glide = Some(Glide {
-                from,
-                to,
-                started: now,
-                duration: (to - from).abs().sqrt().min(90.0) / 60.0,
-            });
+            s.glide = Some(SmoothScroll::new(from, to, now));
         }
     });
     window.refresh();
-}
-
-/// A scroll offset as Chrome keeps it: on device pixels.
-fn scroll_position(offset: f32, scale: f32) -> f32 {
-    (offset * scale).round() / scale
 }
 
 /// A length as GPUI lays it out: on device pixels, a half rounded toward
@@ -1878,13 +1831,11 @@ impl EdgeFade {
             divider,
             backdrop,
         } = self;
+        let starts_left = (side == Side::Start) != mirror::is_rtl();
         canvas(
             |_, _, _| {},
             move |bounds, (), window, _| {
-                let angle = match side {
-                    Side::Start => 90.0,
-                    Side::End => 270.0,
-                };
+                let angle = if starts_left { 90.0 } else { 270.0 };
                 let band = |top: Pixels, bottom: Pixels, color: Color, window: &mut Window| {
                     if bottom <= top {
                         return;
@@ -1912,9 +1863,10 @@ impl EdgeFade {
                         band(bounds.top(), line_top, backdrop, window);
                         band(line_top, rest, color, window);
                         if reach > 0.0 {
-                            let left = match side {
-                                Side::Start => bounds.left(),
-                                Side::End => bounds.right() - px(reach),
+                            let left = if starts_left {
+                                bounds.left()
+                            } else {
+                                bounds.right() - px(reach)
                             };
                             let past = Bounds::from_corners(
                                 point(left, line_top),

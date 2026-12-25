@@ -1,0 +1,88 @@
+{
+  "component": "Carousel",
+  "cases": [
+    {
+      "name": "fits", "width": 320, "props": {"label": "Quays"},
+      "children": [
+        {"component": "Card", "props": {"width": 100, "height": 60}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 100, "height": 60}, "children": {"component": "Text", "children": "South"}}
+      ]
+    },
+    {
+      "name": "at-start", "width": 320, "props": {},
+      "children": [
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "South"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "East"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "West"}}
+      ]
+    },
+    {
+      "name": "between", "width": 320, "reducedMotion": true, "props": {"gap": 3, "handleRef": {"scrollTo": 1}},
+      "children": [
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "South"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "East"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "West"}}
+      ]
+    },
+    {
+      "name": "at-end-padded", "width": 320, "reducedMotion": true, "props": {"gap": 2, "padding": 4, "handleRef": {"scrollTo": 9}},
+      "children": [
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "South"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "East"}}
+      ]
+    },
+    {
+      "name": "snapped-padded", "width": 320, "reducedMotion": true, "props": {"gap": 2, "padding": 6, "hasSnap": true, "handleRef": {"scrollTo": 1}},
+      "children": [
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "South"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "East"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "West"}}
+      ]
+    },
+    {
+      "name": "loops", "width": 320, "props": {"hasLoop": true},
+      "children": [
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "South"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "East"}}
+      ]
+    },
+    {
+      "name": "bare", "width": 320, "props": {"hasButtons": false, "hasEdgeFade": false, "gap": 0.5, "padding": 0.5},
+      "children": [
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "South"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "East"}}
+      ]
+    },
+    {
+      "name": "low-items", "width": 200, "props": {"gap": 1.5},
+      "children": [
+        {"component": "Button", "props": {"label": "Harbor", "size": "sm"}},
+        {"component": "Badge", "props": {"label": "Open"}},
+        {"component": "Button", "props": {"label": "Lighthouse", "size": "sm"}},
+        {"component": "Button", "props": {"label": "Breakwater", "size": "sm"}}
+      ]
+    },
+    {
+      "name": "button-hover", "width": 320, "state": "hover", "pointer": [302, 40], "props": {},
+      "children": [
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "South"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "East"}}
+      ]
+    },
+    {
+      "name": "row-focus", "width": 320, "state": "focus", "props": {},
+      "children": [
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "North"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "South"}},
+        {"component": "Card", "props": {"width": 140, "height": 80}, "children": {"component": "Text", "children": "East"}}
+      ]
+    }
+  ]
+}

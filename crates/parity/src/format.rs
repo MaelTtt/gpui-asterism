@@ -203,6 +203,9 @@ impl CasePaint {
         for [x, ..] in rects {
             *x += by;
         }
+        for [x, _] in masks.iter_mut().flat_map(|m| &mut m.stops) {
+            *x += by;
+        }
         if let Some([x, _]) = shot_origin {
             *x += by;
         }
@@ -294,7 +297,28 @@ pub(crate) struct Decoration {
 pub(crate) struct Mask {
     pub rect: [f32; 4],
     pub image: String,
+    /// The stops of a sideways gradient, from left to right: where each lies
+    /// across the case, and how much of the element it lets through. None for
+    /// another image.
+    #[serde(default)]
+    pub stops: Vec<[f32; 2]>,
     pub what: String,
+}
+
+impl Mask {
+    /// How much of the element shows at `x` across the case.
+    pub(crate) fn opacity(&self, x: f32) -> f32 {
+        let after = self.stops.iter().position(|[at, _]| *at > x);
+        match (after, self.stops.last()) {
+            (Some(0), _) => self.stops[0][1],
+            (Some(k), _) => {
+                let ([from, a], [to, b]) = (self.stops[k - 1], self.stops[k]);
+                a + (b - a) * (x - from) / (to - from)
+            }
+            (None, Some([_, last])) => *last,
+            (None, None) => 1.0,
+        }
+    }
 }
 
 /// A filled or bordered rectangle.

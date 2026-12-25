@@ -448,10 +448,11 @@ function fullyClipped(cs) {
 const intersects = (a, b) =>
   b == null || (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
 
-// The parts of `r`, a box on the page, that a sideways `linear-gradient`
-// mask makes fully transparent: from an edge to its last transparent stop
-// (`rgba(0, 0, 0, 0) 5px`, `... calc(100% - 5px)`). Other masks report none.
-function transparentBands(image, r) {
+// The stops of a sideways `linear-gradient` mask of `r`, a box on the page
+// (`rgba(0, 0, 0, 0) 5px`, `... calc(100% - 5px)`), from left to right: where
+// each lies on the page and how much of the element it lets through. None for
+// other masks.
+function maskStops(image, r) {
   const m = /^linear-gradient\(to (right|left), (.*)\)$/.exec(image);
   if (!m) return [];
   const width = r.right - r.left;
@@ -464,18 +465,25 @@ function transparentBands(image, r) {
   };
   const stops = splitTopLevel(m[2]).map(stop => {
     const parts = /^(.*?)\s+(calc\(.*\)|-?[\d.]+(?:px|%))$/.exec(stop);
-    return parts ? {clear: rgba(parts[1])[3] === 0, at: at(parts[2])} : {at: null};
+    return parts ? {opacity: rgba(parts[1])[3], at: at(parts[2])} : {at: null};
   });
   if (stops.some(s => s.at == null)) return [];
+  return m[1] === 'right'
+    ? stops.map(s => ({...s, at: r.left + s.at}))
+    : stops.reverse().map(s => ({...s, at: r.right - s.at}));
+}
+
+// The parts of `r`, a box on the page, that a sideways mask makes fully
+// transparent: from an edge to its last transparent stop.
+function transparentBands(stops, r) {
   const bands = [];
-  const lead = stops.findIndex(s => !s.clear);
-  if (lead > 0) bands.push([0, stops[lead - 1].at]);
-  const trail = stops.length - 1 - [...stops].reverse().findIndex(s => !s.clear);
-  if (lead !== -1 && trail < stops.length - 1) bands.push([stops[trail + 1].at, width]);
+  const lead = stops.findIndex(s => s.opacity > 0);
+  if (lead > 0) bands.push([r.left, stops[lead - 1].at]);
+  const trail = stops.findLastIndex(s => s.opacity > 0);
+  if (lead !== -1 && trail < stops.length - 1) bands.push([stops[trail + 1].at, r.right]);
   return bands
-    .map(([from, to]) => (m[1] === 'right' ? [from, to] : [width - to, width - from]))
     .filter(([from, to]) => to > from)
-    .map(([from, to]) => ({left: r.left + from, top: r.top, right: r.left + to, bottom: r.bottom}));
+    .map(([left, right]) => ({left, top: r.top, right, bottom: r.bottom}));
 }
 
 // Whether more than `least` of `a` lies inside `b` on each axis.
@@ -1436,6 +1444,8 @@ export function extractCase(root) {
       (ps.backgroundImage && ps.backgroundImage !== 'none') ||
       (ps.boxShadow && ps.boxShadow !== 'none') ||
       ([ps.borderTopWidth, ps.borderRightWidth, ps.borderBottomWidth, ps.borderLeftWidth].some(w => px(w) > 0) && ps.borderTopStyle !== 'none') ||
+      // The focus ring a scroller's owner draws over it (a Carousel).
+      (ps.outlineStyle !== 'none' && px(ps.outlineWidth) > 0 && color(ps.outlineColor, opacity)) ||
       (ps.content !== '""' && ps.content !== "''");
     if (!paints) return;
     const po = opacity * (parseFloat(ps.opacity) || 0);
@@ -1545,12 +1555,14 @@ export function extractCase(root) {
       // A mask fades what the element paints; the screenshots compare it.
       if (cs.maskImage && cs.maskImage !== 'none') {
         const shown = intersect({left: r.left, top: r.top, right: r.right, bottom: r.bottom}, clip);
+        const stops = maskStops(cs.maskImage, r);
         out.masks.push({
           rect: rectOf({left: shown.left, top: shown.top, width: shown.right - shown.left, height: shown.bottom - shown.top}, origin),
           image: cs.maskImage,
+          stops: stops.map(({at, opacity}) => [round(at - origin.x), opacity]),
           what,
         });
-        for (const band of transparentBands(cs.maskImage, r)) {
+        for (const band of transparentBands(stops, r)) {
           const part = intersect(band, clip);
           if (part.right > part.left && part.bottom > part.top) {
             out.hidden.push(rectOf({left: part.left, top: part.top, width: part.right - part.left, height: part.bottom - part.top}, origin));

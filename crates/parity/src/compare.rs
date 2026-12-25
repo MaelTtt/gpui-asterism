@@ -195,6 +195,7 @@ pub(crate) fn compare(
             glyphs: m.glyphs.clone(),
             partial: m.partial.clone(),
             shifts: m.shifts.clone(),
+            faded_by: m.faded_by.clone(),
             ..*m
         })
         .collect();
@@ -2658,6 +2659,8 @@ struct TextMask {
     clip: [Option<f32>; 2],
     /// Whether a web mask reaches it, which can fade its ink out gradually.
     fades: bool,
+    /// Those masks.
+    faded_by: Vec<Mask>,
 }
 
 /// Each text element's mask. Two text rasterizers never agree pixel for
@@ -2689,15 +2692,23 @@ fn text_masks(w: &CasePaint, g: &CasePaint, faces: &Faces) -> Vec<TextMask> {
                         .unwrap_or_else(|| vec![baseline_shift(ink, faces).unwrap_or(0.0)]),
                     clip: [None, None],
                     fades: false,
+                    faded_by: Vec::new(),
                 });
                 masks.len() - 1
             }
         };
         let mask = &mut masks[index];
-        mask.fades |= w.masks.iter().any(|m| {
+        let reaching = w.masks.iter().filter(|m| {
             let ([x, y, width, height], [mx, my, mw, mh]) = (ink.rect, m.rect);
             x < mx + mw && mx < x + width && y < my + mh && my < y + height
         });
+        for reaching in reaching {
+            mask.fades = true;
+            let known = |m: &Mask| m.rect == reaching.rect && m.image == reaching.image;
+            if !mask.faded_by.iter().any(known) {
+                mask.faded_by.push(reaching.clone());
+            }
+        }
         if let Some([_, top, _, height]) = ink.shown {
             let [_, y, _, h] = ink.rect;
             if top > y + 1e-3 {
@@ -2799,6 +2810,11 @@ struct ShotInk {
     /// The largest channel difference from the background: the text's
     /// contrast.
     strongest: u8,
+    /// The contrast before any mask faded the text: the largest difference
+    /// once each pixel's is divided by what the masks let through there.
+    /// Where they let less than half through, 8-bit rounding and the fading
+    /// background weigh too much, and the pixel is left out.
+    unfaded: Option<f32>,
 }
 
 /// The columns or rows whose pixel centers lie in `from..to`, of `len`.
@@ -2875,13 +2891,15 @@ impl Cover {
     }
 }
 
-///
-/// A pixel of `others` that is not one of `own` belongs to other text.
+/// The ink `img` shows inside `areas`. A pixel of `others` that is not one
+/// of `own` belongs to other text. `opacity` is what the web's masks let
+/// through in a column of pixels.
 fn ink_bounds(
     img: &RgbaImage,
     areas: &[[f32; 4]],
     own: &[[f32; 4]],
     others: &[[f32; 4]],
+    opacity: impl Fn(u32) -> f32,
 ) -> ShotInk {
     let cover = |rects| Cover::new(rects, img.width(), img.height());
     let (cover, own, others) = (cover(areas), cover(own), cover(others));
@@ -2898,6 +2916,7 @@ fn ink_bounds(
         bounds: None,
         range: [None; 2],
         strongest: 0,
+        unfaded: None,
     };
     // Chrome dithers a gradient, so a background painted with one (Astryx's
     // hover and pressed overlays) spreads over colors a channel step apart.
@@ -2936,6 +2955,11 @@ fn ink_bounds(
     ];
     for (x, y) in pixels() {
         let delta = delta(&img.get_pixel(x, y).0);
+        let through = opacity(x);
+        if through >= 0.5 {
+            let before = f32::from(delta) / through;
+            ink.unfaded = Some(ink.unfaded.map_or(before, |most| most.max(before)));
+        }
         for (level, bounds) in &mut levels {
             if delta >= *level {
                 let [l, t, r, b] = bounds.get_or_insert([x, y, x + 1, y + 1]);
@@ -2999,7 +3023,12 @@ fn text_ink(
             .chain(shot(&mask.partial))
             .collect();
         let what = format!("text {:?} screenshot ink", mask.text);
-        let measure = |img: &RgbaImage| ink_bounds(img, &areas, &own, &others);
+        #[expect(clippy::cast_precision_loss, reason = "screenshot sizes")]
+        let opacity = |x: u32| {
+            let x = (x as f32 + 0.5) / SCALE + origin[0];
+            mask.faded_by.iter().map(|m| m.opacity(x)).product()
+        };
+        let measure = |img: &RgbaImage| ink_bounds(img, &areas, &own, &others, opacity);
         let (a, b) = (measure(web), measure(gpui));
         let (ea, eb) = match (a.bounds, b.bounds) {
             (None, None) => continue,
@@ -3035,12 +3064,21 @@ fn text_ink(
             x >= fx && y >= fy && x + w <= fx + fw && y + h <= fy + fh
         });
         let contrast = a.strongest.abs_diff(b.strongest);
+        // On a steep fade the strongest pixel is as strong as the column it
+        // falls in, and half a device pixel moves a stem to the next one.
+        let unfaded = (a.unfaded.zip(b.unfaded)).filter(|(a, b)| {
+            mask.faded_by.iter().any(|m| !m.stops.is_empty())
+                && (a - b).abs() <= f32::from(TOLERANCE.pixel)
+        });
         if contrast > TOLERANCE.pixel {
             let message = format!(
                 "{what} contrast: web {}, gpui {} from the background",
                 a.strongest, b.strongest
             );
             match covered {
+                _ if let Some((a, b)) = unfaded => notes.push(format!(
+                    "{message}, on a mask's fade: {a:.0} and {b:.0} before it"
+                )),
                 Some(f) if contrast <= f.max_delta => {
                     notes.push(format!(
                         "{message}, within the case's declared maxDelta {}: {}",
@@ -3560,6 +3598,51 @@ mod tests {
             partial: Vec::new(),
             shifts: vec![0.0],
             fades: false,
+            faded_by: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn text_ink_on_a_steep_fade_compares_as_before_it() {
+        // Everything shows at 5px, nothing at 7px.
+        let fade = Mask {
+            rect: [0.0, 0.0, 7.0, 12.0],
+            image: "linear-gradient".into(),
+            stops: vec![[5.0, 1.0], [7.0, 0.0]],
+            what: String::new(),
+        };
+        // A stem two device pixels wide, `ink` steps from the background.
+        let stem = |left: u32, ink: f32, faded: bool| {
+            let mut img = shot(None);
+            for (y, x) in (6..14).flat_map(|y| [(y, left), (y, left + 1)]) {
+                let through = fade.opacity((x as f32 + 0.5) / SCALE);
+                let gray = 255 - (ink * if faded { through } else { 1.0 }).round() as u8;
+                img.put_pixel(x, y, Rgba([gray, gray, gray, 255]));
+            }
+            img
+        };
+        let check = |faded_by: Vec<Mask>, web: &RgbaImage, gpui: &RgbaImage| {
+            let mask = TextMask {
+                fades: true,
+                faded_by,
+                ..glyph_mask([0.0, 0.0])
+            };
+            mask_check(mask, [0.0, 0.0], web, gpui, None)
+        };
+        let web = stem(10, 255.0, true);
+        let beside = stem(11, 255.0, true);
+        let (findings, notes) = check(vec![fade.clone()], &web, &beside);
+        assert!(findings.is_empty(), "{findings:?}");
+        assert!(notes[0].contains("255 and 254 before it"), "{notes:?}");
+        // Not where no mask is known, nor for a letter that is not faded or
+        // is too faint.
+        for (faded_by, web, gpui) in [
+            (Vec::new(), &web, &beside),
+            (vec![fade.clone()], &beside, &stem(11, 255.0, false)),
+            (vec![fade.clone()], &web, &stem(11, 180.0, true)),
+        ] {
+            let found = check(faded_by, web, gpui).0;
+            assert!(found.iter().any(|f| f.contains("contrast")), "{found:?}");
         }
     }
 
@@ -3733,7 +3816,7 @@ mod tests {
                 Rgba([207 + step % 2, 216 + step / 2, 225, 255])
             };
         }
-        let ink = ink_bounds(&img, &[[0.0, 0.0, 10.0, 10.0]], &[], &[]);
+        let ink = ink_bounds(&img, &[[0.0, 0.0, 10.0, 10.0]], &[], &[], |_| 1.0);
         assert_eq!(ink.bounds, Some([2, 3, 8, 7]));
     }
 
@@ -3747,7 +3830,8 @@ mod tests {
         let (first, second) = ([1.0, 1.0, 5.0, 5.0], [6.0, 1.0, 10.0, 5.0]);
         let area = [[0.0, 0.0, 7.0, 6.0]];
         let right = |own: &[[f32; 4]], others: &[[f32; 4]]| {
-            ink_bounds(&img, &area, own, others).bounds.map(|b| b[2])
+            let ink = ink_bounds(&img, &area, own, others, |_| 1.0);
+            ink.bounds.map(|b| b[2])
         };
         assert_eq!(right(&[first], &[]), Some(7));
         assert_eq!(right(&[first], &[second]), Some(5));
@@ -4066,6 +4150,7 @@ mod tests {
                 masks: vec![Mask {
                     rect: [0.0, 0.0, 100.0, 12.0],
                     image: String::new(),
+                    stops: Vec::new(),
                     what: String::new(),
                 }],
                 hidden: vec![[0.0, 0.0, 20.0, 12.0]],
@@ -4972,6 +5057,7 @@ mod tests {
         let masks = [Mask {
             rect: [34.66, 0.0, 167.65, 30.0],
             image: "linear-gradient".into(),
+            stops: Vec::new(),
             what: "<div>".into(),
         }];
         let left = |rect: [f32; 4], gradient: Option<&str>| {

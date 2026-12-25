@@ -352,6 +352,50 @@ for (const [name, field] of Object.entries(fields)) {
   });
 }
 
+// The boxes recorded for an element whose `::after` has these styles, and
+// whether the screenshot has red where that outlines the element's edge.
+async function outlined(styles) {
+  const page = await browser.newPage();
+  try {
+    await page.setContent(
+      `<!doctype html><style>#ring{position:relative;width:100px;height:40px}#ring::after{content:"";position:absolute;inset:0;outline:2px solid #f00;outline-offset:-2px;${styles}}</style><body style="margin:0;background:#fff"><div id="case"><div id="ring"></div></div></body>`,
+    );
+    await page.addScriptTag({content: script});
+    const png = await page.screenshot({encoding: 'base64', clip: {x: 0, y: 0, ...SIZE}});
+    return await page.evaluate(async png => {
+      const {boxes} = parity.extractCase(document.getElementById('case'));
+      const image = new Image();
+      image.src = `data:image/png;base64,${png}`;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      [canvas.width, canvas.height] = [image.width, image.height];
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const [r, g] = ctx.getImageData(2, 40, 1, 1).data;
+      return {painted: r > 200 && g < 50, boxes: boxes.map(({rect, border, borderColor}) => ({rect, border, borderColor}))};
+    }, png);
+  } finally {
+    await page.close();
+  }
+}
+
+test("a pseudo-element's outline is recorded as the ring it paints", async () => {
+  assert.deepEqual(await outlined(''), {
+    painted: true,
+    boxes: [{rect: [0, 0, 100, 40], border: [2, 2, 2, 2], borderColor: '#FF0000FF'}],
+  });
+});
+
+for (const [name, styles] of Object.entries({
+  'without a style': 'outline-style:none',
+  'that is transparent': 'outline-color:transparent',
+  'of a hidden pseudo-element': 'visibility:hidden',
+})) {
+  test(`an outline ${name} records nothing`, async () => {
+    assert.deepEqual(await outlined(styles), {painted: false, boxes: []});
+  });
+}
+
 test('Chrome fills more of a plain row than of one whose cells clip', async () => {
   // So the cases above tell the two apart by their pixels.
   const plain = await compare(table({cells: ['', '', '']}));

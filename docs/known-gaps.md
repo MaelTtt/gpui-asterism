@@ -498,6 +498,12 @@
   frame. Astryx's `href` hash and its `linkComponent` have no GPUI
   counterpart. Each link is one line, so the active bar is placed from its
   index rather than anchored to the link (CSS anchor positioning).
+- `Carousel` has no iOS paging (`hasSnap` with a `useSnapPaging()` value):
+  with `has_snap` it rests on an item, as `hasSnap` alone does. GPUI has no
+  masks, so its faded edges are painted over the items in what lies behind
+  the carousel, and an image or a gradient there shows as a band of its
+  nearest flat color. Its buttons are drawn in the carousel rather than above
+  the window's content, so a parent that clips cuts their shadows.
 - `OverflowList` always folds to its own width: Astryx's
   `behavior="observeParent"`, which counts its parent's, is not ported. It
   keeps its items whole where Astryx's may cut their labels: Astryx makes

@@ -955,6 +955,64 @@ impl Render for Gallery {
                 )
         });
 
+        let carousels = shown.has("Carousel").then(|| {
+            const PORTS: [(&str, &str); 7] = [
+                ("Lisbon", "Two nights in the old harbor"),
+                ("Funchal", "Gardens above the sea"),
+                ("Las Palmas", "Fresh water and fruit"),
+                ("Mindelo", "Music along the quay"),
+                ("Recife", "First land after the crossing"),
+                ("Salvador", "A week ashore"),
+                ("Santos", "The end of the line"),
+            ];
+            let ports = || {
+                PORTS.map(|(port, note)| {
+                    Card::new().w(px(220.0)).child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(Heading::new(4, port))
+                            .child(Text::new(note).color(TextColor::Secondary)),
+                    )
+                })
+            };
+            let handle = CarouselHandle::new();
+            let last = handle.clone();
+            div()
+                .w(px(560.0))
+                .max_w_full()
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    Carousel::new("ports")
+                        .label("Ports of call")
+                        .gap(SpacingStep::S3)
+                        .has_snap(true)
+                        .handle(&handle)
+                        .children(ports()),
+                )
+                .child(
+                    row()
+                        .child(
+                            Button::new("first-port", "First port")
+                                .on_click(move |_, window, cx| handle.scroll_to(0, window, cx)),
+                        )
+                        .child(Button::new("last-port", "Last port").on_click(
+                            move |_, window, cx| last.scroll_to(PORTS.len() - 1, window, cx),
+                        )),
+                )
+                .child(
+                    Carousel::new("ports-loop")
+                        .label("Ports of call, around and around")
+                        .gap(SpacingStep::S3)
+                        .padding(SpacingStep::S4)
+                        .has_loop(true)
+                        .children(ports()),
+                )
+        });
+
         let overflow_room = self.overflow_room;
         let overflow_lists = shown.has("OverflowList").then(|| {
             const ACTIONS: [&str; 6] = ["Save", "Share", "Duplicate", "Export", "Archive", "Print"];
@@ -6042,6 +6100,11 @@ impl Render for Gallery {
                 "AspectRatio",
                 "Boxes as wide as their container and as tall as a ratio.",
                 ratios,
+            ),
+            Demo::new(
+                "Carousel",
+                "A row that scrolls sideways by its buttons, a swipe, Shift and the wheel, or the arrow keys; one snaps to its cards, one goes around.",
+                carousels,
             ),
             Demo::new(
                 "OverflowList",

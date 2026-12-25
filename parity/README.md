@@ -401,7 +401,11 @@ device pixel, are compared in the screenshots
 alone. Text a mask reaches can run out gradually, so an edge of its ink also
 matches where the two sides' edges meet when read two channel steps (the
 color tolerance) either side of half its contrast; a letter missing there
-still fails. A GPUI quad whose color rounds to zero alpha in 8 bits paints
+still fails. On a steep fade its strongest pixel also depends on the column
+it falls in, which half a device pixel changes, so its contrast may match
+instead once each pixel's is divided by what the mask lets through there
+(`stops` in the web capture); a letter GPUI does not fade, or draws too
+faint, still fails. A GPUI quad whose color rounds to zero alpha in 8 bits paints
 nothing and is not recorded (a hidden text caret is one). Chrome draws a
 text area's resize grip outside the DOM, where the web side cannot record
 it; GPUI's side leaves the grip's paths (in its ink, `is_grip_ink`) out of

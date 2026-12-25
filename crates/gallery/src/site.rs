@@ -140,6 +140,7 @@ fn usage(title: &str) -> String {
             "PowerSearch, PowerSearchConfig, PowerSearchField, PowerSearchFilter".to_owned()
         }
         "Tokenizer" => "SearchableItem, Tokenizer".to_owned(),
+        "Carousel" => "Carousel, CarouselHandle".to_owned(),
         "TransferList" => "Reorderable, TransferList, TransferListOption".to_owned(),
         "TransferListSelector" => {
             "Reorderable, TransferListCommitBehavior, TransferListOption, TransferListSelector"

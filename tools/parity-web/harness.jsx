@@ -384,6 +384,20 @@ function complexSelectorProps({handleRef, ...raw}) {
 }
 const openOnMount = handle => handle && queueMicrotask(() => handle.open());
 
+// A Carousel scrolls to an item once it has mounted:
+// `handleRef: {scrollTo: index}` asks through its handle. Once: it hands over
+// a new one as its edges change, and asking that again mid-scroll goes past.
+function carouselProps({handleRef, ...raw}) {
+  if (handleRef == null) return props(raw);
+  let asked = false;
+  const scrollOnMount = handle => {
+    if (!handle || asked) return;
+    asked = true;
+    queueMicrotask(() => handle.scrollTo(handleRef.scrollTo));
+  };
+  return {...props(raw), handleRef: scrollOnMount};
+}
+
 // A TransferListSelector has no handle: `ref: "open"` presses its trigger.
 function transferListSelectorProps({ref, ...raw}) {
   return {...transferListProps(raw), ...(ref === 'open' ? {ref: pressOnMount} : {})};
@@ -580,6 +594,7 @@ function caseProps(component, raw) {
   if (component === 'TableSelectionToolbar') return selectionToolbarProps(raw);
   if (component === 'OverflowList') return overflowListProps(raw);
   if (component === 'List') return listProps(raw);
+  if (component === 'Carousel') return carouselProps(raw);
   if (component === 'TransferList') return transferListProps(raw);
   if (component === 'TransferListSelector') return transferListSelectorProps(raw);
   if (component === 'TreeList') return treeListProps(raw);
@@ -669,6 +684,10 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
   const [x, y] = (only == null ? null : cases[only].at) ?? [24, 24];
   // An open dialog without an offset goes by the document's direction.
   document.documentElement.dir = mirrored ? 'rtl' : 'ltr';
+  // A state of the last page may have scrolled it. A layer anchored to an
+  // element (a Carousel's buttons) keeps the scroll it first saw, and is
+  // drawn that far off once a shorter page has none.
+  scrollTo(0, 0);
   const tree = () =>
     h(
       Core.Theme,
@@ -715,6 +734,18 @@ window.__parityRender = async ({component, cases, theme, mode, only}) => {
       await new Promise(r => requestAnimationFrame(r));
       if (page.textContent.length !== length) still = 0;
       length = page.textContent.length;
+    }
+  }
+  // A carousel scrolls smoothly to the item its handle was asked for, then
+  // its buttons fade in or out.
+  if (shown.some(([c]) => c.props?.handleRef?.scrollTo != null)) {
+    const rows = [...document.querySelectorAll('.astryx-carousel-scroller')];
+    if (!rows.length) throw new Error('no carousel to wait for');
+    for (let still = 0, before = ''; still < 30; still++) {
+      await new Promise(r => requestAnimationFrame(r));
+      const now = rows.map(row => row.scrollLeft).join();
+      if (now !== before) still = 0;
+      before = now;
     }
   }
   for (const slot of document.querySelectorAll('[data-parity-slot]')) {
