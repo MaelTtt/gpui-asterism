@@ -41,7 +41,8 @@ in debug builds.
 
 CI keeps the web captures between runs, of failed runs too, so a run captures
 only what its changes made stale. A change to the harness or the lockfile makes
-all of them stale.
+all of them stale, and capturing them takes most of a run, so CI divides the
+components over four runners: `parity all --shard 1/4` checks the first part.
 
 Requirements: Node with pnpm. Each run first installs the locked packages
 (`pnpm install --frozen-lockfile` in `tools`, quick when nothing changed), so

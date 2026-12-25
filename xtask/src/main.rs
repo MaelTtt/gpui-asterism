@@ -8,8 +8,9 @@
 //! - `theme <file>[#export] --out <file.rs> [--check]`: generate Rust from an
 //!   app's own theme, a file calling Astryx's `defineTheme`.
 //! - `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b]
-//!   [--fresh] [--rtl]`: check that a component, or every component with cases,
-//!   paints what Astryx web paints (see `parity/README.md`).
+//!   [--shard 1/4] [--fresh] [--rtl]`: check that a component, or every
+//!   component with cases, paints what Astryx web paints (see
+//!   `parity/README.md`).
 //! - `shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]`: screenshots of
 //!   the gallery in each theme and mode, rendered headless.
 //! - `bench [name...] [--check | --save]`: how long the gallery's frames take;
@@ -46,7 +47,7 @@ const USAGE: &str = "usage: cargo xtask <command>
   export-tokens [--check]          Astryx packages -> tokens.json -> generated.rs
   theme <file>[#export] --out <file.rs> [--check]
                                    an app's own defineTheme file -> Rust
-  parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh] [--rtl]
+  parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl]
   shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]
   bench [name...] [--check | --save]
   check [--parity]                 what CI runs, before a commit

@@ -15,11 +15,12 @@ use crate::util::{self, Combos, Result, install_node_tools, list, repo_root};
 /// which is the day before in zones behind it.
 const ZONE: &str = "UTC";
 
-/// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--fresh] [--rtl]`
+/// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl]`
 pub(crate) struct Args {
     component: String,
     combos: Combos,
     cases: Option<String>,
+    shard: Option<Shard>,
     fresh: bool,
     rtl: bool,
 }
@@ -29,6 +30,7 @@ impl Args {
         let mut component = None;
         let mut combos = Combos::default();
         let mut cases = None;
+        let mut shard = None;
         let mut fresh = false;
         let mut rtl = false;
         while let Some(arg) = parser.next()? {
@@ -36,24 +38,61 @@ impl Args {
                 Arg::Long("theme") => combos.themes = Some(list(parser)?),
                 Arg::Long("mode") => combos.modes = Some(list(parser)?),
                 Arg::Long("case") => cases = Some(parser.value()?.string()?),
+                Arg::Long("shard") => shard = Some(Shard::parse(&parser.value()?.string()?)?),
                 Arg::Long("fresh") => fresh = true,
                 Arg::Long("rtl") => rtl = true,
                 Arg::Value(value) if component.is_none() => component = Some(value.string()?),
                 _ => return Err(arg.unexpected().into()),
             }
         }
+        let component = component.ok_or("which component? `cargo xtask parity <Component|all>`")?;
+        if shard.is_some() && component != "all" {
+            return Err("--shard divides `all`, not one component".into());
+        }
         Ok(Self {
-            component: component.ok_or("which component? `cargo xtask parity <Component|all>`")?,
+            component,
             combos,
             cases,
+            shard,
             fresh,
             rtl,
         })
     }
 }
 
+/// One of the parts `all` is divided into, to run each on its own machine.
+/// A component's name alone decides its part, so porting another one moves
+/// none of them away from the web captures its part has cached.
+#[derive(Clone, Copy)]
+struct Shard {
+    /// From 0.
+    index: u64,
+    count: u64,
+}
+
+impl Shard {
+    /// `1/4` is the first of four.
+    fn parse(text: &str) -> Result<Self> {
+        text.split_once('/')
+            .and_then(|(number, count)| {
+                let (number, count) = (number.parse::<u64>().ok()?, count.parse::<u64>().ok()?);
+                (1..=count).contains(&number).then(|| Self {
+                    index: number - 1,
+                    count,
+                })
+            })
+            .ok_or_else(|| format!("--shard {text}: expected a part such as 1/4").into())
+    }
+
+    fn has(self, name: &str) -> bool {
+        let mut hash = Hash::new();
+        hash.feed(name.as_bytes());
+        hash.0 % self.count == self.index
+    }
+}
+
 /// `cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]
-/// [--case a,b] [--fresh] [--rtl]`
+/// [--case a,b] [--shard 1/4] [--fresh] [--rtl]`
 ///
 /// Captures `parity/cases/<component>.json` with Astryx web in headless
 /// Chrome, then renders the same cases with gpui-asterism headless and compares,
@@ -100,6 +139,9 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             })
             .collect();
         names.sort();
+        if let Some(shard) = args.shard {
+            names.retain(|name| shard.has(name));
+        }
         names
     } else {
         vec![component.to_lowercase()]
@@ -456,4 +498,27 @@ fn web_key(root: &Path, cases: &Path, fonts: [u64; 2], combo: &str) -> Result<St
     hash.feed(std::env::var("CHROME").unwrap_or_default().as_bytes());
     hash.feed(combo.as_bytes());
     Ok(format!("{:016x}\n", hash.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Shard;
+
+    #[test]
+    fn every_name_is_in_exactly_one_shard() {
+        let shards: Vec<Shard> = (1..=4)
+            .map(|n| Shard::parse(&format!("{n}/4")).unwrap())
+            .collect();
+        for name in ["alertdialog", "button", "carousel", "table", "treelist"] {
+            let holding = shards.iter().filter(|shard| shard.has(name)).count();
+            assert_eq!(holding, 1, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_shard_that_does_not_exist_is_an_error() {
+        for text in ["0/4", "5/4", "1/0", "1", "a/4", ""] {
+            assert!(Shard::parse(text).is_err(), "{text}");
+        }
+    }
 }

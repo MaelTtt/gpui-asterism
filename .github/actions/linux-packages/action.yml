@@ -1,0 +1,45 @@
+name: Install Linux packages
+description: What GPUI builds with on Ubuntu and, to render, lavapipe and fonts.
+
+inputs:
+  render:
+    description: Also install lavapipe (software Vulkan) and the fonts parity draws with.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        RENDER: ${{ inputs.render }}
+      run: |
+        packages=(
+          clang cmake libasound2-dev libfontconfig1-dev libfreetype6-dev
+          libssl-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxkbcommon-dev
+          libxkbcommon-x11-dev pkg-config
+        )
+        if [ "$RENDER" = true ]; then
+          packages+=(
+            mesa-vulkan-drivers
+            fonts-liberation fonts-noto-core fonts-noto-extra fonts-noto-mono
+          )
+        fi
+        # This takes seconds, but has taken 25 minutes. Only the download is
+        # cut short: stopping dpkg could leave packages half installed.
+        download() {
+          sudo timeout --kill-after=10 90 apt-get update &&
+            sudo timeout --kill-after=10 120 apt-get install -y --no-install-recommends \
+              --download-only "${packages[@]}"
+        }
+        for attempt in 1 2 3; do
+          if download; then
+            sudo apt-get install -y --no-install-recommends "${packages[@]}"
+            exit
+          fi
+          echo "::warning::Downloading the packages failed or stalled (attempt $attempt)"
+          # The runner's list puts Azure's mirror first, Ubuntu's own after it.
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+          fi
+        done
+        exit 1
