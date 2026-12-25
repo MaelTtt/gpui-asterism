@@ -40,8 +40,8 @@ impl std::fmt::Debug for ScrollGlide {
 enum Motion {
     /// To where a mouse wheel's steps sent it.
     Step { to: Point<Pixels> },
-    /// On from a touchpad's swipe, at first by this many pixels per second.
-    Coast { velocity: Point<f32> },
+    /// With the fingers on a touchpad, and on once they lift.
+    Swipe,
 }
 
 impl Default for Motion {
@@ -52,35 +52,20 @@ impl Default for Motion {
     }
 }
 
-impl Motion {
-    /// The offset `after` this long from `from`, and whether it goes on.
-    fn at(self, from: Point<Pixels>, after: Duration) -> (Point<Pixels>, bool) {
-        let after = after.as_secs_f32();
-        match self {
-            Self::Step { to } => {
-                let progress = (after / GLIDE.as_secs_f32()).min(1.0);
-                // Ease out (cubic): fast at the step, settling into place.
-                let eased = 1.0 - (1.0 - progress).powi(3);
-                (from + (to - from) * eased, progress < 1.0)
-            }
-            Self::Coast { velocity } => {
-                let left = (-after / COAST_TIME).exp();
-                let far = velocity.map(|v| px(v * COAST_TIME * (1.0 - left)));
-                let speed = velocity.x.hypot(velocity.y) * left;
-                (from + far, speed > COAST_TO)
-            }
-        }
-    }
+/// The offset a mouse wheel's step from `from` to `to` has reached `after`
+/// this long, and whether it goes on.
+fn step_at(from: Point<Pixels>, to: Point<Pixels>, after: Duration) -> (Point<Pixels>, bool) {
+    let progress = (after.as_secs_f32() / GLIDE.as_secs_f32()).min(1.0);
+    // Ease out (cubic): fast at the step, settling into place.
+    let eased = 1.0 - (1.0 - progress).powi(3);
+    (from + (to - from) * eased, progress < 1.0)
 }
 
 #[derive(Default)]
 struct Glide {
     from: Point<Pixels>,
     motion: Motion,
-    /// The touchpad's moves so far, and whether something waits for the
-    /// fingers to lift.
     swipe: Swipe,
-    watched: bool,
     started: Option<Instant>,
     /// The offset the glide last set: anything else moving the container
     /// (a key, a touchpad, `set_offset`) ends the glide.
@@ -140,8 +125,8 @@ impl ScrollGlide {
     }
 
     /// Scrolls `handle`'s container by a wheel `event` as a contained
-    /// container does: a mouse-wheel step glides, a touchpad moves it at
-    /// once. Returns whether the container moves.
+    /// container does: a mouse-wheel step glides, and it follows a
+    /// touchpad's fingers. Returns whether the container moves.
     pub fn scroll(
         &self,
         handle: &ScrollHandle,
@@ -177,19 +162,38 @@ impl ScrollGlide {
         cx: &mut App,
     ) {
         let now = cx.background_executor().now();
-        if event.delta.precise() || cx.reduce_motion() {
-            let watch = {
+        let swiped = COASTS && event.source == ScrollSource::Pointer && !cx.reduce_motion();
+        if event.delta.precise() && swiped {
+            let (at, starts) = {
                 let mut glide = self.0.borrow_mut();
-                glide.started = None;
-                let swiped = COASTS && event.source == ScrollSource::Pointer && !cx.reduce_motion();
-                if swiped {
-                    glide.swipe.add(now, after - before);
+                let swiping = matches!(glide.motion, Motion::Swipe) && glide.shown == before;
+                if !swiping {
+                    glide.swipe.0.clear();
+                    glide.started = None;
                 }
-                swiped && !std::mem::replace(&mut glide.watched, true)
+                let from = glide.swipe.base(now, before);
+                let to = clamped(handle, from + (after - before));
+                glide.swipe.add(now, to);
+                if glide.swipe.0.len() < 2 {
+                    // The first move shows at once.
+                    glide.started = None;
+                    glide.motion = Motion::Swipe;
+                    glide.shown = to;
+                    (to, None)
+                } else if glide.started.is_some() {
+                    (before, None)
+                } else {
+                    (before, Some(glide.start(before, Motion::Swipe, now)))
+                }
             };
-            if watch {
-                coast_when_lifted(self.clone(), handle.clone(), window, cx);
+            handle.set_offset(at);
+            if let Some(generation) = starts {
+                glide_frame(self.clone(), handle.clone(), generation, window);
             }
+            return;
+        }
+        if event.delta.precise() || cx.reduce_motion() {
+            self.0.borrow_mut().started = None;
             return;
         }
         let generation = {
@@ -206,10 +210,20 @@ impl ScrollGlide {
         glide_frame(self.clone(), handle.clone(), generation, window);
     }
 
-    /// Ends a coast where it is, as fingers coming down do.
-    fn stop_coasting(&self) {
+    /// Ends a coast where it is, as scrolling anywhere does. The container
+    /// scrolled goes on from there.
+    fn stop_coasting(&self, now: Instant) {
         let mut glide = self.0.borrow_mut();
-        if matches!(glide.motion, Motion::Coast { .. }) {
+        if matches!(glide.motion, Motion::Swipe) && glide.swipe.lifted(now) {
+            glide.started = None;
+        }
+    }
+
+    /// Ends a swipe where it is, as a press does.
+    fn stop_swipe(&self) {
+        let mut glide = self.0.borrow_mut();
+        if matches!(glide.motion, Motion::Swipe) {
+            glide.swipe.0.clear();
             glide.started = None;
         }
     }
@@ -221,103 +235,164 @@ impl ScrollGlide {
 const COASTS: bool = cfg!(any(target_os = "linux", target_os = "freebsd"));
 
 /// How long after its last event a swipe counts as lifted: a touchpad reports
-/// every 7 to 16ms while fingers move on it. Taking a slow report for a lift
-/// does little harm, as the next one ends the coast.
+/// every 7 to 16ms while fingers move on it. Until then a move goes on from
+/// where the one before it went, after that from where the coast is.
 const LIFTED: Duration = Duration::from_millis(24);
 
-/// How far back the speed at the lift looks.
-const SWIPE_WINDOW: Duration = Duration::from_millis(50);
+/// How far behind the fingers the content is drawn: a touchpad's reports and
+/// the display's frames do not come at the same pace, so a frame falls
+/// between two reports (Chromium's `kResampleLatency`).
+const BEHIND: Duration = Duration::from_millis(5);
 
-/// The least time a swipe's moves count as taking, in seconds: after a slow
-/// frame several arrive at once.
-const SWIPE_LEAST: f32 = 0.016;
+/// Reports closer than this came together, after a slow frame
+/// (Chromium's `kResampleMinDelta`).
+const TOGETHER: Duration = Duration::from_millis(2);
 
-/// The speeds, in pixels per second, a swipe has to end with to coast, a
-/// coast ends at, and one starts with at most.
-const COAST_FROM: f32 = 150.0;
-const COAST_TO: f32 = 10.0;
-const COAST_MOST: f32 = 8000.0;
+/// How long a swipe's reports are kept, and how far back its speed looks:
+/// longer, and fingers that slow down would speed up as they lift.
+const KEPT: Duration = Duration::from_millis(50);
+const SPEED_WINDOW: Duration = Duration::from_millis(30);
 
-/// How long a coast takes to slow to about a third of its speed.
-const COAST_TIME: f32 = 0.325;
+/// The least speed that coasts, in pixels per second.
+const COAST_FROM: f32 = 50.0;
 
-/// The last moves of a touchpad.
+/// A touchpad's last reports: when each came, and the offset it scrolls to.
 #[derive(Default)]
 struct Swipe(Vec<(Instant, Point<Pixels>)>);
 
 impl Swipe {
-    fn add(&mut self, now: Instant, by: Point<Pixels>) {
-        if self.lifted(now) {
-            self.0.clear();
+    fn add(&mut self, now: Instant, to: Point<Pixels>) {
+        match self.0.last_mut() {
+            Some((at, last)) if now.saturating_duration_since(*at) < TOGETHER => *last = to,
+            _ => self.0.push((now, to)),
         }
         self.0
-            .retain(|(at, _)| now.saturating_duration_since(*at) <= SWIPE_WINDOW);
-        self.0.push((now, by));
+            .retain(|(at, _)| now.saturating_duration_since(*at) <= KEPT);
     }
 
     fn lifted(&self, now: Instant) -> bool {
         self.0
             .last()
-            .is_none_or(|(last, _)| now.saturating_duration_since(*last) >= LIFTED)
+            .is_none_or(|(at, _)| now.saturating_duration_since(*at) >= LIFTED)
     }
 
-    /// Its speed in pixels per second, if it is one to coast with. Fingers
-    /// that rest before they lift slow down first.
-    fn velocity(&self) -> Option<Point<f32>> {
-        let [(first, _), moves @ ..] = self.0.as_slice() else {
-            return None;
+    /// The offset a new report moves on from, with the content `shown`:
+    /// where the last one went, or where the content coasted past it.
+    fn base(&self, now: Instant, shown: Point<Pixels>) -> Point<Pixels> {
+        let Some((_, last)) = self.0.last().copied() else {
+            return shown;
         };
-        // Two events can be a click of a wheel that reports pixels.
-        let (last, _) = moves.get(1..)?.last()?;
-        let seconds = last
-            .saturating_duration_since(*first)
-            .as_secs_f32()
-            .max(SWIPE_LEAST);
-        let far = moves
+        if !self.lifted(now) {
+            return last;
+        }
+        let heading = self
+            .velocity()
+            .unwrap_or_else(|| self.heading(self.0.len() - 1));
+        onward(shown, last, heading)
+    }
+
+    /// Where the content is `now`, which way it moves, and whether it goes
+    /// on without another report. Between two reports it is on the line
+    /// through them; past the last one it coasts, so that nothing shows
+    /// where the fingers lift.
+    fn at(&self, now: Instant) -> Option<(Point<Pixels>, Point<f32>, bool)> {
+        let (last_at, last) = *self.0.last()?;
+        let time = now.checked_sub(BEHIND)?;
+        if time >= last_at {
+            let Some(velocity) = self.velocity() else {
+                return Some((last, self.heading(self.0.len() - 1), false));
+            };
+            let (far, more) = coast(velocity, time.saturating_duration_since(last_at));
+            return Some((last + far.map(px), velocity, more));
+        }
+        let next = self.0.iter().position(|(at, _)| *at > time)?;
+        let (next_at, to) = self.0[next];
+        let Some(&(from_at, from)) = next.checked_sub(1).and_then(|ix| self.0.get(ix)) else {
+            return Some((to, point(0.0, 0.0), true));
+        };
+        let part = time.saturating_duration_since(from_at).as_secs_f32()
+            / next_at.saturating_duration_since(from_at).as_secs_f32();
+        Some((from + (to - from) * part, self.heading(next), true))
+    }
+
+    /// The way the report `ix` moved the content.
+    fn heading(&self, ix: usize) -> Point<f32> {
+        match ix.checked_sub(1) {
+            Some(before) => (self.0[ix].1 - self.0[before].1).map(f32::from),
+            None => point(0.0, 0.0),
+        }
+    }
+
+    /// Its speed at the last report in pixels per second, if it is one to
+    /// coast with: the slope of the line closest to the last reports.
+    fn velocity(&self) -> Option<Point<f32>> {
+        let (last_at, last) = *self.0.last()?;
+        let recent = self
+            .0
             .iter()
-            .fold(point(0.0, 0.0), |sum: Point<f32>, (_, by)| {
-                sum + by.map(f32::from)
-            });
-        let velocity = far.map(|by| by / seconds);
-        let speed = velocity.x.hypot(velocity.y);
-        (speed >= COAST_FROM).then(|| velocity.map(|v| v * (COAST_MOST / speed).min(1.0)))
+            .rev()
+            .map(|(at, to)| (last_at.saturating_duration_since(*at), *to))
+            .enumerate()
+            // A slow touchpad has fewer than three reports in the window.
+            .filter(|(ix, (ago, _))| *ix < 3 || *ago <= SPEED_WINDOW)
+            .map(|(_, (ago, to))| (-ago.as_secs_f32(), (to - last).map(f32::from)));
+        let (mut n, mut t, mut tt) = (0.0, 0.0, 0.0);
+        let (mut to, mut tto) = (point(0.0, 0.0), point(0.0, 0.0));
+        for (at, by) in recent {
+            n += 1.0;
+            t += at;
+            tt += at * at;
+            to += by;
+            tto += by * at;
+        }
+        // Two reports can be a click of a wheel that reports pixels.
+        if n < 3.0 {
+            return None;
+        }
+        let velocity = (tto * n - to * t).map(|v: f32| v / (n * tt - t * t));
+        // Fingers that just turned back do not throw the content the old way.
+        let heading = self.heading(self.0.len() - 1);
+        let onward = velocity.x * heading.x + velocity.y * heading.y > 0.0;
+        (onward && velocity.x.hypot(velocity.y) >= COAST_FROM).then_some(velocity)
     }
 }
 
-/// Watches `handle`'s container until the fingers scrolling it lift, then
-/// lets it coast if they were moving.
-fn coast_when_lifted(glide: ScrollGlide, handle: ScrollHandle, window: &mut Window, cx: &mut App) {
-    window
-        .spawn(cx, async move |cx| {
-            let mut wait = LIFTED;
-            loop {
-                cx.background_executor().timer(wait).await;
-                let more = cx.update(|window, cx| {
-                    let now = cx.background_executor().now();
-                    let mut state = glide.0.borrow_mut();
-                    let last = state.swipe.0.last().map(|(at, _)| *at)?;
-                    if !state.swipe.lifted(now) {
-                        return Some(LIFTED.saturating_sub(now.saturating_duration_since(last)));
-                    }
-                    state.watched = false;
-                    let velocity = std::mem::take(&mut state.swipe).velocity();
-                    if let Some(velocity) = velocity.filter(|_| !cx.reduce_motion()) {
-                        let from = clamped(&handle, handle.offset());
-                        // From the last move on, so the wait does not show.
-                        let generation = state.start(from, Motion::Coast { velocity }, last);
-                        drop(state);
-                        handle.set_offset(from);
-                        glide_frame(glide.clone(), handle.clone(), generation, window);
-                    }
-                    None
-                });
-                match more {
-                    Ok(Some(more)) => wait = more,
-                    _ => break,
-                }
-            }
-        })
-        .detach();
+/// How far a coast that starts with `velocity` has come `after` this long,
+/// and whether it goes on: Chromium's touchpad fling
+/// (`ui/events/gestures/fling_curve.cc`), whose speed falls off by a third
+/// about every tenth of a second, and by a constant drag that ends it.
+fn coast(velocity: Point<f32>, after: Duration) -> (Point<f32>, bool) {
+    const ALPHA: f32 = 5707.62;
+    const BETA: f32 = 172.0;
+    const GAMMA: f32 = 3.7;
+    let place = |t: f32| ALPHA * (1.0 - (-GAMMA * t).exp()) - BETA * t;
+    let time_at = |speed: f32| -((speed + BETA) / (ALPHA * GAMMA)).ln() / GAMMA;
+
+    let fastest = velocity.x.abs().max(velocity.y.abs());
+    if fastest <= 0.0 {
+        return (point(0.0, 0.0), false);
+    }
+    let from = time_at(fastest.min(ALPHA * GAMMA - BETA));
+    let end = time_at(0.0);
+    let now = from + after.as_secs_f32();
+    let far = place(now.min(end)) - place(from);
+    (velocity.map(|v| v / fastest * far), now < end)
+}
+
+/// `at`, or `shown` where that would take the content back against the way
+/// it is `heading`: a report can fall short of where the content already is.
+fn onward(shown: Point<Pixels>, at: Point<Pixels>, heading: Point<f32>) -> Point<Pixels> {
+    let axis = |shown: Pixels, at: Pixels, heading: f32| {
+        if f32::from(at - shown) * heading < 0.0 {
+            shown
+        } else {
+            at
+        }
+    };
+    point(
+        axis(shown.x, at.x, heading.x),
+        axis(shown.y, at.y, heading.y),
+    )
 }
 
 /// GPUI hands a wheel event to every scroll container under the pointer,
@@ -325,9 +400,10 @@ fn coast_when_lifted(glide: ScrollGlide, handle: ScrollHandle, window: &mut Wind
 /// A browser scrolls only the innermost container that can still move that
 /// way, and passes the wheel on to the next one out once it reaches its end.
 /// A browser also eases a mouse wheel's steps (GPUI's lines) over a few
-/// frames, where GPUI jumps by three lines at once; a touchpad's pixels
-/// follow the fingers as they are, and coast on when they lift. Moving focus by keyboard to a control the
-/// container has scrolled out of view scrolls back to it.
+/// frames, where GPUI jumps by three lines at once; the content follows
+/// fingers on a touchpad evenly, and coasts on when they lift. Moving focus
+/// by keyboard to a control the container has scrolled out of view scrolls
+/// back to it.
 pub trait ContainScroll: InteractiveElement + ParentElement + Sized {
     /// Scrolls like a browser: stops a wheel event that moved this
     /// container, which tracks `handle`, from reaching the containers around
@@ -388,15 +464,15 @@ fn contain<E: InteractiveElement + ParentElement>(
                 glide.rtl = rtl;
             }
             let pressed = glide.clone();
-            window.on_mouse_event(move |_: &ScrollEvent, phase, _, _| {
+            window.on_mouse_event(move |_: &ScrollEvent, phase, _, cx| {
                 if phase == DispatchPhase::Capture {
                     noted.set(watched.offset());
-                    glide.stop_coasting();
+                    glide.stop_coasting(cx.background_executor().now());
                 }
             });
             window.on_mouse_event(move |_: &MouseDownEvent, phase, _, _| {
                 if phase == DispatchPhase::Capture {
-                    pressed.stop_coasting();
+                    pressed.stop_swipe();
                 }
             });
         },
@@ -443,8 +519,15 @@ fn glide_frame(glide: ScrollGlide, handle: ScrollHandle, generation: u64, window
                     None
                 }
                 Some(started) => {
-                    let after = now.saturating_duration_since(started);
-                    let (to, more) = state.motion.at(state.from, after);
+                    let (to, more) = match state.motion {
+                        Motion::Step { to } => {
+                            step_at(state.from, to, now.saturating_duration_since(started))
+                        }
+                        Motion::Swipe => match state.swipe.at(now) {
+                            Some((to, heading, more)) => (onward(state.shown, to, heading), more),
+                            None => (state.shown, false),
+                        },
+                    };
                     let at = clamped(&handle, to);
                     // A coast ends where the content does.
                     let more = more && (at == to || at != state.shown);
@@ -478,4 +561,116 @@ pub(crate) fn scroll_handle(id: &ElementId, window: &mut Window, cx: &mut App) -
         .use_keyed_state(key, cx, |_, _| ScrollHandle::new())
         .read(cx)
         .clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Reports of fingers moving at `speed`, each this many milliseconds
+    /// after the one before it.
+    fn swiped(start: Instant, speed: f32, gaps: &[u64]) -> (Swipe, Instant) {
+        let (mut swipe, mut at) = (Swipe::default(), start);
+        for gap in gaps {
+            at += Duration::from_millis(*gap);
+            let far = speed * at.duration_since(start).as_secs_f32();
+            swipe.add(at, point(px(0.0), px(far)));
+        }
+        (swipe, at)
+    }
+
+    /// How far the content moves on each frame of a 120 Hz display while the
+    /// reports come, and on each one after them.
+    fn steps(speed: f32, gaps: &[u64], after: usize) -> (Vec<f32>, Vec<f32>) {
+        let start = Instant::now();
+        let mut reports = vec![];
+        let (mut swipe, mut at) = (Swipe::default(), start);
+        for gap in gaps {
+            at += Duration::from_millis(*gap);
+            reports.push(at);
+        }
+        let last = at;
+        let (mut during, mut later) = (vec![], vec![]);
+        let (mut shown, mut frame) = (None::<f32>, start);
+        while later.len() < after {
+            frame += Duration::from_secs_f32(1.0 / 120.0);
+            for at in reports.extract_if(.., |at| *at <= frame) {
+                let far = speed * at.duration_since(start).as_secs_f32();
+                swipe.add(at, point(px(0.0), px(far)));
+            }
+            let Some((to, _, _)) = swipe.at(frame) else {
+                continue;
+            };
+            let to = f32::from(to.y);
+            if let Some(shown) = shown.replace(to) {
+                let steps = if frame <= last {
+                    &mut during
+                } else {
+                    &mut later
+                };
+                steps.push(to - shown);
+            }
+        }
+        (during, later)
+    }
+
+    const UNEVEN: [u64; 24] = [
+        7, 11, 8, 16, 7, 9, 13, 7, 8, 15, 10, 7, 12, 8, 7, 14, 9, 7, 11, 16, 8, 7, 10, 9,
+    ];
+
+    #[test]
+    fn uneven_reports_move_the_content_by_even_steps() {
+        let (during, _) = steps(1000.0, &UNEVEN, 1);
+        let even = 1000.0 / 120.0;
+        for step in &during[4..] {
+            assert!((step - even).abs() < 0.1 * even, "{step} is not {even}");
+        }
+    }
+
+    #[test]
+    fn nothing_stops_or_jumps_where_the_fingers_lift() {
+        let (_, later) = steps(1000.0, &UNEVEN, 60);
+        assert!((later[0] - 1000.0 / 120.0).abs() < 1.0, "{}", later[0]);
+        for pair in later.windows(2) {
+            assert!(pair[1] > 0.0 && pair[1] < pair[0] + 0.01, "{pair:?}");
+        }
+    }
+
+    #[test]
+    fn a_touchpad_that_reports_slowly_coasts_too() {
+        let (swipe, _) = swiped(Instant::now(), 600.0, &[16; 6]);
+        let speed = swipe.velocity().expect("it coasts").y;
+        assert!((speed - 600.0).abs() < 1.0, "{speed}");
+    }
+
+    #[test]
+    fn fingers_that_turn_back_do_not_throw_the_content_on() {
+        let (mut swipe, at) = swiped(Instant::now(), 1000.0, &[8; 6]);
+        let back = swipe.0.last().expect("it moved").1 - point(px(0.0), px(2.0));
+        swipe.add(at + Duration::from_millis(8), back);
+        assert!(swipe.velocity().is_none());
+    }
+
+    #[test]
+    fn a_report_after_a_slow_frame_goes_on_from_the_one_before() {
+        let (swipe, at) = swiped(Instant::now(), 1000.0, &[8; 6]);
+        let last = swipe.0.last().expect("it moved").1;
+        let late = at + Duration::from_millis(40);
+        let behind = last - point(px(0.0), px(6.0));
+        assert_eq!(swipe.base(late, behind), last);
+        let coasted = last + point(px(0.0), px(30.0));
+        assert_eq!(swipe.base(late, coasted), coasted);
+    }
+
+    #[test]
+    fn a_coast_slows_to_a_stop_the_same_both_ways() {
+        let long = Duration::from_secs(10);
+        let (down, more) = coast(point(0.0, 1000.0), long);
+        assert!(!more);
+        let (up, _) = coast(point(0.0, -1000.0), long);
+        assert_eq!(down.y, -up.y);
+        let (faster, _) = coast(point(0.0, 3000.0), long);
+        assert!(faster.y > down.y && down.y > 0.0);
+        assert_eq!(coast(point(0.0, 1000.0), Duration::ZERO).0.y, 0.0);
+    }
 }

@@ -3903,7 +3903,7 @@ fn a_mouse_wheel_step_glides_where_a_touchpad_follows_at_once(cx: &mut TestAppCo
     let swipe = |cx: &mut VisualTestContext, by: f32| {
         for _ in 0..4 {
             wheel(cx, ScrollDelta::Pixels(point(px(0.0), px(by))));
-            cx.executor().advance_clock(Duration::from_millis(8));
+            frame_after(cx, 8);
         }
         scrolled(cx)
     };
@@ -3920,16 +3920,19 @@ fn a_mouse_wheel_step_glides_where_a_touchpad_follows_at_once(cx: &mut TestAppCo
     };
     top(cx);
     let lifted = swipe(cx, -2.0);
-    assert_eq!(lifted, 8.0);
+    assert!(
+        (8.0..9.0).contains(&lifted),
+        "the content follows the fingers: {lifted}"
+    );
     let ended = coast(cx);
     assert!(
-        ended > lifted + 40.0 && ended < 200.0,
+        ended > lifted + 20.0 && ended < 200.0,
         "a lifted swipe coasts: {ended}"
     );
 
     top(cx);
-    let lifted = swipe(cx, -0.5);
-    assert_eq!(coast(cx), lifted, "a slow swipe stays where it is");
+    swipe(cx, -0.25);
+    assert_eq!(coast(cx), 1.0, "a slow swipe ends where the fingers do");
 
     top(cx);
     swipe(cx, -2.0);

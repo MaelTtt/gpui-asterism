@@ -94,16 +94,18 @@
   per mouse-wheel step. `ScrollableArea`, `Stack`, `Layout`, `SideNav`,
   `TabList` and `Table` scroll as a browser does instead: only the
   innermost container that still moves, a wheel step gliding over 150 ms
-  (at once under reduced motion), a touchpad following as it is. Apps get
+  (at once under reduced motion), a touchpad following the fingers. Apps get
   the same for their own containers with `ContainScroll::contain_scroll`;
   something that takes the wheel for a container (a cover over live
   content) shares its `ScrollGlide` (`contain_scroll_with`,
   `ScrollGlide::scroll`).
 - On Wayland, GPUI does not say when fingers leave a touchpad, which is when
   an app starts the momentum macOS and Windows send themselves. These
-  containers take 24 ms without a move as the lift, so fingers that stop dead
-  and stay down let the content coast too, until they move again. Putting
-  them back down does not stop it; a move, a click or a key that scrolls does.
+  containers let the content coast on from the last move, slowing down as
+  Chromium's does, so fingers that stop dead and stay down let it coast too,
+  until they move again. Putting them back down does not stop it; a move, a
+  click or a key that scrolls does. GPUI does not pass on when Wayland timed
+  a move either: the content follows by when each one arrives, 5 ms behind.
   On X11, GPUI reports a touchpad as a mouse wheel, so there it glides by
   steps.
 - Built-in text follows the locale's language but not its direction: an
