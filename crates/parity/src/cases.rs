@@ -3093,6 +3093,7 @@ fn link(
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct HeadingProps {
     level: u8,
+    accessibility_level: Option<u8>,
     #[serde(rename = "type")]
     kind: Option<Astryx<HeadingType>>,
     color: Option<Astryx<TextColor>>,
@@ -3114,6 +3115,7 @@ fn heading(
         return Err(format!("level {} is not 1 to 6", p.level));
     }
     Ok(Heading::new(p.level, children.text()?)
+        .when_some(p.accessibility_level, Heading::accessibility_level)
         .when_some(p.kind, |heading, kind| heading.kind(kind.0))
         .when_some(p.color, |heading, color| heading.color(color.0))
         .when_some(p.weight, |heading, weight| heading.weight(weight.0))

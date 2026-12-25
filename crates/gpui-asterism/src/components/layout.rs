@@ -329,22 +329,17 @@ fn publish_children(
     corners: [f32; 4],
     vars: LayoutVars,
 ) -> Vec<AnyElement> {
-    let layout = vars.inherited();
+    let region = Container {
+        padding,
+        corners,
+        layout: vars.inherited(),
+        ..Container::default()
+    };
+    let count = children.len();
     children
         .into_iter()
-        .map(|child| {
-            container::publish(
-                Container {
-                    padding,
-                    corners,
-                    border_width: 0.0,
-                    first: corners[0] > 0.0 || corners[1] > 0.0,
-                    last: corners[2] > 0.0 || corners[3] > 0.0,
-                    layout,
-                },
-                child,
-            )
-        })
+        .enumerate()
+        .map(|(ix, child)| container::publish(region.at(ix, count), child))
         .collect()
 }
 

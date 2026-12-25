@@ -16854,6 +16854,25 @@ fn nodes_with_role(cx: &mut VisualTestContext, role: &str) -> Vec<serde_json::Va
 }
 
 #[gpui::test]
+fn a_heading_is_announced_at_the_level_the_page_gives_it(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(Heading::new(4, "Files"))
+            .child(Heading::new(4, "Done").accessibility_level(2))
+            .into_any_element()
+    });
+    let mut levels: Vec<_> = nodes_with_role(cx, "Heading")
+        .iter()
+        .map(|node| (node["label"].to_string(), node["level"].to_string()))
+        .collect();
+    levels.sort();
+    assert_eq!(
+        levels,
+        [("\"Done\"", "2"), ("\"Files\"", "4")].map(|(a, b)| (a.to_owned(), b.to_owned()))
+    );
+}
+
+#[gpui::test]
 fn markdown_tasks_are_read_only_checkboxes_named_by_their_text(cx: &mut TestAppContext) {
     let checked = |cx: &mut VisualTestContext| {
         let mut boxes: Vec<_> = nodes_with_role(cx, "CheckBox")

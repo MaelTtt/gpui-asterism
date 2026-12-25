@@ -35,6 +35,27 @@ pub(crate) struct Container {
     pub layout: LayoutVars,
 }
 
+impl Container {
+    /// This, for the child at `index` of `count`: only the first reaches the
+    /// top edge and its corners, and only the last the bottom ones.
+    pub(crate) fn at(self, index: usize, count: usize) -> Self {
+        let (first, last) = (index == 0, index + 1 == count);
+        let [tl, tr, br, bl] = self.corners;
+        let kept = |corner: f32, reaches: bool| if reaches { corner } else { 0.0 };
+        Self {
+            corners: [
+                kept(tl, first),
+                kept(tr, first),
+                kept(br, last),
+                kept(bl, last),
+            ],
+            first,
+            last,
+            ..self
+        }
+    }
+}
+
 /// Astryx's `--layout-padding-*`, `--container-max-height` and
 /// `--layout-content-width` properties, and its Layout contexts.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

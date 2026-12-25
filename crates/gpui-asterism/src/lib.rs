@@ -159,7 +159,7 @@ pub use components::{
 /// dates with a time [`DateTimeInput`] takes.
 pub use jiff::civil::{Date, DateTime, Time, Weekday};
 pub use styled::AsterismStyled;
-pub use theme::{ActiveTheme, ColorExt, Theme, ThemeSource};
+pub use theme::{ActiveTheme, ColorExt, Theme, ThemeSource, shadows};
 pub use tokens::Mode;
 
 /// Initialize GPUI Kit's foundation and the Astryx theme.

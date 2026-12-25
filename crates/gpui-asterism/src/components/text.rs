@@ -495,6 +495,7 @@ astryx_values!(HeadingType { Display1 => "display-1", Display2 => "display-2", D
 #[derive(IntoElement)]
 pub struct Heading {
     level: u8,
+    accessibility_level: Option<u8>,
     content: SharedString,
     kind: Option<HeadingType>,
     color: TextColor,
@@ -511,6 +512,7 @@ impl Heading {
     pub fn new(level: u8, content: impl Into<SharedString>) -> Self {
         Self {
             level: level.clamp(1, 6),
+            accessibility_level: None,
             content: content.into(),
             kind: None,
             color: TextColor::Primary,
@@ -527,6 +529,14 @@ impl Heading {
     #[must_use]
     pub fn selectable(mut self, id: impl Into<ElementId>) -> Self {
         self.selectable = Some(id.into());
+        self
+    }
+
+    /// The level screen readers announce, `1..=6`, where the page's outline
+    /// asks for another than the one it looks like.
+    #[must_use]
+    pub fn accessibility_level(mut self, level: u8) -> Self {
+        self.accessibility_level = Some(level.clamp(1, 6));
         self
     }
 
@@ -630,7 +640,8 @@ impl RenderOnce for Heading {
                 this.style().refine(&style);
                 this
             });
-        read_as(heading, &content, Some(self.level), window, cx)
+        let level = self.accessibility_level.unwrap_or(self.level);
+        read_as(heading, &content, Some(level), window, cx)
     }
 }
 

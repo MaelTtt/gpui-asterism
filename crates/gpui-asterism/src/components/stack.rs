@@ -14,7 +14,7 @@ use super::{
     astryx_values,
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
-use crate::theme::ActiveTheme as _;
+use crate::{container, theme::ActiveTheme as _};
 
 /// A step of Astryx's spacing scale, as its `gap` and `padding` take one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -343,6 +343,18 @@ impl RenderOnce for Stack {
         let t = cx.tokens();
         let (main, cross) = self.alignment();
         let [top, right, bottom, left] = self.resolved_padding().map(|p| p.map(|p| p.px(&t)));
+        // The container around it is still what its children reach out to,
+        // by their own place here.
+        let children = match container::current(cx) {
+            Some(around) => {
+                let count = self.children.len();
+                let placed = self.children.into_iter().enumerate();
+                placed
+                    .map(|(ix, child)| container::publish(around.at(ix, count), child))
+                    .collect()
+            }
+            None => self.children,
+        };
         let mut stack = div()
             .flex()
             .when(self.direction == Axis::Vertical, Div::flex_col)
@@ -372,7 +384,7 @@ impl RenderOnce for Stack {
                 StackWrap::Wrap => this.flex_wrap(),
                 StackWrap::WrapReverse => this.flex_wrap_reverse(),
             })
-            .children(self.children);
+            .children(children);
         stack.style().refine(&self.style);
         match self.id {
             Some(id) if self.scrolls => {

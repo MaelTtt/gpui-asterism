@@ -104,6 +104,29 @@
       }
     },
     {
+      "name": "toolbar-in-header",
+      "props": {
+        "style": {"width": 480},
+        "header": {"component": "LayoutHeader", "props": {"hasDivider": true}, "children": {"component": "Toolbar", "props": {"label": "Board", "startContent": {"component": "Heading", "props": {"level": 3}, "children": "Board"}}}},
+        "content": {"component": "LayoutContent", "children": [
+          {"component": "Section", "props": {"variant": "muted"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "First"}},
+          {"component": "Text", "props": {"display": "block"}, "children": "Between"},
+          {"component": "Section", "props": {"variant": "muted"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Last"}}
+        ]}
+      }
+    },
+    {
+      "name": "sections-in-stack",
+      "props": {
+        "style": {"width": 320},
+        "content": {"component": "LayoutContent", "children": {"component": "VStack", "props": {"gap": 2}, "children": [
+          {"component": "Text", "props": {"display": "block"}, "children": "First"},
+          {"component": "Section", "props": {"variant": "muted"}, "children": {"component": "Text", "props": {"display": "block"}, "children": "Second"}},
+          {"component": "Text", "props": {"display": "block"}, "children": "Third"}
+        ]}}
+      }
+    },
+    {
       "name": "named-regions",
       "props": {
         "style": {"width": 480},

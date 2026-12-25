@@ -3,6 +3,7 @@
   "cases": [
     {"name": "level-1", "props": {"level": 1}, "children": "Page title"},
     {"name": "level-2", "props": {"level": 2}, "children": "Section title"},
+    {"name": "level-4-announced-as-2", "props": {"level": 4, "accessibilityLevel": 2}, "children": "Section title"},
     {"name": "level-3", "props": {"level": 3}, "children": "Subsection"},
     {"name": "level-4", "props": {"level": 4}, "children": "Group heading"},
     {"name": "level-5", "props": {"level": 5}, "children": "Minor heading"},
