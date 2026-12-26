@@ -5321,6 +5321,8 @@ impl RenderOnce for Table {
                     (load_more_id, SharedString::from("load-more")).into(),
                     &loading,
                     row_count,
+                    table_min_width,
+                    &scroll_handle,
                     self.loading_more,
                     handler,
                     cx,

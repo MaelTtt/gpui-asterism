@@ -680,9 +680,7 @@ masks or slanting a font without italics.
   the request to the caller: `loading_more` says one is under way. The end
   of the rows coming into view asks once per number of rows, so a batch
   that fails or adds nothing waits for the button, where Astryx pauses when
-  the caller's promise rejects. The button centers under the rows
-  but does not stay in view while the table scrolls sideways (Astryx makes
-  it sticky). The boundary
+  the caller's promise rejects. The boundary
   hints do not hide while the table scrolls sideways (Astryx's scroll
   gate) and still take coarse pointers; and a focused separator shows its
   accent line without the browser's own focus outline, which Astryx leaves

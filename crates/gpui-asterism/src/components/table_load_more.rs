@@ -4,8 +4,9 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, Entity, FocusHandle, ParentElement as _, SharedString, Styled as _, Window,
-    canvas, px,
+    AnyElement, App, Bounds, Element, ElementId, Entity, FocusHandle, GlobalElementId,
+    InspectorElementId, IntoElement as _, LayoutId, ParentElement as _, Pixels, ScrollHandle,
+    SharedString, Styled as _, Window, canvas, point, px,
 };
 
 use super::{
@@ -65,11 +66,14 @@ impl Loading {
 }
 
 /// A column with Astryx's 1px scroll sentinel above the "Load more" button,
-/// under `rows` rows.
+/// under `rows` rows at least `min_width` wide, which `scroll` scrolls
+/// sideways.
 pub(super) fn load_more_surface(
     id: ElementId,
     state: &Entity<Loading>,
     rows: usize,
+    min_width: f32,
+    scroll: &ScrollHandle,
     loading: bool,
     on_load_more: LoadMoreHandler,
     cx: &App,
@@ -91,19 +95,88 @@ pub(super) fn load_more_surface(
         },
         |_, (), _, _| {},
     );
+    let button = Button::new(id, i18n::translate(cx, "@astryx.table.loadMore", &[]))
+        .loading(loading)
+        .on_click(move |_, window, cx| {
+            on_load_more(&TableLoadTrigger::Button, window, cx);
+        });
     let surface = div()
         .flex()
         .flex_col()
         .items_center()
+        .min_w(px(min_width))
         .py(px(t.space.s2))
         .gap(px(t.space.s2))
         .child(sentinel.flex_none().w_full().h(px(1.0)))
-        .child(
-            Button::new(id, i18n::translate(cx, "@astryx.table.loadMore", &[]))
-                .loading(loading)
-                .on_click(move |_, window, cx| {
-                    on_load_more(&TableLoadTrigger::Button, window, cx);
-                }),
-        );
+        .child(KeptInView {
+            scroll: scroll.clone(),
+            child: button.into_any_element(),
+        });
     focus_within(&state.read(cx).surface, surface)
+}
+
+/// Moves `child` as little as it takes to stay between the side edges of the
+/// area `scroll` scrolls, as CSS `position: sticky` with both inline insets
+/// at 0. It adds no layout node.
+struct KeptInView {
+    scroll: ScrollHandle,
+    child: AnyElement,
+}
+
+impl Element for KeptInView {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        // The scroll area records its bounds before its content prepaints.
+        let area = self.scroll.bounds();
+        let last = (area.right() - bounds.size.width).max(area.left());
+        let shift = if area.size.width > px(0.0) {
+            bounds.left().clamp(area.left(), last) - bounds.left()
+        } else {
+            px(0.0)
+        };
+        window.with_element_offset(point(shift, px(0.0)), |window| {
+            self.child.prepaint(window, cx);
+        });
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.child.paint(window, cx);
+    }
 }

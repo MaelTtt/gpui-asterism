@@ -13945,6 +13945,45 @@ fn the_last_batch_keeps_the_place_of_a_focused_load_more_button(cx: &mut TestApp
     assert_eq!(focused_label(cx).as_deref(), Some("After"));
 }
 
+/// The button centers under the whole table, and stops at the edge of what
+/// shows of it.
+#[gpui::test]
+fn table_load_more_stays_in_view_while_scrolled_sideways(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .w(px(200.0))
+            .child(
+                Table::new("wide-tbl")
+                    .columns(
+                        ["a", "b", "c", "d", "e", "f"]
+                            .map(|key| TableColumn::new(key, key).width(ColumnWidth::pixel(100.0))),
+                    )
+                    .rows([TableRow::new("r").cells(["1", "2", "3", "4", "5", "6"])])
+                    .has_more(true)
+                    .on_load_more(|_, _, _| {}),
+            )
+            .into_any_element()
+    });
+    let mut sides = |dx: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(100.0), px(20.0)),
+            delta: ScrollDelta::Pixels(point(px(dx), px(0.0))),
+            ..Default::default()
+        });
+        settle(cx);
+        let bounds = cx.update(|window, _| window.find_by_label("Load more").bounds());
+        (f32::from(bounds.left()), f32::from(bounds.right()))
+    };
+    assert_eq!(sides(0.0).1, 200.0, "at the end edge");
+    // The table's middle is in the middle of what shows.
+    let (left, right) = sides(-200.0);
+    assert!(
+        ((left + right) / 2.0 - 100.0).abs() <= 1.0,
+        "{left}..{right}"
+    );
+    assert_eq!(sides(-200.0).0, 0.0, "at the start edge");
+}
+
 #[gpui::test]
 fn table_load_more_waits_while_loading(cx: &mut TestAppContext) {
     let rows = Rc::new(RefCell::new(vec!["row 0".to_owned()]));

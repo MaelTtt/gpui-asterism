@@ -1158,6 +1158,22 @@
       }
     },
     {
+      "name": "load-more-wide",
+      "width": 240,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Name", "width": {"type": "pixel", "value": 300}},
+          {"key": "role", "header": "Role", "width": {"type": "pixel", "value": 200}},
+          {"key": "team", "header": "Team", "width": {"type": "pixel", "value": 200}}
+        ],
+        "data": [
+          {"name": "Ada Lovelace", "role": "Engineer", "team": "Core"},
+          {"name": "Alan Turing", "role": "Researcher", "team": "Foundations"}
+        ],
+        "plugins": {"infiniteScroll": {"hasMore": true}}
+      }
+    },
+    {
       "name": "load-more-loading",
       "width": 480,
       "props": {
