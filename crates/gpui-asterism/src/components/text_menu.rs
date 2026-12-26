@@ -6,9 +6,10 @@
 use std::{cell::Cell, rc::Rc};
 
 use gpui::{
-    Action, App, Entity, FocusHandle, IntoElement, ParentElement as _, SharedString, Styled as _,
-    Window,
+    Action, App, Entity, FocusHandle, InteractiveElement as _, IntoElement, MouseButton,
+    MouseDownEvent, ParentElement as _, SharedString, Styled as _, Window,
     base::input::{Copy, Cut, InputEvent, Paste, SelectAll},
+    prelude::FluentBuilder as _,
 };
 
 use crate::{
@@ -81,9 +82,20 @@ impl<E: Engine> TextMenu<E> {
             .items_on_open(move |_, cx| entries(&editor, cx))
             .w_full()
             .child(input);
+        let focus = self.editor.clone();
         div()
             .w_full()
             .min_w_0()
+            // As in a browser, the press gives the field focus, which comes
+            // back to it as the menu closes.
+            .when(!disabled, |this| {
+                this.capture_any_mouse_down(move |event: &MouseDownEvent, window, cx| {
+                    let focus = focus.read(cx).focus_handle(cx);
+                    if event.button == MouseButton::Right && !focus.is_focused(window) {
+                        window.focus(&focus, cx);
+                    }
+                })
+            })
             .child(focus_within(&self.within, menu))
     }
 }

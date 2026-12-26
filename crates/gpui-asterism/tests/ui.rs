@@ -8478,6 +8478,44 @@ fn every_field_has_a_menu_for_its_text(cx: &mut TestAppContext) {
     }
 }
 
+/// As in a browser, a right-click on a field that does not have focus gives
+/// it to the field, where Escape leaves it.
+#[gpui::test]
+fn a_right_click_on_a_field_gives_it_focus(cx: &mut TestAppContext) {
+    let shown = Rc::new(Cell::new(0));
+    let value = Rc::new(RefCell::new(SharedString::default()));
+    let names = fields_with_text(&value).into_iter().map(|field| field.0);
+    let cx = mount_in_root(cx, {
+        let (shown, value) = (shown.clone(), value.clone());
+        move || {
+            div()
+                .w(px(280.0))
+                .child(fields_with_text(&value).swap_remove(shown.get()).1)
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    for (index, name) in names.enumerate() {
+        shown.set(index);
+        *value.borrow_mut() = SharedString::default();
+        cx.update(|window, cx| {
+            window.blur(cx);
+            cx.write_to_clipboard(ClipboardItem::new_string("before".into()));
+            window.refresh();
+        });
+        settle(cx);
+        // The composer has no label above its text.
+        right_click(cx, 60.0, if name == "composer" { 20.0 } else { 40.0 });
+        let rows = nodes_with_role(cx, "MenuItem");
+        assert_eq!(rows.len(), 4, "{name}: {rows:?}");
+        press_settled(cx, "escape");
+        type_text(cx, "7");
+        press_settled(cx, "secondary-a");
+        press_settled(cx, "secondary-c");
+        assert_eq!(clipboard(cx).as_deref(), Some("7"), "{name}");
+    }
+}
+
 #[gpui::test]
 fn the_menu_of_a_fields_text_is_no_blur(cx: &mut TestAppContext) {
     let value = Rc::new(Cell::new(Some(5.0)));
@@ -12253,6 +12291,57 @@ fn layers_opened_in_a_dialog_paint_over_it(cx: &mut TestAppContext) {
         });
         assert_eq!(painted_order(cx, &log), expected);
     }
+}
+
+/// A card whose button has focus stays while keys are pressed, and gives
+/// focus to its trigger as it closes.
+#[gpui::test]
+fn a_hover_card_keeps_focus_through_keys_and_gives_it_back(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        // The trigger is at the window's corner, where a frame drawn between
+        // two moves puts a test's pointer.
+        div()
+            .child(
+                HoverCard::new("card", Button::new("trigger", "Profile"))
+                    .placement(gpui_asterism::PopoverPlacement::Below)
+                    .content(Button::new("follow", "Follow")),
+            )
+            .child(Button::new("after", "After"))
+            .into_any_element()
+    });
+    activate(cx);
+    let rest = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            wait(cx, 500);
+            settle(cx);
+        }
+    };
+    let click_follow = |cx: &mut VisualTestContext| {
+        let (x, y) = center_of_label(cx, "Profile");
+        hover(cx, x, y);
+        rest(cx);
+        let (x, y) = center_of_label(cx, "Follow");
+        hover(cx, x, y);
+        click(cx, x, y);
+        assert_eq!(focused_label(cx).as_deref(), Some("Follow"));
+    };
+    click_follow(cx);
+    press_settled(cx, "left");
+    rest(cx);
+    assert_eq!(focused_label(cx).as_deref(), Some("Follow"));
+    press_settled(cx, "escape");
+    rest(cx);
+    assert_eq!(nodes_with_role(cx, "Button").len(), 2, "it is closed");
+    assert_eq!(focused_label(cx).as_deref(), Some("Profile"));
+
+    cx.simulate_mouse_move(point(px(290.0), px(290.0)), None, Modifiers::default());
+    click_follow(cx);
+    // No frame is drawn before the card has gone.
+    cx.simulate_mouse_move(point(px(290.0), px(290.0)), None, Modifiers::default());
+    wait(cx, 100);
+    wait(cx, 200);
+    assert_eq!(nodes_with_role(cx, "Button").len(), 2, "the pointer left");
+    assert_eq!(focused_label(cx).as_deref(), Some("Profile"));
 }
 
 #[gpui::test]

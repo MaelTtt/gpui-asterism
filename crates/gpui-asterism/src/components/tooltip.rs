@@ -2,7 +2,7 @@ use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, Bounds, Context, Deferred, ElementId, FocusHandle, Hsla,
+    AnyElement, App, Bounds, Context, Deferred, ElementId, FocusHandle, HoverListenerMode, Hsla,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Refineable as _, RenderOnce,
     Role, SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
     Subscription, Task, TextStyle, Window,
@@ -24,6 +24,7 @@ use super::{
     dashed::dashes,
     drop_shadows,
     focus::is_focus_visible,
+    focus_within::focus_within,
     padding_box,
     popover::ExactPlace,
     search_list::plain_text,
@@ -318,16 +319,15 @@ struct TooltipState {
     hovering_surface: bool,
     /// The trigger's bounds in the last frame, once measured.
     trigger: Option<Bounds<Pixels>>,
+    /// Contains the focus in the trigger and in the card.
     focus: FocusHandle,
+    /// Contains the focus in the card.
+    card: FocusHandle,
     /// What the last render said.
     controlled: Option<bool>,
     enabled: bool,
     opens_on_focus: bool,
-    /// Whether only keyboard (focus-visible) focus opens it.
-    keyboard_focus_only: bool,
-    /// Whether, without a hide delay, the pointer gets
-    /// [`HOVER_BRIDGE_DELAY`] to reach the surface.
-    bridges: bool,
+    kind: LayerKind,
     press_hides: bool,
     /// The owner's dismissal count at the last render.
     dismissals: u64,
@@ -354,11 +354,11 @@ impl TooltipState {
             hovering_surface: false,
             trigger: None,
             focus,
+            card: cx.focus_handle(),
             controlled: None,
             enabled: true,
             opens_on_focus: true,
-            keyboard_focus_only: true,
-            bridges: true,
+            kind: LayerKind::default(),
             press_hides: true,
             dismissals: 0,
             delay: Duration::ZERO,
@@ -381,9 +381,26 @@ impl TooltipState {
         if self.controlled.is_some() || self.shown == shown {
             return;
         }
+        if !shown {
+            self.leave_card(window, cx);
+        }
         self.shown = shown;
         cx.notify();
         self.report(shown, window, cx);
+    }
+
+    /// Gives focus in the card, which is about to go, to its trigger.
+    fn leave_card(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if !self.card.contains_focused(window, cx) {
+            return;
+        }
+        // The trigger is a control of its own, the first stop in here. One
+        // that takes no focus leaves it here, for Tab to go on from.
+        window.focus(&self.focus, cx);
+        window.focus_next(cx);
+        if !self.focus.contains_focused(window, cx) || self.card.contains_focused(window, cx) {
+            window.focus(&self.focus, cx);
+        }
     }
 
     /// Astryx shows a tooltip on focus that matches `:focus-visible`: after
@@ -391,7 +408,7 @@ impl TooltipState {
     fn focus_in(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         if !self.enabled
             || !self.opens_on_focus
-            || (self.keyboard_focus_only && !window.last_input_was_keyboard())
+            || (self.kind == LayerKind::Tooltip && !window.last_input_was_keyboard())
         {
             return;
         }
@@ -425,7 +442,7 @@ impl TooltipState {
         if self.controlled.is_some() {
             return;
         }
-        let delay = if self.hide_delay.is_zero() && self.bridges {
+        let delay = if self.hide_delay.is_zero() && self.kind == LayerKind::Tooltip {
             HOVER_BRIDGE_DELAY
         } else {
             self.hide_delay
@@ -608,8 +625,7 @@ impl RenderOnce for Tooltip {
             state.enabled = self.enabled;
             state.opens_on_focus = self.focus_trigger != TooltipFocusTrigger::Never;
             state.press_hides = self.press_hides && self.kind == LayerKind::Tooltip;
-            state.keyboard_focus_only = self.kind == LayerKind::Tooltip;
-            state.bridges = self.kind == LayerKind::Tooltip;
+            state.kind = self.kind;
             if state.dismissals != self.dismissals {
                 state.dismissals = self.dismissals;
                 state.shown = false;
@@ -667,6 +683,11 @@ impl RenderOnce for Tooltip {
         };
         let measure = state.clone();
         let inline_trigger = self.inline_trigger;
+        // A key pressed over a card is not the pointer leaving it.
+        let hover_mode = match self.kind {
+            LayerKind::Tooltip => HoverListenerMode::InputModalityAware,
+            LayerKind::HoverCard => HoverListenerMode::InputModalityIndependent,
+        };
         let entering = entrance(self.id.clone(), shown, t.space.s1, window, cx);
         let t = cx.tokens();
         let surface = (shown && trigger_bounds.is_some()).then(|| {
@@ -681,6 +702,7 @@ impl RenderOnce for Tooltip {
                 .when(entering.opacity < 1.0, |this| {
                     this.opacity(entering.opacity)
                 })
+                .hover_listener_mode(hover_mode)
                 .on_hover(
                     window.listener_for(&state, |state, hovered: &bool, window, cx| {
                         state.hover_surface(*hovered, window, cx);
@@ -720,7 +742,8 @@ impl RenderOnce for Tooltip {
                         .children(self.content);
                     // A popover of its dialog or of the page.
                     let priority = layer_priority(POPUP_PRIORITY);
-                    layer.place(scope(scoped, surface.child(card)), priority, cx)
+                    let card = focus_within(&state.read(cx).card, surface.child(card));
+                    layer.place(scope(scoped, card), priority, cx)
                 }
             }
         });
@@ -736,6 +759,7 @@ impl RenderOnce for Tooltip {
                     .when_some(said, |this, said| this.aria_description(said))
             })
             .track_focus(&focus)
+            .hover_listener_mode(hover_mode)
             .on_hover(
                 window.listener_for(&state, |state, hovered: &bool, window, cx| {
                     state.hover_trigger(*hovered, window, cx);
