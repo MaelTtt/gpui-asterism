@@ -33,8 +33,8 @@ type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
 /// ChatSendButton::new("send")
 ///     .disabled(draft.trim().is_empty())
 ///     .stop_shown(answering)
-///     .on_send(|_, _| println!("sent"))
-///     .on_stop(|_, _| println!("stopped"));
+///     .on_send(|_, _, _| println!("sent"))
+///     .on_stop(|_, _, _| println!("stopped"));
 /// ```
 #[derive(IntoElement)]
 pub struct ChatSendButton {
@@ -100,14 +100,14 @@ impl ChatSendButton {
     }
 
     #[must_use]
-    pub fn on_send(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_send = Some(Rc::new(handler));
+    pub fn on_send(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_send = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
     #[must_use]
-    pub fn on_stop(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_stop = Some(Rc::new(handler));
+    pub fn on_stop(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_stop = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 }
@@ -198,8 +198,8 @@ mod tests {
             .size(ElementSize::Sm)
             .send_icon("^")
             .stop_icon("x")
-            .on_send(|_, _| {})
-            .on_stop(|_, _| {});
+            .on_send(|_, _, _| {})
+            .on_stop(|_, _, _| {});
         assert_eq!(
             (button.disabled, button.stop_shown),
             (Some(false), Some(true))

@@ -994,7 +994,7 @@ fn chip(
             ChatPastedTextToken::new(id.clone(), token.value().clone())
                 .faded(fade)
                 .when(!context.is_disabled(), |this| {
-                    this.on_expand(move |window, cx| {
+                    this.on_expand(move |(), window, cx| {
                         if let Some(state) = state.upgrade() {
                             expand(&state, &id, window, cx);
                         }

@@ -427,15 +427,15 @@ impl Tokenizer {
 
     /// Called as focus enters the field, whichever of its controls takes it.
     #[must_use]
-    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_focus = Some(Rc::new(handler));
+    pub fn on_focus(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
     /// Called as focus leaves the field, not as it moves inside it.
     #[must_use]
-    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_blur = Some(Rc::new(handler));
+    pub fn on_blur(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 }
@@ -1431,8 +1431,8 @@ mod tests {
             .on_change(|_, _, _| {})
             .on_change_query(|_, _, _| {})
             .on_open_change(|_, _, _| {})
-            .on_focus(|_, _| {})
-            .on_blur(|_, _| {});
+            .on_focus(|_, _, _| {})
+            .on_blur(|_, _, _| {});
         assert_eq!(field.value, [ada]);
         assert_eq!(field.field.size, ElementSize::Lg);
         assert!(field.field.disabled && field.field.autofocus && field.field.required);

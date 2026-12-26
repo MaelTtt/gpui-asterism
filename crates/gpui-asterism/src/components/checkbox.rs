@@ -173,15 +173,15 @@ impl Checkbox {
 
     /// Called when the checkbox takes focus.
     #[must_use]
-    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_focus = Some(Rc::new(handler));
+    pub fn on_focus(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
     /// Called when the checkbox loses focus.
     #[must_use]
-    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_blur = Some(Rc::new(handler));
+    pub fn on_blur(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 }
@@ -471,8 +471,8 @@ mod tests {
             .loading(true)
             .read_only(true)
             .width(px(320.0))
-            .on_focus(|_, _| {})
-            .on_blur(|_, _| {});
+            .on_focus(|_, _, _| {})
+            .on_blur(|_, _, _| {});
         assert!(checkbox.checked && checkbox.indeterminate);
         assert!(checkbox.disabled && checkbox.label_hidden);
         assert_eq!(checkbox.size, ControlSize::Sm);

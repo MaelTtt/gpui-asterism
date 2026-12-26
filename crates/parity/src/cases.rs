@@ -1147,7 +1147,7 @@ fn chat_layout_scroll_button(
     Ok(ChatLayoutScrollButton::new(id)
         .visible(p.is_visible)
         .when_some(p.label, ChatLayoutScrollButton::label)
-        .on_click(|_, _| {})
+        .on_click(|_, _, _| {})
         .into_any_element())
 }
 
@@ -7372,7 +7372,7 @@ fn dropdown_menu(
         .alignment(p.alignment.0)
         .when_some(header, DropdownMenu::header)
         .when_some(footer, DropdownMenu::footer)
-        .when(p.on_click == Some(true), |menu| menu.on_click(|_, _| {}))
+        .when(p.on_click == Some(true), |menu| menu.on_click(|_, _, _| {}))
         .children(entries)
         .into_any_element())
 }

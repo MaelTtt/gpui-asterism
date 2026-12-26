@@ -165,15 +165,15 @@ impl TextArea {
 
     /// Called when the field gains focus.
     #[must_use]
-    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_focus = Some(std::rc::Rc::new(handler));
+    pub fn on_focus(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(std::rc::Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
     /// Called when the field loses focus.
     #[must_use]
-    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_blur = Some(std::rc::Rc::new(handler));
+    pub fn on_blur(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(std::rc::Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
@@ -686,8 +686,8 @@ mod tests {
             .label_hidden(true)
             .width(px(320.0))
             .on_change(|_, _, _| {})
-            .on_focus(|_, _| {})
-            .on_blur(|_, _| {})
+            .on_focus(|_, _, _| {})
+            .on_blur(|_, _, _| {})
             .on_paste(|_, _, _| {})
             .enter_key_hint(crate::EnterKeyHint::Send)
             .autofocus(true)

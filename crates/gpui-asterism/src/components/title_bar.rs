@@ -146,8 +146,8 @@ impl TitleBar {
     /// system closes the window, and asks what
     /// [`Window::on_window_should_close`] was given.
     #[must_use]
-    pub fn on_close(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_close = Some(Rc::new(handler));
+    pub fn on_close(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_close = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 }
@@ -557,7 +557,7 @@ mod tests {
         let bar = TitleBar::new("bar")
             .title("Notes")
             .end_content(Text::new("Saved"))
-            .on_close(|_, _| {})
+            .on_close(|_, _, _| {})
             .child(Text::new("Menus"))
             .h_12();
         assert_eq!(bar.title.as_deref(), Some("Notes"));

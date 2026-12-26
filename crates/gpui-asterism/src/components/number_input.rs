@@ -85,7 +85,7 @@ pub struct NumberInput {
     on_entry_error_change: Option<EntryErrorHandler>,
     on_focus: Option<FocusChangeHandler>,
     on_blur: Option<FocusChangeHandler>,
-    on_enter: Option<FocusChangeHandler>,
+    on_enter: Option<ValueHandler>,
     entry_error_behavior: EntryErrorBehavior,
     start_icon: Option<AnyElement>,
     start_glyph: Option<Glyph>,
@@ -380,15 +380,15 @@ impl NumberInput {
 
     /// Called when the field takes focus.
     #[must_use]
-    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_focus = Some(Rc::new(handler));
+    pub fn on_focus(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
     /// Called when the field loses focus, after the draft commits.
     #[must_use]
-    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_blur = Some(Rc::new(handler));
+    pub fn on_blur(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
@@ -401,9 +401,13 @@ impl NumberInput {
         self
     }
 
-    /// Called when Enter is pressed in the field, after the draft commits.
+    /// Called with the number when Enter is pressed in the field, after the
+    /// draft commits. A draft that is refused leaves the number as it was.
     #[must_use]
-    pub fn on_enter(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub fn on_enter(
+        mut self,
+        handler: impl Fn(&Option<f64>, &mut Window, &mut App) + 'static,
+    ) -> Self {
         self.on_enter = Some(Rc::new(handler));
         self
     }
@@ -550,13 +554,14 @@ impl Control {
         self.report_live(text, window, cx);
     }
 
-    fn commit(&self, blur: bool, window: &mut Window, cx: &mut App) {
+    /// Returns the number the field has then.
+    fn commit(&self, blur: bool, window: &mut Window, cx: &mut App) -> Option<f64> {
         let Some(pending) = self.draft.read(cx).pending.clone() else {
-            return;
+            return self.value;
         };
         if self.disabled {
             self.end_draft(window, cx);
-            return;
+            return self.value;
         }
         self.restore_rejected(&pending, window, cx);
         if let Some(error) = rejection(&pending, &self.rules) {
@@ -566,7 +571,7 @@ impl Control {
                 cx.notify();
             });
             self.report(Some(error), window, cx);
-            return;
+            return self.value;
         }
         let decision = resolve_commit(&pending, &self.rules, self.has_clear);
         self.draft.update(cx, |draft, cx| {
@@ -579,9 +584,15 @@ impl Control {
         });
         self.report(None, window, cx);
         match decision {
-            Commit::Clear => self.clear(window, cx),
-            Commit::Value { value, .. } => self.change(value, window, cx),
-            Commit::Revert => {}
+            Commit::Clear => {
+                self.clear(window, cx);
+                None
+            }
+            Commit::Value { value, .. } => {
+                self.change(value, window, cx);
+                Some(value)
+            }
+            Commit::Revert => self.value,
         }
     }
 
@@ -839,13 +850,13 @@ impl RenderOnce for NumberInput {
             })),
             enter: Some(Rc::new({
                 let (control, on_enter) = (control.clone(), self.on_enter.clone());
-                move |window: &mut Window, cx: &mut App| {
+                move |_: &SharedString, window: &mut Window, cx: &mut App| {
                     if control.disabled {
                         return;
                     }
-                    control.commit(false, window, cx);
+                    let value = control.commit(false, window, cx);
                     if let Some(on_enter) = &on_enter {
-                        on_enter(window, cx);
+                        on_enter(&value, window, cx);
                     }
                 }
             })),
@@ -1127,7 +1138,10 @@ impl RenderOnce for NumberInput {
             // read-only field's Enter reaches the frame instead.
             .when_some(
                 self.on_enter.clone().filter(|_| read_only && !disabled),
-                |this, handler| this.on_action(move |_: &Enter, window, cx| handler(window, cx)),
+                |this, handler| {
+                    let value = self.value;
+                    this.on_action(move |_: &Enter, window, cx| handler(&value, window, cx))
+                },
             )
             .when(wheel, |this| {
                 let (control, focus) = (control.clone(), focus.clone());
@@ -1173,9 +1187,9 @@ mod tests {
             .has_clear(true)
             .on_change(|_, _, _| {})
             .on_entry_error_change(|_, _, _| {})
-            .on_focus(|_, _| {})
-            .on_blur(|_, _| {})
-            .on_enter(|_, _| {})
+            .on_focus(|_, _, _| {})
+            .on_blur(|_, _, _| {})
+            .on_enter(|_, _, _| {})
             .format_value(|v| format!("{v} seats").into())
             .wheel_enabled(false)
             .entry_error_behavior(EntryErrorBehavior::BlurOrEnter)

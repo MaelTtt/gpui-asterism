@@ -226,10 +226,13 @@ impl TextInput {
         self
     }
 
-    /// Called when Enter is pressed in the field, unless it is disabled. A
-    /// read-only field still calls it, as Astryx's `onEnter`.
+    /// Called with the text when Enter is pressed in the field, unless it is
+    /// disabled. A read-only field still calls it, as Astryx's `onEnter`.
     #[must_use]
-    pub fn on_enter(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub fn on_enter(
+        mut self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
         self.on_enter = Some(Rc::new(handler));
         self
     }
@@ -361,7 +364,10 @@ impl RenderOnce for TextInput {
             // read-only field's Enter reaches the frame instead.
             .when_some(
                 self.on_enter.clone().filter(|_| f.read_only && !disabled),
-                |this, handler| this.on_action(move |_: &Enter, window, cx| handler(window, cx)),
+                |this, handler| {
+                    let value = f.value.clone();
+                    this.on_action(move |_: &Enter, window, cx| handler(&value, window, cx))
+                },
             )
             .when(!disabled, |this| {
                 // A press anywhere on the frame (padding, icons) focuses the
@@ -411,7 +417,7 @@ mod tests {
             .label_hidden(true)
             .width(px(320.0))
             .on_change(|_, _, _| {})
-            .on_enter(|_, _| {})
+            .on_enter(|_, _, _| {})
             .enter_key_hint(crate::EnterKeyHint::Go)
             .auto_capitalize(crate::AutoCapitalize::Words)
             .auto_correct(false)

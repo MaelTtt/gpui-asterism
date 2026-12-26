@@ -1,10 +1,10 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Bounds, Display, Element, ElementId, FlexDirection, GlobalElementId,
-    InspectorElementId, InteractiveElement as _, IntoElement, KeyDownEvent, LayoutId,
-    ParentElement, Pixels, Refineable as _, RenderOnce, ScrollEvent, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, Style, StyleRefinement, Styled, Window,
+    AnyElement, App, Bounds, ClickEvent, Display, Element, ElementId, FlexDirection,
+    GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
+    LayoutId, ParentElement, Pixels, Refineable as _, RenderOnce, ScrollEvent, ScrollHandle,
+    SharedString, StatefulInteractiveElement as _, Style, StyleRefinement, Styled, Window,
     base::{
         ElementExt as _, TestSupportExt as _,
         motion::{self, Transition},
@@ -32,7 +32,7 @@ use crate::{
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
-type Handler = Rc<dyn Fn(&mut Window, &mut App)>;
+type Handler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 /// Astryx's `messageAreaSpacious` and `dockInnerSpacious`.
 const SPACIOUS_WIDTH: f32 = 800.0;
@@ -161,7 +161,7 @@ impl RenderOnce for ChatLayout {
                     .when(new_messages, |this| {
                         this.label(translate(cx, "@astryx.chatLayout.newMessages", &[]))
                     })
-                    .on_click(move |window, cx| Follow::to_bottom(&state, window, cx))
+                    .on_click(move |_, window, cx| Follow::to_bottom(&state, window, cx))
                     .into_any_element(),
             )
         });
@@ -425,7 +425,7 @@ impl Element for Dock {
 /// ChatLayoutScrollButton::new("bottom")
 ///     .visible(true)
 ///     .label("New messages")
-///     .on_click(|_, _| {});
+///     .on_click(|_, _, _| {});
 /// ```
 #[derive(IntoElement)]
 pub struct ChatLayoutScrollButton {
@@ -462,7 +462,10 @@ impl ChatLayoutScrollButton {
     }
 
     #[must_use]
-    pub fn on_click(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub fn on_click(
+        mut self,
+        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
         self.on_click = Some(Rc::new(handler));
         self
     }
@@ -518,7 +521,7 @@ impl RenderOnce for ChatLayoutScrollButton {
             .flex_shrink_1()
             .min_w_0()
             .when_some(on_click, |this, handler| {
-                this.on_click(move |_, window, cx| handler(window, cx))
+                this.on_click(move |event, window, cx| handler(event, window, cx))
             });
         let pill = div()
             .flex()
@@ -571,7 +574,7 @@ mod tests {
         let button = button
             .visible(true)
             .label("New messages")
-            .on_click(|_, _| {});
+            .on_click(|_, _, _| {});
         assert!(button.visible && button.on_click.is_some());
         assert_eq!(button.label.as_deref(), Some("New messages"));
     }

@@ -706,7 +706,7 @@ pub struct DropdownMenu {
     alignment: PopoverAlignment,
     header: Option<AnyElement>,
     footer: Option<AnyElement>,
-    on_click: Option<Notify>,
+    on_click: Option<Rc<dyn Fn(&bool, &mut Window, &mut App)>>,
     entries: Vec<DropdownMenuEntry>,
     row_size: Option<ElementSize>,
     menu_label: Option<SharedString>,
@@ -835,10 +835,10 @@ impl DropdownMenu {
         self
     }
 
-    /// Called on each press of the trigger (or Enter or Space on it),
-    /// whether it opens or closes the menu.
+    /// Called on each press of the trigger (or Enter or Space on it), with
+    /// whether it opens the menu or closes it.
     #[must_use]
-    pub fn on_click(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub fn on_click(mut self, handler: impl Fn(&bool, &mut Window, &mut App) + 'static) -> Self {
         self.on_click = Some(Rc::new(handler));
         self
     }
@@ -1172,7 +1172,7 @@ impl RenderOnce for DropdownMenu {
                     if state.clicked.take()
                         && let Some(on_click) = &on_click
                     {
-                        on_click(window, cx);
+                        on_click(next, window, cx);
                     }
                     request(next, window, cx)
                 }
@@ -2882,7 +2882,7 @@ mod tests {
         assert_eq!(sub.menu_width, Some(px(240.0)));
         assert_eq!(sub.delay, Duration::ZERO);
         assert!(matches!(sub.entries[1], DropdownMenuEntry::SubMenu(_)));
-        let menu = DropdownMenu::new("m").child(sub).on_click(|_, _| {});
+        let menu = DropdownMenu::new("m").child(sub).on_click(|_, _, _| {});
         assert!(menu.on_click.is_some());
     }
 

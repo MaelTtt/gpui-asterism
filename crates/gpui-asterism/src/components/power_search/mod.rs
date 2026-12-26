@@ -429,15 +429,15 @@ impl PowerSearch {
     }
 
     #[must_use]
-    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_focus = Some(Rc::new(handler));
+    pub fn on_focus(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
     /// Called as focus leaves the field, also for the editor of a filter.
     #[must_use]
-    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_blur = Some(Rc::new(handler));
+    pub fn on_blur(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 }
@@ -887,10 +887,10 @@ impl RenderOnce for PowerSearch {
             })
             .when_some(end_content, Tokenizer::end_content)
             .when_some(self.on_focus, |this, handler| {
-                this.on_focus(move |window, cx| handler(window, cx))
+                this.on_focus(move |(), window, cx| handler(window, cx))
             })
             .when_some(self.on_blur, |this, handler| {
-                this.on_blur(move |window, cx| handler(window, cx))
+                this.on_blur(move |(), window, cx| handler(window, cx))
             });
 
         let popup = named(&self.id, "popup-place");

@@ -55,7 +55,7 @@ pub(super) fn caret(color: Color, cx: &App) -> Hsla {
 }
 
 pub(super) type ChangeHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
-pub(super) type EnterHandler = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(super) type EnterHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 pub(super) type FocusChangeHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 
 /// What the Return key of a touch keyboard says, as Astryx's
@@ -766,7 +766,8 @@ impl<E: Engine> EditorSlot<E> {
                 InputEvent::PressEnter { .. } => {
                     let handler = current.borrow().enter.clone();
                     if let Some(handler) = handler {
-                        handler(window, cx);
+                        let value = editor.read(cx).text();
+                        handler(&value, window, cx);
                     }
                 }
                 InputEvent::Focus | InputEvent::Blur => {

@@ -894,7 +894,9 @@ impl DateTimeInput {
             })),
             enter: Some(Rc::new({
                 let control = control.clone();
-                move |window: &mut Window, cx: &mut App| control.commit_date(window, cx)
+                move |_: &SharedString, window: &mut Window, cx: &mut App| {
+                    control.commit_date(window, cx);
+                }
             })),
             focus: Some(Rc::new({
                 let state = state.clone();
@@ -1076,7 +1078,7 @@ impl DateTimeInput {
             })),
             enter: Some(Rc::new({
                 let control = control.clone();
-                move |window: &mut Window, cx: &mut App| {
+                move |_: &SharedString, window: &mut Window, cx: &mut App| {
                     if !control.locked {
                         control.commit_time(false, window, cx);
                     }

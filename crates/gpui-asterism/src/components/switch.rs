@@ -211,15 +211,15 @@ impl Switch {
 
     /// Called when the switch takes focus.
     #[must_use]
-    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_focus = Some(Rc::new(handler));
+    pub fn on_focus(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
     /// Called when the switch loses focus.
     #[must_use]
-    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_blur = Some(Rc::new(handler));
+    pub fn on_blur(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 }
@@ -516,8 +516,8 @@ mod tests {
             .disabled_message("Managed by your organization")
             .loading(true)
             .width(px(320.0))
-            .on_focus(|_, _| {})
-            .on_blur(|_, _| {});
+            .on_focus(|_, _, _| {})
+            .on_blur(|_, _, _| {});
         assert!(switch.checked && switch.disabled && switch.label_hidden);
         assert_eq!(switch.size, ControlSize::Sm);
         assert!(switch.on_change.is_some());

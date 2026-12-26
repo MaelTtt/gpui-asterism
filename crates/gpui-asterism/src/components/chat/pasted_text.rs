@@ -66,8 +66,8 @@ impl ChatPastedTextToken {
     /// Adds a button to the preview that asks to put the text itself in the
     /// chip's place.
     #[must_use]
-    pub fn on_expand(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_expand = Some(Rc::new(handler));
+    pub fn on_expand(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_expand = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
@@ -143,6 +143,6 @@ mod tests {
         let token = ChatPastedTextToken::new("paste", "one\ntwo");
         assert_eq!(token.text.as_ref(), "one\ntwo");
         assert!(token.on_expand.is_none());
-        assert!(token.on_expand(|_, _| {}).on_expand.is_some());
+        assert!(token.on_expand(|_, _, _| {}).on_expand.is_some());
     }
 }

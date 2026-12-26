@@ -816,7 +816,7 @@ impl RenderOnce for CommandPaletteInput {
         let on_value_change = self.on_value_change;
         let changed = palette.clone();
         let enter = palette.clone().map(|palette| -> EnterHandler {
-            Rc::new(move |window, cx| palette.enter(window, cx))
+            Rc::new(move |_, window, cx| palette.enter(window, cx))
         });
         let has_options = palette.as_ref().map(|p| !p.order.is_empty());
         let sync = Sync {

@@ -2617,7 +2617,6 @@ impl Render for Gallery {
         });
 
         let composer = shown.has("ChatComposer").then(|| {
-            let gallery = cx.entity();
             let people = [
                 SearchableItem::new("ada", "Ada Lovelace"),
                 SearchableItem::new("alan", "Alan Turing"),
@@ -2677,12 +2676,10 @@ impl Render for Gallery {
                             this.composer_answering = true;
                             cx.notify();
                         }))
-                        .on_stop(move |_, cx| {
-                            gallery.update(cx, |this, cx| {
-                                this.composer_answering = false;
-                                cx.notify();
-                            });
-                        }),
+                        .on_stop(cx.listener(|this, (), _, cx| {
+                            this.composer_answering = false;
+                            cx.notify();
+                        })),
                 )
                 .when(!self.composer_sent.is_empty(), |this| {
                     this.child(
@@ -2703,7 +2700,6 @@ impl Render for Gallery {
         });
 
         let chat_layout = shown.has("ChatLayout").then(|| {
-            let gallery = cx.entity();
             Card::new()
                 .w(px(480.0))
                 .max_w_full()
@@ -2733,12 +2729,10 @@ impl Render for Gallery {
                                 }));
                                 cx.notify();
                             }))
-                            .on_stop(move |_, cx| {
-                                gallery.update(cx, |this, cx| {
-                                    this.conversation_answer = None;
-                                    cx.notify();
-                                });
-                            }),
+                            .on_stop(cx.listener(|this, (), _, cx| {
+                                this.conversation_answer = None;
+                                cx.notify();
+                            })),
                     )
                     .child(
                         ChatMessageList::new("chat-layout-messages").children(

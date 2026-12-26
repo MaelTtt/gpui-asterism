@@ -362,15 +362,15 @@ impl DateInput {
 
     /// Called when the text takes focus.
     #[must_use]
-    pub fn on_focus(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_focus = Some(Rc::new(handler));
+    pub fn on_focus(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_focus = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 
     /// Called when the text loses focus, after it commits.
     #[must_use]
-    pub fn on_blur(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_blur = Some(Rc::new(handler));
+    pub fn on_blur(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_blur = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 }
@@ -676,7 +676,9 @@ impl RenderOnce for DateInput {
             })),
             enter: Some(Rc::new({
                 let control = control.clone();
-                move |window: &mut Window, cx: &mut App| control.commit(window, cx)
+                move |_: &SharedString, window: &mut Window, cx: &mut App| {
+                    control.commit(window, cx);
+                }
             })),
             focus: on_text_focus(true, self.on_focus.take()),
             blur: on_text_focus(false, self.on_blur.take()),
@@ -865,8 +867,8 @@ mod tests {
             .value(from)
             .on_change(|_, _, _| {})
             .on_entry_error_change(|_, _, _| {})
-            .on_focus(|_, _| {})
-            .on_blur(|_, _| {})
+            .on_focus(|_, _, _| {})
+            .on_blur(|_, _, _| {})
             .entry_error_behavior(EntryErrorBehavior::BlurOrEnter)
             .min(from)
             .max(to)

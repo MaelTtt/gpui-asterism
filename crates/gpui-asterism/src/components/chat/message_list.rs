@@ -136,12 +136,13 @@ impl ChatMessageList {
 
     /// Called each time the top of the list comes into view, to load older
     /// messages. The list shows a spinner there until the task is done.
+    /// `cx.processor` makes one from a method of your view.
     #[must_use]
     pub fn on_scroll_to_top(
         mut self,
-        load: impl Fn(&mut Window, &mut App) -> Task<()> + 'static,
+        load: impl Fn((), &mut Window, &mut App) -> Task<()> + 'static,
     ) -> Self {
-        self.on_scroll_to_top = Some(Rc::new(load));
+        self.on_scroll_to_top = Some(Rc::new(move |window, cx| load((), window, cx)));
         self
     }
 }
@@ -317,7 +318,7 @@ mod tests {
             .align_top(true)
             .streaming(true)
             .empty_state("No messages")
-            .on_scroll_to_top(|_, _| Task::ready(()))
+            .on_scroll_to_top(|(), _, _| Task::ready(()))
             .child("Hello");
         assert_eq!(list.density, ChatDensity::Spacious);
         assert_eq!(list.gap, Some(SpacingStep::S2));

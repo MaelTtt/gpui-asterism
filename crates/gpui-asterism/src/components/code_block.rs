@@ -88,7 +88,7 @@ pub struct CodeBlock {
     start_line_number: usize,
     highlight_lines: Vec<usize>,
     copy_button: bool,
-    on_copy: Option<Rc<dyn Fn(&mut Window, &mut App)>>,
+    on_copy: Option<Rc<dyn Fn(&SharedString, &mut Window, &mut App)>>,
     end_content: Option<AnyElement>,
     wrapped: bool,
     max_height: Option<Length>,
@@ -177,9 +177,12 @@ impl CodeBlock {
         self
     }
 
-    /// Called after the copy button copied the code.
+    /// Called with the code after the copy button copied it.
     #[must_use]
-    pub fn on_copy(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
+    pub fn on_copy(
+        mut self,
+        handler: impl Fn(&SharedString, &mut Window, &mut App) + 'static,
+    ) -> Self {
         self.on_copy = Some(Rc::new(handler));
         self
     }
@@ -681,7 +684,7 @@ impl RenderOnce for CodeBlock {
                     .on_click(move |_, window, cx| {
                         Copied::copy(&state, &code, cx);
                         if let Some(on_copy) = &on_copy {
-                            on_copy(window, cx);
+                            on_copy(&code, window, cx);
                         }
                     }),
                 )

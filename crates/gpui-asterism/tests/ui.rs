@@ -2689,7 +2689,7 @@ fn a_message_list_loads_older_messages_each_time_its_top_comes_into_view(cx: &mu
                 .track_scroll(&scroll)
                 .child(
                     ChatMessageList::new("log")
-                        .on_scroll_to_top(move |_, cx| {
+                        .on_scroll_to_top(move |(), _, cx| {
                             loads.set(loads.get() + 1);
                             cx.background_executor().timer(Duration::from_millis(100))
                         })
@@ -3114,7 +3114,7 @@ fn a_disabled_composer_can_still_be_stopped(cx: &mut TestAppContext) {
                 Button::new("attach", "Attach")
                     .on_click(move |_, _, _| pressed.set(pressed.get() + 1)),
             )
-            .on_stop(move |_, _| stopped.set(stopped.get() + 1))
+            .on_stop(move |_, _, _| stopped.set(stopped.get() + 1))
     });
     for label in ["Attach", "Stop"] {
         let (x, y) = center_of_label(cx, label);
@@ -3795,8 +3795,8 @@ fn a_send_button_sends_once_enabled_and_stops_an_answer(cx: &mut TestAppContext)
             let button = |id: &'static str| {
                 let (sent, stopped) = (log.clone(), log.clone());
                 ChatSendButton::new(id)
-                    .on_send(move |_, _| sent.borrow_mut().push((id, "send")))
-                    .on_stop(move |_, _| stopped.borrow_mut().push((id, "stop")))
+                    .on_send(move |_, _, _| sent.borrow_mut().push((id, "send")))
+                    .on_stop(move |_, _, _| stopped.borrow_mut().push((id, "stop")))
             };
             div()
                 .flex()
@@ -4707,8 +4707,8 @@ fn a_switch_reports_focus_and_blur(cx: &mut TestAppContext) {
         move || {
             let (focus, blur) = (events.clone(), events.clone());
             Switch::new("wifi", "Wi-Fi")
-                .on_focus(move |_, _| focus.borrow_mut().push("focus"))
-                .on_blur(move |_, _| blur.borrow_mut().push("blur"))
+                .on_focus(move |_, _, _| focus.borrow_mut().push("focus"))
+                .on_blur(move |_, _, _| blur.borrow_mut().push("blur"))
                 .into_any_element()
         }
     });
@@ -4834,8 +4834,8 @@ fn a_checkbox_reports_focus_and_blur(cx: &mut TestAppContext) {
         move || {
             let (focus, blur) = (events.clone(), events.clone());
             Checkbox::new("terms", "Accept")
-                .on_focus(move |_, _| focus.borrow_mut().push("focus"))
-                .on_blur(move |_, _| blur.borrow_mut().push("blur"))
+                .on_focus(move |_, _, _| focus.borrow_mut().push("focus"))
+                .on_blur(move |_, _, _| blur.borrow_mut().push("blur"))
                 .into_any_element()
         }
     });
@@ -5612,7 +5612,10 @@ fn text_input_reports_enter_unless_disabled(cx: &mut TestAppContext) {
                     .value("Ada")
                     .disabled(disabled)
                     .read_only(read_only)
-                    .on_enter(move |_, _| enters.set(enters.get() + 1))
+                    .on_enter(move |value, _, _| {
+                        assert_eq!(value, "Ada");
+                        enters.set(enters.get() + 1);
+                    })
                     .into_any_element()
             }
         });
@@ -5714,11 +5717,20 @@ fn draw(cx: &mut VisualTestContext) {
 
 #[gpui::test]
 fn a_number_input_commits_its_draft_on_enter_and_blur(cx: &mut TestAppContext) {
+    let entered = Rc::new(RefCell::new(Vec::new()));
     let value = Rc::new(Cell::new(Some(5.0)));
     let reported = Rc::new(RefCell::new(Vec::new()));
     let cx = mount(
         cx,
-        number_input(&value, &reported, |input| input.max(100.0)),
+        number_input(&value, &reported, {
+            let entered = entered.clone();
+            move |input| {
+                let entered = entered.clone();
+                input
+                    .max(100.0)
+                    .on_enter(move |value, _, _| entered.borrow_mut().push(*value))
+            }
+        }),
     );
     activate(cx);
 
@@ -5730,6 +5742,9 @@ fn a_number_input_commits_its_draft_on_enter_and_blur(cx: &mut TestAppContext) {
     assert!(reported.borrow().is_empty(), "typing only drafts");
     press(cx, "enter");
     assert_eq!(*reported.borrow(), [Some(12.0)]);
+    assert_eq!(*entered.borrow(), [Some(12.0)], "the number it commits");
+    press(cx, "enter");
+    assert_eq!(*entered.borrow(), [Some(12.0); 2], "nothing to commit");
 
     // Past the range, a draft commits as the bound.
     cx.simulate_input("00");
@@ -6011,8 +6026,8 @@ fn text_area_reports_focus_blur_and_paste(cx: &mut TestAppContext) {
             let events = events.clone();
             move |area| {
                 let (focus, blur, paste) = (events.clone(), events.clone(), events.clone());
-                area.on_focus(move |_, _| focus.borrow_mut().push("focus".into()))
-                    .on_blur(move |_, _| blur.borrow_mut().push("blur".into()))
+                area.on_focus(move |_, _, _| focus.borrow_mut().push("focus".into()))
+                    .on_blur(move |_, _, _| blur.borrow_mut().push("blur".into()))
                     .on_paste(move |text, _, _| paste.borrow_mut().push(format!("paste {text}")))
             }
         }),
@@ -8042,7 +8057,7 @@ fn a_submenu_opens_on_hover_and_closes_when_the_pointer_leaves(cx: &mut TestAppC
 #[gpui::test]
 fn a_dropdown_menu_reports_trigger_clicks_and_tabs_through_its_regions(cx: &mut TestAppContext) {
     let log = Rc::new(RefCell::new(Vec::new()));
-    let clicks = Rc::new(Cell::new(0));
+    let clicks = Rc::new(RefCell::new(Vec::new()));
     let cx = mount_in_root(cx, {
         let (log, clicks) = (log.clone(), clicks.clone());
         move || {
@@ -8053,7 +8068,7 @@ fn a_dropdown_menu_reports_trigger_clicks_and_tabs_through_its_regions(cx: &mut 
             let clicks = clicks.clone();
             DropdownMenu::new("actions")
                 .button(Button::new("actions-button", "Actions"))
-                .on_click(move |_, _| clicks.set(clicks.get() + 1))
+                .on_click(move |opens, _, _| clicks.borrow_mut().push(*opens))
                 .header(button("header"))
                 .footer(button("footer"))
                 .child(DropdownMenuItem::new("Edit"))
@@ -8063,7 +8078,7 @@ fn a_dropdown_menu_reports_trigger_clicks_and_tabs_through_its_regions(cx: &mut 
     activate(cx);
     press(cx, "tab");
     press_settled(cx, "enter");
-    assert_eq!(clicks.get(), 1, "Enter on the trigger");
+    assert_eq!(*clicks.borrow(), [true], "Enter on the trigger");
     // Tab walks the header, the menu and the footer, wrapping around.
     press_settled(cx, "tab");
     press_settled(cx, "enter");
@@ -8072,13 +8087,13 @@ fn a_dropdown_menu_reports_trigger_clicks_and_tabs_through_its_regions(cx: &mut 
     press_settled(cx, "enter");
     assert_eq!(*log.borrow(), ["footer", "header"]);
     press_settled(cx, "escape");
-    assert_eq!(clicks.get(), 1, "a dismissal is no trigger click");
+    assert_eq!(*clicks.borrow(), [true], "a dismissal is no trigger click");
     click(cx, 10.0, 10.0);
     settle(cx);
-    assert_eq!(clicks.get(), 2, "a press that opens it");
+    assert_eq!(*clicks.borrow(), [true, true], "a press that opens it");
     click(cx, 10.0, 10.0);
     settle(cx);
-    assert_eq!(clicks.get(), 3, "and one that closes it");
+    assert_eq!(*clicks.borrow(), [true, true, false], "one that closes it");
 }
 
 #[gpui::test]
@@ -14918,8 +14933,8 @@ fn mount_tokenizer<'a>(
             })
             .on_change_query(move |query, _, _| queries(format!("query: {query}")))
             .on_open_change(move |open, _, _| opens(format!("open: {open}")))
-            .on_focus(move |_, _| focused("focus".to_owned()))
-            .on_blur(move |_, _| blurred("blur".to_owned()));
+            .on_focus(move |_, _, _| focused("focus".to_owned()))
+            .on_blur(move |_, _, _| blurred("blur".to_owned()));
         div()
             .child(configure(field))
             .child(Button::new("after", "After"))
@@ -15348,6 +15363,50 @@ fn selecting_text_in_a_card_does_not_click_it(cx: &mut TestAppContext) {
 /// Lines of code, ending in a line break as a file does.
 const CODE: &str = "[\n  1,\n  2,\n  3,\n  4,\n  5,\n  6,\n  7\n]\n";
 
+/// A view whose components report to it with `cx.listener`.
+struct Listening {
+    heard: Vec<String>,
+}
+
+impl Render for Listening {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .child(
+                NumberInput::new("quantity", "Quantity")
+                    .width(px(240.0))
+                    .value(Some(5.0))
+                    .on_focus(cx.listener(|this, (), _, _| this.heard.push("focus".into())))
+                    .on_blur(cx.listener(|this, (), _, _| this.heard.push("blur".into())))
+                    .on_enter(cx.listener(|this, value: &Option<f64>, _, _| {
+                        this.heard.push(format!("enter {value:?}"));
+                    })),
+            )
+            .child(
+                gpui_asterism::ChatMessageList::new("log").on_scroll_to_top(cx.processor(
+                    |this, (), _, _| {
+                        this.heard.push("top".into());
+                        gpui::Task::ready(())
+                    },
+                )),
+            )
+    }
+}
+
+#[gpui::test]
+fn a_view_listens_to_every_kind_of_handler(cx: &mut TestAppContext) {
+    cx.update(gpui_asterism::init);
+    let (view, cx) = cx.add_window_view(|_, _| Listening { heard: Vec::new() });
+    draw(cx);
+    activate(cx);
+    click(cx, FIELD.0, FIELD.1);
+    press(cx, "enter");
+    cx.update(|window, cx| window.blur(cx));
+    draw(cx);
+    let heard = view.read_with(cx, |view, _| view.heard.clone());
+    // A list with nothing above it is at its top from the start.
+    assert_eq!(heard, ["top", "focus", "enter Some(5.0)", "blur"]);
+}
+
 #[gpui::test]
 fn a_code_block_copies_its_code_and_shows_it_was_copied(cx: &mut TestAppContext) {
     let copies = Rc::new(Cell::new(0));
@@ -15358,7 +15417,10 @@ fn a_code_block_copies_its_code_and_shows_it_was_copied(cx: &mut TestAppContext)
             CodeBlock::new("config", CODE)
                 .language("json")
                 .line_numbers(true)
-                .on_copy(move |_, _| copies.set(copies.get() + 1))
+                .on_copy(move |code, _, _| {
+                    assert_eq!(code, CODE);
+                    copies.set(copies.get() + 1);
+                })
                 .into_any_element()
         }
     });
@@ -17990,7 +18052,7 @@ mod title_bar {
                 let closed = closed.clone();
                 TitleBar::new("bar")
                     .title("Notes")
-                    .on_close(move |_, _| closed.set(closed.get() + 1))
+                    .on_close(move |_, _, _| closed.set(closed.get() + 1))
                     .into_any_element()
             }
         });

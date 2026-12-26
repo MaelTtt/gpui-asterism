@@ -259,8 +259,8 @@ impl ChatComposer {
     }
 
     #[must_use]
-    pub fn on_stop(mut self, handler: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        self.on_stop = Some(Rc::new(handler));
+    pub fn on_stop(mut self, handler: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_stop = Some(Rc::new(move |window, cx| handler(&(), window, cx)));
         self
     }
 }
@@ -640,7 +640,7 @@ mod tests {
             .status_position(ChatComposerStatusPosition::Top)
             .on_change(|_, _, _| {})
             .on_submit(|_, _, _| {})
-            .on_stop(|_, _| {});
+            .on_stop(|_, _, _| {});
         assert_eq!(composer.value.as_deref(), Some("Hello"));
         assert_eq!(composer.placeholder.as_deref(), Some("Ask"));
         assert!(composer.disabled && composer.stop_shown);
