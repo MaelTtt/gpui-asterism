@@ -9,6 +9,7 @@ use gpui::{
 
 use crate::{
     aria::{Aria as _, ControlStates},
+    base::motion::{self, Transition},
     mirror::{self, div},
 };
 
@@ -242,34 +243,56 @@ impl RenderOnce for Switch {
         // Track and thumb sizes from Astryx's `Switch.tsx` (`THUMB_SIZE` and
         // the track size styles). The thumb grows when the switch turns on and
         // keeps equal gaps to the track's end, top and bottom.
-        let (width, height, thumb) = match (self.size, self.checked) {
-            (ControlSize::Sm, false) => (32.0, 20.0, 14.0),
-            (ControlSize::Sm, true) => (32.0, 20.0, 16.0),
-            (ControlSize::Md, false) => (40.0, 24.0, 16.0),
-            (ControlSize::Md, true) => (40.0, 24.0, 20.0),
+        let (width, height, thumb_off, thumb_on) = match self.size {
+            ControlSize::Sm => (32.0, 20.0, 14.0, 16.0),
+            ControlSize::Md => (40.0, 24.0, 16.0, 20.0),
         };
+        // How far on the switch is: the thumb slides and grows, and the
+        // track's color fades, between its two states.
+        let on = {
+            let (duration, ease) = (t.motion.duration.fast, t.motion.ease.standard);
+            motion::transition(
+                ElementId::from((self.id.clone(), "thumb")),
+                if self.checked { 1.0_f32 } else { 0.0 },
+                Transition::new(duration).ease(move |p| ease.ease(p)),
+                window,
+                cx,
+            )
+        };
+        let thumb = thumb_off + (thumb_on - thumb_off) * on;
         let padding = (height - thumb) / 2.0;
+        let travel = (width - height) * on;
         // Themes restyle the track (Astryx's `switch` theme target), such as
         // its `--color-background-gray`.
-        let mut props = vec![("size", self.size.astryx_name())];
-        if self.checked {
-            props.push(("checked", "checked"));
-        }
-        if self.disabled {
-            props.push(("disabled", "disabled"));
-        }
-        let track_tokens =
-            scoped_tokens(&t, Component::Switch, &props, cx).unwrap_or_else(|| t.clone());
-        let (track, hover_tint) = if self.checked {
-            (track_tokens.color.accent, 0.15)
-        } else {
-            (track_tokens.color.background_gray, 0.05)
+        let track_colors = |checked: bool| {
+            let mut props = vec![("size", self.size.astryx_name())];
+            if checked {
+                props.push(("checked", "checked"));
+            }
+            if self.disabled {
+                props.push(("disabled", "disabled"));
+            }
+            let track_tokens =
+                scoped_tokens(&t, Component::Switch, &props, cx).unwrap_or_else(|| t.clone());
+            let (track, hover_tint) = if checked {
+                (track_tokens.color.accent, 0.15)
+            } else {
+                (track_tokens.color.background_gray, 0.05)
+            };
+            let track = track_tokens
+                .component(Component::Switch, &props)
+                .color(Property::BackgroundColor, c.text_primary)
+                .unwrap_or(track);
+            (track, track.mix(track_tokens.color.tint_hover, hover_tint))
         };
-        let track = track_tokens
-            .component(Component::Switch, &props)
-            .color(Property::BackgroundColor, c.text_primary)
-            .unwrap_or(track);
-        let track_hover = track.mix(track_tokens.color.tint_hover, hover_tint);
+        let (track, track_hover) = if on <= 0.0 {
+            track_colors(false)
+        } else if on >= 1.0 {
+            track_colors(true)
+        } else {
+            let (off, on_colors) = (track_colors(false), track_colors(true));
+            (off.0.mix(on_colors.0, on), off.1.mix(on_colors.1, on))
+        };
         // Pressed with a mouse, the overlay covers the track and the thumb
         // alike (Switch.tsx's `pressedImage` on both).
         let track_pressed = c.overlay_pressed.over(track_hover).hsla();
@@ -330,7 +353,6 @@ impl RenderOnce for Switch {
                     .flex()
                     .flex_none()
                     .items_center()
-                    .when(self.checked, |this| this.justify_end())
                     .w(px(width))
                     .h(px(height))
                     .p(px(padding))
@@ -349,6 +371,7 @@ impl RenderOnce for Switch {
                             .flex_none()
                             .items_center()
                             .justify_center()
+                            .ml(px(travel))
                             .size(px(thumb))
                             .rounded(px(thumb / 2.0))
                             .bg(shown(fade, c.background_surface, track).hsla())

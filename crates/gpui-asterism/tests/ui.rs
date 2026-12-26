@@ -4625,6 +4625,58 @@ fn switch_reports_the_next_value(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_switch_slides_its_thumb_and_respects_reduced_motion(cx: &mut TestAppContext) {
+    let (checked, changes) = (Rc::new(Cell::new(false)), Rc::new(Cell::new(0)));
+    let cx = mount(cx, switch(&checked, &changes, |switch| switch));
+    // Away from the row, whose hover tints the track.
+    hover(cx, 290.0, 290.0);
+    // The thumb's left edge and width: the one round quad of the surface
+    // color, 16px off and 20px on.
+    let thumb = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let surface = gpui::Background::from(cx.tokens().color.background_surface.hsla());
+            let scale = window.scale_factor();
+            window
+                .rendered_scene()
+                .quads
+                .iter()
+                .find(|q| q.background == surface && q.bounds.size.width.0 < 21.0 * scale)
+                .map(|q| (q.bounds.origin.x.0 / scale, q.bounds.size.width.0 / scale))
+                .expect("the thumb")
+        })
+    };
+    let track = |cx: &mut VisualTestContext, on: bool| {
+        let color = cx.update(|_, cx| {
+            let c = cx.tokens().color;
+            if on { c.accent } else { c.background_gray }.hsla()
+        });
+        paints(cx, color)
+    };
+    assert_eq!(thumb(cx), (4.0, 16.0));
+    assert!(track(cx, false));
+
+    checked.set(true);
+    cx.update(|window, _| window.refresh());
+    thumb(cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(40));
+    let (x, width) = thumb(cx);
+    assert!(x > 4.0 && x < 18.0, "between its two ends: {x}");
+    assert!(width > 16.0 && width < 20.0, "growing: {width}");
+    assert!(!track(cx, false) && !track(cx, true), "its color fades");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(400));
+    assert_eq!(thumb(cx), (18.0, 20.0));
+    assert!(track(cx, true));
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    checked.set(false);
+    cx.update(|window, _| window.refresh());
+    assert_eq!(thumb(cx), (4.0, 16.0), "at once under reduced motion");
+}
+
+#[gpui::test]
 fn disabled_switch_does_not_change(cx: &mut TestAppContext) {
     let changes = Rc::new(Cell::new(0));
     let cx = mount(cx, {
