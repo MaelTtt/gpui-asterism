@@ -977,7 +977,7 @@ fn menu(
                 window,
                 cx,
             ),
-            label: item_name(&item.title, item.description.as_ref()).to_lowercase(),
+            label: item_name(&item.title, item.description.as_ref()),
         })
         .collect();
     if let Some(focused) = stops.iter().position(|stop| stop.focus.is_focused(window)) {
@@ -1055,7 +1055,7 @@ fn menu(
             };
             let current = stops.iter().position(|stop| stop.focus.is_focused(window));
             let found = typed.find(typed_char, stops.len(), current, |i| {
-                Some(stops[i].label.as_str())
+                Some(stops[i].label.as_ref())
             });
             if let Some(found) = found {
                 window.focus(&stops[found].focus, cx);
@@ -1552,7 +1552,7 @@ fn panel_stops(
         }
         stops.push(RowStop {
             focus: stop,
-            label: String::new(),
+            label: SharedString::default(),
         });
     }
     if let Some(focused) = focused {

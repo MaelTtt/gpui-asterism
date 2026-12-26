@@ -1093,8 +1093,8 @@ struct Flyout {
 /// A focusable row, for keyboard navigation.
 pub(super) struct RowStop {
     pub(super) focus: FocusHandle,
-    /// Its text in lowercase, for typeahead.
-    pub(super) label: String,
+    /// Its text, for typeahead.
+    pub(super) label: SharedString,
 }
 
 impl RenderOnce for DropdownMenu {
@@ -1504,7 +1504,7 @@ fn typeahead(
     typed: &str,
 ) -> Option<usize> {
     state.typed.find(typed, stops.len(), current, |i| {
-        Some(stops[i].label.as_str())
+        Some(stops[i].label.as_ref())
     })
 }
 
@@ -1580,7 +1580,7 @@ impl Build {
         if !disabled {
             self.stops.push(RowStop {
                 focus: focus.handle.clone(),
-                label: label.to_lowercase(),
+                label: label.clone(),
             });
         }
         let returning = self.state.focus_row.borrow().as_ref() == Some(id);
@@ -3063,7 +3063,7 @@ mod tests {
             .iter()
             .map(|label| RowStop {
                 focus: cx.update(|cx| cx.focus_handle()),
-                label: label.to_lowercase(),
+                label: SharedString::from(*label),
             })
             .collect()
     }

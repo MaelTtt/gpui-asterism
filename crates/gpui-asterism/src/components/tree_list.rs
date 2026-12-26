@@ -509,7 +509,7 @@ fn seed(items: &[TreeListItem]) -> Option<SharedString> {
 /// A shown row, as the keyboard moves through them.
 struct Stop {
     focus: FocusHandle,
-    label: String,
+    label: SharedString,
     disabled: bool,
     parent: Option<usize>,
     has_children: bool,
@@ -977,7 +977,7 @@ impl RenderOnce for TreeList {
                     let (state, id, expanded) = (state.clone(), row.item.id.clone(), row.expanded);
                     Stop {
                         focus: focus.clone(),
-                        label: row.item.label.to_lowercase(),
+                        label: row.item.label.clone(),
                         disabled: row.item.disabled || row.leaving,
                         parent: row.parent,
                         has_children: row.has_children,
@@ -1091,7 +1091,7 @@ impl RenderOnce for TreeList {
                     return;
                 };
                 let found = typed.find(typed_char, stops.len(), Some(current), |i| {
-                    (!stops[i].disabled).then_some(stops[i].label.as_str())
+                    (!stops[i].disabled).then_some(stops[i].label.as_ref())
                 });
                 if let Some(target) = found {
                     window.focus(&stops[target].focus, cx);

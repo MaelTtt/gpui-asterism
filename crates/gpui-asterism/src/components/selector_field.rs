@@ -282,7 +282,7 @@ pub(super) fn typeahead_match(
     typed: &str,
 ) -> Option<usize> {
     state.typed.find(typed, items.len(), current, |i| {
-        (!items[i].disabled).then_some(items[i].label_lower.as_str())
+        (!items[i].disabled).then_some(items[i].label.as_ref())
     })
 }
 

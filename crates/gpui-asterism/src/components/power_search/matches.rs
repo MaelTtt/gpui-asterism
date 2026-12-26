@@ -4,12 +4,11 @@
 use std::{collections::HashSet, time::Duration};
 
 use gpui::{App, SharedString};
-use icu_normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed};
 use regex::Regex;
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{
-    super::{SearchSource, SearchableItem},
+    super::{SearchSource, SearchableItem, type_to_select::fold},
     config::{
         PowerSearchConfig, PowerSearchEntity, PowerSearchField, PowerSearchInput,
         PowerSearchOperator, PowerSearchOption, PowerSearchValue,
@@ -225,34 +224,6 @@ pub(super) fn typed_rows(
     }
     rows.truncate(max);
     (rows, content.is_some())
-}
-
-/// `text` in one comparable form: lower case, without accents or strokes
-/// (`foldForTypeahead` in Astryx's `utils/typeaheadMatch.ts`).
-fn fold(text: &str) -> String {
-    let bare: String = DecomposingNormalizerBorrowed::new_nfd()
-        .normalize_iter(text.chars())
-        .filter(|c| !matches!(c, '\u{300}'..='\u{36f}'))
-        .map(|c| match c {
-            'đ' => 'd',
-            'Đ' => 'D',
-            'ł' => 'l',
-            'Ł' => 'L',
-            'ø' => 'o',
-            'Ø' => 'O',
-            'ħ' => 'h',
-            'Ħ' => 'H',
-            'ŧ' => 't',
-            'Ŧ' => 'T',
-            'ƀ' => 'b',
-            'Ƀ' => 'B',
-            'ı' => 'i',
-            _ => c,
-        })
-        .collect();
-    ComposingNormalizerBorrowed::new_nfc()
-        .normalize(&bare)
-        .to_lowercase()
 }
 
 /// The `options` that read `text`, then those that start with it, then those
