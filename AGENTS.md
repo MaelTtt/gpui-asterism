@@ -22,7 +22,7 @@ cargo run -- --theme <name> --mode <light|dark>
 cargo run -- --theme-file <file.json>      # draw with a JSON theme, again at each save
 cargo xtask check [--full]                 # before a commit: formats, lints, tests; --full adds the docs and parity, as CI does
 cargo xtask refresh                        # after porting or mapping: every generated file, coverage, README count
-cargo test --workspace                     # unit, headless UI (tests/ui.rs), doc
+cargo test --workspace                     # unit, headless UI (tests/ui), doc
 cargo xtask tokens [--check]               # tokens.json -> generated.rs
 cargo xtask export-tokens [--check]        # Astryx packages -> tokens.json -> generated.rs
 cargo xtask theme <file.ts> --out <file.rs> [--check] # an app's own defineTheme file -> Rust
@@ -77,8 +77,10 @@ cargo deny check
   marked `#[must_use]`, one fluent chain in `render` (`when`, `when_some`,
   `map`). Interactive controls are controlled: `on_change` reports the next
   value by reference so `cx.listener` fits.
-- Add a builder test for each component, and a headless test in
-  `crates/gpui-asterism/tests/ui.rs` for behavior (clicks, keys, theme changes).
+- Add a builder test for each component, and a headless test for behavior
+  (clicks, keys, theme changes) in the file of its area under
+  `crates/gpui-asterism/tests/ui/`. Helpers several areas use are in
+  `common.rs`.
 - For a visual change, run the gallery and look at it in light and dark and in
   more than one theme (`cargo xtask shot` renders every theme and mode to
   `target/shots` without a display).
