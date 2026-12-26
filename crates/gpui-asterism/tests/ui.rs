@@ -18666,6 +18666,55 @@ fn an_apps_context_menu_is_ahead_of_the_one_to_copy(cx: &mut TestAppContext) {
     assert_eq!(rows[0]["label"], "Reply");
 }
 
+#[gpui::test]
+fn panels_of_one_helper_scroll_on_their_own(cx: &mut TestAppContext) {
+    use gpui_asterism::{LayoutPanel, Resizable, ResizableState};
+    let resizable = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let resizable = resizable.clone();
+        move || {
+            let panel = |name: &'static str| {
+                let panel = LayoutPanel::new()
+                    .width(px(100.0))
+                    .child(div().h(px(900.0)).child(Button::new(name, name)));
+                if resizable.get() {
+                    panel.resizable(&Resizable::new(name, ResizableState::new(100.0)))
+                } else {
+                    panel
+                }
+            };
+            div()
+                .h(px(200.0))
+                .flex()
+                .flex_col()
+                .child(
+                    gpui_asterism::Layout::new()
+                        .start(panel("Start"))
+                        .content("Content")
+                        .end(panel("End")),
+                )
+                .into_any_element()
+        }
+    });
+    // A screen reader finds an element each: two of one id panic.
+    accessibility_tree(cx);
+    for with_regions in [false, true] {
+        resizable.set(with_regions);
+        cx.update(|window, _| window.refresh());
+        settle(cx);
+        let before = center_of_label(cx, "Start");
+        let end = center_of_label(cx, "End");
+        cx.simulate_event(gpui::ScrollEvent {
+            position: point(px(50.0), px(100.0)),
+            delta: gpui::ScrollDelta::Pixels(point(px(0.0), px(-60.0))),
+            ..Default::default()
+        });
+        settle(cx);
+        assert_eq!(center_of_label(cx, "Start").1, before.1 - 60.0);
+        assert_eq!(center_of_label(cx, "End"), end, "the other stays");
+    }
+}
+
 fn menu_rows(cx: &mut VisualTestContext) -> Vec<String> {
     let mut rows: Vec<_> = nodes_with_role(cx, "MenuItem")
         .iter()

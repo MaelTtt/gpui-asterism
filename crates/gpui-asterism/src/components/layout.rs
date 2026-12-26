@@ -982,6 +982,26 @@ impl LayoutPanel {
         self.resizable = Some(PaneRegion::new(region));
         self
     }
+
+    /// The id it was given, or one that tells it from a panel the same line
+    /// of a helper has made: its region's, or the slot it is in.
+    fn own_id(&self, cx: &App) -> ElementId {
+        if !matches!(self.id, ElementId::CodeLocation(_)) {
+            return self.id.clone();
+        }
+        let of = |id: &ElementId, name: &'static str| {
+            ElementId::NamedChild(Arc::new(id.clone()), name.into())
+        };
+        if let Some(region) = &self.resizable {
+            return of(&region.id, "panel");
+        }
+        let slot = container::current(cx).and_then(|parent| parent.layout.slot);
+        match slot.map(|slot| slot.area) {
+            Some(LayoutArea::Start) => of(&self.id, "start"),
+            Some(LayoutArea::End) => of(&self.id, "end"),
+            _ => self.id.clone(),
+        }
+    }
 }
 
 impl Default for LayoutPanel {
@@ -999,6 +1019,7 @@ impl ParentElement for LayoutPanel {
 
 impl RenderOnce for LayoutPanel {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        self.id = self.own_id(cx);
         let slide = self
             .resizable
             .as_ref()
