@@ -161,6 +161,7 @@ impl Gallery {
     pub(crate) fn template(
         &mut self,
         template: Template,
+        narrow: bool,
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
         match template {
@@ -174,7 +175,7 @@ impl Gallery {
                 .get_or_insert_with(|| cx.new(|_| ContactForm::default()))
                 .clone()
                 .into_any_element(),
-            Template::Dashboard => self.dashboard(cx),
+            Template::Dashboard => self.dashboard(narrow, cx),
             Template::FileExplorer => self
                 .file_explorer
                 .get_or_insert_with(|| cx.new(|_| FileExplorer::new()))
@@ -204,7 +205,7 @@ impl Gallery {
         }
     }
 
-    fn dashboard(&mut self, cx: &mut Context<'_, Self>) -> AnyElement {
+    fn dashboard(&mut self, narrow: bool, cx: &mut Context<'_, Self>) -> AnyElement {
         let t = cx.tokens();
         let range = self.dash_range.clone();
         let (scale, label) = match range.as_ref() {
@@ -383,7 +384,8 @@ impl Gallery {
                             .icon(brand(&t)),
                     )
                     .child(store)
-                    .child(settings),
+                    .child(settings)
+                    .when(narrow, |nav| nav.collapsed(true).has_collapse_button(false)),
             )
             .child(
                 div()
@@ -404,13 +406,16 @@ impl Gallery {
                             .child(
                                 div()
                                     .flex()
+                                    .when(narrow, Styled::flex_wrap)
                                     .items_center()
                                     .gap(px(t.space.s3))
                                     .child(
                                         div()
                                             .flex()
                                             .flex_col()
-                                            .flex_1()
+                                            .map(|this| {
+                                                if narrow { this.w_full() } else { this.flex_1() }
+                                            })
                                             .child(Heading::new(2, "Dashboard"))
                                             .child(
                                                 Text::new("Welcome back, Ada. Here is how the store is doing.")
@@ -436,7 +441,7 @@ impl Gallery {
                                     ),
                             )
                             .child(
-                                div().grid().grid_cols(4).gap(px(t.space.s4)).children(
+                                div().grid().grid_cols(if narrow { 2 } else { 4 }).gap(px(t.space.s4)).children(
                                     stats.into_iter().map(|(name, value, delta, variant)| {
                                         card()
                                             .gap(px(t.space.s1))
@@ -488,10 +493,11 @@ impl Gallery {
                             .child(
                                 div()
                                     .flex()
+                                    .when(narrow, Styled::flex_col)
                                     .gap(px(t.space.s4))
                                     .child(
                                         card()
-                                            .flex_1()
+                                            .when(!narrow, Styled::flex_1)
                                             .child(Heading::new(5, "Recent orders"))
                                             .child(
                                                 Table::new("dash-orders")
@@ -519,7 +525,7 @@ impl Gallery {
                                     )
                                     .child(
                                         card()
-                                            .w(px(320.0))
+                                            .when(!narrow, |this| this.w(px(320.0)))
                                             .flex_none()
                                             .child(Heading::new(5, "Top products"))
                                             .child(List::new("dash-products").items(products.into_iter().map(

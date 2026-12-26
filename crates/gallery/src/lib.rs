@@ -74,6 +74,8 @@ pub struct Gallery {
     themes_scroll: ScrollHandle,
     /// The library's sidebar, once shown.
     nav: Option<Entity<site::Nav>>,
+    /// Whether a narrow window's menu is open.
+    menu_open: bool,
     /// The Themes page, once shown or given a file.
     theme_editor: Option<Entity<ThemeEditor>>,
     /// Where each overview tile was last painted, and the overview's scroll
@@ -286,6 +288,7 @@ impl Gallery {
             dash_scroll: ScrollHandle::new(),
             themes_scroll: ScrollHandle::new(),
             nav: None,
+            menu_open: false,
             theme_editor: None,
             ai_chat: None,
             contact_form: None,
@@ -1856,6 +1859,7 @@ impl Render for Gallery {
                 .flex_col()
                 .gap_4()
                 .w(px(560.0))
+                .max_w_full()
                 .child(
                     PowerSearch::new("voyages", config)
                         .label("Search voyages")
@@ -4011,6 +4015,7 @@ impl Render for Gallery {
                 .flex_col()
                 .gap_5()
                 .w(px(420.0))
+                .max_w_full()
                 .child(
                     DateTimeInput::new("date-time-meeting", "Meeting")
                         .description("A weekday; press the time for one every half hour.")
@@ -4235,6 +4240,7 @@ impl Render for Gallery {
         let grids = shown.has("Grid").then(|| {
             VStack::new()
                 .w(px(440.0))
+                .max_w_full()
                 .gap(SpacingStep::S3)
                 .child(
                     Grid::new("grid-responsive")

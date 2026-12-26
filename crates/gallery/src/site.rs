@@ -330,6 +330,30 @@ fn preview_link(
 
 const NAV_WIDTH: Pixels = px(220.0);
 
+/// Whether the window is too narrow for the sidebar and the top bar's links,
+/// which a menu holds then.
+pub(crate) fn is_narrow(window: &Window) -> bool {
+    window.viewport_size().width < px(768.0)
+}
+
+/// How many tiles or cards fit side by side.
+fn tile_columns(window: &Window) -> u16 {
+    match f32::from(window.viewport_size().width) {
+        ..560.0 => 1,
+        560.0..1000.0 => 2,
+        _ => 3,
+    }
+}
+
+/// The space beside a page's content.
+fn page_margin(window: &Window, t: &Tokens) -> Pixels {
+    px(if is_narrow(window) {
+        t.space.s4
+    } else {
+        t.space.s8
+    })
+}
+
 /// The library's sidebar: a search and a link to each component. A view of
 /// its own, so the frames of the page beside it do not rebuild it.
 pub(crate) struct Nav {
@@ -388,9 +412,7 @@ impl Render for Nav {
         div()
             .flex()
             .flex_col()
-            .flex_none()
-            .w(NAV_WIDTH)
-            .h_full()
+            .size_full()
             .child(
                 div().flex_none().p(px(t.space.s2)).child(
                     TextInput::new("component-search", "Search components")
@@ -456,6 +478,7 @@ impl Gallery {
             }
         }
         self.page = page;
+        self.menu_open = false;
         self.nav_changed(cx);
         cx.notify();
     }
@@ -487,23 +510,68 @@ impl Gallery {
     ) -> AnyElement {
         let body = match self.page.clone() {
             Page::Components(selected) => self.components(selected, demos, window, cx),
-            Page::Templates(None) => self.templates_index(cx),
+            Page::Templates(None) => self.templates_index(window, cx),
             Page::Templates(Some(template)) => self.template_page(template, window, cx),
             Page::Themes => self.theme_editor(cx).into_any_element(),
         };
+        let narrow = is_narrow(window);
         div()
             .flex()
             .flex_col()
             .size_full()
             .asterism_page(cx)
             .bg(cx.tokens().color.background_surface.hsla())
-            .child(self.top_bar(cx))
+            .child(self.top_bar(narrow, cx))
             .child(div().flex().flex_1().min_h_0().child(body))
+            .when(narrow, |this| this.child(self.menu(cx)))
             .child(ToastViewport::new())
             .into_any_element()
     }
 
-    fn top_bar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    /// The links of the top bar.
+    fn section_links(&self, cx: &mut Context<'_, Self>) -> Vec<Button> {
+        [
+            ("top-components", "Components", Page::Components(None)),
+            ("top-templates", "Templates", Page::Templates(None)),
+            ("top-themes", "Themes", Page::Themes),
+        ]
+        .map(|(id, label, page)| {
+            Button::new(id, label)
+                .variant(ButtonVariant::Ghost)
+                .size(ElementSize::Sm)
+                .selected(page.section() == self.page.section())
+                .on_click(Self::go(page, cx))
+        })
+        .into()
+    }
+
+    /// A narrow window's menu: the top bar's links, and the library's
+    /// sidebar under them.
+    fn menu(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let links = self
+            .section_links(cx)
+            .into_iter()
+            .map(|link| link.justify_start().w_full());
+        let library = matches!(self.page, Page::Components(_));
+        let s2 = px(cx.tokens().space.s2);
+        MobileNav::new("site-menu")
+            .title("gpui-asterism")
+            .side(MobileNavSide::Start)
+            .open(self.menu_open)
+            .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                this.menu_open = *open;
+                cx.notify();
+            }))
+            .child(div().flex().flex_col().px(s2).children(links))
+            .children(
+                self.nav
+                    .clone()
+                    .filter(|_| library)
+                    .map(|nav| div().pt(s2).child(Divider::horizontal()).child(nav)),
+            )
+    }
+
+    fn top_bar(&self, narrow: bool, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let t = cx.tokens();
         let own = self
             .theme_editor
@@ -515,22 +583,6 @@ impl Gallery {
         };
         let own = own.map(|editor| SelectorOption::new(OWN_THEME, editor.read(cx).name()));
         let dark = cx.theme().mode() == Mode::Dark;
-        let section = self.page.section();
-        let mut links = Vec::new();
-        for (id, label, page) in [
-            ("top-components", "Components", Page::Components(None)),
-            ("top-templates", "Templates", Page::Templates(None)),
-            ("top-themes", "Themes", Page::Themes),
-        ] {
-            let selected = page.section() == section;
-            links.push(
-                Button::new(id, label)
-                    .variant(ButtonVariant::Ghost)
-                    .size(ElementSize::Sm)
-                    .selected(selected)
-                    .on_click(Self::go(page, cx)),
-            );
-        }
         let home = Self::go(Page::Components(None), cx);
         div()
             .flex()
@@ -540,21 +592,41 @@ impl Gallery {
             .px(px(t.space.s4))
             .gap(px(t.space.s4))
             .child(
-                div().flex_1().flex().items_center().child(
-                    div()
-                        .id("top-home")
-                        .cursor_pointer()
-                        .on_click(home)
-                        .child(wordmark(&t)),
-                ),
-            )
-            .child(
                 div()
+                    .flex_1()
                     .flex()
                     .items_center()
-                    .gap(px(t.space.s1))
-                    .children(links),
+                    .gap(px(t.space.s2))
+                    .when(narrow, |this| {
+                        this.child(
+                            Button::new("top-menu", "Open navigation")
+                                .variant(ButtonVariant::Ghost)
+                                .size(ElementSize::Sm)
+                                .icon_only(true)
+                                .icon(Icon::new(IconName::Menu))
+                                .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                    this.menu_open = true;
+                                    cx.notify();
+                                })),
+                        )
+                    })
+                    .child(
+                        div()
+                            .id("top-home")
+                            .cursor_pointer()
+                            .on_click(home)
+                            .child(wordmark(&t)),
+                    ),
             )
+            .when(!narrow, |this| {
+                this.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(t.space.s1))
+                        .children(self.section_links(cx)),
+                )
+            })
             .child(
                 div()
                     .flex_1()
@@ -600,12 +672,14 @@ impl Gallery {
                             Theme::set_mode(if dark { Mode::Light } else { Mode::Dark }, cx);
                         }),
                     )
-                    .child(
-                        Button::new("top-start", "Get started")
-                            .variant(ButtonVariant::Primary)
-                            .size(ElementSize::Sm)
-                            .href(REPOSITORY),
-                    ),
+                    .when(!narrow, |this| {
+                        this.child(
+                            Button::new("top-start", "Get started")
+                                .variant(ButtonVariant::Primary)
+                                .size(ElementSize::Sm)
+                                .href(REPOSITORY),
+                        )
+                    }),
             )
     }
 
@@ -631,19 +705,26 @@ impl Gallery {
         let index =
             selected.and_then(|title| demos.iter().position(|demo| demo.title == title.as_ref()));
         let main = match index {
-            Some(index) => Self::component_page(demos, index, &titles, &self.page_scroll, cx),
-            None => self.overview(demos, cx),
+            Some(index) => {
+                Self::component_page(demos, index, &titles, &self.page_scroll, window, cx)
+            }
+            None => self.overview(demos, window, cx),
         };
         div()
             .flex()
             .size_full()
-            // GPUI leaves the elements of a cached view out of what it tells
-            // assistive technology, so the sidebar is only cached without any.
-            .child(if window.is_a11y_active() {
-                nav.into_any_element()
-            } else {
-                nav.cached(StyleRefinement::default().flex_none().w(NAV_WIDTH).h_full())
-                    .into_any_element()
+            .when(!is_narrow(window), |this| {
+                let place = StyleRefinement::default().flex_none().w(NAV_WIDTH).h_full();
+                // GPUI leaves the elements of a cached view out of what it
+                // tells assistive technology, so the sidebar is only cached
+                // without any.
+                this.child(if window.is_a11y_active() {
+                    let mut sidebar = div().child(nav);
+                    sidebar.style().refine(&place);
+                    sidebar.into_any_element()
+                } else {
+                    nav.cached(place).into_any_element()
+                })
             })
             .child(main)
             .into_any_element()
@@ -668,8 +749,14 @@ impl Gallery {
         }
     }
 
-    fn overview(&self, demos: Vec<Demo>, cx: &mut Context<'_, Self>) -> AnyElement {
+    fn overview(
+        &self,
+        demos: Vec<Demo>,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) -> AnyElement {
         let t = cx.tokens();
+        let columns = tile_columns(window);
         let query = self.component_query.to_lowercase();
         let mut groups: Vec<(&'static str, Vec<Demo>)> =
             CATEGORIES.iter().map(|&name| (name, Vec::new())).collect();
@@ -747,7 +834,7 @@ impl Gallery {
                     .child(
                         div()
                             .grid()
-                            .grid_cols(3)
+                            .grid_cols(columns)
                             .gap(px(t.space.s4))
                             .on_children_prepainted(placed)
                             .children(tiles),
@@ -757,6 +844,7 @@ impl Gallery {
         div()
             .id("components-overview")
             .flex_1()
+            .min_w_0()
             .h_full()
             .overflow_y_scroll()
             .track_scroll(&self.overview_scroll)
@@ -767,13 +855,14 @@ impl Gallery {
                     .flex()
                     .flex_col()
                     .gap(px(t.space.s8))
-                    .px(px(t.space.s8))
+                    .px(page_margin(window, &t))
                     .pb(px(t.space.s10))
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .items_center()
+                            .text_center()
                             .gap(px(t.space.s3))
                             .pt(px(t.space.s10))
                             .child(Heading::new(1, "Browse the library"))
@@ -812,6 +901,7 @@ impl Gallery {
         index: usize,
         order: &[&'static str],
         scroll: &ScrollHandle,
+        window: &Window,
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
         let t = cx.tokens();
@@ -846,6 +936,7 @@ impl Gallery {
         div()
             .id(SharedString::from(format!("component-{}", demo.title)))
             .flex_1()
+            .min_w_0()
             .h_full()
             .overflow_y_scroll()
             .track_scroll(scroll)
@@ -855,7 +946,7 @@ impl Gallery {
                 div()
                     .flex()
                     .justify_center()
-                    .px(px(t.space.s8))
+                    .px(page_margin(window, &t))
                     .py(px(t.space.s10))
                     .child(
                         div()
@@ -914,7 +1005,7 @@ impl Gallery {
 
     // ----- Templates -----
 
-    fn templates_index(&mut self, cx: &mut Context<'_, Self>) -> AnyElement {
+    fn templates_index(&mut self, window: &Window, cx: &mut Context<'_, Self>) -> AnyElement {
         let t = cx.tokens();
         let filter = self.template_filter;
         let mut filters = Vec::new();
@@ -960,7 +1051,7 @@ impl Gallery {
                                     .top(px(y))
                                     .w(px(1100.0))
                                     .h(px(720.0))
-                                    .child(self.template(template, cx)),
+                                    .child(self.template(template, false, cx)),
                             )
                             .child(preview_link(
                                 SharedString::from(format!("template-card-{}", template.slug())),
@@ -1001,6 +1092,8 @@ impl Gallery {
                     .child(
                         div()
                             .flex()
+                            .flex_wrap()
+                            .justify_center()
                             .gap(px(t.space.s1))
                             .pt(px(t.space.s3))
                             .children(filters),
@@ -1008,7 +1101,7 @@ impl Gallery {
                     .child(
                         div()
                             .grid()
-                            .grid_cols(3)
+                            .grid_cols(tile_columns(window))
                             .gap(px(t.space.s5))
                             .w_full()
                             .max_w(px(1200.0))
@@ -1023,7 +1116,7 @@ impl Gallery {
     fn template_page(
         &mut self,
         template: Template,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
         let t = cx.tokens();
@@ -1052,19 +1145,19 @@ impl Gallery {
                     .child(Text::new("/").color(TextColor::Secondary))
                     .child(Text::new(template.name()).role(TextRole::Label))
                     .child(div().flex_1())
-                    .child(
-                        Text::new(template.description())
-                            .role(TextRole::Supporting)
-                            .color(TextColor::Secondary),
-                    ),
+                    .when(!is_narrow(window), |this| {
+                        this.child(
+                            Text::new(template.description())
+                                .role(TextRole::Supporting)
+                                .color(TextColor::Secondary),
+                        )
+                    }),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_h_0()
-                    .child(self.template(template, cx)),
-            )
+            .child(div().flex().flex_1().min_h_0().child(self.template(
+                template,
+                is_narrow(window),
+                cx,
+            )))
             .into_any_element()
     }
 }

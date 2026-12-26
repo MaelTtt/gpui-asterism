@@ -287,6 +287,31 @@ fn the_sidebar_follows_the_search_and_the_page(cx: &mut TestAppContext) {
     assert_eq!(page(&gallery, cx), Page::Components(None));
 }
 
+#[gpui::test]
+fn a_narrow_window_has_its_links_in_a_menu(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
+    assert!(!shows(cx, "Open navigation"));
+    cx.simulate_resize(size(px(480.0), px(860.0)));
+    frames(cx);
+    assert!(!shows(cx, "Templates") && !shows(cx, "Avatar"));
+
+    click_label(cx, "Open navigation", |_| true);
+    frames(cx);
+    click_label(cx, "Avatar", |_| true);
+    frames(cx);
+    assert_eq!(
+        page(&gallery, cx),
+        Page::Components(Some("Avatar".into())),
+        "the library's sidebar is in the menu"
+    );
+    assert!(!shows(cx, "Templates"), "a choice closes the menu");
+
+    click_label(cx, "Open navigation", |_| true);
+    frames(cx);
+    click_label(cx, "Themes", |_| true);
+    assert_eq!(page(&gallery, cx), Page::Themes);
+}
+
 /// Mounts the AI Chat template in a window `width` pixels wide.
 fn mount_chat(cx: &mut TestAppContext, width: f32) -> &mut VisualTestContext {
     mount_template(cx, Template::AiChat, width)

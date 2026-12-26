@@ -16,6 +16,8 @@ use gpui_asterism::{
     *,
 };
 
+use crate::site::is_narrow;
+
 const CONTROLS_WIDTH: Pixels = px(320.0);
 
 /// How many matches a search shows.
@@ -890,13 +892,18 @@ impl ThemeEditor {
             .children(fields)
     }
 
-    fn controls(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn controls(&self, narrow: bool, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let t = cx.tokens();
         div()
             .id("theme-controls")
             .flex_none()
-            .w(CONTROLS_WIDTH)
-            .h_full()
+            .map(|this| {
+                if narrow {
+                    this.w_full().h(relative(0.45))
+                } else {
+                    this.w(CONTROLS_WIDTH).h_full()
+                }
+            })
             .overflow_y_scroll()
             .track_scroll(&self.controls_scroll)
             .contain_scroll(&self.controls_scroll)
@@ -1270,8 +1277,9 @@ impl ThemeEditor {
 }
 
 impl Render for ThemeEditor {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let t = cx.tokens();
+        let narrow = is_narrow(window);
         let edited = self.edited();
         // The app can change the theme too.
         if !edited && cx.theme().astryx().name != self.file.extends {
@@ -1288,18 +1296,27 @@ impl Render for ThemeEditor {
         };
         div()
             .flex()
+            .when(narrow, Styled::flex_col)
             .size_full()
             .border_t(px(t.size.border_width))
             .border_color(t.color.border.hsla())
-            .child(self.controls(cx))
+            .child(self.controls(narrow, cx))
             .child(
                 div()
                     .flex()
                     .flex_col()
                     .flex_1()
                     .min_w_0()
+                    .min_h_0()
                     .bg(t.color.background_body.hsla())
-                    .border_l(px(t.size.border_width))
+                    .map(|this| {
+                        let width = px(t.size.border_width);
+                        if narrow {
+                            this.border_t(width)
+                        } else {
+                            this.border_l(width)
+                        }
+                    })
                     .border_color(t.color.border.hsla())
                     .child(
                         div()
