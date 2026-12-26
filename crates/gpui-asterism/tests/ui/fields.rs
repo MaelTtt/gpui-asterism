@@ -6,12 +6,13 @@ use std::{
 };
 
 use gpui_asterism::{
-    ActiveTheme as _, AnyElement, Button, ColorExt as _, DateInput, DateRangeInput, DateTimeInput,
-    FieldStatus, FieldStatusPlacement, FieldStatusVariant, FileInput, FormLayout,
-    FormLayoutDirection, InputGroup, InputGroupText, InputStatus, InputStatusType, IntoElement,
-    Modifiers, MouseButton, MultiSelector, NumberInput, ParentElement as _, RadioList,
-    RadioListItem, SearchableItem, Selector, SharedString, Slider, Styled as _, TestAppContext,
-    TextArea, TextInput, TimeInput, Tokenizer, Typeahead, VisualTestContext, div, point, px,
+    ActiveTheme as _, AnyElement, Button, ColorExt as _, ComplexSelector, DateInput,
+    DateRangeInput, DateTimeInput, FieldStatus, FieldStatusPlacement, FieldStatusVariant,
+    FileInput, FormLayout, FormLayoutDirection, InputGroup, InputGroupText, InputStatus,
+    InputStatusType, IntoElement, Modifiers, MouseButton, MultiSelector, NumberInput,
+    ParentElement as _, PowerSearch, PowerSearchConfig, PowerSearchField, RadioList, RadioListItem,
+    SearchableItem, Selector, SharedString, Slider, Styled as _, TestAppContext, TextArea,
+    TextInput, TimeInput, Tokenizer, Typeahead, VisualTestContext, div, point, px,
     test::TestQueryExt as _,
 };
 
@@ -595,6 +596,66 @@ fn pressing_the_label_of_a_disabled_field_or_a_group_does_nothing(cx: &mut TestA
             );
         }
     }
+}
+
+#[gpui::test]
+fn tab_reaches_a_disabled_field_that_says_why(cx: &mut TestAppContext) {
+    const WHY: &str = "Only editors can change this";
+    type Field = fn() -> AnyElement;
+    macro_rules! field {
+        ($field:expr) => {
+            || {
+                $field
+                    .disabled(true)
+                    .disabled_message(WHY)
+                    .into_any_element()
+            }
+        };
+    }
+    fn people() -> [SearchableItem; 1] {
+        [SearchableItem::new("ada", "Ada")]
+    }
+    let fields: [(&str, Field); 15] = [
+        ("Typeahead", field!(Typeahead::new("f", "F", people()))),
+        ("Tokenizer", field!(Tokenizer::new("f", "F", people()))),
+        ("FileInput", field!(FileInput::new("f", "F"))),
+        ("ComplexSelector", field!(ComplexSelector::new("f", "F"))),
+        (
+            "PowerSearch",
+            field!(PowerSearch::new(
+                "f",
+                PowerSearchConfig::new([PowerSearchField::string("name", "Name")])
+            )),
+        ),
+        ("TextInput", field!(TextInput::new("f", "F"))),
+        ("TextArea", field!(TextArea::new("f", "F"))),
+        ("NumberInput", field!(NumberInput::new("f", "F"))),
+        ("DateInput", field!(DateInput::new("f", "F"))),
+        ("DateRangeInput", field!(DateRangeInput::new("f", "F"))),
+        ("DateTimeInput", field!(DateTimeInput::new("f", "F"))),
+        ("TimeInput", field!(TimeInput::new("f", "F"))),
+        ("Selector", field!(Selector::new("f", "F").option("A"))),
+        (
+            "MultiSelector",
+            field!(MultiSelector::new("f", "F").option("A")),
+        ),
+        ("Slider", field!(Slider::new("f", "F"))),
+    ];
+    let mut silent = Vec::new();
+    for (name, field) in fields {
+        let cx = mount_in_root(cx, move || {
+            let field = div().pt(px(80.0)).w(px(300.0)).child(field());
+            field.into_any_element()
+        });
+        activate(cx);
+        assert!(tooltip_surface(cx).is_none(), "{name} says nothing yet");
+        press(cx, "tab");
+        wait(cx, 250);
+        if tooltip_surface(cx).is_none() {
+            silent.push(name);
+        }
+    }
+    assert_eq!(silent, [] as [&str; 0]);
 }
 
 #[gpui::test]
