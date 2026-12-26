@@ -16675,6 +16675,33 @@ fn an_overflowing_layout_content_settles(cx: &mut TestAppContext) {
 
 /// A resizable start panel holding a button, its handle (with a divider)
 /// and the rest of a 300px window. The panel starts 100px wide.
+/// Whether every resize handle offers assistive technology its two steps.
+fn handles_step(cx: &mut VisualTestContext) -> bool {
+    let tree = accessibility_tree(cx);
+    let nodes = tree.as_object().unwrap().values();
+    let handles: Vec<_> = nodes
+        .filter(|node| node["aria"]["role"] == "Splitter")
+        .map(|node| node["aria"]["on_action"].to_string())
+        .collect();
+    assert!(!handles.is_empty());
+    handles
+        .iter()
+        .all(|actions| actions.contains("Increment") && actions.contains("Decrement"))
+}
+
+#[gpui::test]
+fn a_column_resize_handle_steps_for_assistive_technology(cx: &mut TestAppContext) {
+    let cx = mount(cx, || resize_table(&Rc::default(), &Rc::default()));
+    assert!(handles_step(cx));
+}
+
+#[gpui::test]
+fn a_resize_handle_steps_for_assistive_technology(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    assert!(handles_step(cx));
+}
+
 fn mount_resizable<'a>(
     cx: &'a mut TestAppContext,
     state: &Rc<Cell<ResizableState>>,

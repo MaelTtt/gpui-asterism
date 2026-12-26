@@ -2,13 +2,13 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
 
 use asterism_tokens::{Color, Component, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, ContentMask, Context, Corners, CursorStyle, DispatchPhase,
-    ElementId, Entity, FocusHandle, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation,
-    PaintQuad, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle,
-    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText, Task,
-    Window,
-    accesskit::SortDirection,
+    AccessibleAction, AnyElement, App, Bounds, ClickEvent, ContentMask, Context, Corners,
+    CursorStyle, DispatchPhase, ElementId, Entity, FocusHandle, HighlightStyle, Hsla,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Orientation, PaintQuad, ParentElement as _, Pixels,
+    Refineable as _, RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, StyledText, Task, Window,
+    accesskit::{ActionData, SortDirection},
     base as base_table,
     base::TestSupportExt as _,
     base::motion::{self, Transition},
@@ -2504,6 +2504,13 @@ impl ResizePlan {
         }
     }
 
+    /// Widens the column by `delta`, or narrows it, in one go.
+    fn step(&self, key: &SharedString, delta: f32, window: &mut Window, cx: &mut App) {
+        if let Some(gesture) = self.gesture(key) {
+            self.commit(&gesture, &gesture.widths(delta), window, cx);
+        }
+    }
+
     fn focus(&self, key: &SharedString, window: &mut Window, cx: &mut App) -> FocusHandle {
         window
             .use_keyed_state(
@@ -2566,6 +2573,13 @@ fn render_resize_handle(
         )
     });
     let keys = plan.clone();
+    let step_by = |delta: f32| {
+        let (plan, key) = (plan.clone(), key.clone());
+        move |_: Option<&ActionData>, window: &mut Window, cx: &mut App| {
+            plan.step(&key, delta, window, cx);
+        }
+    };
+    let (more, less) = (step_by(RESIZE_KEY_STEP), step_by(-RESIZE_KEY_STEP));
     div()
         .id((
             plan.table_id.clone(),
@@ -2608,11 +2622,10 @@ fn render_resize_handle(
                 _ => return,
             };
             cx.stop_propagation();
-            if let Some(gesture) = keys.gesture(&key) {
-                let widths = gesture.widths(delta);
-                keys.commit(&gesture, &widths, window, cx);
-            }
+            keys.step(&key, delta, window, cx);
         })
+        .on_a11y_action(AccessibleAction::Increment, more)
+        .on_a11y_action(AccessibleAction::Decrement, less)
         .into_any_element()
 }
 

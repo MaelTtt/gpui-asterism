@@ -11,10 +11,11 @@
 use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
 use gpui::{
-    App, Axis, CursorStyle, DispatchPhase, ElementId, FocusHandle, InteractiveElement as _,
-    IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Orientation, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, WeakFocusHandle, Window, WindowId,
+    AccessibleAction, App, Axis, CursorStyle, DispatchPhase, ElementId, FocusHandle,
+    InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, Orientation, ParentElement as _, Pixels, RenderOnce, Role,
+    SharedString, StatefulInteractiveElement as _, Styled as _, WeakFocusHandle, Window, WindowId,
+    accesskit::ActionData,
     base::{TestSupportExt as _, motion},
     canvas,
     prelude::FluentBuilder as _,
@@ -917,6 +918,16 @@ impl RenderOnce for ResizeHandle {
             shows_focus.ring(&t, t.focus.outline_color, 0.0, 0.0)
         };
         let keys = (self.region.clone(), reversed);
+        let arrow = |key: &'static str| {
+            let region = self.region.clone();
+            move |_: Option<&ActionData>, window: &mut Window, cx: &mut App| {
+                let next = region.limits().key(region.state, key, false, false);
+                if let Some(next) = next.filter(|next| *next != region.state) {
+                    region.change(next, window, cx);
+                }
+            }
+        };
+        let (more, less) = (arrow("right"), arrow("left"));
 
         div()
             .id(ElementId::NamedChild(root, "resize-handle".into()))
@@ -978,6 +989,8 @@ impl RenderOnce for ResizeHandle {
                         region.change(next, window, cx);
                     }
                 })
+                .on_a11y_action(AccessibleAction::Increment, more)
+                .on_a11y_action(AccessibleAction::Decrement, less)
             })
             // The pill, a positioned descendant, paints over the outline.
             .children(ring)
