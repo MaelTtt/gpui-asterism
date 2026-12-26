@@ -110,7 +110,7 @@
       {"component": "TextInput", "props": {"label": "Amount", "value": "9000"}},
       {"component": "InputGroupText", "children": "USD"}
     ]},
-    {"name": "focus", "state": "focus", "props": {"label": "Price", "style": {"width": 320}}, "children": [
+    {"name": "focus", "state": "focus", "keys": ["End"], "props": {"label": "Price", "style": {"width": 320}}, "children": [
       {"component": "InputGroupText", "children": "$"},
       {"component": "TextInput", "props": {"label": "Amount", "value": "42"}},
       {"component": "InputGroupText", "children": "USD"}

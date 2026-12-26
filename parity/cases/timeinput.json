@@ -31,7 +31,7 @@
     {"name": "status-clear-loading", "props": {"label": "Start time", "value": "14:30", "hasClear": true, "isLoading": true, "status": {"type": "warning"}, "width": 260}},
     {"name": "hover", "state": "hover", "props": {"label": "Start time", "isLabelHidden": true, "value": "14:30", "width": 260}},
     {"name": "hover-error", "state": "hover", "props": {"label": "Start time", "isLabelHidden": true, "value": "14:30", "status": {"type": "error"}, "width": 260}},
-    {"name": "focus", "state": "focus", "props": {"label": "Start time", "value": "14:30", "width": 260}},
+    {"name": "focus", "state": "focus", "keys": ["End"], "props": {"label": "Start time", "value": "14:30", "width": 260}},
     {"name": "focus-hint-12", "state": "focus", "props": {"label": "Start time", "width": 260}},
     {"name": "focus-hint-24", "state": "focus", "props": {"label": "Start time", "hourFormat": "24h", "width": 260}},
     {"name": "focus-disabled", "state": "focus", "props": {"label": "Start time", "isDisabled": true, "width": 260}},
