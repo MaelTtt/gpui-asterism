@@ -318,8 +318,6 @@ masks or slanting a font without italics.
   tests cover the motion. A row removed from a `List` disappears at once while
   the others close the gap, where Astryx folds it away: GPUI keeps nothing of
   an element that is no longer rendered.
-- `Collapsible`: closing one does not move focus from its hidden content back to
-  its trigger, as Astryx web does.
 - `CommandPalette` announces the highlighted command as keys move to it:
   Astryx points the search field at it (`aria-activedescendant`), and GPUI
   allows that only for an element inside the focused one. When a

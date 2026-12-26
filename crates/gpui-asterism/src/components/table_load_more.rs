@@ -4,16 +4,15 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, Entity, FocusHandle, InteractiveElement as _, ParentElement as _, SharedString,
-    Styled as _, Window, canvas, px,
+    App, ElementId, Entity, FocusHandle, ParentElement as _, SharedString, Styled as _, Window,
+    canvas, px,
 };
 
-use super::Button;
-use crate::{
-    i18n,
-    mirror::{Div, div},
-    theme::ActiveTheme as _,
+use super::{
+    Button,
+    focus_within::{FocusWithin, focus_within},
 };
+use crate::{i18n, mirror::div, theme::ActiveTheme as _};
 
 /// What asked a [`Table`](super::Table) for its next batch of rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -74,7 +73,7 @@ pub(super) fn load_more_surface(
     loading: bool,
     on_load_more: LoadMoreHandler,
     cx: &App,
-) -> Div {
+) -> FocusWithin {
     let t = cx.tokens();
     let sentinel = canvas(
         {
@@ -92,8 +91,7 @@ pub(super) fn load_more_surface(
         },
         |_, (), _, _| {},
     );
-    div()
-        .track_focus(&state.read(cx).surface)
+    let surface = div()
         .flex()
         .flex_col()
         .items_center()
@@ -106,5 +104,6 @@ pub(super) fn load_more_surface(
                 .on_click(move |_, window, cx| {
                     on_load_more(&TableLoadTrigger::Button, window, cx);
                 }),
-        )
+        );
+    focus_within(&state.read(cx).surface, surface)
 }

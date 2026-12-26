@@ -6659,6 +6659,40 @@ fn collapsible_toggles_its_content_unless_disabled(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn closing_a_collapsible_brings_focus_back_from_its_content(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(true));
+    let cx = mount_in_root(cx, {
+        let open = open.clone();
+        move || {
+            div()
+                .child(
+                    Collapsible::new("shipping", "Shipping")
+                        .open(open.get())
+                        .child(Button::new("track", "Track")),
+                )
+                .child(Button::new("after", "After"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let set = |cx: &mut VisualTestContext, to: bool| {
+        open.set(to);
+        cx.update(|window, _| window.refresh());
+        settle(cx);
+        focused_label(cx)
+    };
+    press_settled(cx, "tab");
+    press_settled(cx, "tab");
+    assert_eq!(focused_label(cx).as_deref(), Some("Track"));
+    assert_eq!(set(cx, false).as_deref(), Some("Shipping"));
+    // Focus elsewhere stays there.
+    assert_eq!(set(cx, true).as_deref(), Some("Shipping"));
+    press_settled(cx, "tab");
+    press_settled(cx, "tab");
+    assert_eq!(set(cx, false).as_deref(), Some("After"));
+}
+
+#[gpui::test]
 fn controlled_collapsible_only_reports(cx: &mut TestAppContext) {
     let reports = Rc::new(RefCell::new(Vec::new()));
     let cx = mount(cx, {

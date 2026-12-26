@@ -19,6 +19,7 @@ use super::{
     astryx_values,
     chrome_line::ChromeLine,
     focus::ControlFocus,
+    focus_within::focus_within,
     icon::{Glyph, current_color_icon, disclosure_chevron},
     unfold::{Unfold, layout_transition},
     wrapped_text::wrapped_text,
@@ -241,6 +242,15 @@ impl RenderOnce for Collapsible {
         let moving = (shown - target).abs() > f32::EPSILON;
 
         let focus = ControlFocus::new(&self.id, self.disabled, window, cx);
+        let inside = window
+            .use_keyed_state((self.id.clone(), "content-focus"), cx, |_, cx| {
+                cx.focus_handle().tab_stop(false)
+            })
+            .read(cx)
+            .clone();
+        if !is_open && !self.disabled && inside.contains_focused(window, cx) {
+            focus.handle.focus(window, cx);
+        }
         // The chevron turns on Astryx's `--duration-fast` and
         // `--ease-standard`, or along with animated content; under reduced
         // motion it turns at once.
@@ -371,7 +381,7 @@ impl RenderOnce for Collapsible {
             .font_stack(body)
             .type_style(&t.text.body)
             .text_color(t.color.text_primary.hsla())
-            .child(div().children(self.children));
+            .child(focus_within(&inside, div().children(self.children)));
         let content = if moving {
             let id = ElementId::from((self.id.clone(), "content"));
             Unfold::faded(&id, shown, content, window, cx).into_any_element()
