@@ -6,7 +6,11 @@
 //! the arrow keys move the row a place at a time and a hint below the handle
 //! offers the same moves as buttons.
 
-use std::{rc::Rc, sync::Arc};
+use std::{
+    rc::Rc,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use asterism_tokens::Tokens;
 use gpui::{
@@ -32,6 +36,7 @@ use super::{
     icon::{Glyph, current_color_icon},
     keyboard_hint::{FADE, anchored_hint, keys_below},
     popover::{Placed, place},
+    scroll_chain::{Scroller, scroller_around},
 };
 use crate::{
     i18n::translate,
@@ -56,6 +61,45 @@ pub(super) const MOVING_OPACITY: f32 = 0.6;
 /// How far a mouse moves before its press on a handle drags the row
 /// (`MOUSE_DRAG_SLOP`).
 const DRAG_SLOP: f32 = 4.0;
+/// How often Astryx's autoscroll moves (`autoscroll.tickMs` in
+/// `motion/uikit/reorder.ts`). Here it moves by as much on every frame.
+const AUTOSCROLL_TICK: Duration = Duration::from_millis(20);
+/// A frame that took longer counts as this long, so a stall does not throw
+/// the rows on.
+const LONGEST_FRAME: Duration = Duration::from_millis(50);
+/// How far inside the edge autoscroll starts (`autoscroll.startInset`).
+const AUTOSCROLL_INSET: f32 = 8.0;
+/// Pixels per tick by how far the row's edge is past the container's
+/// (`autoscroll.depths` and `stepsPt`).
+const AUTOSCROLL_STEPS: [(f32, f32); 8] = [
+    (-3.0, 2.0),
+    (6.0, 2.0),
+    (8.0, 3.0),
+    (10.0, 3.0),
+    (12.0, 4.0),
+    (16.0, 6.0),
+    (20.0, 8.0),
+    (22.0, 10.0),
+];
+
+/// Pixels per autoscroll tick with the dragged row's edge `depth` past the
+/// scroll edge, negative inside it (`autoscrollStep`).
+fn autoscroll_step(depth: f32) -> f32 {
+    let (first, last) = (AUTOSCROLL_STEPS[0], AUTOSCROLL_STEPS[7]);
+    if depth < -AUTOSCROLL_INSET {
+        return 0.0;
+    }
+    if depth <= first.0 {
+        return first.1;
+    }
+    AUTOSCROLL_STEPS
+        .windows(2)
+        .find(|pair| depth <= pair[1].0)
+        .map_or(last.1, |pair| {
+            let ((d0, s0), (d1, s1)) = (pair[0], pair[1]);
+            (s0 + (s1 - s0) * (depth - d0) / (d1 - d0)).round()
+        })
+}
 
 type ReorderHandler = Rc<dyn Fn(&ReorderMove, &mut Window, &mut App)>;
 
@@ -156,16 +200,60 @@ struct Drag {
     /// The pointer's distance below the row's top when it picked it up.
     grab: f32,
     pointer: f32,
+    /// The list's top when it picked the row up, and how far a scroll has
+    /// moved the list down since.
+    list_top: f32,
+    scrolled: f32,
+    /// The scroll container around the list.
+    scroller: Option<Entity<Scroller>>,
+    /// When the container last scrolled for the row near its edge.
+    ticked: Option<Instant>,
 }
 
 impl Drag {
+    /// How far each autoscroll tick moves the container for the row: down
+    /// (positive) with its bottom near the container's, up near its top, 0
+    /// elsewhere and where the container cannot move on (`stepFor`).
+    fn autoscroll(&self, viewport: f32, cx: &App) -> f32 {
+        let Some(scroller) = &self.scroller else {
+            return 0.0;
+        };
+        let handle = &scroller.read(cx).handle;
+        let (offset, max) = (handle.offset().y, handle.max_offset().y);
+        let [edge_top, edge_bottom] = self.edges(viewport, cx);
+        let top = self.top(viewport, cx);
+        let bottom = top + f32::from(self.rows[self.index].size.height);
+        if -offset < max {
+            let step = autoscroll_step(bottom - edge_bottom);
+            if step > 0.0 {
+                return step;
+            }
+        }
+        if offset < px(0.0) {
+            return -autoscroll_step(edge_top - top);
+        }
+        0.0
+    }
+
+    /// The top and bottom of what shows of the scroll container, or of the
+    /// window without one.
+    fn edges(&self, viewport: f32, cx: &App) -> [f32; 2] {
+        self.scroller.as_ref().map_or([0.0, viewport], |scroller| {
+            let bounds = scroller.read(cx).handle.bounds();
+            [
+                f32::from(bounds.top()).max(0.0),
+                f32::from(bounds.bottom()).min(viewport),
+            ]
+        })
+    }
+
     fn model(&self) -> (Vec<ModelRow>, f32) {
         let rows: Vec<ModelRow> = self
             .rows
             .iter()
             .zip(&self.fixed)
             .map(|(bounds, &fixed)| ModelRow {
-                top: f32::from(bounds.top()),
+                top: f32::from(bounds.top()) + self.scrolled,
                 height: f32::from(bounds.size.height),
                 fixed,
             })
@@ -177,23 +265,25 @@ impl Drag {
         (rows, gap)
     }
 
-    /// The dragged row's top: under the pointer, held by the window's edges
-    /// and the list's ends.
-    fn top(&self, viewport: f32) -> f32 {
+    /// The dragged row's top: under the pointer, held by the scroll
+    /// container's edges and the list's ends.
+    fn top(&self, viewport: f32, cx: &App) -> f32 {
         let height = f32::from(self.rows[self.index].size.height);
+        let end = |end: Option<f32>| end.unwrap_or(0.0) + self.scrolled;
+        let [edge_top, edge_bottom] = self.edges(viewport, cx);
         let ends = [
-            0.0,
-            viewport,
-            self.rows.first().map_or(0.0, |r| f32::from(r.top())),
-            self.rows.last().map_or(0.0, |r| f32::from(r.bottom())),
+            edge_top,
+            edge_bottom,
+            end(self.rows.first().map(|r| f32::from(r.top()))),
+            end(self.rows.last().map(|r| f32::from(r.bottom()))),
         ];
         clamp_top(self.pointer - self.grab, height, ends)
     }
 
     /// The position the row would drop at.
-    fn position(&self, viewport: f32) -> usize {
+    fn position(&self, viewport: f32, cx: &App) -> usize {
         let (rows, gap) = self.model();
-        let center = self.top(viewport) + rows[self.index].height / 2.0;
+        let center = self.top(viewport, cx) + rows[self.index].height / 2.0;
         drop_position(&rows, gap, self.index, center)
     }
 }
@@ -339,7 +429,7 @@ impl Session {
             && drag.index < rows.len()
         {
             let viewport = f32::from(window.viewport_size().height);
-            let top = drag.top(viewport) - f32::from(list.top());
+            let top = drag.top(viewport, cx) - f32::from(list.top());
             // The rows stay still: the dragged row's place keeps its height.
             let place = div()
                 .flex_none()
@@ -393,7 +483,24 @@ impl Session {
         let state = self.state.clone();
         let session = self.clone();
         canvas(
-            move |bounds, _, cx| state.update(cx, |s, _| s.list = Some(bounds)),
+            move |bounds, window, cx| {
+                let scroller = state.read(cx).drag.is_some().then(|| {
+                    window.with_global_id("reorder-drag".into(), |path, window| {
+                        scroller_around(path, window, cx)
+                    })
+                });
+                state.update(cx, |s, _| {
+                    s.list = Some(bounds);
+                    let Some(drag) = &mut s.drag else { return };
+                    drag.scroller = scroller.flatten();
+                    let scrolled = f32::from(bounds.top()) - drag.list_top;
+                    if scrolled != drag.scrolled {
+                        // The row was placed for where the list was.
+                        drag.scrolled = scrolled;
+                        window.request_animation_frame();
+                    }
+                });
+            },
             move |_, (), window, cx| session.paint(window, cx),
         )
         .absolute()
@@ -402,10 +509,57 @@ impl Session {
         .size_full()
     }
 
+    /// Scrolls the container around the list while the dragged row is near
+    /// its edge, a step each frame.
+    fn autoscroll(&self, viewport: f32, window: &Window, cx: &mut App) {
+        let step = match &self.state.read(cx).drag {
+            Some(drag) => drag.autoscroll(viewport, cx),
+            None => return,
+        };
+        if step == 0.0 {
+            self.state.update(cx, |s, _| {
+                if let Some(drag) = &mut s.drag {
+                    drag.ticked = None;
+                }
+            });
+            return;
+        }
+        let state = self.state.clone();
+        window.on_next_frame(move |_, cx| {
+            let now = cx.background_executor().now();
+            state.update(cx, |s, cx| {
+                let Some(drag) = &mut s.drag else { return };
+                let Some(scroller) = drag.scroller.clone() else {
+                    return;
+                };
+                let since = drag.ticked.replace(now).map_or(AUTOSCROLL_TICK, |ticked| {
+                    now.saturating_duration_since(ticked)
+                });
+                let ticks = since.min(LONGEST_FRAME).div_duration_f32(AUTOSCROLL_TICK);
+                let (handle, view) = {
+                    let scroller = scroller.read(cx);
+                    (scroller.handle.clone(), scroller.view)
+                };
+                let from = handle.offset();
+                let to = (from.y - px(step * ticks)).clamp(-handle.max_offset().y, px(0.0));
+                handle.set_offset(point(from.x, to));
+                // Where the list will be laid out, so its row keeps still
+                // under the pointer.
+                drag.scrolled += f32::from(to - from.y);
+                if let Some(list) = &mut s.list {
+                    list.origin.y += to - from.y;
+                }
+                cx.notify();
+                App::notify(cx, view);
+            });
+        });
+    }
+
     fn paint(self: &Rc<Self>, window: &mut Window, cx: &mut App) {
         let viewport = f32::from(window.viewport_size().height);
+        self.autoscroll(viewport, window, cx);
         let s = self.state.read(cx);
-        if let Some(line) = self.line(s, viewport) {
+        if let Some(line) = self.line(s, viewport, cx) {
             let accent = cx.tokens().color.accent.hsla();
             window.paint_quad(fill(line, accent).corner_radii(px(INSERTION_LINE / 2.0)));
         }
@@ -429,10 +583,10 @@ impl Session {
     /// The insertion line: where a drag would drop its row, or the side of
     /// the row in reorder mode it last came in through (above it before a
     /// move).
-    fn line(&self, s: &ReorderState, viewport: f32) -> Option<Bounds<Pixels>> {
+    fn line(&self, s: &ReorderState, viewport: f32, cx: &App) -> Option<Bounds<Pixels>> {
         let (row, center) = if let Some(drag) = &s.drag {
             let (rows, gap) = drag.model();
-            let center = line_center(&rows, gap, drag.index, drag.position(viewport))?;
+            let center = line_center(&rows, gap, drag.index, drag.position(viewport, cx))?;
             (drag.rows[drag.index], center)
         } else {
             let index = self.index_of(s.mode.as_ref()?)?;
@@ -501,6 +655,10 @@ impl Session {
                 rows: s.rows.clone(),
                 fixed: fixed.clone(),
                 pointer: f32::from(event.position.y),
+                list_top: s.list.map_or(0.0, |list| f32::from(list.top())),
+                scrolled: 0.0,
+                scroller: None,
+                ticked: None,
             });
             cx.notify();
         });
@@ -517,7 +675,7 @@ impl Session {
             let drag = s.drag.take()?;
             s.took_drag = true;
             cx.notify();
-            let to = drag.position(viewport);
+            let to = drag.position(viewport, cx);
             s.said = self.said_at("@astryx.list.reorderDropped", to, cx);
             (to != drag.index).then_some(ReorderMove { key: drag.key, to })
         });

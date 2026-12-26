@@ -489,8 +489,8 @@ masks or slanting a font without italics.
   the first one's height, never glide, and build every row in a reorderable
   list. Reordering
   has no touch press-and-hold, drops a row on the theme's move curve
-  (`animated_layout`) rather than a spring, and has no
-  scrolling while a drag nears the window's edge. A disabled button or link row leaves the
+  (`animated_layout`) rather than a spring, and scrolls near an edge only the
+  containers of this library and those with `ContainScroll`. A disabled button or link row leaves the
   tab order, where Astryx web keeps it reachable with `aria-disabled`:
   GPUI Kit's button takes a disabled button out of the tab order itself. A text
   header names the list for screen readers; GPUI has no relations, so it is

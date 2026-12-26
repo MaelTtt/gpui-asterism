@@ -10230,6 +10230,81 @@ fn list_rows_drag_by_their_handle(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_dragged_list_row_scrolls_the_container_near_its_edges(cx: &mut TestAppContext) {
+    let moves = Rc::new(RefCell::new(Vec::new()));
+    let scroll = ScrollHandle::new();
+    let cx = mount_in_root(cx, {
+        let (moves, scroll) = (moves.clone(), scroll.clone());
+        move || {
+            let moves = moves.clone();
+            let rows = List::new("rows")
+                .reorderable(Reorderable::new(move |step, _, _| {
+                    moves.borrow_mut().push((step.key.clone(), step.to));
+                }))
+                .items(
+                    (0..20)
+                        .map(|i| ListItem::new(i, format!("Row {i}")).item_key(format!("key-{i}"))),
+                );
+            div()
+                .id("area")
+                .w(px(240.0))
+                .h(px(180.0))
+                .overflow_y_scroll()
+                .track_scroll(&scroll)
+                .contain_scroll(&scroll)
+                .child(rows)
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    settle(cx);
+    let at = |y: f32| point(px(HANDLE_X), px(y));
+    let left = Some(MouseButton::Left);
+    let frames = |cx: &mut VisualTestContext, count: usize| {
+        for _ in 0..count {
+            cx.executor().advance_clock(Duration::from_millis(20));
+            cx.update(|window, cx| {
+                window.simulate_next_frame(cx);
+                window.draw(cx).clear(cx);
+            });
+        }
+    };
+    cx.simulate_mouse_down(at(row_center(0)), MouseButton::Left, Modifiers::default());
+    settle(cx);
+    cx.simulate_mouse_move(at(row_center(0) + 10.0), left, Modifiers::default());
+    cx.simulate_mouse_move(at(row_center(2)), left, Modifiers::default());
+    frames(cx, 5);
+    assert_eq!(scroll.offset().y, px(0.0), "no edge is near");
+
+    // The row's center stops at the edge, so its bottom is 18 past it: seven
+    // pixels a tick.
+    cx.simulate_mouse_move(at(400.0), left, Modifiers::default());
+    frames(cx, 2);
+    let before = scroll.offset().y;
+    frames(cx, 10);
+    assert_eq!(before - scroll.offset().y, px(70.0));
+
+    // On to the end, where it stops and the row can land last.
+    frames(cx, 100);
+    assert_eq!(scroll.offset().y, -scroll.max_offset().y);
+    cx.simulate_mouse_up(at(400.0), MouseButton::Left, Modifiers::default());
+    settle(cx);
+    assert_eq!(moves.borrow().as_slice(), [("key-0".into(), 19)]);
+
+    // Up again from the last row, which now lies at the bottom.
+    let row = f32::from(scroll.bounds().bottom()) - 18.0;
+    cx.simulate_mouse_down(at(row), MouseButton::Left, Modifiers::default());
+    settle(cx);
+    cx.simulate_mouse_move(at(row - 10.0), left, Modifiers::default());
+    cx.simulate_mouse_move(at(0.0), left, Modifiers::default());
+    frames(cx, 120);
+    assert_eq!(scroll.offset().y, px(0.0));
+    cx.simulate_mouse_up(at(0.0), MouseButton::Left, Modifiers::default());
+    settle(cx);
+    assert_eq!(moves.borrow()[1..], [("key-19".into(), 0)]);
+}
+
+#[gpui::test]
 fn theme_and_mode_switch_at_runtime(cx: &mut TestAppContext) {
     let cx = mount(cx, || Text::new("Hello").into_any_element());
 

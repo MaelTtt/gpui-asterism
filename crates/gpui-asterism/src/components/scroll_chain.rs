@@ -9,9 +9,9 @@ use std::{
 };
 
 use gpui::{
-    App, DispatchPhase, ElementId, EntityId, InteractiveElement, MouseDownEvent, ParentElement,
-    Pixels, Point, ScrollEvent, ScrollHandle, ScrollSource, Styled as _, Window, base::Scrollbar,
-    canvas, point, px,
+    App, DispatchPhase, ElementId, Entity, EntityId, Global, GlobalElementId, InteractiveElement,
+    MouseDownEvent, ParentElement, Pixels, Point, ScrollEvent, ScrollHandle, ScrollSource,
+    Styled as _, WeakEntity, Window, WindowId, base::Scrollbar, canvas, point, px,
 };
 
 use super::scroll_bar::{PhysicalScroll, ScrollBar, scrolled_axes};
@@ -449,6 +449,7 @@ fn contain<E: InteractiveElement + ParentElement>(
     let watcher = canvas(
         |_, _, _| {},
         move |_, (), window, cx| {
+            Scroller::note(&watched, window, cx);
             let glide = found
                 .borrow_mut()
                 .get_or_insert_with(|| {
@@ -552,6 +553,68 @@ fn glide_frame(glide: ScrollGlide, handle: ScrollHandle, generation: u64, window
             glide_frame(glide, handle, generation, window);
         }
     });
+}
+
+/// A contained scroll container being drawn, for what is deep inside it to
+/// find ([`scroller_around`]).
+pub(crate) struct Scroller {
+    pub(crate) handle: ScrollHandle,
+    /// The view it is drawn in: notify it after moving `handle`.
+    pub(crate) view: EntityId,
+    window: WindowId,
+    path: Vec<ElementId>,
+}
+
+/// The scroll containers of every window, and some that are gone.
+#[derive(Default)]
+struct Scrollers(Vec<WeakEntity<Scroller>>);
+
+impl Global for Scrollers {}
+
+impl Scroller {
+    /// Notes the container being painted, which tracks `handle`.
+    fn note(handle: &ScrollHandle, window: &mut Window, cx: &mut App) {
+        const KEY: &str = "scroller";
+        let view = window.current_view();
+        let scroller = window.use_keyed_state(KEY, cx, |window, cx| {
+            let this = cx.weak_entity();
+            let known = &mut cx.default_global::<Scrollers>().0;
+            known.retain(|scroller| scroller.upgrade().is_some());
+            known.push(this);
+            Self {
+                handle: handle.clone(),
+                view,
+                window: window.window_handle().window_id(),
+                // `use_keyed_state` runs this under the state's own id.
+                path: window.with_global_id(KEY.into(), |path, _| path[..path.len() - 2].to_vec()),
+            }
+        });
+        scroller.update(cx, |scroller, _| {
+            scroller.handle.clone_from(handle);
+            scroller.view = view;
+        });
+    }
+}
+
+/// The innermost contained container around the element at `path` whose
+/// content overflows its height.
+pub(crate) fn scroller_around(
+    path: &GlobalElementId,
+    window: &Window,
+    cx: &App,
+) -> Option<Entity<Scroller>> {
+    let window = window.window_handle().window_id();
+    cx.try_global::<Scrollers>()?
+        .0
+        .iter()
+        .filter_map(WeakEntity::upgrade)
+        .filter(|scroller| {
+            let scroller = scroller.read(cx);
+            scroller.window == window
+                && path.starts_with(&scroller.path)
+                && scroller.handle.max_offset().y > px(0.0)
+        })
+        .max_by_key(|scroller| scroller.read(cx).path.len())
 }
 
 /// The scroll handle a container with `id` keeps across frames.
