@@ -18796,6 +18796,83 @@ fn panels_of_one_helper_scroll_on_their_own(cx: &mut TestAppContext) {
     }
 }
 
+/// What a click opened gives focus to the control clicked as a key closes it,
+/// wherever focus was before.
+#[gpui::test]
+fn a_key_closes_what_a_click_opened_and_focuses_its_trigger(cx: &mut TestAppContext) {
+    let build: [(&str, fn() -> AnyElement); 5] = [
+        ("menu", || {
+            DropdownMenu::new("field")
+                .trigger(Button::new("open", "Field"))
+                .child(gpui_asterism::DropdownMenuItem::new("Rename"))
+                .into_any_element()
+        }),
+        ("selector", || {
+            Selector::new("field", "Field")
+                .options(["Apple", "Pear"])
+                .into_any_element()
+        }),
+        ("searched selector", || {
+            Selector::new("field", "Field")
+                .options(["Apple", "Pear"])
+                .has_search(true)
+                .into_any_element()
+        }),
+        ("multi-selector", || {
+            gpui_asterism::MultiSelector::new("field", "Field")
+                .options(["Apple", "Pear"])
+                .into_any_element()
+        }),
+        ("popover", || {
+            gpui_asterism::Popover::new("field", Button::new("open", "Field"))
+                .content(Button::new("inside", "Inside"))
+                .into_any_element()
+        }),
+    ];
+    let which = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let which = which.clone();
+        move || {
+            div()
+                .child(div().h(px(60.0)).child(build[which.get()].1()))
+                .child(Button::new("other", "Other"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let focused = |cx: &mut VisualTestContext| {
+        accessibility_tree(cx);
+        let json = cx.update(|window, _| window.debug_a11y_tree_json());
+        let tree: serde_json::Value = serde_json::from_str(&json.unwrap()).unwrap();
+        let node = &tree["nodes"][tree["gpui_focus"].as_str()?]["aria"];
+        node["label"].as_str().map(ToOwned::to_owned)
+    };
+    for (index, (name, _)) in build.iter().enumerate() {
+        for focus_before in [false, true] {
+            which.set(index);
+            cx.update(|window, cx| {
+                window.blur(cx);
+                window.refresh();
+            });
+            settle(cx);
+            if focus_before {
+                click_label(cx, "Other");
+            }
+            // The selectors' triggers are below their labels.
+            let y = if name.contains("select") { 45.0 } else { 15.0 };
+            click(cx, 30.0, y);
+            wait(cx, 500);
+            settle(cx);
+            press_settled(cx, "escape");
+            assert_eq!(
+                focused(cx).as_deref(),
+                Some("Field"),
+                "{name}, with focus elsewhere before: {focus_before}"
+            );
+        }
+    }
+}
+
 fn menu_rows(cx: &mut VisualTestContext) -> Vec<String> {
     let mut rows: Vec<_> = nodes_with_role(cx, "MenuItem")
         .iter()

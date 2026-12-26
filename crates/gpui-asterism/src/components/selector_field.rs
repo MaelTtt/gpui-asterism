@@ -120,7 +120,6 @@ pub(super) struct SelectorState {
     pub(super) query: RefCell<SharedString>,
     pub(super) typed: TypeToSelect,
     pub(super) was_open: Cell<bool>,
-    pub(super) opener: RefCell<Option<FocusHandle>>,
     pub(super) inside: Cell<bool>,
     /// What the trigger reads out about the last choice.
     pub(super) said: RefCell<Option<SharedString>>,
@@ -349,19 +348,13 @@ pub(super) fn track_open(
         .clone();
 
     let was_open = state.was_open.replace(open);
-    if open && !was_open {
-        *state.opener.borrow_mut() = window.focused(cx);
-    } else if !open && was_open {
+    if !open && was_open {
         *state.query.borrow_mut() = SharedString::default();
         state.typed.clear();
         *state.said.borrow_mut() = None;
         state.highlighted.set(None);
         state.keyboard_highlight.set(false);
-        let opener = state.opener.borrow_mut().take();
-        let inside = state.inside.replace(false) || window.focused(cx).is_none();
-        if let Some(opener) = opener.filter(|_| inside) {
-            window.defer(cx, move |window, cx| window.focus(&opener, cx));
-        }
+        state.inside.set(false);
     }
 
     let request: OpenChangeHandler = Rc::new(move |next: &bool, window, cx| {

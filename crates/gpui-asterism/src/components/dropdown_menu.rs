@@ -938,10 +938,6 @@ struct MenuState {
     typed: TypeToSelect,
     /// Whether the menu was open in the last render, to catch it closing.
     was_open: Cell<bool>,
-    /// What had focus as the menu opened, which gets it back as it closes.
-    opener: RefCell<Option<FocusHandle>>,
-    /// Whether focus was in the menu in its last frame.
-    inside: Cell<bool>,
     /// Set by a press, Enter or Space on the trigger, for
     /// [`DropdownMenu::on_click`].
     clicked: Cell<bool>,
@@ -1110,22 +1106,7 @@ impl RenderOnce for DropdownMenu {
             .read(cx)
             .clone();
         let was_open = state.was_open.replace(open);
-        if open && !was_open {
-            *state.opener.borrow_mut() = window.focused(cx);
-        } else if !open && was_open {
-            // `gpui-base` gives focus back when it dismisses the menu itself
-            // (Escape, a click outside), not when a chosen row closes it.
-            let opener = state.opener.borrow_mut().take();
-            let inside = state.inside.replace(false) || window.focused(cx).is_none();
-            if let Some(opener) = opener.filter(|_| inside) {
-                let focused = window.focused(cx);
-                window.defer(cx, move |window, cx| {
-                    // Unless a menu opening in this one's place took it.
-                    if window.focused(cx) == focused {
-                        window.focus(&opener, cx);
-                    }
-                });
-            }
+        if !open && was_open {
             close_all(&state, window, cx);
         }
         let user = self.on_open_change;
@@ -1317,7 +1298,6 @@ impl RenderOnce for DropdownMenu {
                         .map(|entry| build.entry(entry, window, cx)),
                 );
                 let stops = Rc::new(build.stops);
-                state.inside.set(surface_focus.contains_focused(window, cx));
                 let target = if opening {
                     Some(
                         match state.pending.take() {
