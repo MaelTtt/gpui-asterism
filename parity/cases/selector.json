@@ -313,6 +313,20 @@
       }
     },
     {
+      "name": "error-tooltip-status-focus",
+      "state": "focus",
+      "overlay": true,
+      "at": [24, 80],
+      "keys": ["Tab"],
+      "props": {
+        "label": "Workspace",
+        "options": ["Design", "Core"],
+        "status": {"type": "error", "message": "Pick a workspace."},
+        "statusVariant": "tooltip",
+        "width": 220
+      }
+    },
+    {
       "name": "open-option-layout",
       "overlay": true,
       "props": {

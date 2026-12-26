@@ -9,7 +9,7 @@ use std::{
 use asterism_tokens::{Color, Component, Property, Tokens};
 use gpui::{
     AnyElement, App, AppContext as _, BoxShadow, DispatchPhase, DragMoveEvent, ElementId, Entity,
-    ExternalPaths, FocusHandle, HitboxBehavior, InteractiveElement as _, IntoElement, MouseButton,
+    ExternalPaths, FocusHandle, HitboxBehavior, InteractiveElement as _, IntoElement,
     MouseMoveEvent, MouseUpEvent, ParentElement as _, PathPromptOptions, Pixels, RenderOnce,
     SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, canvas, point,
     prelude::FluentBuilder as _, px,
@@ -695,17 +695,9 @@ impl RenderOnce for FileInput {
         };
         // Only a tooltip's status has a place in a dropzone or a busy field.
         let status_icon = f
-            .trailing_status(status_variant, None, &t, icons)
+            .trailing_status(status_variant, None, f.disabled, &t, window, cx)
             .filter(|_| status_variant == FieldStatusVariant::Tooltip || !(dropzone || loading))
-            .map(|icon| {
-                div()
-                    .flex()
-                    .flex_none()
-                    .when(status_variant == FieldStatusVariant::Tooltip, |this| {
-                        this.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    })
-                    .child(icon)
-            });
+            .map(|icon| div().flex().flex_none().child(icon));
         let clear = (names.is_some() && !locked).then(|| {
             let label = &[("label", f.label.clone().into())];
             let label = translate(cx, "@astryx.fileInput.clearLabel", label);

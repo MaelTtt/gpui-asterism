@@ -35,6 +35,7 @@
     {"name": "loading-clearable-error", "props": {"label": "Username", "value": "ada", "isLoading": true, "hasClear": true, "status": {"type": "error", "message": "Taken."}, "width": 320}},
     {"name": "detached", "props": {"label": "Email", "value": "ada@", "status": {"type": "error", "message": "Add a domain, like example.com."}, "statusVariant": "detached", "width": 320}},
     {"name": "tooltip-status", "props": {"label": "Email", "value": "ada@", "status": {"type": "warning", "message": "Check the domain."}, "statusVariant": "tooltip", "width": 320}},
+    {"name": "tooltip-status-focus", "state": "focus", "overlay": true, "at": [24, 80], "keys": ["Tab"], "props": {"label": "Email", "value": "ada@", "status": {"type": "warning", "message": "Check the domain."}, "statusVariant": "tooltip", "width": 320}},
     {"name": "disabled-message", "props": {"label": "Name", "value": "Ada", "isDisabled": true, "disabledMessage": "Only editors can rename.", "width": 320}},
     {"name": "intrinsic-width", "props": {"label": "Name", "value": "Ada"}},
     {"name": "touch-keyboard", "props": {"label": "Search", "value": "Ada", "enterKeyHint": "search", "autoCapitalize": "words", "hasAutoCorrect": false, "width": 320}},

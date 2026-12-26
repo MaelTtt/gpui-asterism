@@ -28,7 +28,7 @@ use super::{
     popover::capped,
     selector_field::trigger_text,
     table::measure_text_width,
-    text_field::{FieldFrame, FieldProps, control_type, status_icon},
+    text_field::{FieldFrame, FieldProps, control_type},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -553,7 +553,6 @@ impl RenderOnce for DateRangeInput {
         let base = cx.tokens();
         let scoped = scoped_tokens(&base, Component::DateRangeInput, &props, cx);
         let t: &Tokens = &scoped.clone().unwrap_or_else(|| base.clone());
-        let icons = cx.theme().astryx().icons;
         let themed = base.component(Component::DateRangeInput, &props);
         let f = &self.field;
         let status = f.status_type();
@@ -665,19 +664,7 @@ impl RenderOnce for DateRangeInput {
             )
         });
         let has_clear = clear.is_some();
-        let trailing_status = status
-            .filter(|_| self.status_variant != FieldStatusVariant::Detached)
-            .map(|status| {
-                let icon = status_icon(status, t, icons, 20.0, locked);
-                match f.status.as_ref().and_then(InputStatus::message_text) {
-                    Some(message) if self.status_variant == FieldStatusVariant::Tooltip => {
-                        Tooltip::new(named("status-tooltip"), icon)
-                            .status(message)
-                            .into_any_element()
-                    }
-                    _ => icon.into_any_element(),
-                }
-            });
+        let trailing_status = f.trailing_status(self.status_variant, None, locked, t, window, cx);
 
         let frame = div()
             .group(group.clone())

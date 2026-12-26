@@ -339,7 +339,8 @@ impl RenderOnce for TextInput {
                 icon(glyph.of(icons), rem, t.color.icon_secondary.hsla()).into_any_element()
             })
         });
-        let trailing_status = f.trailing_status(self.status_variant, member, &t, icons);
+        let trailing_status =
+            f.trailing_status(self.status_variant, member, disabled, &t, window, cx);
         let label_press = LabelPress::focus(focus.clone());
 
         let control = div()
@@ -396,7 +397,7 @@ impl RenderOnce for TextInput {
                     focus.focus(window, cx);
                 })
             });
-        let control = scope(scoped, control);
+        let control = scope(scoped, slot.read(cx).framed(control));
         let control = self.field.explain_editor(
             control,
             self.disabled_message,

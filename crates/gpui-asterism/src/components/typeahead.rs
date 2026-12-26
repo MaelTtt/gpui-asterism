@@ -565,20 +565,8 @@ impl RenderOnce for Typeahead {
             )
         });
         let trailing_status = f
-            .trailing_status(self.status_variant, member, &t, icons)
-            .map(|status| {
-                // A press on the button that explains the status is its own
-                // (`isStatusButtonPress`).
-                let explains = self.status_variant == FieldStatusVariant::Tooltip;
-                div()
-                    .id(f.named("status"))
-                    .flex()
-                    .flex_none()
-                    .when(explains, |this| {
-                        this.on_click(|_, _, cx| cx.stop_propagation())
-                    })
-                    .child(status)
-            });
+            .trailing_status(self.status_variant, member, f.disabled, &t, window, cx)
+            .map(|status| div().flex().flex_none().child(status));
         let has_end = spinner.is_some() || clear.is_some() || trailing_status.is_some();
         let start = self.start_icon.or_else(|| {
             let glyph = self.start_glyph?.of(icons);

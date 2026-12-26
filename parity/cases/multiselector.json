@@ -30,6 +30,7 @@
     {"name": "start-icon", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "startIcon": "search", "width": 220}},
     {"name": "error", "props": {"label": "Teams", "options": ["Design", "Web"], "value": [], "status": {"type": "error", "message": "Pick a team."}, "width": 220}},
     {"name": "warning-tooltip", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "status": {"type": "warning", "message": "Web is archived."}, "statusVariant": "tooltip", "width": 220}},
+    {"name": "warning-tooltip-focus", "state": "focus", "overlay": true, "at": [24, 80], "keys": ["Tab"], "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "status": {"type": "warning", "message": "Web is archived."}, "statusVariant": "tooltip", "width": 220}},
     {"name": "success-detached", "props": {"label": "Teams", "variant": "secondary", "options": ["Design", "Web"], "value": ["Web"], "status": {"type": "success", "message": "Saved."}, "width": 220}},
     {"name": "focus", "state": "focus", "props": {"label": "Teams", "options": ["Design", "Web"], "value": ["Web"], "width": 220}},
     {"name": "focus-secondary", "state": "focus", "props": {"label": "Teams", "variant": "secondary", "options": ["Design", "Web"], "value": ["Web"], "width": 220}},

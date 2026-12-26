@@ -24,6 +24,7 @@
     {"name": "success", "props": {"label": "Stay", "value": {"start": "2026-03-09", "end": "2026-03-21"}, "status": {"type": "success", "message": "Rooms are free."}, "width": 280}},
     {"name": "detached", "props": {"label": "Stay", "value": {"start": "2026-03-09", "end": "2026-03-21"}, "status": {"type": "error", "message": "The house is full."}, "statusVariant": "detached", "width": 280}},
     {"name": "tooltip-status", "props": {"label": "Stay", "value": {"start": "2026-03-09", "end": "2026-03-21"}, "status": {"type": "warning", "message": "Two rooms are left."}, "statusVariant": "tooltip", "width": 280}},
+    {"name": "tooltip-status-focus", "state": "focus", "overlay": true, "at": [24, 80], "keys": ["Tab"], "props": {"label": "Stay", "hasClear": false, "value": {"start": "2026-03-09", "end": "2026-03-21"}, "status": {"type": "warning", "message": "Two rooms are left."}, "statusVariant": "tooltip", "width": 280}},
     {"name": "disabled-error", "props": {"label": "Stay", "isDisabled": true, "value": {"start": "2026-03-09", "end": "2026-03-21"}, "status": {"type": "error"}, "width": 280}},
     {"name": "hover", "state": "hover", "props": {"label": "Stay", "isLabelHidden": true, "value": {"start": "2026-03-09", "end": "2026-03-21"}, "width": 280}},
     {"name": "hover-error", "state": "hover", "props": {"label": "Stay", "isLabelHidden": true, "value": {"start": "2026-03-09", "end": "2026-03-21"}, "status": {"type": "error"}, "width": 280}},

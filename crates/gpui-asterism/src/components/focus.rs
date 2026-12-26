@@ -12,8 +12,9 @@ use std::{
 
 use asterism_tokens::{Color, Tokens};
 use gpui::{
-    App, Bounds, Context, ElementId, FocusHandle, IntoElement, Keystroke, Pixels, SharedString,
-    Styled as _, Subscription, WeakFocusHandle, Window, canvas, prelude::FluentBuilder as _, px,
+    App, Bounds, Context, ElementId, FocusHandle, InteractiveElement as _, IntoElement, KeyBinding,
+    Keystroke, MouseButton, NoAction, ParentElement as _, Pixels, SharedString, Styled as _,
+    Subscription, WeakFocusHandle, Window, canvas, prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{Div, div};
@@ -201,10 +202,34 @@ pub(crate) const INERT: &str = "Inert";
 
 /// Whether the focused control is [`INERT`].
 pub(crate) fn on_inert(window: &Window) -> bool {
+    in_context(INERT, window)
+}
+
+/// The key context of a control inside another's trigger that answers Enter
+/// and Space itself.
+pub(crate) const OWN_KEYS: &str = "OwnKeys";
+
+/// Whether the focused control has [`OWN_KEYS`]: the one around it leaves it
+/// its keys.
+pub(crate) fn on_own_keys(window: &Window) -> bool {
+    in_context(OWN_KEYS, window)
+}
+
+fn in_context(context: &str, window: &Window) -> bool {
     window
         .context_stack()
         .iter()
-        .any(|context| context.contains(INERT))
+        .any(|entered| entered.contains(context))
+}
+
+/// `control`, a button inside a field or a trigger, whose presses and keys
+/// do not reach the control around it.
+pub(crate) fn stands_alone(control: impl IntoElement) -> Div {
+    div()
+        .flex()
+        .key_context(OWN_KEYS)
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .child(control)
 }
 
 /// Whether GPUI would apply `focus_visible` styles to the control.
@@ -218,6 +243,11 @@ thread_local! {
 }
 
 pub(super) fn init(cx: &mut App) {
+    // They reach the control, not the menu or list around it.
+    cx.bind_keys([
+        KeyBinding::new("enter", NoAction, Some(OWN_KEYS)),
+        KeyBinding::new("space", NoAction, Some(OWN_KEYS)),
+    ]);
     cx.observe_keystrokes(|event, _, _| {
         let Keystroke { key, modifiers, .. } = &event.keystroke;
         let other = modifiers.control || modifiers.alt || modifiers.platform;

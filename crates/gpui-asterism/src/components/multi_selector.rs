@@ -25,7 +25,7 @@ use super::{
     PopoverPlacement, SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorVariant,
     astryx_values, checkbox,
     field::{Field, FieldStatusVariant, LabelPress, Optionality, clear_button, described_by},
-    focus::ControlFocus,
+    focus::{ControlFocus, on_own_keys},
     icon::{Glyph, current_color_icon},
     popover::{anchor, place},
     selector::RenderOption,
@@ -900,7 +900,8 @@ impl RenderOnce for MultiSelector {
                 move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                     let key = event.keystroke.key.as_str();
                     let modifiers = &event.keystroke.modifiers;
-                    if !can_open || modifiers.control || modifiers.alt || modifiers.platform {
+                    let modified = modifiers.control || modifiers.alt || modifiers.platform;
+                    if !can_open || modified || on_own_keys(window) {
                         return;
                     }
                     if open {

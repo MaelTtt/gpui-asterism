@@ -20,7 +20,7 @@ use crate::{
 use super::{
     AstryxValue as _, ElementSize, InputStatus, PopoverAlignment, PopoverPlacement, astryx_values,
     field::{Field, FieldStatusVariant, LabelPress, Optionality, clear_button, described_by},
-    focus::ControlFocus,
+    focus::{ControlFocus, on_own_keys},
     icon::{Glyph, current_color_icon, icon},
     popover::{anchor, place},
     selector_field::{
@@ -869,7 +869,7 @@ impl RenderOnce for Selector {
                 current_value.clone(),
             );
             move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
-                if !can_open {
+                if !can_open || on_own_keys(window) {
                     return;
                 }
                 let ks = &event.keystroke;

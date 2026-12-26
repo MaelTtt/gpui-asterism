@@ -17,7 +17,7 @@ use crate::mirror::div;
 use jiff::civil::Time;
 
 use super::{
-    ElementSize, EntryErrorBehavior, InputStatus, InputStatusType, Spinner, SpinnerSize, Tooltip,
+    ElementSize, EntryErrorBehavior, InputStatus, InputStatusType, Spinner, SpinnerSize,
     copied::{announcement, announcement_as},
     field::{FieldStatusVariant, LabelPress, clear_button},
     focus::hover_group,
@@ -25,7 +25,7 @@ use super::{
     icon::{Glyph, icon},
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, input_box, status_icon,
+        editor_style, input_box,
     },
     time_entry::{TimeEntry, TimeRules},
     time_parse::{HourFormat, TimeInputEntryError, without_seconds},
@@ -620,19 +620,8 @@ impl RenderOnce for TimeInput {
             )
         });
         // A group's status shows under the group.
-        let trailing_status = status
-            .filter(|_| member.is_none() && self.status_variant != FieldStatusVariant::Detached)
-            .map(|status| {
-                let icon = status_icon(status, t, icons, 20.0, disabled);
-                match f.status.as_ref().and_then(InputStatus::message_text) {
-                    Some(message) if self.status_variant == FieldStatusVariant::Tooltip => {
-                        Tooltip::new(named("status-tooltip"), icon)
-                            .status(message)
-                            .into_any_element()
-                    }
-                    _ => icon.into_any_element(),
-                }
-            });
+        let trailing_status =
+            f.trailing_status(self.status_variant, member, disabled, t, window, cx);
 
         let element = div()
             .id(id.clone())
@@ -702,7 +691,7 @@ impl RenderOnce for TimeInput {
                     .clone()
                     .map(|time| announcement(named("stepped"), time)),
             );
-        let element = scope(scoped, element);
+        let element = scope(scoped, slot.read(cx).framed(element));
         let reason = self.disabled_message.clone();
         let element = self
             .field

@@ -758,8 +758,8 @@ masks or slanting a font without italics.
   has been tried.
 - `TextInput`'s and `TextArea`'s `loading` spinner shows for the caller's
   flag only: Astryx also shows it while a `changeAction` is under way, which
-  is not ported. Parity covers the disabled message and the tooltip status variant at rest; their tooltips
-  are covered by headless tests. `TextInput` passes `enterKeyHint`,
+  is not ported. Parity covers the disabled message at rest; its tooltip is
+  covered by headless tests. `TextInput` passes `enterKeyHint`,
   `autoCapitalize` and `hasAutoCorrect` to a touch keyboard, but GPUI
   asks for no keyboard layout (`inputMode`), knows no autofill
   (`autoComplete`), and ties spellcheck to autocorrect (`hasSpellCheck`).

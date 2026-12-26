@@ -19,7 +19,7 @@ use jiff::civil::{Date, Weekday};
 
 use super::{
     Calendar, CalendarHandle, CalendarValue, ElementSize, EntryErrorBehavior, InputStatus,
-    InputStatusType, Spinner, SpinnerSize, Tooltip, astryx_values,
+    InputStatusType, Spinner, SpinnerSize, astryx_values,
     calendar_popup::CalendarPopup,
     copied::announcement_as,
     date_entry::{Commit, DateEntry, EntryRules},
@@ -30,7 +30,7 @@ use super::{
     form_layout::current_form,
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, input_box, status_icon,
+        editor_style, input_box,
     },
 };
 use crate::{
@@ -636,7 +636,6 @@ impl RenderOnce for DateInput {
         props.retain(|(name, _)| *name != "readonly");
         let scoped = scoped_tokens(&base, Component::DateInput, &props, cx);
         let t: &Tokens = &scoped.clone().unwrap_or_else(|| base.clone());
-        let icons = cx.theme().astryx().icons;
         let themed = base.component(Component::DateInput, &props);
 
         let text = state.read(cx).entry.pending().cloned().unwrap_or_else(|| {
@@ -744,19 +743,8 @@ impl RenderOnce for DateInput {
             )
         });
         let has_clear = clear.is_some();
-        let trailing_status = status
-            .filter(|_| member.is_none() && self.status_variant != FieldStatusVariant::Detached)
-            .map(|status| {
-                let icon = status_icon(status, t, icons, 20.0, disabled);
-                match f.status.as_ref().and_then(InputStatus::message_text) {
-                    Some(message) if self.status_variant == FieldStatusVariant::Tooltip => {
-                        Tooltip::new(named("status-tooltip"), icon)
-                            .status(message)
-                            .into_any_element()
-                    }
-                    _ => icon.into_any_element(),
-                }
-            });
+        let trailing_status =
+            f.trailing_status(self.status_variant, member, disabled, t, window, cx);
 
         let frame = div()
             .group(group.clone())

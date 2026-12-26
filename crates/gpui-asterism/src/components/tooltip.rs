@@ -193,14 +193,6 @@ impl Tooltip {
         self
     }
 
-    /// A field's status as the content, in its
-    /// [own direction](super::wrapped_text::WrappedText::own_direction).
-    pub(crate) fn status(self, message: &SharedString) -> Self {
-        // Astryx's icon is a button there.
-        self.trigger_style(StyleRefinement::default().cursor_pointer())
-            .content(wrapped_text(message.clone()).own_direction())
-    }
-
     /// Which side of the trigger it opens on: above by default. It flips to
     /// the other side when it does not fit.
     #[must_use]

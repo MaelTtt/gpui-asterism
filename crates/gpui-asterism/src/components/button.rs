@@ -3,7 +3,7 @@ use std::{rc::Rc, sync::Arc, time::Instant};
 use asterism_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, FocusHandle, InteractiveElement as _,
-    IntoElement, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
+    IntoElement, MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Task, Toggled, Window,
     prelude::FluentBuilder as _, px,
 };
@@ -102,6 +102,7 @@ pub struct Button {
     /// Whether what holds the button dims it already.
     undimmed: bool,
     current: Option<AriaCurrent>,
+    press_keeps_focus: bool,
 }
 
 impl Button {
@@ -138,7 +139,16 @@ impl Button {
             states: ControlStates::default(),
             undimmed: false,
             current: None,
+            press_keeps_focus: false,
         }
+    }
+
+    /// Leaves focus where it is on a press, as a web button whose
+    /// `mousedown` is prevented.
+    #[must_use]
+    pub(crate) fn press_keeps_focus(mut self) -> Self {
+        self.press_keeps_focus = true;
+        self
     }
 
     /// Keeps a disabled button's full colors, in a row that dims all it
@@ -643,6 +653,9 @@ impl RenderOnce for Button {
             })
             .track_focus(&focus.handle)
             .when(self.inert, |this| this.key_context(INERT))
+            .when(self.press_keeps_focus, |this| {
+                this.on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
+            })
             .disabled(disabled)
             .selected(self.selected)
             .styles(move |s| s.selected(move |s| s.bg(selected)))

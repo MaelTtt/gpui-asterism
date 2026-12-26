@@ -925,19 +925,12 @@ impl RenderOnce for Tokenizer {
             )
         });
         let trailing_status = f
-            .trailing_status(self.status_variant, member, &t, icons)
+            .trailing_status(self.status_variant, member, f.disabled, &t, window, cx)
             .map(|icon| {
-                // A press on the button that explains the status is its own
-                // (`isStatusButtonPress`).
-                let explains = self.status_variant == FieldStatusVariant::Tooltip;
                 div()
-                    .id(f.named("status"))
                     .track_focus(&state.status)
                     .flex()
                     .flex_none()
-                    .when(explains, |this| {
-                        this.on_click(|_, _, cx| cx.stop_propagation())
-                    })
                     .child(icon)
             });
         let ends = !bare

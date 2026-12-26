@@ -24,6 +24,7 @@
     {"name": "error", "props": {"label": "Assignee", "value": null, "status": {"type": "error", "message": "Pick someone"}, "width": 260, "searchSource": {"items": []}}},
     {"name": "success-detached", "props": {"label": "Assignee", "value": null, "status": {"type": "success", "message": "Saved"}, "statusVariant": "detached", "width": 260, "searchSource": {"items": []}}},
     {"name": "error-tooltip", "props": {"label": "Assignee", "value": null, "status": {"type": "error", "message": "Pick someone"}, "statusVariant": "tooltip", "width": 260, "searchSource": {"items": []}}},
+    {"name": "error-tooltip-focus", "state": "focus", "overlay": true, "at": [24, 80], "keys": ["Tab"], "props": {"label": "Assignee", "value": null, "status": {"type": "error", "message": "Pick someone"}, "statusVariant": "tooltip", "width": 260, "searchSource": {"items": []}}},
     {"name": "hover", "props": {"label": "Assignee", "value": null, "width": 260, "searchSource": {"items": []}}, "state": "hover"},
     {"name": "clear-hover", "props": {"label": "Assignee", "isLabelHidden": true, "value": {"id": "ada", "label": "Ada Lovelace"}, "width": 260, "searchSource": {"items": []}}, "state": "hover", "pointer": [241, 16]},
     {"name": "focus", "props": {"label": "Assignee", "value": null, "width": 260, "searchSource": {"items": []}}, "state": "focus"},

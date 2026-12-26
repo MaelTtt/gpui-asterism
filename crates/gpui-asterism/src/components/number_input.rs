@@ -20,7 +20,7 @@ use gpui::{
 use crate::mirror::div;
 
 use super::{
-    ElementSize, InputStatus, InputStatusType, Tooltip, astryx_values,
+    ElementSize, InputStatus, InputStatusType, astryx_values,
     copied::announcement_as,
     field::{FieldStatusVariant, LabelPress, clear_button},
     focus::hover_group,
@@ -31,7 +31,7 @@ use super::{
     },
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, input_box, status_icon,
+        editor_style, input_box,
     },
     wrapped_text::wrapped_text,
 };
@@ -966,19 +966,8 @@ impl RenderOnce for NumberInput {
             })
         });
         // A group's status shows under the group.
-        let trailing_status = status
-            .filter(|_| member.is_none() && self.status_variant != FieldStatusVariant::Detached)
-            .map(|status| {
-                let icon = status_icon(status, t, icons, 20.0, disabled);
-                match f.status.as_ref().and_then(InputStatus::message_text) {
-                    Some(message) if self.status_variant == FieldStatusVariant::Tooltip => {
-                        Tooltip::new(named("status-tooltip"), icon)
-                            .status(message)
-                            .into_any_element()
-                    }
-                    _ => icon.into_any_element(),
-                }
-            });
+        let trailing_status =
+            f.trailing_status(self.status_variant, member, disabled, t, window, cx);
         let steppers = self.has_number_steppers.then(|| {
             let stepper = |direction: i8| {
                 let enabled = !disabled && !read_only && control.can_step(direction, cx);
@@ -1167,7 +1156,7 @@ impl RenderOnce for NumberInput {
                     control.step(if delta > px(0.0) { 1 } else { -1 }, window, cx);
                 })
             });
-        let element = scope(scoped, element);
+        let element = scope(scoped, slot.read(cx).framed(element));
         let reason = self.disabled_message.clone();
         let element = self
             .field

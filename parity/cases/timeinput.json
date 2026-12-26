@@ -28,6 +28,7 @@
     {"name": "success", "props": {"label": "Start time", "value": "14:30", "status": {"type": "success", "message": "Room available."}, "width": 260}},
     {"name": "detached", "props": {"label": "Start time", "value": "14:30", "status": {"type": "error", "message": "Too late."}, "statusVariant": "detached", "width": 260}},
     {"name": "tooltip-status", "props": {"label": "Start time", "value": "14:30", "status": {"type": "warning", "message": "Close to lunch."}, "statusVariant": "tooltip", "width": 260}},
+    {"name": "tooltip-status-focus", "state": "focus", "overlay": true, "at": [24, 80], "keys": ["Tab"], "props": {"label": "Start time", "value": "14:30", "status": {"type": "warning", "message": "Close to lunch."}, "statusVariant": "tooltip", "width": 260}},
     {"name": "status-clear-loading", "props": {"label": "Start time", "value": "14:30", "hasClear": true, "isLoading": true, "status": {"type": "warning"}, "width": 260}},
     {"name": "hover", "state": "hover", "props": {"label": "Start time", "isLabelHidden": true, "value": "14:30", "width": 260}},
     {"name": "hover-error", "state": "hover", "props": {"label": "Start time", "isLabelHidden": true, "value": "14:30", "status": {"type": "error"}, "width": 260}},

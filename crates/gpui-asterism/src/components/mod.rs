@@ -356,7 +356,6 @@ pub(crate) fn init(cx: &mut gpui::App) {
     selection::init(cx);
     selector_field::init(cx);
     tabs::init(cx);
-    top_nav::init(cx);
     top_nav_menu::init(cx);
     tree_list::init(cx);
 }

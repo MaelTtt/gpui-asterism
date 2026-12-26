@@ -28,6 +28,7 @@
     {"name": "error-no-message", "props": {"label": "Seats", "value": 40, "status": {"type": "error"}, "width": 240}},
     {"name": "detached", "props": {"label": "Seats", "value": 40, "status": {"type": "error", "message": "Too many."}, "statusVariant": "detached", "width": 240}},
     {"name": "tooltip-status", "props": {"label": "Seats", "value": 40, "status": {"type": "warning", "message": "Check the room."}, "statusVariant": "tooltip", "width": 240}},
+    {"name": "tooltip-status-focus", "state": "focus", "overlay": true, "at": [24, 80], "keys": ["Tab"], "props": {"label": "Seats", "value": 40, "status": {"type": "warning", "message": "Check the room."}, "statusVariant": "tooltip", "width": 240}},
     {"name": "clearable", "props": {"label": "Quantity", "value": 3, "hasClear": true, "width": 240}},
     {"name": "clearable-empty", "props": {"label": "Quantity", "value": null, "placeholder": "0", "hasClear": true, "width": 240}},
     {"name": "steppers", "props": {"label": "Quantity", "value": 5, "min": 0, "max": 10, "hasNumberSteppers": true, "width": 240}},

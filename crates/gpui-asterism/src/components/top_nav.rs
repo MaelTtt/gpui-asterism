@@ -11,9 +11,8 @@ use asterism_tokens::{Component, Property, Tokens, TypeStyle};
 use gpui::{
     Anchor, AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Element, ElementId,
     Entity, FlexWrap, FocusHandle, GlobalElementId, InspectorElementId, InteractiveElement,
-    IntoElement, KeyBinding, LayoutId, MouseButton, NoAction, ParentElement, Pixels, Point,
-    Refineable as _, RenderOnce, Role, SharedString, Size, StatefulInteractiveElement, Style,
-    StyleRefinement, Styled, Window,
+    IntoElement, LayoutId, ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role,
+    SharedString, Size, StatefulInteractiveElement, Style, StyleRefinement, Styled, Window,
     base::{A11yDisabledExt as _, LayoutDirection, Popover, TestSupportExt as _, actions::Confirm},
     canvas,
     prelude::FluentBuilder as _,
@@ -32,7 +31,7 @@ use super::{
     app_shell::Builder,
     citation::is_safe_url,
     drop_shadows,
-    focus::{ControlFocus, INERT},
+    focus::{ControlFocus, INERT, stands_alone},
     icon::{Glyph, current_color_icon},
     menu_hover::MenuHover,
     mobile_nav::{MobileNav, ShellNav},
@@ -61,18 +60,6 @@ const ICON_SIZE: f32 = 1.25;
 /// The share of the free width a bar's center takes before its sides
 /// (`styles.centerContent` in `TopNav.tsx`).
 const CENTER_GROW: f32 = 1000.0;
-
-/// The key context of a control inside a menu's trigger that answers its
-/// own keys.
-const OWN_KEYS: &str = "TopNavHeadingLink";
-
-pub(crate) fn init(cx: &mut App) {
-    // They reach the control, not the menu around it.
-    cx.bind_keys([
-        KeyBinding::new("enter", NoAction, Some(OWN_KEYS)),
-        KeyBinding::new("space", NoAction, Some(OWN_KEYS)),
-    ]);
-}
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -1171,13 +1158,7 @@ fn link_button(id: ElementId, href: SharedString, focus: &ControlFocus) -> mirro
 /// Keeps the presses and keys of a control inside a menu's trigger from the
 /// trigger, as Astryx's `stopPropagation`.
 fn own_press(control: impl IntoElement) -> AnyElement {
-    div()
-        .flex()
-        .min_w_0()
-        .key_context(OWN_KEYS)
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(control)
-        .into_any_element()
+    stands_alone(control).min_w_0().into_any_element()
 }
 
 fn logo_box(logo: impl IntoElement) -> Div {

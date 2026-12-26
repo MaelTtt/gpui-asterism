@@ -16,14 +16,14 @@ use crate::mirror::{div, is_rtl};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{
-    ElementSize, InputStatus, Spinner, SpinnerSize, Tooltip,
+    ElementSize, Spinner, SpinnerSize,
     copied::announcement_as,
     field::{FieldStatusVariant, LabelPress},
     focus::hover_group,
     icon::{Glyph, icon},
     text_field::{
         ChangeHandler, EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync,
-        editor_style, field_setters, status_icon,
+        editor_style, field_setters,
     },
     wrapped_text::wrapped_text,
 };
@@ -541,19 +541,14 @@ impl RenderOnce for TextArea {
                                     ),
                             )
                         })
-                        .children(field_status.map(|status| {
-                            let icon = status_icon(status, &t, icons, 20.0, disabled);
-                            match f.status.as_ref().and_then(InputStatus::message_text) {
-                                Some(message)
-                                    if self.status_variant == FieldStatusVariant::Tooltip =>
-                                {
-                                    Tooltip::new(named("status-tooltip"), icon)
-                                        .status(message)
-                                        .into_any_element()
-                                }
-                                _ => icon.into_any_element(),
-                            }
-                        })),
+                        .children(f.trailing_status(
+                            self.status_variant,
+                            None,
+                            disabled,
+                            &t,
+                            window,
+                            cx,
+                        )),
                 )
             })
             .when_some(counter, |this, (label, width, over)| {
@@ -662,7 +657,7 @@ impl RenderOnce for TextArea {
                     focus.focus(window, cx);
                 })
             });
-        let control = scope(scoped, control);
+        let control = scope(scoped, slot.read(cx).framed(control));
         let control = self.field.explain_editor(
             control,
             self.disabled_message,

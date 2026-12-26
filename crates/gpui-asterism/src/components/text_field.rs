@@ -27,8 +27,12 @@ use crate::{
 use super::{
     AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, Tooltip,
     astryx_values,
-    field::{Field, FieldStatusVariant, LabelPress, Optionality, described_by},
+    field::{
+        Field, FieldStatusVariant, LabelPress, Optionality, STATUS_RING_OFFSET, described_by,
+        status_button,
+    },
     focus::{self, is_focus_visible},
+    focus_within::{FocusWithin, focus_within},
     icon::{Glyph, icon},
     text_input::InputStatusType,
     text_menu::TextMenu,
@@ -302,20 +306,26 @@ impl FieldProps {
         &self,
         variant: FieldStatusVariant,
         member: Option<GroupMember>,
+        faded: bool,
         t: &Tokens,
-        icons: &'static Icons,
+        window: &mut Window,
+        cx: &mut App,
     ) -> Option<AnyElement> {
         let status = self
             .status_type()
             .filter(|_| member.is_none() && variant != FieldStatusVariant::Detached)?;
-        let icon = status_icon(status, t, icons, 20.0, self.disabled);
+        let icon = status_icon(status, t, cx.theme().astryx().icons, 20.0, faded);
         let message = self.status.as_ref().and_then(InputStatus::message_text);
         Some(match message {
-            Some(message) if variant == FieldStatusVariant::Tooltip => {
-                Tooltip::new(self.named("status-tooltip"), icon)
-                    .status(message)
-                    .into_any_element()
-            }
+            Some(message) if variant == FieldStatusVariant::Tooltip => status_button(
+                self.named("status-tooltip"),
+                icon,
+                status,
+                message,
+                [t.radius.full, STATUS_RING_OFFSET],
+                window,
+                cx,
+            ),
             _ => icon.into_any_element(),
         })
     }
@@ -763,6 +773,8 @@ pub(super) struct EditorSlot<E: Engine> {
     /// Whether the field has asked for focus for `autofocus` yet.
     autofocused: bool,
     menu: TextMenu<E>,
+    /// Contains the focus in the field's box ([`framed`](Self::framed)).
+    within: FocusHandle,
     _events: [Subscription; 2],
 }
 
@@ -801,6 +813,7 @@ impl<E: Engine> EditorSlot<E> {
             applied: None,
             traits,
             autofocused: false,
+            within: cx.focus_handle(),
             _events: events,
         }
     }
@@ -872,8 +885,14 @@ impl<E: Engine> EditorSlot<E> {
         if disabled {
             is_focus_visible(&self.editor.read(cx).focus_handle(cx), window)
         } else {
-            self.has_focus(window, cx)
+            self.has_focus(window, cx) || self.within.contains_focused(window, cx)
         }
+    }
+
+    /// `frame`, the field's box, which shows focus also while a button in it
+    /// has it (`:focus-within`).
+    pub(super) fn framed(&self, frame: impl IntoElement) -> FocusWithin {
+        focus_within(&self.within, frame)
     }
 
     /// `input`, the element that draws the editor, with the menu a

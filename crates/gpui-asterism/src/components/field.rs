@@ -1,4 +1,4 @@
-use std::{cell::Cell, rc::Rc, time::Duration};
+use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::base::motion::{self, Transition};
@@ -8,10 +8,12 @@ use gpui::{
     StatefulInteractiveElement as _, Styled, Window, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::{Div, div};
+use crate::mirror::{self, Div, div};
 
 use super::{
-    AstryxValue as _, Button, ButtonVariant, ElementSize, InfoTip, InputStatusType, astryx_values,
+    AstryxValue as _, Button, ButtonVariant, ElementSize, InfoTip, InputStatusType, Tooltip,
+    astryx_values,
+    focus::{ControlFocus, stands_alone},
     form_layout::{FormOptionality, LabelPlacement, current_form, label_row},
     icon::{Glyph, current_color_icon, icon},
     wrapped_text::{WrappedText, exact_text, wrapped_text},
@@ -114,26 +116,63 @@ pub(crate) fn clear_button(
     let tooltip = translate(cx, "@astryx.inputClearButton.tooltip", &[]);
     // A press stays out of the field's frame, which would take focus on it,
     // as Astryx's `preventDefault` on `mousedown` keeps focus where it is.
-    div()
+    let button = Button::new(id, label)
+        .variant(ButtonVariant::Ghost)
+        .size(ElementSize::Sm)
+        .icon_only(true)
+        .icon(close)
+        .tooltip(tooltip)
+        .press_keeps_focus()
+        .w(px(CLEAR_BUTTON_HEIGHT))
+        .h(px(CLEAR_BUTTON_HEIGHT))
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            on_clear(window, cx);
+        });
+    stands_alone(button).flex_none().into_any_element()
+}
+
+/// How far off a [`status_button`]'s focus outline is in
+/// `useInputStatusIcon.tsx`, to clear the field's border.
+pub(crate) const STATUS_RING_OFFSET: f32 = 2.0;
+
+/// The status `icon` of a field whose message is in a tooltip, as Astryx's
+/// `useInputStatusIcon`: a button named by the status, so that keyboard
+/// focus reaches the message. A press on it does not reach the field's
+/// frame. Its focus outline has `radius` and is `offset` from it.
+pub(crate) fn status_button(
+    id: ElementId,
+    icon: impl IntoElement,
+    status: InputStatusType,
+    message: &SharedString,
+    [radius, offset]: [f32; 2],
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let t = cx.tokens();
+    let label = match status {
+        InputStatusType::Warning => "@astryx.input.statusButton.warning",
+        InputStatusType::Error => "@astryx.input.statusButton.error",
+        InputStatusType::Success => "@astryx.input.statusButton.success",
+    };
+    let label = translate(cx, label, &[]);
+    let button = ElementId::NamedChild(Arc::new(id.clone()), "button".into());
+    let focus = ControlFocus::new(&button, false, window, cx);
+    let button = mirror::Button::new(button)
+        .track_focus(&focus.handle)
+        .accessibility_label(label)
+        .aria_description(message.clone())
+        .relative()
         .flex()
         .flex_none()
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(
-            Button::new(id, label)
-                .variant(ButtonVariant::Ghost)
-                .size(ElementSize::Sm)
-                .icon_only(true)
-                .icon(close)
-                .tooltip(tooltip)
-                .w(px(CLEAR_BUTTON_HEIGHT))
-                .h(px(CLEAR_BUTTON_HEIGHT))
-                .on_click(move |_, window, cx| {
-                    cx.stop_propagation();
-                    on_clear(window, cx);
-                }),
-        )
-        .into_any_element()
+        .cursor_pointer()
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(icon)
+        .children(focus.ring_at(&t, t.focus.outline_color, radius, offset));
+    let tip = Tooltip::new(id, button).content(wrapped_text(message.clone()).own_direction());
+    stands_alone(tip).flex_none().into_any_element()
 }
+
 /// How a field's status message is shown.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum FieldStatusVariant {

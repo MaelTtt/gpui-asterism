@@ -6160,6 +6160,24 @@ fn the_clear_button_empties_a_text_input_and_focuses_it(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn a_press_on_a_clear_button_leaves_focus_where_it_is(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("Ada")));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(
+        cx,
+        text_input(&value, &reported, true, |input| {
+            input.width(px(320.0)).has_clear(true)
+        }),
+    );
+    let clear = point(px(297.0), px(FIELD.1));
+    cx.simulate_mouse_move(clear, None, Modifiers::default());
+    cx.simulate_mouse_down(clear, MouseButton::Left, Modifiers::default());
+    assert!(cx.update(|window, cx| window.focused(cx).is_none()));
+    cx.simulate_mouse_up(clear, MouseButton::Left, Modifiers::default());
+    assert_eq!(*reported.borrow(), [""]);
+}
+
+#[gpui::test]
 fn a_read_only_text_input_has_no_clear_button(cx: &mut TestAppContext) {
     let value = Rc::new(RefCell::new(SharedString::from("Ada")));
     let reported = Rc::new(RefCell::new(Vec::new()));
@@ -17082,6 +17100,138 @@ fn a_typeahead_status_button_does_not_edit_the_value(cx: &mut TestAppContext) {
     click(cx, TYPEAHEAD_CLEAR.0, TYPEAHEAD_CLEAR.1);
     settle_palette(cx);
     assert!(log.take().is_empty());
+}
+
+#[gpui::test]
+fn keys_on_a_selectors_clear_button_are_its_own(cx: &mut TestAppContext) {
+    for multiple in [false, true] {
+        for key in ["enter", "space", "down"] {
+            let cleared = Rc::new(Cell::new(0));
+            let counted = cleared.clone();
+            let cx = mount_in_root(cx, move || {
+                let counted = counted.clone();
+                let clear = move || counted.set(counted.get() + 1);
+                if multiple {
+                    MultiSelector::new("f", "F")
+                        .options(["One", "Two"])
+                        .value(["One"])
+                        .has_clear(true)
+                        .on_change(move |_, _, _| clear())
+                        .into_any_element()
+                } else {
+                    Selector::new("f", "F")
+                        .options(["One", "Two"])
+                        .value("One")
+                        .has_clear(true)
+                        .on_clear(move |(), _, _| clear())
+                        .into_any_element()
+                }
+            });
+            activate(cx);
+            press(cx, "tab");
+            press(cx, "tab");
+            press(cx, key);
+            settle_layers(cx);
+            assert_eq!(open_layers(cx), 0, "{key} opens no list ({multiple})");
+            let clears = usize::from(key != "down");
+            assert_eq!(cleared.get(), clears, "{key} ({multiple})");
+        }
+    }
+}
+
+#[gpui::test]
+fn tab_reaches_the_message_behind_a_status_icon(cx: &mut TestAppContext) {
+    fn status() -> InputStatus {
+        InputStatus::error("Look again")
+    }
+    const TIP: FieldStatusVariant = FieldStatusVariant::Tooltip;
+    let fields: [(&str, fn() -> AnyElement); 9] = [
+        ("text", || {
+            TextInput::new("f", "F")
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+        ("area", || {
+            TextArea::new("f", "F")
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+        ("number", || {
+            NumberInput::new("f", "F")
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+        ("date", || {
+            DateInput::new("f", "F")
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+        ("time", || {
+            TimeInput::new("f", "F")
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+        ("file", || {
+            FileInput::new("f", "F")
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+        ("selector", || {
+            Selector::new("f", "F")
+                .options(["One", "Two"])
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+        ("typeahead", || {
+            Typeahead::new("f", "F", vec![SearchableItem::new("one", "One")])
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+        ("tokenizer", || {
+            Tokenizer::new("f", "F", vec![SearchableItem::new("one", "One")])
+                .status(status())
+                .status_variant(TIP)
+                .into_any_element()
+        }),
+    ];
+    for (name, field) in fields {
+        let cx = mount_in_root(cx, field);
+        activate(cx);
+        let focused = |cx: &mut VisualTestContext| {
+            cx.update(|window, _| {
+                window
+                    .try_find_by_label("Error details")
+                    .is_some_and(|button| button.focused() == Some(true))
+            })
+        };
+        // Past the field and the buttons in it.
+        for _ in 0..3 {
+            if !focused(cx) {
+                press(cx, "tab");
+                settle(cx);
+            }
+        }
+        assert!(focused(cx), "{name}");
+        wait(cx, 50);
+        let shown = gpui_asterism::aria::texts_drawn(|| {
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        });
+        assert!(shown.contains(&"Look again".into()), "{name}: {shown:?}");
+        // Enter is the button's: no list or calendar opens.
+        let open = open_layers(cx);
+        press(cx, "enter");
+        settle_layers(cx);
+        assert_eq!(open_layers(cx), open, "{name}");
+        assert!(focused(cx), "{name} keeps focus");
+    }
 }
 
 /// A tokenizer's items, and what it reported.

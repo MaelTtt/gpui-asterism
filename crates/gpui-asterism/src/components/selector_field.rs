@@ -31,8 +31,9 @@ use super::{
     SelectorEntry, SelectorOption, SelectorVariant, Spinner, SpinnerSize, ThemedBox, Tooltip,
     copied::announcement,
     drop_shadows,
-    field::{Field, FieldStatusVariant, clear_button},
+    field::{Field, FieldStatusVariant, STATUS_RING_OFFSET, clear_button, status_button},
     focus::{ControlFocus, hover_group, is_focus_visible},
+    focus_within::focus_within,
     icon::{Glyph, current_color_icon, icon, turned},
     padding_box,
     popover::{Placed, toward},
@@ -428,9 +429,20 @@ pub(super) fn trailing_icon(
             .message_text()
             .filter(|_| status_variant == FieldStatusVariant::Tooltip);
         return Some(Trailing::Status(match message {
-            Some(message) => Tooltip::new(named(id, "status-tooltip"), icon)
-                .status(message)
-                .into_any_element(),
+            Some(message) => status_button(
+                named(id, "status-tooltip"),
+                icon,
+                status.status_type(),
+                message,
+                // Only a ComplexSelector's comes from `useInputStatusIcon`.
+                if indicator_icon == Component::ComplexSelectorIndicatorIcon {
+                    [t.radius.full, STATUS_RING_OFFSET]
+                } else {
+                    [t.radius.element, t.focus.outline_offset]
+                },
+                window,
+                cx,
+            ),
             None => icon,
         }));
     }
@@ -653,7 +665,12 @@ impl TriggerBox<'_> {
         if variant == SelectorVariant::Input {
             let surface = t.color.background_surface;
             let over_surface = |color| shown(fade, color, surface);
-            let focused = shows_focus(&focus.handle, disabled, window);
+            let within = window
+                .use_keyed_state(named(id, "within"), cx, |_, cx| cx.focus_handle())
+                .read(cx)
+                .clone();
+            let focused = shows_focus(&focus.handle, disabled, window)
+                || (!disabled && within.contains_focused(window, cx));
             let status = self.status.filter(|_| !self.plain_frame);
             let field = FieldFrame::new(t, themed, status, focused, disabled);
             let bw = field.border_width;
@@ -666,7 +683,7 @@ impl TriggerBox<'_> {
             } else {
                 t.color.text_secondary
             };
-            return frame
+            let frame = frame
                 .w_full()
                 .pt(px(bw + pad_top))
                 .pb(px(bw + pad_bottom))
@@ -694,8 +711,8 @@ impl TriggerBox<'_> {
                             }
                         })),
                 )
-                .children(ring)
-                .into_any_element();
+                .children(ring);
+            return focus_within(&within, frame).into_any_element();
         }
 
         // A theme's color takes the placeholder too.

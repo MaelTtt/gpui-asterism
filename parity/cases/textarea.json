@@ -37,6 +37,7 @@
     {"name": "loading-error", "props": {"label": "Bio", "value": "Ada", "isLoading": true, "status": {"type": "error", "message": "Too short."}, "width": 320}},
     {"name": "detached", "props": {"label": "Bio", "value": "Ada", "status": {"type": "error", "message": "Too short."}, "statusVariant": "detached", "width": 320}},
     {"name": "tooltip-status", "props": {"label": "Bio", "value": "Ada", "status": {"type": "warning", "message": "Consider more detail."}, "statusVariant": "tooltip", "width": 320}},
+    {"name": "tooltip-status-focus", "state": "focus", "overlay": true, "at": [24, 80], "keys": ["Tab"], "props": {"label": "Bio", "value": "Ada", "status": {"type": "warning", "message": "Consider more detail."}, "statusVariant": "tooltip", "width": 320}},
     {"name": "disabled-message", "props": {"label": "Bio", "value": "Ada", "isDisabled": true, "disabledMessage": "Only editors can change this.", "width": 320}},
     {"name": "touch-keyboard", "props": {"label": "Notes", "value": "Short", "enterKeyHint": "done", "autoCapitalize": "sentences", "hasAutoCorrect": true, "width": 320}}
   ]
