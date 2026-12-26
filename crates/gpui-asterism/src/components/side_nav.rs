@@ -1781,6 +1781,8 @@ impl SideNavItem {
         self
     }
 
+    /// Disables the item's own action. Its nested items can still be
+    /// expanded, or opened from the collapsed rail.
     #[must_use]
     pub fn disabled(mut self, disabled: bool) -> Self {
         self.disabled = disabled;
@@ -1945,14 +1947,24 @@ impl RenderOnce for SideNavItem {
             },
             ..t.text.label
         };
-        let text_color = if disabled {
+        let is_item_collapsible = has_children && self.collapsible;
+        let has_primary_action = self.href.is_some() || self.on_click.is_some();
+        // Without an action of its own, the row is the expand control. What
+        // opens a disabled item's children stays operable.
+        let row_toggles = is_item_collapsible && !has_primary_action;
+        let row_disabled = disabled && !row_toggles;
+        let opens_flyout = nav_ctx.is_collapsed && has_children;
+        let text_color = if row_disabled {
             t.color.text_disabled.hsla()
+        } else if disabled {
+            t.color.text_secondary.hsla()
         } else {
             t.color.text_primary.hsla()
         };
+        let chevron_color = t.color.text_primary.hsla();
         let icon_color = if selected {
             t.color.text_primary.hsla()
-        } else if disabled {
+        } else if disabled && !opens_flyout {
             t.color.icon_disabled.hsla()
         } else {
             t.color.icon_secondary.hsla()
@@ -2004,7 +2016,7 @@ impl RenderOnce for SideNavItem {
                 );
                 let focus = ControlFocus::new(
                     &ElementId::Name(format!("{id}-focus").into()),
-                    disabled,
+                    false,
                     window,
                     cx,
                 );
@@ -2028,7 +2040,6 @@ impl RenderOnce for SideNavItem {
                     .when(selected, |b| b.aria_current(AriaCurrent::Page))
                     .track_focus(&focus.handle)
                     .relative()
-                    .disabled(disabled)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -2036,11 +2047,11 @@ impl RenderOnce for SideNavItem {
                     .h(px(row_height))
                     .rounded(px(t.radius.element))
                     .when(selected, |b| b.bg(selected_bg))
-                    .when(!selected && !disabled, |b| {
+                    .when(!selected, |b| {
                         b.hover(move |s| s.bg(hover_bg))
                             .active(move |s| s.bg(pressed_bg))
                     })
-                    .when(!disabled, |b| b.cursor(CursorStyle::PointingHand))
+                    .cursor(CursorStyle::PointingHand)
                     .when_some(icon_el, |b, ic| b.child(ic))
                     .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
 
@@ -2086,7 +2097,8 @@ impl RenderOnce for SideNavItem {
                                 publish_depth(0, div().flex().flex_col().children(kids)),
                             ))
                     });
-                let mut root = div().flex().flex_col().child(pop);
+                // The flyout opens at the button, not at the rail's edge.
+                let mut root = div().flex().flex_col().items_start().w_full().child(pop);
                 root.style().refine(&self.style);
                 return scope(scoped, root);
             }
@@ -2107,6 +2119,7 @@ impl RenderOnce for SideNavItem {
                 .relative()
                 .disabled(disabled)
                 .flex()
+                .flex_none()
                 .items_center()
                 .justify_center()
                 .w(px(row_height))
@@ -2134,13 +2147,12 @@ impl RenderOnce for SideNavItem {
             let tipped = Tooltip::new(ElementId::Name(format!("{id}-tip").into()), leaf)
                 .content(self.label)
                 .placement(PopoverPlacement::End);
-            let mut root = div().flex().flex_col().child(tipped);
+            let mut root = div().flex().flex_col().w_full().child(tipped);
             root.style().refine(&self.style);
             return scope(scoped, root);
         }
 
         // Expanded mode
-        let is_item_collapsible = has_children && self.collapsible;
         let item_state = window.use_keyed_state(
             ElementId::Name(format!("{id}-collapse").into()),
             cx,
@@ -2166,7 +2178,6 @@ impl RenderOnce for SideNavItem {
             })
         };
 
-        let has_primary_action = self.href.is_some() || self.on_click.is_some();
         let has_independent_toggle = is_item_collapsible && has_primary_action;
         let has_actions = self.actions.is_some();
         let has_row_wrapper = has_independent_toggle || has_actions;
@@ -2199,8 +2210,9 @@ impl RenderOnce for SideNavItem {
             .end_content
             .map(|end| div().flex_none().flex().items_center().child(end));
 
-        let inline_chevron = (is_item_collapsible && !has_independent_toggle).then(|| {
+        let inline_chevron = row_toggles.then(|| {
             div()
+                .text_color(chevron_color)
                 .flex_none()
                 .flex()
                 .items_center()
@@ -2211,7 +2223,7 @@ impl RenderOnce for SideNavItem {
 
         let focus = ControlFocus::new(
             &ElementId::Name(format!("{id}-focus").into()),
-            disabled,
+            row_disabled,
             window,
             cx,
         );
@@ -2219,13 +2231,12 @@ impl RenderOnce for SideNavItem {
         let on_click = close_drawer_after(self.on_click, href.is_some(), cx);
         let toggle_for_primary = toggle_item.clone();
         let is_link = href.is_some();
-        let row_toggles = is_item_collapsible && !has_independent_toggle;
 
         let row_element: AnyElement = if has_row_wrapper {
             let expand_focus = has_independent_toggle.then(|| {
                 ControlFocus::new(
                     &ElementId::Name(format!("{id}-expand-focus").into()),
-                    disabled,
+                    false,
                     window,
                     cx,
                 )
@@ -2238,7 +2249,7 @@ impl RenderOnce for SideNavItem {
                 .when(selected, |b| b.aria_current(AriaCurrent::Page))
                 .track_focus(&focus.handle)
                 .relative()
-                .disabled(disabled)
+                .disabled(row_disabled)
                 .flex()
                 .items_center()
                 .gap(px(t.space.s2))
@@ -2249,7 +2260,7 @@ impl RenderOnce for SideNavItem {
                 .pl(px(indent))
                 .type_style(&label_style)
                 .text_color(text_color)
-                .when(!disabled, |b| {
+                .when(!row_disabled, |b| {
                     b.cursor(CursorStyle::PointingHand)
                         .on_click(move |event, window, cx| {
                             if row_toggles {
@@ -2288,7 +2299,6 @@ impl RenderOnce for SideNavItem {
                     .aria_expanded(!is_item_collapsed)
                     .track_focus(&ef.handle)
                     .relative()
-                    .disabled(disabled)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -2296,15 +2306,11 @@ impl RenderOnce for SideNavItem {
                     .w(px(t.size.element_sm))
                     .h(px(t.size.element_sm))
                     .rounded(px(t.radius.element))
-                    .text_color(text_color)
-                    .when(!disabled, |b| {
-                        b.cursor(CursorStyle::PointingHand)
-                            .hover(move |s| s.bg(hover_bg))
-                            .active(move |s| s.bg(pressed_bg))
-                            .on_click(move |_, window, cx| {
-                                toggle_btn_cb(window, cx);
-                            })
-                    })
+                    .text_color(chevron_color)
+                    .cursor(CursorStyle::PointingHand)
+                    .hover(move |s| s.bg(hover_bg))
+                    .active(move |s| s.bg(pressed_bg))
+                    .on_click(move |_, window, cx| toggle_btn_cb(window, cx))
                     .child(
                         div()
                             .flex()
@@ -2340,7 +2346,7 @@ impl RenderOnce for SideNavItem {
                 .px(px(base_px))
                 .rounded(px(t.radius.element))
                 .when(selected, |d| d.bg(selected_bg))
-                .when(!selected && !disabled, |d| {
+                .when(!selected && !row_disabled, |d| {
                     d.hover(move |s| s.bg(hover_bg))
                         .active(move |s| s.bg(pressed_bg))
                 })
@@ -2359,7 +2365,7 @@ impl RenderOnce for SideNavItem {
                 .when(selected, |b| b.aria_current(AriaCurrent::Page))
                 .track_focus(&focus.handle)
                 .relative()
-                .disabled(disabled)
+                .disabled(row_disabled)
                 .flex()
                 .items_center()
                 .gap(px(t.space.s2))
@@ -2371,11 +2377,11 @@ impl RenderOnce for SideNavItem {
                 .type_style(&label_style)
                 .text_color(text_color)
                 .when(selected, |b| b.bg(selected_bg))
-                .when(!selected && !disabled, |b| {
+                .when(!selected && !row_disabled, |b| {
                     b.hover(move |s| s.bg(hover_bg))
                         .active(move |s| s.bg(pressed_bg))
                 })
-                .when(!disabled, |b| {
+                .when(!row_disabled, |b| {
                     b.cursor(CursorStyle::PointingHand)
                         .on_click(move |event, window, cx| {
                             if is_item_collapsible {

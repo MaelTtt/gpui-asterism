@@ -9994,6 +9994,51 @@ fn side_nav_names_its_controls_and_tells_which_are_open(cx: &mut TestAppContext)
     assert!(shown(cx, "Ferries"));
 }
 
+#[gpui::test]
+fn a_disabled_side_nav_item_still_shows_its_children(cx: &mut TestAppContext) {
+    let railed = Rc::new(Cell::new(false));
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (railed, clicks) = (railed.clone(), clicks.clone());
+        move || {
+            let clicks = clicks.clone();
+            SideNav::new("nav")
+                .collapsed(railed.get())
+                .child(
+                    SideNavItem::new("ships", "Ships")
+                        .icon_named("search")
+                        .default_collapsed(true)
+                        .disabled(true)
+                        .child(SideNavItem::new("ferries", "Ferries")),
+                )
+                .child(
+                    SideNavItem::new("crew", "Crew")
+                        .default_collapsed(true)
+                        .disabled(true)
+                        .on_click(move |_, _, _| clicks.set(clicks.get() + 1))
+                        .child(SideNavItem::new("pilots", "Pilots")),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    click_label(cx, "Ships");
+    wait(cx, 500);
+    assert!(is_shown(cx, "Ferries"), "the row is its expand control");
+    click_label(cx, "Expand Crew");
+    wait(cx, 500);
+    assert!(is_shown(cx, "Pilots"));
+    click_label(cx, "Crew");
+    assert_eq!(clicks.get(), 0, "its own action stays disabled");
+
+    railed.set(true);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert!(!is_shown(cx, "Ferries"));
+    click_label(cx, "Ships");
+    assert!(is_shown(cx, "Ferries"), "the rail's flyout opens");
+}
+
 /// The name of the focused control among those of `role`.
 fn focused_of(cx: &mut VisualTestContext, role: Role) -> Option<String> {
     cx.update(|window, _| {

@@ -100,6 +100,45 @@
       ]
     },
     {
+      "name": "disabled-parents",
+      "props": {
+        "style": {"height": 320}
+      },
+      "children": [
+        {
+          "component": "SideNavSection",
+          "props": {"title": "Fleet"},
+          "children": [
+            {
+              "component": "SideNavItem",
+              "props": {"label": "Ferries", "icon": "info", "isDisabled": true, "collapsible": true},
+              "children": [{"component": "SideNavItem", "props": {"label": "Alpha"}}]
+            },
+            {
+              "component": "SideNavItem",
+              "props": {"label": "Tugs", "icon": "check", "isDisabled": true, "collapsible": true, "href": "#"},
+              "children": [{"component": "SideNavItem", "props": {"label": "Beta"}}]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "disabled-parent-rail",
+      "props": {
+        "collapsible": {"defaultIsCollapsed": true},
+        "style": {"height": 200}
+      },
+      "children": [
+        {
+          "component": "SideNavItem",
+          "props": {"label": "Ferries", "icon": "info", "isDisabled": true},
+          "children": [{"component": "SideNavItem", "props": {"label": "Alpha"}}]
+        },
+        {"component": "SideNavItem", "props": {"label": "Tugs", "icon": "check", "isDisabled": true}}
+      ]
+    },
+    {
       "name": "nested",
       "props": {
         "style": {"height": 380}
