@@ -876,7 +876,6 @@ impl RenderOnce for MultiSelector {
                             cx.stop_propagation();
                         }
                         _ if has_search => {}
-                        "tab" => request(&false, window, cx),
                         "enter" | "space" => {
                             if let Some(index) = state.highlighted.get() {
                                 choose(index, window, cx);
@@ -1071,6 +1070,7 @@ impl RenderOnce for MultiSelector {
                 .unwrap_or_else(|| translate(cx, "@astryx.multiSelector.empty", &[]))
         };
         let shown = state.clone();
+        let close_unfocused = request.clone();
         let popover = gpui::base::Popover::new(id.clone())
             .anchor(anchor(PopoverPlacement::Below, PopoverAlignment::Start))
             .offset(px(gap))
@@ -1139,9 +1139,15 @@ impl RenderOnce for MultiSelector {
                     )
                 });
                 let (search_focus, search) = search.unzip();
-                state.inside.set(
-                    list_focus.contains_focused(window, cx)
-                        || search_focus.as_ref().is_some_and(|f| f.is_focused(window)),
+                let inside = list_focus.contains_focused(window, cx)
+                    || search_focus.as_ref().is_some_and(|f| f.is_focused(window));
+                state.follow_focus(
+                    inside,
+                    has_search,
+                    &trigger_handle,
+                    &close_unfocused,
+                    window,
+                    cx,
                 );
                 if opened_by.flatten().is_some()
                     && let Some(target) = search_focus

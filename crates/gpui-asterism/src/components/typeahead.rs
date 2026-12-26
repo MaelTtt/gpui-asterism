@@ -680,8 +680,11 @@ impl RenderOnce for Typeahead {
         let control = scope(scoped, control);
         let field = &self.field;
         let control = if shown.is_some() {
-            // The value has the focus then, and its own description.
-            field.explain_disabled(control, self.disabled_message, member)
+            // The value has the focus then, and its own description. The
+            // group stays: without it the clear button would be another one,
+            // and lose the focus Tab gave it from the text.
+            let control = field.explain_disabled(control, self.disabled_message, member);
+            field.described_group(control, member).into_any_element()
         } else {
             let busy = list.is_busy();
             field.explain_editor(control, self.disabled_message, member, busy, window, cx)

@@ -7436,6 +7436,33 @@ fn drawer_dismissal_follows_its_purpose(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn an_open_drawer_given_its_scrim_takes_focus(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let scrim = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let scrim = scrim.clone();
+        drawer(&open, &Rc::default(), &Rc::default(), move |d| {
+            d.has_scrim(scrim.get())
+        })
+    });
+    cx.simulate_resize(gpui_asterism::size(px(1000.0), px(600.0)));
+    activate(cx);
+    click(cx, 20.0, 15.0);
+    wait(cx, 1000);
+    settle(cx);
+    assert!(open.get());
+    assert_eq!(focused_node(cx).as_deref(), Some("Open"));
+    scrim.set(true);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    settle(cx);
+    assert_ne!(focused_node(cx).as_deref(), Some("Open"));
+    press_settled(cx, "escape");
+    assert!(!open.get());
+    assert_eq!(focused_node(cx).as_deref(), Some("Open"));
+}
+
+#[gpui::test]
 fn a_drawer_takes_focus_slides_out_and_gives_it_back(cx: &mut TestAppContext) {
     let open = Rc::new(Cell::new(false));
     let requests = Rc::new(RefCell::new(Vec::new()));
@@ -8508,6 +8535,8 @@ fn a_right_click_on_a_field_gives_it_focus(cx: &mut TestAppContext) {
         right_click(cx, 60.0, if name == "composer" { 20.0 } else { 40.0 });
         let rows = nodes_with_role(cx, "MenuItem");
         assert_eq!(rows.len(), 4, "{name}: {rows:?}");
+        // The key that opens the menu does nothing in it.
+        press_settled(cx, "shift-f10");
         press_settled(cx, "escape");
         type_text(cx, "7");
         press_settled(cx, "secondary-a");
@@ -18929,13 +18958,6 @@ fn a_key_closes_what_a_click_opened_and_focuses_its_trigger(cx: &mut TestAppCont
         }
     });
     activate(cx);
-    let focused = |cx: &mut VisualTestContext| {
-        accessibility_tree(cx);
-        let json = cx.update(|window, _| window.debug_a11y_tree_json());
-        let tree: serde_json::Value = serde_json::from_str(&json.unwrap()).unwrap();
-        let node = &tree["nodes"][tree["gpui_focus"].as_str()?]["aria"];
-        node["label"].as_str().map(ToOwned::to_owned)
-    };
     for (index, (name, _)) in build.iter().enumerate() {
         for focus_before in [false, true] {
             which.set(index);
@@ -18954,12 +18976,111 @@ fn a_key_closes_what_a_click_opened_and_focuses_its_trigger(cx: &mut TestAppCont
             settle(cx);
             press_settled(cx, "escape");
             assert_eq!(
-                focused(cx).as_deref(),
+                focused_node(cx).as_deref(),
                 Some("Field"),
                 "{name}, with focus elsewhere before: {focus_before}"
             );
         }
     }
+}
+
+/// The accessible name of whatever has focus.
+fn focused_node(cx: &mut VisualTestContext) -> Option<String> {
+    accessibility_tree(cx);
+    let json = cx.update(|window, _| window.debug_a11y_tree_json());
+    let tree: serde_json::Value = serde_json::from_str(&json.unwrap()).unwrap();
+    let node = &tree["nodes"][tree["gpui_focus"].as_str()?]["aria"];
+    node["label"].as_str().map(ToOwned::to_owned)
+}
+
+#[gpui::test]
+fn tab_leaves_an_open_list_and_closes_it(cx: &mut TestAppContext) {
+    fn fruit() -> Vec<gpui_asterism::SearchableItem> {
+        ["Apple", "Pear"]
+            .map(|name| gpui_asterism::SearchableItem::new(name, name))
+            .into()
+    }
+    let build: [(&str, &str, fn() -> AnyElement); 4] = [
+        ("selector", "Other", || {
+            Selector::new("field", "Field")
+                .options(["Apple", "Pear"])
+                .into_any_element()
+        }),
+        ("multi-selector", "Other", || {
+            gpui_asterism::MultiSelector::new("field", "Field")
+                .options(["Apple", "Pear"])
+                .into_any_element()
+        }),
+        ("typeahead", "Other", || {
+            Typeahead::new("field", "Field", fruit())
+                .has_entries_on_focus(true)
+                .into_any_element()
+        }),
+        // Focus stays on the clear button as the value replaces its text.
+        ("typeahead with a value", "Clear selection", || {
+            Typeahead::new("field", "Field", fruit())
+                .has_entries_on_focus(true)
+                .value(fruit().remove(0))
+                .into_any_element()
+        }),
+    ];
+    let which = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let which = which.clone();
+        move || {
+            div()
+                .child(div().h(px(60.0)).child(build[which.get()].2()))
+                .child(Button::new("other", "Other"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    for (index, (name, next, _)) in build.iter().enumerate() {
+        which.set(index);
+        cx.update(|window, cx| {
+            window.blur(cx);
+            window.refresh();
+        });
+        settle(cx);
+        click(cx, 60.0, 45.0);
+        wait(cx, 500);
+        settle(cx);
+        press_settled(cx, "down");
+        assert_eq!(nodes_with_role(cx, "ListBox").len(), 1, "{name}");
+        press_settled(cx, "tab");
+        wait(cx, 500);
+        settle(cx);
+        assert_eq!(nodes_with_role(cx, "ListBox").len(), 0, "{name}");
+        assert_eq!(focused_node(cx).as_deref(), Some(*next), "{name}");
+    }
+}
+
+/// A row of a list without a search field takes focus from the trigger as it
+/// is clicked, which is no reason to close.
+#[gpui::test]
+fn a_multi_selector_stays_open_as_rows_are_clicked(cx: &mut TestAppContext) {
+    let picked = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let picked = picked.clone();
+        move || {
+            let picked = picked.clone();
+            gpui_asterism::MultiSelector::new("field", "Field")
+                .options(["Apple", "Pear"])
+                .on_change(move |next, _, _| picked.borrow_mut().extend(next.to_vec()))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    click(cx, 60.0, 45.0);
+    wait(cx, 500);
+    settle(cx);
+    for y in [85.0, 115.0] {
+        click(cx, 60.0, y);
+        wait(cx, 500);
+        settle(cx);
+        assert_eq!(nodes_with_role(cx, "ListBox").len(), 1);
+    }
+    assert_eq!(*picked.borrow(), ["Apple", "Pear"]);
 }
 
 fn menu_rows(cx: &mut VisualTestContext) -> Vec<String> {

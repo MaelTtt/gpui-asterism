@@ -924,9 +924,6 @@ impl RenderOnce for Selector {
                             request(&false, window, cx);
                             cx.stop_propagation();
                         }
-                        "tab" => {
-                            request(&false, window, cx);
-                        }
                         _ => {
                             if let Some(ch) = printable_char(event)
                                 && let Some(idx) =
@@ -1125,6 +1122,7 @@ impl RenderOnce for Selector {
             .empty_search_text
             .unwrap_or_else(|| translate(cx, "@astryx.selector.emptySearchResults", &[]));
         let shown = state.clone();
+        let close_unfocused = request.clone();
 
         let popover = gpui::base::Popover::new(id.clone())
             .anchor(anchor(placement, PopoverAlignment::Start))
@@ -1235,9 +1233,15 @@ impl RenderOnce for Selector {
                     )
                 });
                 let (search_focus, search) = search.unzip();
-                state.inside.set(
-                    list_focus.contains_focused(window, cx)
-                        || search_focus.as_ref().is_some_and(|f| f.is_focused(window)),
+                let inside = list_focus.contains_focused(window, cx)
+                    || search_focus.as_ref().is_some_and(|f| f.is_focused(window));
+                state.follow_focus(
+                    inside,
+                    has_search,
+                    &trigger_handle,
+                    &close_unfocused,
+                    window,
+                    cx,
                 );
                 if open_mode.is_some()
                     && let Some(target) = search_focus

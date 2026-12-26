@@ -410,6 +410,11 @@ impl ContextMenu {
                         cx.propagate();
                         return;
                     }
+                    // Pressed in the menu itself. A new one would give focus
+                    // back to a row of this one, which is gone by then.
+                    if keys.open.get() {
+                        return;
+                    }
                     let height = f32::from(keys.bounds.get().size.height);
                     open_at(&keys, point(0.0, height), keys_report.as_ref(), window, cx);
                 })

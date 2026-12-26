@@ -121,6 +121,8 @@ pub(super) struct SelectorState {
     pub(super) typed: TypeToSelect,
     pub(super) was_open: Cell<bool>,
     pub(super) inside: Cell<bool>,
+    /// Whether the open list or its trigger had focus when last drawn.
+    held: Cell<bool>,
     /// What the trigger reads out about the last choice.
     pub(super) said: RefCell<Option<SharedString>>,
 }
@@ -133,6 +135,26 @@ impl SelectorState {
             .get()
             .filter(|_| self.keyboard_highlight.get())?;
         items.get(index).map(|item| item.label.clone())
+    }
+
+    /// Notes whether the open list has focus (`inside`), and closes a list
+    /// without a search field once focus has left it and its trigger. Tab is
+    /// bound to an action, so the trigger's key listener never sees it.
+    pub(super) fn follow_focus(
+        &self,
+        inside: bool,
+        has_search: bool,
+        trigger: &FocusHandle,
+        request: &OpenChangeHandler,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.inside.set(inside);
+        let held = inside || trigger.is_focused(window);
+        if self.held.replace(held) && !held && !has_search && window.focused(cx).is_some() {
+            let request = request.clone();
+            window.defer(cx, move |window, cx| request(&false, window, cx));
+        }
     }
 }
 
@@ -355,6 +377,7 @@ pub(super) fn track_open(
         state.highlighted.set(None);
         state.keyboard_highlight.set(false);
         state.inside.set(false);
+        state.held.set(false);
     }
 
     let request: OpenChangeHandler = Rc::new(move |next: &bool, window, cx| {

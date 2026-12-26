@@ -207,6 +207,7 @@ impl ParentElement for Drawer {
 /// What a drawer remembers between frames.
 struct DrawerState {
     was_open: Cell<bool>,
+    was_modal: Cell<bool>,
     /// What had focus when the drawer opened, focused again as it closes.
     opener: RefCell<Option<FocusHandle>>,
     /// The side the open drawer rests on, which it slides back out to even
@@ -226,6 +227,7 @@ impl RenderOnce for Drawer {
             .use_keyed_state((self.id.clone(), "state"), cx, |_, _| {
                 Rc::new(DrawerState {
                     was_open: Cell::new(false),
+                    was_modal: Cell::new(false),
                     opener: RefCell::new(None),
                     side: Cell::new(DrawerSide::default()),
                     escape: WindowEscape::default(),
@@ -238,18 +240,19 @@ impl RenderOnce for Drawer {
         if open && !was_open {
             let opener = window.focused(cx);
             *state.opener.borrow_mut() = opener;
-            // A drawer without a scrim leaves focus where it is, as a
-            // popover shown from script does.
-            if modal {
-                let focus = focus.clone();
-                window.defer(cx, move |window, cx| window.focus(&focus, cx));
-            }
         } else if !open && was_open {
             let opener = state.opener.borrow_mut().take();
             let inside = window.focused(cx).is_none() || focus.contains_focused(window, cx);
             if let Some(opener) = opener.filter(|_| inside) {
                 window.defer(cx, move |window, cx| window.focus(&opener, cx));
             }
+        }
+        // A drawer without a scrim leaves focus where it is, as a popover
+        // shown from script does. One given its scrim later takes it then.
+        let was_modal = state.was_modal.replace(open && modal);
+        if open && modal && !was_modal && !focus.contains_focused(window, cx) {
+            let focus = focus.clone();
+            window.defer(cx, move |window, cx| window.focus(&focus, cx));
         }
         if open {
             state.side.set(self.side);

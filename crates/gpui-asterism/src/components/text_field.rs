@@ -8,8 +8,8 @@ use asterism_tokens::{Color, ComponentStyle, Icons, Property, Tokens};
 use gpui::{
     AnyElement, App, AppContext as _, Autocapitalize, BoxShadow, Context, Edges, ElementId, Entity,
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled as _, Subscription, TextAlign, TextInputAction, Window,
+    ParentElement as _, Pixels, SharedString, Stateful, StatefulInteractiveElement as _,
+    StyleRefinement, Styled as _, Subscription, TextAlign, TextInputAction, Window,
     base::input::{
         InputAccessibility, InputContextMenuCapabilities, InputEditorStyle, InputEvent, InputState,
         TextareaState,
@@ -341,6 +341,23 @@ impl FieldProps {
         }
     }
 
+    /// `control` in the group that [`explain_editor`](Self::explain_editor)
+    /// describes it by.
+    pub(super) fn described_group(
+        &self,
+        control: AnyElement,
+        member: Option<GroupMember>,
+    ) -> Stateful<Div> {
+        div()
+            .id(self.named("described"))
+            .flex()
+            .map(|this| match member {
+                Some(_) => this.flex_1().min_w_0(),
+                None => this.flex_col(),
+            })
+            .child(control)
+    }
+
     /// `control`, which holds the field's editor, with a disabled field's
     /// reason in a tooltip above it and, for screen readers, in a group that
     /// says what the editor cannot: its help text, status message, disabled
@@ -363,14 +380,7 @@ impl FieldProps {
         // Always there, or the field would lose its place in the tree, and
         // an open list or calendar its own, as a screen reader starts or as
         // there comes to be something to say.
-        let group = div()
-            .id(self.named("described"))
-            .flex()
-            .map(|this| match member {
-                Some(_) => this.flex_1().min_w_0(),
-                None => this.flex_col(),
-            })
-            .child(control);
+        let group = self.described_group(control, member);
         if !window.is_a11y_active() {
             return group.into_any_element();
         }
