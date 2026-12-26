@@ -5,6 +5,7 @@ mod ast;
 mod autolink;
 pub(super) mod chips;
 mod custom;
+pub(super) mod headings;
 mod inline;
 mod parser;
 mod render;
@@ -26,13 +27,16 @@ use gpui::{
 
 use crate::mirror::div;
 
-pub use self::custom::{MarkdownCode, MarkdownImage, MarkdownMath};
 use self::{
     ast::{Block, Inline},
     custom::Render,
     parser::ParseOptions,
     render::{Prose, Renderer},
     reveal::Reveal,
+};
+pub use self::{
+    custom::{MarkdownCode, MarkdownImage, MarkdownMath},
+    headings::MarkdownHeadings,
 };
 use super::{CitationVariant, astryx_values, selection::copy_menu};
 use crate::theme::{ActiveTheme as _, ColorExt as _};
@@ -108,6 +112,7 @@ struct Settings {
     density: MarkdownDensity,
     heading_level_start: u8,
     on_link_click: Option<LinkHandler>,
+    headings: Option<MarkdownHeadings>,
     render_code: Option<Render<MarkdownCode>>,
     render_math: Option<Render<MarkdownMath>>,
     render_image: Option<Render<MarkdownImage>>,
@@ -147,6 +152,7 @@ impl Markdown {
                 density: MarkdownDensity::default(),
                 heading_level_start: 1,
                 on_link_click: None,
+                headings: None,
                 render_code: None,
                 render_math: None,
                 render_image: None,
@@ -191,14 +197,25 @@ impl Markdown {
     }
 
     /// Called with a link's address on a click. Return `false` to keep it
-    /// from opening. A link without a scheme (`/docs`, `#usage`) opens
-    /// nothing on its own.
+    /// from opening. A link without a scheme opens nothing on its own, but
+    /// for one to a heading (`#usage`) with [`headings`](Self::headings).
     #[must_use]
     pub fn on_link_click(
         mut self,
         handler: impl Fn(&str, &mut Window, &mut App) -> bool + 'static,
     ) -> Self {
         self.settings.on_link_click = Some(Rc::new(handler));
+        self
+    }
+
+    /// Notes where the document's headings are, for an
+    /// [`Outline`](crate::Outline) given the same `headings` to follow, and
+    /// makes links to them (`[Usage](#usage)`) scroll there. A heading's id
+    /// is its text in lowercase with hyphens, and a number after it when an
+    /// earlier one has the same; those in quotes and lists have none.
+    #[must_use]
+    pub fn headings(mut self, headings: &MarkdownHeadings) -> Self {
+        self.settings.headings = Some(headings.clone());
         self
     }
 
@@ -378,7 +395,12 @@ impl RenderOnce for Markdown {
         if is_moving {
             window.request_animation_frame();
         }
-        let mut renderer = Renderer::new(&self.settings, fade, cx);
+        let anchors = self.settings.headings.as_ref().map(|headings| {
+            let ids = headings::heading_ids(&blocks);
+            headings.keep(&ids);
+            ids
+        });
+        let mut renderer = Renderer::new(&self.settings, anchors.unwrap_or_default(), fade, cx);
         let root = div().id(self.id.clone()).min_w_0();
         let mut root = match self.display {
             MarkdownDisplay::Inline => {

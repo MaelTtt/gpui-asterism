@@ -8,7 +8,7 @@ use gpui::{
     AnyElement, App, DefiniteLength, ElementId, Font, FontStyle, FontWeight, Hsla,
     InteractiveElement as _, IntoElement as _, Length, ParentElement as _, Pixels, Role,
     SharedString, Size, StatefulInteractiveElement as _, Styled as _, StyledImage as _, TextAlign,
-    Window, img, prelude::FluentBuilder as _, px, size,
+    Window, canvas, img, prelude::FluentBuilder as _, px, size,
 };
 
 use crate::mirror::{as_direction, div, in_direction, is_rtl, text_align};
@@ -115,6 +115,8 @@ struct Pieces {
 
 pub(super) struct Renderer<'a> {
     settings: &'a Settings,
+    /// The ids of the document's own headings, until they are drawn.
+    anchors: Vec<SharedString>,
     tokens: Rc<Tokens>,
     /// Each cited source's number, in the order they are first cited.
     numbers: HashMap<String, u32>,
@@ -128,9 +130,15 @@ pub(super) struct Renderer<'a> {
 }
 
 impl<'a> Renderer<'a> {
-    pub(super) fn new(settings: &'a Settings, fade: Fade, cx: &App) -> Self {
+    pub(super) fn new(
+        settings: &'a Settings,
+        anchors: Vec<SharedString>,
+        fade: Fade,
+        cx: &App,
+    ) -> Self {
         Self {
             settings,
+            anchors,
             fade,
             tokens: cx.tokens(),
             numbers: HashMap::new(),
@@ -326,6 +334,7 @@ impl<'a> Renderer<'a> {
     fn link(&self, url: &str, content: &[Inline]) -> FlowLink {
         let url = SharedString::from(url.to_owned());
         let on_link_click = self.settings.on_link_click.clone();
+        let headings = self.settings.headings.clone();
         FlowLink {
             name: plain_text(content).into(),
             address: url.clone(),
@@ -333,9 +342,14 @@ impl<'a> Renderer<'a> {
                 let opens = on_link_click
                     .as_ref()
                     .is_none_or(|handler| handler(&url, window, cx));
+                if !opens {
+                    return;
+                }
                 // Only an address with a scheme leads out of the app.
-                if opens && has_scheme(&url) {
+                if has_scheme(&url) {
                     cx.open_url(&url);
+                } else if let (Some(headings), Some(id)) = (&headings, url.strip_prefix('#')) {
+                    headings.scroll_to(id, window);
                 }
             }),
         }
@@ -413,9 +427,15 @@ impl<'a> Renderer<'a> {
         // The space between two blocks is the larger of their margins, as
         // CSS collapses them; the ends of the document have none.
         let mut above = None;
+        // Taken here, so the blocks inside these find none.
+        let mut anchors = std::mem::take(&mut self.anchors).into_iter();
         blocks
             .iter()
             .map(|block| {
+                let anchor = match block {
+                    Block::Heading { .. } => anchors.next(),
+                    _ => None,
+                };
                 let [start, end] = self.margins(block);
                 let gap = above.map_or(0.0, |above: f32| above.max(start));
                 above = Some(end);
@@ -424,7 +444,7 @@ impl<'a> Renderer<'a> {
                     .min_w_0()
                     .when(gap > 0.0, |this| this.mt(px(gap)))
                     .child(in_direction(self.reads_rtl(block), || {
-                        self.block(block, color, cx)
+                        self.block(block, anchor, color, cx)
                     }))
                     .into_any_element()
             })
@@ -497,14 +517,20 @@ impl<'a> Renderer<'a> {
         Prose::new(cx.theme().body_font(), &style, color)
     }
 
-    fn block(&mut self, block: &Block, color: Hsla, cx: &App) -> AnyElement {
+    fn block(
+        &mut self,
+        block: &Block,
+        anchor: Option<SharedString>,
+        color: Hsla,
+        cx: &App,
+    ) -> AnyElement {
         match block {
             Block::Paragraph(content) => {
                 let prose = self.body(color, cx);
                 let flow = self.flow(content, &prose, cx);
                 self.prose_box().child(flow).into_any_element()
             }
-            Block::Heading { depth, content } => self.heading(*depth, content, cx),
+            Block::Heading { depth, content } => self.heading(*depth, content, anchor, cx),
             Block::Quote(blocks) => {
                 let color = self.tokens.color.text_secondary.hsla();
                 let content = self.blocks(blocks, color, cx);
@@ -753,7 +779,13 @@ impl<'a> Renderer<'a> {
             .into_any_element()
     }
 
-    fn heading(&mut self, depth: u8, content: &[Inline], cx: &App) -> AnyElement {
+    fn heading(
+        &mut self,
+        depth: u8,
+        content: &[Inline],
+        anchor: Option<SharedString>,
+        cx: &App,
+    ) -> AnyElement {
         let level = (depth + self.settings.heading_level_start - 1).min(6);
         let t = &self.tokens;
         let style = match level {
@@ -769,6 +801,20 @@ impl<'a> Renderer<'a> {
         let id = self.id("heading");
         let flow = self.flow(content, &prose, cx);
         self.prose_box()
+            .when_some(
+                self.settings.headings.clone().zip(anchor),
+                |this, (headings, anchor)| {
+                    this.relative().child(
+                        canvas(
+                            move |bounds, _, _| headings.place(anchor, bounds.top()),
+                            |_, (), _, _| {},
+                        )
+                        .absolute()
+                        .top_0()
+                        .size_0(),
+                    )
+                },
+            )
             .id(id)
             .role(Role::Heading)
             .aria_level(level.into())

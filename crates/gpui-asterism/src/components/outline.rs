@@ -19,7 +19,10 @@ use crate::{
 };
 use gpui::accesskit::AriaCurrent;
 
-use super::{astryx_values, focus::ControlFocus, truncate::truncated_line};
+use super::{
+    MarkdownHeadings, astryx_values, focus::ControlFocus, markdown::headings::scroll_to,
+    truncate::truncated_line,
+};
 use crate::{
     AsterismStyled as _,
     i18n::translate,
@@ -64,6 +67,14 @@ impl OutlineItem {
     pub fn id(&self) -> &SharedString {
         &self.id
     }
+
+    /// Its heading's top in the window, with nothing scrolled.
+    fn top(&self, handle: &ScrollHandle, headings: Option<&MarkdownHeadings>) -> Option<Pixels> {
+        match headings {
+            Some(headings) => headings.top(&self.id),
+            None => Some(handle.bounds_for_item(self.target?)?.top()),
+        }
+    }
 }
 
 /// How much room an [`Outline`]'s links get.
@@ -81,14 +92,32 @@ astryx_values!(OutlineDensity { Default => "default", Compact => "compact" });
 /// An outline's id callback.
 type IdHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 
+/// How a container is scrolled: its offset, how far it goes, which grows with
+/// a document still being written, and the size of its viewport.
+#[derive(Clone, Copy, PartialEq)]
+struct Scroll {
+    offset: Point<Pixels>,
+    max: Point<Pixels>,
+    size: Size<Pixels>,
+}
+
+impl Scroll {
+    fn of(handle: &ScrollHandle) -> Self {
+        Self {
+            offset: handle.offset(),
+            max: handle.max_offset(),
+            size: handle.bounds().size,
+        }
+    }
+}
+
 /// What an uncontrolled outline keeps across frames.
 struct OutlineState {
     /// The active item.
     active: Option<SharedString>,
-    /// The scroll offset and viewport size the active item was last resolved
-    /// at: it is resolved again when either changes, as Astryx's listens for
-    /// scroll and resize.
-    seen: Option<(Point<Pixels>, Size<Pixels>)>,
+    /// The scroll the active item was last resolved at: it is resolved again
+    /// when it changes, as Astryx's listens for scroll and resize.
+    seen: Option<Scroll>,
     /// Whether a frame was asked for to resolve once the scroll container
     /// has been laid out.
     waited: bool,
@@ -134,6 +163,7 @@ pub struct Outline {
     on_navigate_end: Option<IdHandler>,
     offset: f32,
     scroll_handle: Option<ScrollHandle>,
+    headings: Option<MarkdownHeadings>,
     scroll_on_click: bool,
 }
 
@@ -151,6 +181,7 @@ impl Outline {
             on_navigate_end: None,
             offset: 0.0,
             scroll_handle: None,
+            headings: None,
             scroll_on_click: true,
         }
     }
@@ -227,12 +258,29 @@ impl Outline {
         self
     }
 
+    /// Follows and scrolls to the headings of a
+    /// [`Markdown`](crate::Markdown), given the same `headings`, in place of
+    /// a [`scroll_handle`](Self::scroll_handle) and
+    /// [targets](OutlineItem::target). [`OutlineItem::from_markdown`] gives
+    /// their items.
+    #[must_use]
+    pub fn headings(mut self, headings: &MarkdownHeadings) -> Self {
+        self.scroll_handle = Some(headings.scroll_handle().clone());
+        self.headings = Some(headings.clone());
+        self
+    }
+
     /// Whether activating a link scrolls to its heading (on by default).
     /// Off, the outline still marks it active and reports the navigation.
     #[must_use]
     pub fn scroll_on_click(mut self, scroll: bool) -> Self {
         self.scroll_on_click = scroll;
         self
+    }
+
+    /// Whether `active` is one of its items, which may have changed since.
+    fn has(&self, active: Option<&SharedString>) -> bool {
+        self.items.is_empty() || self.items.iter().any(|item| Some(&item.id) == active)
     }
 }
 
@@ -248,6 +296,7 @@ fn indent_step(level: u8) -> u8 {
 fn resolve_active(
     items: &[OutlineItem],
     handle: &ScrollHandle,
+    headings: Option<&MarkdownHeadings>,
     offset: f32,
 ) -> Option<SharedString> {
     let last = items.last()?;
@@ -259,10 +308,10 @@ fn resolve_active(
     let line = f32::from(handle.bounds().top()) + offset + 1.0;
     let mut active = items.first()?.id.clone();
     for item in items {
-        let Some(bounds) = item.target.and_then(|ix| handle.bounds_for_item(ix)) else {
+        let Some(top) = item.top(handle, headings) else {
             continue;
         };
-        if f32::from(bounds.top() + scroll.y) <= line {
+        if f32::from(top + scroll.y) <= line {
             active = item.id.clone();
         } else {
             break;
@@ -271,21 +320,9 @@ fn resolve_active(
     Some(active)
 }
 
-/// Scrolls the heading at child `ix` to `offset` below the container's top,
-/// as far as the scroll goes.
-fn scroll_to(handle: &ScrollHandle, ix: usize, offset: f32) {
-    let Some(bounds) = handle.bounds_for_item(ix) else {
-        return;
-    };
-    let current = handle.offset();
-    let max = f32::from(handle.max_offset().y);
-    let y = (f32::from(handle.bounds().top() - bounds.top()) + offset).clamp(-max, 0.0);
-    handle.set_offset(Point::new(current.x, px(y)));
-}
-
 impl RenderOnce for Outline {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let id = self.id;
+        let id = self.id.clone();
         let controlled = self.active_id.is_some();
         let first = self.items.first().map(|item| item.id.clone());
         let state = window.use_keyed_state((id.clone(), "outline"), cx, move |_, _| OutlineState {
@@ -296,16 +333,16 @@ impl RenderOnce for Outline {
 
         if !controlled && let Some(handle) = &self.scroll_handle {
             let laid_out = handle.children_count() > 0;
-            let now = (handle.offset(), handle.bounds().size);
+            let now = Scroll::of(handle);
             let snapshot = state.read(cx);
             if !laid_out {
                 if !snapshot.waited {
                     state.update(cx, |state, _| state.waited = true);
                     window.request_animation_frame();
                 }
-            } else if snapshot.seen != Some(now) {
+            } else if snapshot.seen != Some(now) || !self.has(snapshot.active.as_ref()) {
                 let previous = snapshot.active.clone();
-                let next = resolve_active(&self.items, handle, self.offset);
+                let next = resolve_active(&self.items, handle, self.headings.as_ref(), self.offset);
                 state.update(cx, |state, _| {
                     state.seen = Some(now);
                     if next.is_some() {
@@ -374,6 +411,7 @@ impl RenderOnce for Outline {
                 .scroll_on_click
                 .then(|| self.scroll_handle.clone())
                 .flatten(),
+            headings: self.headings.clone(),
         });
 
         let links = self.items.iter().enumerate().map(|(ix, item)| {
@@ -389,7 +427,7 @@ impl RenderOnce for Outline {
                 ..body
             };
             let navigation = shared.clone();
-            let (item_id, target) = (item.id.clone(), item.target);
+            let target = item.clone();
             div().child(
                 mirror::Button::new(link_id)
                     .track_focus(&focus.handle)
@@ -414,7 +452,7 @@ impl RenderOnce for Outline {
                     .cursor(CursorStyle::PointingHand)
                     .hover(move |s| s.bg(hover_bg).text_color(text_primary))
                     .active(move |s| s.bg(pressed_bg))
-                    .on_click(move |_, window, cx| navigation.go(&item_id, target, window, cx))
+                    .on_click(move |_, window, cx| navigation.go(&target, window, cx))
                     .child(
                         div()
                             .min_w_0()
@@ -482,24 +520,25 @@ struct Navigation {
     on_navigate_end: Option<IdHandler>,
     offset: f32,
     scroll_handle: Option<ScrollHandle>,
+    headings: Option<MarkdownHeadings>,
 }
 
 impl Navigation {
     /// Astryx's `scrollTo`: report the start, scroll the heading into place,
     /// mark it active and report the end. GPUI scrolls at once, as Astryx
     /// does under reduced motion, so the navigation lands right away.
-    fn go(&self, id: &SharedString, target: Option<usize>, window: &mut Window, cx: &mut App) {
+    fn go(&self, item: &OutlineItem, window: &mut Window, cx: &mut App) {
+        let id = &item.id;
         if let Some(handler) = &self.on_navigate_start {
             handler(id, window, cx);
         }
-        if let (Some(handle), Some(ix)) = (&self.scroll_handle, target) {
-            scroll_to(handle, ix, self.offset);
+        if let Some(handle) = &self.scroll_handle
+            && let Some(top) = item.top(handle, self.headings.as_ref())
+        {
+            scroll_to(handle, top, self.offset);
         }
         if !self.controlled {
-            let seen = self
-                .scroll_handle
-                .as_ref()
-                .map(|handle| (handle.offset(), handle.bounds().size));
+            let seen = self.scroll_handle.as_ref().map(Scroll::of);
             self.state.update(cx, |state, _| {
                 state.active = Some(id.clone());
                 if seen.is_some() {

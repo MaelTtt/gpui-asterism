@@ -4210,6 +4210,82 @@ fn an_outline_follows_the_scroll_and_scrolls_to_a_clicked_heading(cx: &mut TestA
     );
     assert_eq!(take(&log), ["start d", "active d", "end d"]);
 }
+
+/// An outline read from a Markdown source follows the document's headings,
+/// as they come, and links in the text scroll to them.
+#[gpui::test]
+fn an_outline_follows_the_headings_of_a_markdown(cx: &mut TestAppContext) {
+    const START: &str = "# Alpha\n\nTo [Gamma](#gamma) or [nowhere](#delta).";
+    const WHOLE: &str = "# Alpha\n\nTo [Gamma](#gamma) or [nowhere](#delta).\n\n\
+                         one\n\ntwo\n\nthree\n\n# Beta\n\none\n\ntwo\n\nthree\n\n> # Quoted\n\n\
+                         # Gamma\n\none\n\ntwo\n\nthree\n\nfour\n\nfive\n\nsix\n\nseven";
+    let headings = gpui_asterism::MarkdownHeadings::new(&ScrollHandle::new());
+    let scroll = headings.scroll_handle().clone();
+    let source = Rc::new(Cell::new(START));
+    let active = Rc::new(RefCell::new(String::new()));
+    let cx = mount_in_root(cx, {
+        let (source, active) = (source.clone(), active.clone());
+        move || {
+            let active = active.clone();
+            div()
+                .flex()
+                .child(
+                    ScrollableArea::new("article", "Article")
+                        .scroll_handle(headings.scroll_handle())
+                        .width(px(150.0))
+                        .height(px(120.0))
+                        .child(Markdown::new("doc", source.get()).headings(&headings)),
+                )
+                .child(
+                    div().w(px(140.0)).child(
+                        Outline::new("toc", OutlineItem::from_markdown(source.get()))
+                            .headings(&headings)
+                            .on_active_id_change(move |id, _, _| {
+                                *active.borrow_mut() = id.to_string();
+                            }),
+                    ),
+                )
+                .into_any_element()
+        }
+    });
+    settle(cx);
+    source.set(WHOLE);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    settle(cx);
+    assert_eq!(*active.borrow(), "", "the first is still active");
+
+    let (x, y) = center_of_label(cx, "Beta");
+    click(cx, x, y);
+    settle(cx);
+    assert_eq!(*active.borrow(), "beta");
+    let beta = f32::from(scroll.offset().y);
+    assert!(beta < -50.0, "it scrolled there: {beta}");
+
+    scroll.set_offset(point(px(0.0), px(beta + 5.0)));
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(*active.borrow(), "alpha", "not quite at its heading");
+
+    scroll.set_offset(point(px(0.0), px(0.0)));
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    activate(cx);
+    // The outline's last item, the article, then the links of its text.
+    for _ in 0..4 {
+        press(cx, "tab");
+    }
+    press(cx, "enter");
+    settle(cx);
+    assert_eq!(scroll.offset().y, px(0.0), "no heading has this id");
+    press(cx, "shift-tab");
+    press(cx, "enter");
+    settle(cx);
+    assert_eq!(*active.borrow(), "gamma");
+    assert!(f32::from(scroll.offset().y) < beta);
+    assert_eq!(cx.opened_url(), None);
+}
+
 #[gpui::test]
 fn a_mouse_wheel_step_glides_where_a_touchpad_follows_at_once(cx: &mut TestAppContext) {
     let cx = mount(cx, || {

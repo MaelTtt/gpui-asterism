@@ -26,6 +26,36 @@ Docs: 45
 
 Text goes on after it.";
 
+const OUTLINE_DOCUMENT: &str = "\
+## Introduction
+
+This article is Markdown, and the outline beside it is read from its \
+headings. It marks the last heading to reach the top.
+
+## Installation
+
+Add the library to your app. [Usage](#usage) says what comes next.
+
+### With Cargo
+
+Run `cargo add` in your project, then build it once.
+
+## Usage
+
+Draw a component where you would draw any other element.
+
+### Themes
+
+Ten themes are bundled, and yours can be a file.
+
+#### Light and dark
+
+Each theme has both, and follows the system unless you choose.
+
+## Questions
+
+Back to the [introduction](#introduction).";
+
 const MARKDOWN: &str = "\
 ## Releasing a version
 
@@ -83,7 +113,7 @@ pub struct Gallery {
     /// every component's example made each scrolled frame slow.
     tile_tops: site::TileTops,
     /// The Outline example's article, which its outline follows.
-    outline_scroll: ScrollHandle,
+    outline_headings: MarkdownHeadings,
     /// The AI Chat template, once shown.
     ai_chat: Option<Entity<templates::AiChat>>,
     contact_form: Option<Entity<templates::ContactForm>>,
@@ -298,7 +328,7 @@ impl Gallery {
             login_split: None,
             settings_panels: None,
             tile_tops: site::TileTops::default(),
-            outline_scroll: ScrollHandle::new(),
+            outline_headings: MarkdownHeadings::new(&ScrollHandle::new()),
             dash_range: "30d".into(),
             dash_nav: "dashboard".into(),
             login_email: "ada@acme.dev".into(),
@@ -3590,59 +3620,26 @@ impl Render for Gallery {
                 )
         });
 
-        let outline_sections = [
-            ("intro", "Introduction", 2),
-            ("install", "Installation", 2),
-            ("install-cargo", "With Cargo", 3),
-            ("usage", "Usage", 2),
-            ("usage-themes", "Themes", 3),
-            ("usage-modes", "Light and dark", 4),
-            ("faq", "Questions", 2),
-        ];
         let outlines = shown.has("Outline").then(|| {
             div()
                 .flex()
                 .gap_4()
                 .h(px(240.0))
                 .child(
-                    div()
-                        .id("outline-article")
-                        .flex_1()
+                    ScrollableArea::new("outline-document", "Article")
+                        .scroll_handle(self.outline_headings.scroll_handle())
                         .min_w_0()
+                        .flex_1()
                         .h_full()
-                        .overflow_y_scroll()
-                        .track_scroll(&self.outline_scroll)
-                        .contain_scroll(&self.outline_scroll)
-                        .flex()
-                        .flex_col()
-                        .gap_2()
-                        .pr_2()
-                        .children(outline_sections.iter().flat_map(|&(_, title, level)| {
-                            [
-                                Heading::new(level + 1, title).into_any_element(),
-                                Text::new(
-                                    "Each section of the article scrolls under the outline, which \
-                                 marks the last heading to reach the top. Click a link to land \
-                                 on its heading.",
-                                )
-                                .color(TextColor::Secondary)
-                                .into_any_element(),
-                            ]
-                        }))
-                        .show_scrollbar(&self.outline_scroll),
+                        .child(
+                            Markdown::new("outline-markdown", OUTLINE_DOCUMENT)
+                                .headings(&self.outline_headings),
+                        ),
                 )
                 .child(
                     div().w(px(200.0)).flex_none().child(
-                        Outline::new(
-                            "outline-demo",
-                            outline_sections
-                                .iter()
-                                .enumerate()
-                                .map(|(ix, &(id, title, level))| {
-                                    OutlineItem::new(id, title, level).target(ix * 2)
-                                }),
-                        )
-                        .scroll_handle(&self.outline_scroll),
+                        Outline::new("outline-demo", OutlineItem::from_markdown(OUTLINE_DOCUMENT))
+                            .headings(&self.outline_headings),
                     ),
                 )
         });

@@ -112,6 +112,7 @@ pub struct ScrollableArea {
     padding_block_start: Option<SpacingStep>,
     padding_block_end: Option<SpacingStep>,
     full_bleed: bool,
+    scroll_handle: Option<ScrollHandle>,
     /// Whether content of an inline-scrolling area takes the viewport's
     /// width, and overflows it only by what cannot wrap.
     wraps: bool,
@@ -147,6 +148,7 @@ impl ScrollableArea {
             padding_block_start: None,
             padding_block_end: None,
             full_bleed: false,
+            scroll_handle: None,
             wraps: false,
             children: Vec::new(),
             style: StyleRefinement::default(),
@@ -263,6 +265,13 @@ impl ScrollableArea {
         self
     }
 
+    /// Scrolls with `handle`, so that the app can read and set how far.
+    #[must_use]
+    pub fn scroll_handle(mut self, handle: &ScrollHandle) -> Self {
+        self.scroll_handle = Some(handle.clone());
+        self
+    }
+
     /// The content padding's steps: top, right, bottom and left, the
     /// narrowest setting winning on each edge.
     fn padding_steps(&self) -> [SpacingStep; 4] {
@@ -338,10 +347,13 @@ impl RenderOnce for ScrollableArea {
         );
         let t = scoped.clone().unwrap_or(base);
         let key = ElementId::NamedChild(Arc::new(self.id.clone()), "scroll".into());
-        let handle = window
-            .use_keyed_state(key, cx, |_, _| ScrollHandle::new())
-            .read(cx)
-            .clone();
+        let own = self.scroll_handle.clone();
+        let handle = own.unwrap_or_else(|| {
+            window
+                .use_keyed_state(key, cx, |_, _| ScrollHandle::new())
+                .read(cx)
+                .clone()
+        });
         let scrollable = scrolls(&handle, axis);
         let focus = ControlFocus::new(&self.id, !scrollable, window, cx);
         let padding = self.padding_steps().map(|step| step.px(&t));

@@ -513,9 +513,10 @@ masks or slanting a font without italics.
   elements of your own for code (`render_code`, which may leave some to it),
   math (`render_math`) and images (`render_image`), and none for its text:
   links, headings, paragraphs, quotes, rules, citations. Such an element keeps
-  the space around the block it stands for, where Astryx's has none. Its
-  headings have no ids to link to. A link without a scheme (`/docs`,
-  `#usage`) opens nothing unless `on_link_click` handles it. A double click selects a run of letters, digits and underscores, where Chrome knows the
+  the space around the block it stands for, where Astryx's has none. A link
+  to one of its headings (`#usage`) goes there only with `headings`, and
+  any other without a scheme (`/docs`) opens nothing unless
+  `on_link_click` handles it. A double click selects a run of letters, digits and underscores, where Chrome knows the
   words of languages written without spaces. While streaming, all of the
   text shown so far is read again for each new part, where Astryx keeps the
   blocks that are complete (see [Performance](performance.md)). A theme's
@@ -549,10 +550,11 @@ masks or slanting a font without italics.
   them for coarse (touch) pointers. Parity covers it at rest, hovered,
   focused and with a stepper hovered or pressed; typed drafts, rejections,
   stepping and held steppers are covered by headless tests.
-- `Outline` has no DOM to find headings by id: each item names its
-  heading's child index in the scroll container (`OutlineItem::target`),
-  whose `ScrollHandle` the app passes; there is no nearest scrollable
-  ancestor to find. A link lands on its heading at once, as Astryx does
+- `Outline` has no DOM to find headings by id: a `Markdown` tells where its
+  own are (`headings`), and for others each item names its heading's child
+  index in the scroll container (`OutlineItem::target`), whose
+  `ScrollHandle` the app passes; there is no nearest scrollable ancestor to
+  find. A link lands on its heading at once, as Astryx does
   under reduced motion, so its navigate end follows its start in the same
   frame. Astryx's `href` hash and its `linkComponent` have no GPUI
   counterpart. Each link is one line, so the active bar is placed from its
