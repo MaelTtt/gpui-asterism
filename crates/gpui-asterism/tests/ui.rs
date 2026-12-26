@@ -3996,6 +3996,191 @@ fn scrolling_up_leaves_a_conversation_where_it_is_until_its_button_is_pressed(
     assert_eq!(message_top(cx, 11), rest, "it follows again");
 }
 
+/// A conversation 300px high of the messages from `first` to 40.
+fn mount_history<'a>(
+    cx: &'a mut TestAppContext,
+    first: &Rc<Cell<u32>>,
+    is_virtual: bool,
+) -> &'a mut VisualTestContext {
+    use gpui_asterism::{ChatLayout, ChatMessageList};
+    let first = first.clone();
+    let cx = mount(cx, move || {
+        let first = first.get();
+        let list = ChatMessageList::new("messages");
+        let list = if is_virtual {
+            list.virtual_messages(first as usize..40, move |k, _, _| {
+                long_message(first + k as u32)
+            })
+        } else {
+            list.children((first..40).map(long_message))
+        };
+        ChatLayout::new("chat", div().h(px(40.0)))
+            .child(list)
+            .into_any_element()
+    });
+    chat_rests(cx);
+    cx
+}
+
+/// The messages in view and where each starts.
+fn messages_in_view(cx: &mut VisualTestContext) -> Vec<(u32, f32)> {
+    let colors: Vec<_> = (0..90).map(|k| (k, message_color(k))).collect();
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let quads = &window.rendered_scene().quads;
+        let top = |color: gpui::Rgba| {
+            let color = gpui::Background::from(gpui::Hsla::from(color));
+            let quad = quads.iter().find(|quad| quad.background == color)?;
+            Some(quad.bounds.origin.y.0 / scale)
+        };
+        colors
+            .into_iter()
+            .filter_map(|(k, color)| Some((k, top(color)?)))
+            .collect()
+    })
+}
+
+#[gpui::test]
+fn older_messages_leave_the_ones_being_read_in_place(cx: &mut TestAppContext) {
+    for is_virtual in [false, true] {
+        let first = Rc::new(Cell::new(20));
+        let cx = mount_history(cx, &first, is_virtual);
+        scroll_chat(cx, 200.0);
+        chat_rests(cx);
+        let before = messages_in_view(cx);
+        assert!(before.len() > 2, "{before:?}");
+
+        // In the very frame that adds them, and after.
+        first.set(10);
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        assert_eq!(messages_in_view(cx), before, "virtual: {is_virtual}");
+        chat_rests(cx);
+        assert_eq!(messages_in_view(cx), before);
+        first.set(15);
+        chat_rests(cx);
+        assert_eq!(messages_in_view(cx), before, "and as some go");
+    }
+}
+
+#[gpui::test]
+fn older_messages_leave_a_wheel_step_on_its_way(cx: &mut TestAppContext) {
+    let step = |cx: &mut VisualTestContext| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(50.0), px(50.0)),
+            delta: ScrollDelta::Lines(point(0.0, 6.0)),
+            ..Default::default()
+        });
+        chat_frame(cx);
+        chat_frame(cx);
+    };
+    let first = Rc::new(Cell::new(10));
+    let cx = mount_history(cx, &first, false);
+    step(cx);
+    chat_rests(cx);
+    let landed = messages_in_view(cx);
+
+    let first = Rc::new(Cell::new(20));
+    let cx = mount_history(cx, &first, false);
+    step(cx);
+    assert_ne!(messages_in_view(cx), landed, "it is still gliding");
+    first.set(10);
+    chat_rests(cx);
+    assert_eq!(messages_in_view(cx), landed);
+}
+
+#[gpui::test]
+fn space_in_a_message_is_for_the_control_in_it(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatLayout, ChatMessage, ChatMessageList, ChatMessageSender};
+    let (text, presses) = (
+        Rc::new(RefCell::new(SharedString::default())),
+        Rc::new(Cell::new(0)),
+    );
+    let cx = mount_in_root(cx, {
+        let (text, presses) = (text.clone(), presses.clone());
+        move || {
+            let (typed, presses) = (text.clone(), presses.clone());
+            let last = ChatMessage::new("last", ChatMessageSender::Assistant)
+                .child(Button::new("copy", "Copy").on_click(move |_, _, _| {
+                    presses.set(presses.get() + 1);
+                }))
+                .child(
+                    TextInput::new("edit", "Edit")
+                        .value(text.borrow().clone())
+                        .on_change(move |value, _, _| *typed.borrow_mut() = value.clone()),
+                );
+            div()
+                .h(px(300.0))
+                .child(
+                    ChatLayout::new("chat", div().h(px(40.0))).child(
+                        ChatMessageList::new("messages")
+                            .children((0..20).map(long_message))
+                            .child(last),
+                    ),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    chat_rests(cx);
+    let rest = messages_in_view(cx);
+    let (x, y) = center_of_label(cx, "Edit");
+    click(cx, x, y);
+    cx.simulate_keystrokes("a space b");
+    assert_eq!(text.borrow().as_ref(), "a b");
+    press(cx, "shift-tab");
+    press(cx, "space");
+    chat_rests(cx);
+    assert_eq!(presses.get(), 1);
+    assert_eq!(messages_in_view(cx), rest);
+    // From the list itself it scrolls.
+    press(cx, "shift-tab");
+    press(cx, "shift-space");
+    chat_rests(cx);
+    assert_ne!(messages_in_view(cx), rest);
+}
+
+#[gpui::test]
+fn space_in_a_scrolling_sheet_or_area_is_typed(cx: &mut TestAppContext) {
+    let text = Rc::new(RefCell::new(SharedString::default()));
+    let in_sheet = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let (text, in_sheet) = (text.clone(), in_sheet.clone());
+        move || {
+            let typed = text.clone();
+            let input = TextInput::new("note", "Note")
+                .value(text.borrow().clone())
+                .on_change(move |value, _, _| *typed.borrow_mut() = value.clone());
+            let tall = div().flex_none().h(px(3000.0));
+            if in_sheet.get() {
+                gpui_asterism::BottomSheet::new("sheet", "Sheet")
+                    .open(true)
+                    .child(input)
+                    .child(tall)
+                    .into_any_element()
+            } else {
+                div()
+                    .h(px(200.0))
+                    .child(ScrollableArea::new("area", "Area").child(input).child(tall))
+                    .into_any_element()
+            }
+        }
+    });
+    activate(cx);
+    for sheet in [false, true] {
+        in_sheet.set(sheet);
+        *text.borrow_mut() = SharedString::default();
+        cx.update(|window, _| window.refresh());
+        settle_layers(cx);
+        let (x, y) = center_of_label(cx, "Note");
+        click(cx, x, y);
+        cx.simulate_keystrokes("a space b");
+        assert_eq!(text.borrow().as_ref(), "a b", "in a sheet: {sheet}");
+    }
+}
+
 #[gpui::test]
 fn scrolling_back_to_the_end_follows_a_conversation_again(cx: &mut TestAppContext) {
     let count = Rc::new(Cell::new(10));
@@ -4285,6 +4470,23 @@ fn a_composer_input_turns_a_long_paste_into_a_chip(cx: &mut TestAppContext) {
     );
     press_settled(cx, "backspace");
     assert_eq!(log.last(), format!("a\nb{}", long.trim_end()));
+}
+
+#[gpui::test]
+fn typing_goes_on_after_a_pasted_text_is_expanded_from_its_preview(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_composer(cx, &log, |input| input);
+    let long = "line ".repeat(60);
+    paste_text(cx, &long);
+    settle(cx);
+    // The chip starts the input, 200px down.
+    hover(cx, 24.0, 210.0);
+    settle_layers(cx);
+    let (x, y) = center_of_label(cx, "Expand");
+    click(cx, x, y);
+    settle_layers(cx);
+    write(cx, "!");
+    assert_eq!(log.last(), format!("{long}!"));
 }
 
 #[gpui::test]

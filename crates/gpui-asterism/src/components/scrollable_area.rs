@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent, Length,
-    ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, ScrollHandle, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
+    AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent,
+    Length, ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, ScrollHandle,
+    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::{ScrollbarAxis, TestSupportExt as _},
     point,
     prelude::FluentBuilder as _,
@@ -298,6 +298,13 @@ fn scrolls(handle: &ScrollHandle, axis: ScrollAxis) -> bool {
     (axis.inline() && max.x > px(0.0)) || (axis.block() && max.y > px(0.0))
 }
 
+/// Whether a key pressed in a container that scrolls is for the control
+/// inside that has the focus, and not for the container with `focus`: Space
+/// presses a button and types in a field.
+pub(super) fn is_for_a_control(event: &KeyDownEvent, focus: &FocusHandle, window: &Window) -> bool {
+    event.keystroke.key == "space" && !focus.is_focused(window)
+}
+
 /// Where a key moves a viewport's scroll offset, GPUI's offsets running
 /// from zero down to minus the most it scrolls; `None` for other keys.
 pub(super) fn key_scroll(
@@ -409,7 +416,7 @@ impl RenderOnce for ScrollableArea {
             .pl(px(left))
             .children(children);
         let watched = handle.clone();
-        let keys = handle.clone();
+        let (keys, own) = (handle.clone(), focus.handle.clone());
         let rtl = is_rtl();
         let viewport = div()
             .on_children_prepainted(move |_, window, _| {
@@ -443,7 +450,11 @@ impl RenderOnce for ScrollableArea {
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
                 let keystroke = &event.keystroke;
                 let modifiers = keystroke.modifiers;
-                if modifiers.control || modifiers.alt || modifiers.platform {
+                if modifiers.control
+                    || modifiers.alt
+                    || modifiers.platform
+                    || is_for_a_control(event, &own, window)
+                {
                     return;
                 }
                 let page = keys.bounds().size;

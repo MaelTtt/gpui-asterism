@@ -1,5 +1,6 @@
 //! Astryx's Chat: the messages of a conversation and the list they sit in.
 
+mod anchor;
 mod bubble;
 mod composer;
 mod composer_draft;

@@ -36,6 +36,7 @@ use super::{
     modal::{Backdrop, WindowEscape, track_focus},
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
+    scrollable_area::is_for_a_control,
     sheet_drag::{Detents, OVERSCROLL_MAX, Release, Velocity},
 };
 use crate::{
@@ -654,7 +655,7 @@ impl RenderOnce for BottomSheet {
         let measured = scroll.clone();
         let watching = state.clone();
         let pressed = (state.clone(), scroll.clone());
-        let keys = scroll.clone();
+        let (keys, own) = (scroll.clone(), body_focus.handle.clone());
         let body = div()
             .on_children_prepainted(move |_, window, _| {
                 let max = measured.max_offset();
@@ -683,7 +684,7 @@ impl RenderOnce for BottomSheet {
             .track_scroll(&scroll)
             .contain_scroll(&scroll)
             .on_key_down(move |event: &KeyDownEvent, window, cx| {
-                if scroll_by_key(&keys, event) {
+                if !is_for_a_control(event, &own, window) && scroll_by_key(&keys, event) {
                     cx.stop_propagation();
                     window.refresh();
                 }

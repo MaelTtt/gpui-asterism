@@ -16,13 +16,17 @@ use gpui::{
 };
 
 use crate::{
-    container::{Inherited, publish_scoped},
+    container::{Inherited, current_scoped, publish_scoped},
     fade::{current_backdrop, publish_backdrop},
     mirror::{Div, div},
     theme::ActiveTheme as _,
 };
 
-use super::{ChatDensity, ListContext};
+use super::{
+    ChatDensity, ListContext,
+    anchor::{Place, Places},
+    layout::Conversation,
+};
 
 /// Messages built past each edge of the view: they are there for Tab to move
 /// to, and a scroll that follows the pointer finds them ready.
@@ -45,6 +49,9 @@ pub(super) struct VirtualMessages {
     build: BuildMessage,
     inherited: Inherited,
     backdrop: Color,
+    conversation: Option<Conversation>,
+    /// Its own layout, once it knows its width.
+    layout: Option<LayoutId>,
     /// Those built so far this frame, by index, from the first.
     built: Vec<(usize, AnyElement)>,
 }
@@ -97,8 +104,14 @@ impl VirtualMessages {
             build,
             inherited: Inherited::current(cx),
             backdrop: current_backdrop(cx),
+            conversation: current_scoped::<Conversation>(cx),
+            layout: None,
             built: Vec::new(),
         }
+    }
+
+    fn places(&self) -> Option<&Places> {
+        self.conversation.as_ref()?.places.as_ref()
     }
 
     fn setting(&self, width: Pixels, window: &Window, cx: &App) -> Setting {
@@ -116,7 +129,15 @@ impl VirtualMessages {
         let context = ListContext {
             density: self.density,
         };
-        let message = publish_scoped(context, (self.build)(index, window, cx));
+        let mut message = publish_scoped(context, (self.build)(index, window, cx));
+        if let Some(conversation) = &self.conversation {
+            // It is laid out on its own, so its place is noted here.
+            let conversation = Conversation {
+                places: None,
+                ..conversation.clone()
+            };
+            message = publish_scoped(conversation, message);
+        }
         div()
             .flex()
             .flex_col()
@@ -279,7 +300,19 @@ impl Element for VirtualMessages {
             .collect();
         let end = self.tops(&kept).last().copied().unwrap_or_default();
         style.size.height = (end - self.gap).max(Pixels::ZERO).into();
-        (window.request_layout(style, [], cx), Vec::new())
+        let layout = window.request_layout(style, [], cx);
+        self.layout = Some(layout);
+        if let Some(places) = self.places()
+            && let Some(held) = places.held()
+            && let Some(index) = self.ids.iter().position(|id| *id == held)
+        {
+            places.found(Place {
+                id: held,
+                layout,
+                below: self.tops(&kept)[index],
+            });
+        }
+        (layout, Vec::new())
     }
 
     fn prepaint(
@@ -326,6 +359,19 @@ impl Element for VirtualMessages {
                 Some((_, message)) => message,
                 None => self.lay_out(index, width, &kept, window, cx),
             };
+            if let Some(places) = self.places() {
+                let height = kept.heights.borrow().get(&self.ids[index]).copied();
+                let mut at = bounds;
+                at.origin.y += tops[index];
+                at.size.height = height.unwrap_or_default();
+                if let Some(layout) = self.layout {
+                    places.placed(at, window, || Place {
+                        id: self.ids[index].clone(),
+                        layout,
+                        below: tops[index],
+                    });
+                }
+            }
             let focus = if placed.is_empty() {
                 let origin = bounds.origin + point(px(0.0), tops[index]);
                 message.prepaint_at(origin, window, cx)

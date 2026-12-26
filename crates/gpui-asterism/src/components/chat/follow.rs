@@ -3,7 +3,9 @@
 
 use std::time::{Duration, Instant};
 
-use gpui::{App, Context, ElementId, Entity, ScrollHandle, Task, Window, point, px};
+use gpui::{App, Context, ElementId, Entity, Pixels, ScrollHandle, Task, Window, point, px};
+
+use crate::components::scroll_chain::ScrollGlide;
 
 /// How close to the bottom a scroll must end to follow again
 /// (`lockThreshold`), and how far from it the button shows
@@ -39,6 +41,10 @@ pub(super) struct Follow {
     /// The spring waits this long, for the wheel to move the conversation.
     held_until: Option<Instant>,
     scroll_end: Option<Task<()>>,
+    /// The first message in view, and how far down the conversation it
+    /// started.
+    pub(super) anchor: Option<(ElementId, Pixels)>,
+    pub(super) glide: ScrollGlide,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -82,6 +88,8 @@ impl Follow {
             spring: None,
             held_until: None,
             scroll_end: None,
+            anchor: None,
+            glide: ScrollGlide::new(),
         }
     }
 
@@ -102,6 +110,29 @@ impl Follow {
         self.top = top.clamp(0.0, self.max);
         self.scroll
             .set_offset(point(self.scroll.offset().x, px(-self.top)));
+    }
+
+    /// The message to keep in place: the first one in view, for a reader up
+    /// in the conversation. At the very top a browser keeps none.
+    pub(super) fn held(&self) -> Option<ElementId> {
+        let (id, _) = self.anchor.as_ref()?;
+        (!self.locked && self.offset() > 0.0).then(|| id.clone())
+    }
+
+    /// Scrolls by as much as the message to keep in place moved: it now
+    /// starts `start` down the conversation.
+    pub(super) fn keep(&mut self, start: Pixels) {
+        let Some((_, before)) = self.anchor.take() else {
+            return;
+        };
+        let by = before - start;
+        if by.abs() <= px(STILL) {
+            return;
+        }
+        let from = self.scroll.offset();
+        self.scroll.set_offset(point(from.x, from.y + by));
+        self.top = self.offset();
+        self.glide.shift(point(px(0.0), by));
     }
 
     /// Notes a scroll since the last look, and stops following when it went

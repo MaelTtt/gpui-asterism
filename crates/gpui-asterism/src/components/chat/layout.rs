@@ -1,7 +1,7 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, Display, Element, ElementId, FlexDirection,
+    AnyElement, App, Bounds, ClickEvent, Display, Element, ElementId, FlexDirection, FocusHandle,
     GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
     LayoutId, ParentElement, Pixels, Refineable as _, RenderOnce, ScrollEvent, ScrollHandle,
     SharedString, StatefulInteractiveElement as _, Style, StyleRefinement, Styled, Window,
@@ -18,13 +18,17 @@ use asterism_tokens::Color;
 
 use crate::mirror::div;
 
-use super::{ChatDensity, follow::Follow};
+use super::{
+    ChatDensity,
+    anchor::{Anchored, Places},
+    follow::Follow,
+};
 use crate::{
     components::{
         Button, ButtonVariant, ScrollAxis,
         icon::{Glyph, current_color_icon},
         scroll_chain::ContainScroll as _,
-        scrollable_area::key_scroll,
+        scrollable_area::{is_for_a_control, key_scroll},
     },
     container::publish_scoped,
     fade::current_backdrop,
@@ -43,15 +47,16 @@ const LABELED_WIDTH: f32 = 200.0;
 /// Astryx's `Icon` at `md`.
 const ICON: f32 = 20.0;
 
-/// The last [`ChatMessage`](super::ChatMessage) drawn in the layout around
-/// it, which each one notes as it renders, in the order of the conversation.
-#[derive(Clone, Default)]
-pub(super) struct LastMessage(Rc<RefCell<Option<ElementId>>>);
-
-impl LastMessage {
-    pub(super) fn note(&self, id: &ElementId) {
-        *self.0.borrow_mut() = Some(id.clone());
-    }
+/// What a conversation tells the layout around it.
+#[derive(Clone)]
+pub(super) struct Conversation {
+    /// The last [`ChatMessage`](super::ChatMessage) drawn, which each one
+    /// notes as it renders, in the order of the conversation.
+    pub(super) last: Rc<RefCell<Option<ElementId>>>,
+    /// Where the messages are; `None` in a list that notes its own.
+    pub(super) places: Option<Places>,
+    /// The focus of the list of messages.
+    pub(super) focus: Rc<RefCell<Option<FocusHandle>>>,
 }
 
 /// A whole conversation, as Astryx's `ChatLayout`: its messages, which
@@ -138,14 +143,12 @@ impl RenderOnce for ChatLayout {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| Follow::new());
-        let (scroll, offers_bottom, new_messages) = state.update(cx, |follow, cx| {
+        let (scroll, glide, held) = state.update(cx, |follow, cx| {
             follow.before_layout(cx);
-            (
-                follow.scroll.clone(),
-                follow.offers_bottom(),
-                follow.new_messages(),
-            )
+            (follow.scroll.clone(), follow.glide.clone(), follow.held())
         });
+        let follow = state.read(cx);
+        let (offers_bottom, new_messages) = (follow.offers_bottom(), follow.new_messages());
         let spacious = self.density == ChatDensity::Spacious;
         let (dock_inline, dock_end) = match self.density {
             ChatDensity::Compact => (t.space.s2, t.space.s2),
@@ -187,7 +190,13 @@ impl RenderOnce for ChatLayout {
             )
             .into_any_element();
 
-        let last = LastMessage::default();
+        let places = Places::new(held);
+        let conversation = Conversation {
+            last: Rc::default(),
+            places: Some(places.clone()),
+            focus: Rc::default(),
+        };
+        let list = conversation.focus.clone();
         let empty = self.children.is_empty();
         let keys = scroll.clone();
         let messages = div()
@@ -206,6 +215,12 @@ impl RenderOnce for ChatLayout {
                 let keystroke = &event.keystroke;
                 let modifiers = keystroke.modifiers;
                 if modifiers.control || modifiers.alt || modifiers.platform {
+                    return;
+                }
+                let list = list.borrow();
+                if let Some(list) = &*list
+                    && is_for_a_control(event, list, window)
+                {
                     return;
                 }
                 let page = keys.bounds().size;
@@ -235,13 +250,13 @@ impl RenderOnce for ChatLayout {
                 )
             });
 
-        let (followed, held) = (state.clone(), state);
-        let drawn = last.clone();
+        let (followed, held, follow) = (state.clone(), state.clone(), state);
+        let drawn = conversation.last.clone();
         let style = self.style;
         let selection = (self.id.clone(), "selection");
-        div()
+        let area = div()
             .on_children_prepainted(move |_, window, cx| {
-                let last = drawn.0.borrow().clone();
+                let last = drawn.borrow().clone();
                 if Follow::after_layout(&followed, last, window, cx) {
                     // `refresh` is ignored while the window draws.
                     window.request_animation_frame();
@@ -257,12 +272,12 @@ impl RenderOnce for ChatLayout {
             .min_h_0()
             .overflow_y_scroll()
             .track_scroll(&scroll)
-            .contain_scroll(&scroll)
+            .contain_scroll_with(&scroll, &glide)
             .child(wheel_up(move |cx| {
                 let now = cx.background_executor().now();
                 held.update(cx, |follow, _| follow.hold(now));
             }))
-            .child(publish_scoped(last, messages))
+            .child(publish_scoped(conversation, messages))
             .child(Dock {
                 child: dock,
                 scroll: scroll.clone(),
@@ -275,6 +290,12 @@ impl RenderOnce for ChatLayout {
             })
             // Text selected in it leaves out the text beside it.
             .contain_text_selection(selection)
+            .into_any_element();
+        Anchored {
+            follow,
+            places,
+            child: area,
+        }
     }
 }
 

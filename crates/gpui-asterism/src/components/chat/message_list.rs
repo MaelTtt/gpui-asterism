@@ -11,11 +11,12 @@ use crate::{aria::Aria as _, mirror::div};
 
 use super::{
     ChatDensity, ListContext,
+    layout::Conversation,
     virtual_messages::{BuildMessage, VirtualMessages},
 };
 use crate::{
     components::{SpacingStep, Spinner, SpinnerSize, focus::ControlFocus},
-    container::publish_scoped,
+    container::{current_scoped, publish_scoped},
     theme::ActiveTheme as _,
 };
 
@@ -199,6 +200,9 @@ impl RenderOnce for ChatMessageList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let focus = ControlFocus::new(&self.id, false, window, cx);
+        if let Some(conversation) = current_scoped::<Conversation>(cx) {
+            *conversation.focus.borrow_mut() = Some(focus.handle.clone());
+        }
         let (gap, block, inline) = match self.density {
             ChatDensity::Compact => (t.space.s2, t.space.s2, t.space.s3),
             ChatDensity::Balanced => (t.space.s4, t.space.s4, t.space.s4),

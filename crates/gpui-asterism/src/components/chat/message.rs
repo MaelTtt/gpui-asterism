@@ -11,7 +11,10 @@ use gpui::{
 
 use crate::mirror::{self, div};
 
-use super::{ChatDensity, ChatMessageSender, ListContext, MessageContext, layout::LastMessage};
+use super::{
+    ChatDensity, ChatMessageSender, ListContext, MessageContext, anchor::Placed,
+    layout::Conversation,
+};
 use crate::{
     AsterismStyled as _,
     components::{AstryxValue as _, wrapped_text::wrapped_text},
@@ -114,9 +117,10 @@ impl Styled for ChatMessage {
 
 impl RenderOnce for ChatMessage {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
-        if let Some(last) = current_scoped::<LastMessage>(cx) {
-            last.note(&self.id);
-        }
+        let places = current_scoped::<Conversation>(cx).and_then(|conversation| {
+            *conversation.last.borrow_mut() = Some(self.id.clone());
+            conversation.places
+        });
         let t = cx.tokens();
         let sender = self.sender;
         let system = sender == ChatMessageSender::System;
@@ -185,8 +189,8 @@ impl RenderOnce for ChatMessage {
             name_height: px(t.space.s5),
         };
         let style = self.style;
-        div()
-            .id(self.id)
+        let message = div()
+            .id(self.id.clone())
             .role(Role::Article)
             .aria_label(label)
             .flex()
@@ -196,6 +200,16 @@ impl RenderOnce for ChatMessage {
                 this.style().refine(&style);
                 this
             })
+            .into_any_element();
+        match places {
+            Some(places) => Placed {
+                id: self.id,
+                places,
+                child: message,
+            }
+            .into_any_element(),
+            None => message,
+        }
     }
 }
 

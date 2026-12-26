@@ -151,6 +151,20 @@ impl ScrollGlide {
         true
     }
 
+    /// Carries a glide along with content that moved `by`, as its handle
+    /// did.
+    pub(crate) fn shift(&self, by: Point<Pixels>) {
+        let mut glide = self.0.borrow_mut();
+        glide.from += by;
+        glide.shown += by;
+        if let Motion::Step { to } = &mut glide.motion {
+            *to += by;
+        }
+        for (_, to) in &mut glide.swipe.0 {
+            *to += by;
+        }
+    }
+
     /// Turns a move of `handle` from `before` to `after` by `event` into a
     /// glide when it came from a mouse-wheel step, and lets a touchpad's
     /// coast once the fingers lift.

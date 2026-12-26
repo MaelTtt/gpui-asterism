@@ -1039,6 +1039,9 @@ fn chip(
                     this.on_expand(move |(), window, cx| {
                         if let Some(state) = state.upgrade() {
                             expand(&state, &id, window, cx);
+                            // The button goes with its chip.
+                            let focus = state.read(cx).editor.read(cx).focus_handle(cx);
+                            window.focus(&focus, cx);
                         }
                     })
                 })
