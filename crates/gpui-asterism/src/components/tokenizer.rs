@@ -1118,6 +1118,7 @@ impl RenderOnce for Tokenizer {
             .font_stack(cx.theme().body_font())
             .map(|this| control_type(this, &t.text.body))
             .text_color(t.color.text_primary.hsla())
+            .when(!disabled, |this| this.cursor_text())
             .child(frame.render(&t, group.clone()))
             .child(measures)
             .child(content)

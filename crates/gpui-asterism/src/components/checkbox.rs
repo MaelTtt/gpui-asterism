@@ -276,6 +276,7 @@ impl RenderOnce for Checkbox {
             .items_center()
             .min_w_0()
             .gap(px(t.space.s2))
+            .when(!disabled, |this| this.cursor_pointer())
             .when_some(on_change, |this, on_change| {
                 this.on_change(move |state, _, window, cx| {
                     on_change(&(state == CheckboxState::Checked), window, cx);

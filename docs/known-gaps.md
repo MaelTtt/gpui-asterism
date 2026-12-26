@@ -900,7 +900,8 @@ masks or slanting a font without italics.
   Windows; on macOS, where scrollbars lie over the page, Chrome keeps none.
 - `TransferListSelector` has no `changeAction`: set `loading` while a change
   is saved. Its `trigger_label` is text, not an element, and its `width` is in
-  pixels, where Astryx also takes a CSS length.
+  pixels, where Astryx also takes a CSS length. While it loads, its list keeps
+  the arrow: GPUI has no `progress` cursor.
 - `PowerSearch` always edits in a popover: Astryx's bottom sheet for small
   screens (`presentation`) is not ported. Nor are its `components`
   overrides (`PowerSearchInput::Custom` and `entities_drawn` draw an input

@@ -2750,7 +2750,7 @@ fn render_resize_overlay(
                     .bottom_0()
                     .right(px(inset))
                     .w(px(RESIZE_HANDLE_WIDTH))
-                    .cursor(CursorStyle::ResizeColumn)
+                    .cursor(CursorStyle::ResizeLeftRight)
                     .on_mouse_down(MouseButton::Left, press)
                     .child(line),
             );
@@ -2773,7 +2773,7 @@ fn render_resize_overlay(
         canvas(
             |_, _, _| {},
             move |_, (), window, _| {
-                window.set_window_cursor_style(CursorStyle::ResizeColumn);
+                window.set_window_cursor_style(CursorStyle::ResizeLeftRight);
                 let moved = plan.clone();
                 window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
                     if phase != DispatchPhase::Capture {

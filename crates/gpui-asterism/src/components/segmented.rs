@@ -464,9 +464,9 @@ impl RenderOnce for SegmentedControl {
                     })
                     // The shared hover and pressed overlays, only where a
                     // press changes the selection.
+                    .when(!disabled, |this| this.cursor_pointer())
                     .when(!is_selected && !disabled, |this| {
-                        this.cursor_pointer()
-                            .hover(move |s| s.bg(hover.hsla()))
+                        this.hover(move |s| s.bg(hover.hsla()))
                             .active(move |s| s.bg(pressed.hsla()))
                     })
                     .when_some(on_change, |this, on_change| {

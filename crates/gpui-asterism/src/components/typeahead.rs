@@ -641,6 +641,7 @@ impl RenderOnce for Typeahead {
             .font_stack(cx.theme().body_font())
             .map(|this| control_type(this, &t.text.body))
             .text_color(t.color.text_primary.hsla())
+            .when(!disabled, |this| this.cursor_text())
             .child(frame.render(&t, group))
             .child(measures)
             .children(start.map(|icon| start_icon(icon, disabled, &t, window)))

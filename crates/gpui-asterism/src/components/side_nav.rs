@@ -777,7 +777,7 @@ impl RenderOnce for SideNav {
                 .bottom_0()
                 .right_0()
                 .w(px(RESIZE_HIT_AREA))
-                .cursor(CursorStyle::ResizeLeftRight)
+                .cursor(CursorStyle::ResizeColumn)
                 .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, cx| {
                     pressed.update(cx, |s, _| s.press = Some((event.position.x, current_width)));
                     cx.stop_propagation();

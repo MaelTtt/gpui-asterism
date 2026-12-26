@@ -803,6 +803,7 @@ impl RenderOnce for Avatar {
                 .size(px(outer))
                 .when(outer_radius > 0.0, |this| this.rounded(px(outer_radius)))
                 .when_some(group_overlap, |this, overlap| this.ml(px(-overlap)))
+                .cursor_pointer()
                 .track_focus(&focus.handle)
                 .when_some(accessible_name, |this, name| this.accessibility_label(name))
                 .when_some(description, |this, text| this.aria_description(text))

@@ -2,8 +2,8 @@ use std::{rc::Rc, sync::Arc, time::Instant};
 
 use asterism_tokens::{Color, Component, Property, TypeStyle};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
-    ParentElement, Refineable as _, RenderOnce, Role, SharedString,
+    AnyElement, App, ClickEvent, CursorStyle, ElementId, FocusHandle, InteractiveElement as _,
+    IntoElement, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Task, Toggled, Window,
     prelude::FluentBuilder as _, px,
 };
@@ -631,8 +631,14 @@ impl RenderOnce for Button {
             .text_color(on_fill.hsla())
             .font_stack(theme.body_font())
             .type_style(&label_style)
-            .when(!disabled && !busy, |this| {
-                this.hover(move |s| s.bg(hover))
+            .map(|this| {
+                if disabled || busy {
+                    // Not what is around it has, such as a composer's text
+                    // cursor.
+                    return this.cursor(CursorStyle::Arrow);
+                }
+                this.cursor_pointer()
+                    .hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
             })
             .track_focus(&focus.handle)

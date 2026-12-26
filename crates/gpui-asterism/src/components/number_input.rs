@@ -1025,7 +1025,8 @@ impl RenderOnce for NumberInput {
                         }
                     })
                     .when(enabled, |this| {
-                        this.hover(|s| s.bg(c.overlay_hover.over(surface).hsla()))
+                        this.cursor_pointer()
+                            .hover(|s| s.bg(c.overlay_hover.over(surface).hsla()))
                             .active(|s| s.bg(c.overlay_pressed.over(surface).hsla()))
                     })
                     .aria_label(label)

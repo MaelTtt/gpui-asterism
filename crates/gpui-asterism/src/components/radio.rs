@@ -329,6 +329,7 @@ impl RenderOnce for RadioList {
                         ItemAlign::FirstLine => this.items_baseline(),
                     })
                     .gap(px(t.space.s2))
+                    .when(!disabled, |this| this.cursor_pointer())
                     .when_some(on_change, |this, on_change| {
                         this.on_change(move |_, _, window, cx| on_change(&value, window, cx))
                     })
