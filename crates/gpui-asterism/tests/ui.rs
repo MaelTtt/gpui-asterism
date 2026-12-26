@@ -12525,6 +12525,66 @@ fn a_hover_card_keeps_focus_through_keys_and_gives_it_back(cx: &mut TestAppConte
     assert_eq!(focused_label(cx).as_deref(), Some("Profile"));
 }
 
+/// A hover card its owner closes, by a button of its own or by turning it
+/// off, gives focus back to its trigger too, and leaves it elsewhere.
+#[gpui::test]
+fn a_hover_card_closed_by_its_owner_gives_focus_back(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(true));
+    let enabled = Rc::new(Cell::new(true));
+    let cx = mount_in_root(cx, {
+        let open = open.clone();
+        move || {
+            let close = open.clone();
+            let disable = enabled.clone();
+            div()
+                .child(
+                    HoverCard::new("card", Button::new("trigger", "Profile"))
+                        .placement(gpui_asterism::PopoverPlacement::Below)
+                        .open(open.get())
+                        .content(Button::new("done", "Done").on_click(move |_, window, _| {
+                            close.set(false);
+                            window.refresh();
+                        })),
+                )
+                .child(div().h(px(80.0)))
+                .child(
+                    HoverCard::new("other", Button::new("team", "Team"))
+                        .placement(gpui_asterism::PopoverPlacement::Below)
+                        .default_open(true)
+                        .enabled(enabled.get())
+                        .content(Button::new("off", "Off").on_click(move |_, window, _| {
+                            disable.set(false);
+                            window.refresh();
+                        })),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    settle(cx);
+    wait(cx, 500);
+    settle(cx);
+    for (button, trigger) in [("Done", "Profile"), ("Off", "Team")] {
+        let (x, y) = center_of_label(cx, button);
+        click(cx, x, y);
+        settle(cx);
+        assert_eq!(focused_label(cx).as_deref(), Some(trigger));
+    }
+    assert_eq!(nodes_with_role(cx, "Button").len(), 2, "both are closed");
+
+    open.set(true);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    open.set(false);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(
+        focused_label(cx).as_deref(),
+        Some("Team"),
+        "focus was not in it"
+    );
+}
+
 #[gpui::test]
 fn a_dialog_paints_over_the_page_layers_but_under_toasts(cx: &mut TestAppContext) {
     let log = PaintLog::default();

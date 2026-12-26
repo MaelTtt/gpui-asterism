@@ -622,7 +622,7 @@ impl RenderOnce for Tooltip {
         let state = window.use_keyed_state(self.id.clone(), cx, |window, cx| {
             TooltipState::new(default_open, window, cx)
         });
-        let disabled_while_shown = state.update(cx, |state, _| {
+        let disabled_while_shown = state.update(cx, |state, cx| {
             state.controlled = self.open;
             state.delay = self.delay;
             state.hide_delay = self.hide_delay;
@@ -640,6 +640,10 @@ impl RenderOnce for Tooltip {
             if hide {
                 state.shown = false;
                 state.timer = None;
+            }
+            // It takes Escape as long as it shows: its owner hides it now.
+            if state.escape.is_some() && !self.open.unwrap_or(state.shown) {
+                state.leave_card(window, cx);
             }
             hide
         });
