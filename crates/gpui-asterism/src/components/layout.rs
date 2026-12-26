@@ -16,7 +16,9 @@ use gpui::{
 use crate::mirror::{Div, div};
 
 use super::{
-    DialogHeader, DrawerHeader, Resizable, SpacingStep, resizable, scroll_chain::ContainScroll as _,
+    DialogHeader, DrawerHeader, Resizable, SpacingStep,
+    resizable::{self, PaneRegion, PaneSlide},
+    scroll_chain::ContainScroll as _,
 };
 use crate::{
     components::astryx_values,
@@ -912,8 +914,8 @@ pub struct LayoutPanel {
     has_divider: bool,
     padding: Option<SpacingStep>,
     scrollable: bool,
-    /// The region it takes its width from, and whether it is collapsed.
-    resizable: Option<(ElementId, bool)>,
+    /// The region it takes its width from.
+    resizable: Option<PaneRegion>,
     children: Vec<AnyElement>,
 }
 
@@ -977,7 +979,7 @@ impl LayoutPanel {
     #[must_use]
     pub fn resizable(mut self, region: &Resizable) -> Self {
         self.width = Some(px(region.size()));
-        self.resizable = Some((region.id().clone(), region.is_collapsed()));
+        self.resizable = Some(PaneRegion::new(region));
         self
     }
 }
@@ -996,7 +998,14 @@ impl ParentElement for LayoutPanel {
 }
 
 impl RenderOnce for LayoutPanel {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let slide = self
+            .resizable
+            .as_ref()
+            .and_then(|region| region.slide(window, cx));
+        if let Some(slide) = &slide {
+            self.width = Some(slide.width);
+        }
         let zero_width = self.width.is_some_and(|w| w <= px(0.0));
         let scrolls = self.scrollable && !zero_width;
         let scroll = ScrollRegion::new(&self.id, scrolls, None, self.landmark, window, cx);
@@ -1030,14 +1039,11 @@ impl RenderOnce for LayoutPanel {
         // side they share, so the two keep one gap.
         let collapse = !self.has_divider && self.padding.is_none() && !zero_width;
         let border = t.color.border.hsla();
-        let collapsed = self
-            .resizable
-            .as_ref()
-            .is_some_and(|(_, collapsed)| *collapsed);
-        let focus = self.resizable.as_ref().map(|(region, collapsed)| {
+        let collapsed = self.resizable.as_ref().is_some_and(|r| r.collapsed);
+        let focus = self.resizable.as_ref().map(|region| {
             let focus = window
                 .use_keyed_state(
-                    ElementId::NamedChild(Arc::new(region.clone()), "panel-focus".into()),
+                    ElementId::NamedChild(Arc::new(region.id.clone()), "panel-focus".into()),
                     cx,
                     |_, cx| cx.focus_handle(),
                 )
@@ -1045,15 +1051,15 @@ impl RenderOnce for LayoutPanel {
                 .clone();
             // Focus inside a collapsing panel goes to its handle before the
             // panel stops drawing what holds it.
-            if *collapsed
+            if collapsed
                 && focus.contains_focused(window, cx)
-                && let Some(handle) = resizable::handle_focus(region, window)
+                && let Some(handle) = resizable::handle_focus(&region.id, window)
             {
                 window.defer(cx, move |window, cx| window.focus(&handle, cx));
             }
             focus
         });
-        let children = if collapsed {
+        let children = if collapsed && slide.is_none() {
             Vec::new()
         } else {
             publish_children(self.children, padding, corners, vars)
@@ -1072,11 +1078,28 @@ impl RenderOnce for LayoutPanel {
             .when(self.has_divider && end, |this| {
                 this.border_l(px(DIVIDER_WIDTH)).border_color(border)
             })
-            .when(collapse && start, |this| this.mr(px(-inner_x)))
-            .when(collapse && end, |this| this.ml(px(-inner_x)))
+            .when(slide.is_none(), |this| {
+                this.when(collapse && start, |this| this.mr(px(-inner_x)))
+                    .when(collapse && end, |this| this.ml(px(-inner_x)))
+            })
             .children(children);
         let panel = scroll.apply(self.id, panel, scrolls);
-        themed(Component::LayoutPanel, &vars, panel, cx)
+        let panel = themed(Component::LayoutPanel, &vars, panel, cx);
+        let Some(PaneSlide { width, shown }) = slide else {
+            return panel;
+        };
+        // The edge that faces the content moves; the panel stays in place
+        // behind it.
+        div()
+            .flex()
+            .flex_none()
+            .overflow_hidden()
+            .w(width * shown)
+            .when(end, |this| this.justify_end())
+            .when(collapse && start, |this| this.mr(px(-inner_x * shown)))
+            .when(collapse && end, |this| this.ml(px(-inner_x * shown)))
+            .child(panel)
+            .into_any_element()
     }
 }
 

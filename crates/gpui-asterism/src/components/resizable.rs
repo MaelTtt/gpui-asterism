@@ -13,9 +13,12 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 use gpui::{
     App, Axis, CursorStyle, DispatchPhase, ElementId, FocusHandle, InteractiveElement as _,
     IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Orientation, ParentElement as _, RenderOnce, Role, SharedString,
+    Orientation, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, WeakFocusHandle, Window, WindowId,
-    base::TestSupportExt as _, canvas, prelude::FluentBuilder as _, px, relative,
+    base::{TestSupportExt as _, motion},
+    canvas,
+    prelude::FluentBuilder as _,
+    px, relative,
 };
 
 use crate::mirror::{div, is_rtl};
@@ -23,6 +26,7 @@ use crate::mirror::{div, is_rtl};
 use super::{
     astryx_values,
     focus::{ControlFocus, hover_group, is_focus_visible},
+    unfold::layout_transition,
 };
 use crate::{
     i18n::translate,
@@ -192,10 +196,6 @@ impl Resizable {
         self.limits().is_collapsed(self.state)
     }
 
-    pub(crate) fn id(&self) -> &ElementId {
-        &self.id
-    }
-
     fn limits(&self) -> Limits<'_> {
         Limits {
             min: self.min_size,
@@ -210,6 +210,52 @@ impl Resizable {
         if let Some(on_change) = &self.on_change {
             on_change(&next, window, cx);
         }
+    }
+}
+
+/// What a pane keeps of the [`Resizable`] it takes its width from.
+pub(crate) struct PaneRegion {
+    pub(crate) id: ElementId,
+    pub(crate) collapsed: bool,
+    open_size: f32,
+}
+
+/// A pane on its way to or from collapsed.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PaneSlide {
+    /// The width its content keeps meanwhile.
+    pub(crate) width: Pixels,
+    /// The share of it that shows.
+    pub(crate) shown: f32,
+}
+
+impl PaneRegion {
+    pub(crate) fn new(region: &Resizable) -> Self {
+        Self {
+            id: region.id.clone(),
+            collapsed: region.is_collapsed(),
+            open_size: region.limits().clamp(region.state.size),
+        }
+    }
+
+    /// The slide of a pane that collapses or opens, `None` at rest.
+    pub(crate) fn slide(&self, window: &mut Window, cx: &mut App) -> Option<PaneSlide> {
+        let child = |name: &'static str| {
+            ElementId::NamedChild(Arc::new(self.id.clone()), SharedString::from(name))
+        };
+        // A drag that collapses the pane gives back the size it started
+        // from, while the pane closes from where the drag left it.
+        let drawn = window.use_keyed_state(child("pane-width"), cx, |_, _| self.open_size);
+        if !self.collapsed {
+            drawn.update(cx, |drawn, _| *drawn = self.open_size);
+        }
+        let target = if self.collapsed { 0.0 } else { 1.0 };
+        let timing = layout_transition(cx);
+        let shown = motion::transition(child("pane-shown"), target, timing, window, cx);
+        ((shown - target).abs() > f32::EPSILON).then(|| PaneSlide {
+            width: px(*drawn.read(cx)),
+            shown,
+        })
     }
 }
 

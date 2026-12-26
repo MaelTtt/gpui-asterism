@@ -8941,6 +8941,8 @@ fn side_nav_collapse_toggles_between_expanded_and_rail(cx: &mut TestAppContext) 
     let btn = toggle_center.get().expect("collapse button measured");
     click(cx, f32::from(btn.x), f32::from(btn.y));
     settle(cx);
+    wait(cx, 1000);
+    settle(cx);
     iconless_painted.set(false);
     cx.update(|window, cx| window.draw(cx).clear(cx));
 
@@ -13875,6 +13877,92 @@ fn resize_handle_steps_with_keyboard_and_collapses(cx: &mut TestAppContext) {
     assert!(state.get().collapsed);
     press(cx, "right");
     assert_eq!(state.get(), ResizableState::new(70.0));
+}
+
+#[gpui::test]
+fn a_collapsing_panel_slides_shut_and_open(cx: &mut TestAppContext) {
+    let state = Rc::new(Cell::new(ResizableState::new(100.0)));
+    let cx = mount_resizable(cx, &state, true);
+    let handle = |cx: &mut VisualTestContext| {
+        let splitter = |window: &mut Window| window.find_all_by_role(Role::Splitter);
+        cx.update(|window, _| f32::from(splitter(window)[0].bounds().left()))
+    };
+    let inside = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            let button = window.try_find_by_label("Inside")?;
+            Some(f32::from(button.bounds().left()))
+        })
+    };
+    let at_rest = inside(cx);
+    assert_eq!(handle(cx), 100.0);
+    press(cx, "tab");
+    press(cx, "tab");
+
+    let later = |cx: &mut VisualTestContext, ms: u64| {
+        wait(cx, ms);
+        settle(cx);
+    };
+
+    press_settled(cx, "enter");
+    later(cx, 60);
+    let midway = handle(cx);
+    assert!(midway > 0.0 && midway < 100.0, "{midway}");
+    // Its content stays where it is behind the edge.
+    assert_eq!(inside(cx), at_rest);
+    later(cx, 1000);
+    assert_eq!((handle(cx), inside(cx)), (0.0, None));
+
+    press_settled(cx, "enter");
+    later(cx, 60);
+    let midway = handle(cx);
+    assert!(midway > 0.0 && midway < 100.0, "{midway}");
+    later(cx, 1000);
+    assert_eq!((handle(cx), inside(cx)), (100.0, at_rest));
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    press(cx, "enter");
+    settle(cx);
+    assert_eq!(handle(cx), 0.0);
+}
+
+#[gpui::test]
+fn a_side_nav_slides_to_its_rail_and_back(cx: &mut TestAppContext) {
+    let collapsed = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let collapsed = collapsed.clone();
+        move || {
+            gpui_asterism::HStack::new()
+                .w(px(600.0))
+                .h(px(200.0))
+                .child(
+                    SideNav::new("nav")
+                        .collapsible(true)
+                        .collapsed(collapsed.get()),
+                )
+                .child(Button::new("beside", "Beside"))
+                .into_any_element()
+        }
+    });
+    let beside = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| f32::from(window.find_by_label("Beside").bounds().left()))
+    };
+    let turn = |cx: &mut VisualTestContext, to: bool| {
+        collapsed.set(to);
+        cx.update(|window, _| window.refresh());
+        settle(cx);
+        wait(cx, 60);
+        settle(cx);
+        let midway = beside(cx);
+        wait(cx, 1000);
+        settle(cx);
+        (midway, beside(cx))
+    };
+    let open = beside(cx);
+    let (midway, rail) = turn(cx, true);
+    assert!(rail < midway && midway < open, "{rail} {midway} {open}");
+    let (midway, back) = turn(cx, false);
+    assert!(rail < midway && midway < open, "{rail} {midway} {open}");
+    assert_eq!(back, open);
 }
 
 #[gpui::test]

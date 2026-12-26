@@ -10,7 +10,7 @@ use gpui::{
     InteractiveElement as _, IntoElement, LayoutId, MouseButton, MouseDownEvent, ParentElement,
     Pixels, Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
     StyleRefinement, Styled, Window,
-    base::{Popover, TestSupportExt as _},
+    base::{Popover, TestSupportExt as _, motion},
     prelude::FluentBuilder as _,
     px,
 };
@@ -31,7 +31,7 @@ use super::{
     scroll_chain::{ContainScroll as _, scroll_handle},
     top_nav::TopNavMode,
     truncate::truncated_line,
-    unfold::Unfold,
+    unfold::{Unfold, layout_transition},
 };
 use crate::{
     AsterismStyled as _,
@@ -640,12 +640,15 @@ impl RenderOnce for SideNav {
         let show_collapse_button = is_collapsible && self.has_collapse_button;
         let show_footer_row = show_collapse_button || !self.footer_icons.is_empty();
 
-        let resolved_width = if collapsed {
-            t.space.s12
-        } else if self.resizable {
+        let expanded_width = if self.resizable {
             current_width
         } else {
             DEFAULT_WIDTH
+        };
+        let resolved_width = if collapsed {
+            t.space.s12
+        } else {
+            expanded_width
         };
 
         let ctx = SideNavContext {
@@ -810,7 +813,31 @@ impl RenderOnce for SideNav {
         }
 
         nav.style().refine(&self.style);
-        scope(scoped, publish_side_nav(ctx, focus_within(&inside, nav)))
+        let at_rest = if collapsed { 0.0 } else { 1.0 };
+        let opened = motion::transition(
+            ElementId::Name(format!("{id}-opened").into()),
+            at_rest,
+            layout_transition(cx),
+            window,
+            cx,
+        );
+        if (opened - at_rest).abs() <= f32::EPSILON {
+            return scope(scoped, publish_side_nav(ctx, focus_within(&inside, nav)));
+        }
+        // The edge beside the content moves; the rail is laid out at the
+        // width it ends at.
+        let (rail, open) = (t.space.s12, expanded_width);
+        let nav = publish_side_nav(ctx, focus_within(&inside, nav.flex_none()));
+        let sliding = div()
+            .flex()
+            .flex_none()
+            .h_full()
+            .when_some(self.style.size.height, Styled::h)
+            .overflow_hidden()
+            .w(px(rail + (open - rail) * opened))
+            .when_some(background, Styled::bg)
+            .child(nav);
+        scope(scoped, sliding)
     }
 }
 

@@ -5242,15 +5242,10 @@ impl Render for Gallery {
                 )
         });
         let resizables = shown.has("Resizable").then(|| {
-            let pane = |region: &Resizable| {
-                LayoutPanel::new().resizable(region).child(
-                    Text::new(if region.is_collapsed() {
-                        String::new()
-                    } else {
-                        format!("{:.0}px", region.size())
-                    })
-                    .color(TextColor::Secondary),
-                )
+            let pane = |region: &Resizable, state: ResizableState| {
+                LayoutPanel::new()
+                    .resizable(region)
+                    .child(Text::new(format!("{:.0}px", state.size)).color(TextColor::Secondary))
             };
             let sidebar = Resizable::new("gallery-resize-sidebar", self.resize_sidebar)
                 .min_size(120.0)
@@ -5283,7 +5278,7 @@ impl Render for Gallery {
                 .bg(t.color.background_surface.hsla())
                 .overflow_hidden()
                 .flex()
-                .child(pane(&sidebar))
+                .child(pane(&sidebar, self.resize_sidebar))
                 .child(ResizeHandle::new(&sidebar).has_divider(true))
                 .child(
                     div()
@@ -5318,7 +5313,7 @@ impl Render for Gallery {
                         .has_divider(true)
                         .always_visible(false),
                 )
-                .child(pane(&inspector))
+                .child(pane(&inspector, self.resize_inspector))
         });
         let nav_selected = self.nav_selected.clone();
         let nav_collapsed = self.nav_collapsed;

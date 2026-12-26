@@ -598,9 +598,11 @@ masks or slanting a font without italics.
 - `Resizable` sizes are in pixels: percent and string sizes, a container
   to measure them against (`containerRef`), saved sizes (`autoSaveId`),
   groups of regions sharing a container (`regions`, `shrinkOrder`) and
-  the legacy width options are not ported. A collapsing or opening panel
-  changes size at once, without Astryx's slide or its velocity-driven
-  release. The handle does not build on gpui-base's `resize_handle`, whose grab band is
+  the legacy width options are not ported. A `LayoutPanel` slides closed
+  and open as Astryx's does, but the content beside it reflows along the
+  way instead of gliding, and a release has no velocity and settles on a
+  snap point at once. A pane of your own sized by `size` changes at once.
+  The handle does not build on gpui-base's `resize_handle`, whose grab band is
   a fixed 9px: Astryx's is `--spacing-4` wide, capped by the pane, and its
   pill grabs too.
 - Scrollbars are GPUI Kit's, drawn over the content, where Astryx shows the
@@ -630,7 +632,10 @@ masks or slanting a font without italics.
   element can be drawn once, so while the list is open the selected
   option's icon shows in its row and not in the trigger, where Astryx
   shows it in both; `render_value` draws it in both.
-- A `SideNavItem` is named by its label alone, without its end content. A
+- `SideNav` slides to its new width as Astryx's does, but shows what it
+  holds at that width from the start, where Astryx fades the labels and the
+  rail's icons into each other, and the content beside it reflows along the
+  way instead of gliding. A `SideNavItem` is named by its label alone, without its end content. A
   `SideNavHeading`'s menu opens on a press or a key, not on hover. When the
   nav collapses over the control with focus, focus goes to the collapse
   button, or without one to the rail's first control, where Astryx looks for
