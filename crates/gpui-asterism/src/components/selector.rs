@@ -760,6 +760,7 @@ impl RenderOnce for Selector {
             default_open,
             state,
             request,
+            ..
         } = track_open(
             &id,
             self.open,
@@ -768,7 +769,8 @@ impl RenderOnce for Selector {
             self.on_open_change,
             window,
             cx,
-        );
+        )
+        .closed_by_read_only(read_only, window, cx);
 
         let base = cx.tokens();
         let status_type = self.status.as_ref().map(InputStatus::status_type);
@@ -1043,7 +1045,11 @@ impl RenderOnce for Selector {
                     if let Some(on_clear) = &on_clear {
                         on_clear(&(), window, cx);
                     }
-                    window.focus(&trigger_handle, cx);
+                    // The button goes with the value, and a key's focus with
+                    // it; a press moved no focus.
+                    if window.last_input_was_keyboard() {
+                        window.focus(&trigger_handle, cx);
+                    }
                 },
                 &t,
                 window,
@@ -1180,7 +1186,7 @@ impl RenderOnce for Selector {
                     .collect();
                 let filtered_rc = Rc::new(filtered);
 
-                let open_mode = if opening {
+                if opening {
                     let mode = state.open_mode.take();
                     match mode {
                         Some(OpenMode::KeyboardFirst | OpenMode::KeyboardLast) => {
@@ -1205,10 +1211,7 @@ impl RenderOnce for Selector {
                             state.keyboard_highlight.set(false);
                         }
                     }
-                    mode
-                } else {
-                    None
-                };
+                }
 
                 // Keep highlight valid across filter changes.
                 if let Some(hi) = state.highlighted.get()
@@ -1250,21 +1253,17 @@ impl RenderOnce for Selector {
                     window,
                     cx,
                 );
-                if open_mode.is_some()
-                    && let Some(target) = search_focus
-                {
+                if opening && let Some(target) = search_focus {
                     window.defer(cx, move |window, cx| window.focus(&target, cx));
                 }
 
                 let highlighted = state.highlighted.get();
                 let kb_highlight = state.keyboard_highlight.get();
                 let is_searching = has_search && !query_lower.is_empty();
-                let said_results = (is_searching && !loading)
-                    .then(|| {
-                        let key = "@astryx.selector.resultCount";
-                        search_results(key, &filtered_rc, &empty_search_text, cx)
-                    })
-                    .flatten();
+                let said_results = (is_searching && !loading).then(|| {
+                    let key = "@astryx.selector.resultCount";
+                    search_results(key, &filtered_rc, &empty_search_text, cx)
+                });
                 let said_option = state.key_highlight(&filtered_rc);
                 let mut list_children: Vec<AnyElement> = Vec::new();
                 if filtered_rc.is_empty() && !loading {

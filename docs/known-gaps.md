@@ -553,7 +553,9 @@ masks or slanting a font without italics.
   the trigger's width, so parity cases with a search use a trigger wide
   enough for both. The same goes for `Selector`.
 - `NumberInput` posts no form value (`htmlName`, `autoComplete`), takes no
-  `onKeyDown`, and shows its steppers on every pointer, where Astryx hides
+  `onKeyDown`, tells screen readers the number in the text it shows (so a
+  draft before it commits, and none for formatted text, where Astryx tells
+  the committed value: GPUI Kit's spin button reads it itself), and shows its steppers on every pointer, where Astryx hides
   them for coarse (touch) pointers. Parity covers it at rest, hovered,
   focused and with a stepper hovered or pressed; typed drafts, rejections,
   stepping and held steppers are covered by headless tests.

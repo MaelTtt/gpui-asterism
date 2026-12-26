@@ -6508,6 +6508,43 @@ fn a_number_input_keeps_text_that_is_no_number_and_says_so(cx: &mut TestAppConte
 }
 
 #[gpui::test]
+fn a_removed_number_input_takes_its_error_back(cx: &mut TestAppContext) {
+    let shown = Rc::new(Cell::new(true));
+    let errors = Rc::new(RefCell::new(Vec::<bool>::new()));
+    let cx = mount(cx, {
+        let (shown, errors) = (shown.clone(), errors.clone());
+        move || {
+            let errors = errors.clone();
+            div()
+                .when(shown.get(), |this| {
+                    this.child(
+                        NumberInput::new("quantity", "Quantity")
+                            .width(px(240.0))
+                            .min(2.0)
+                            .max(9.0)
+                            .value(5.0)
+                            .on_entry_error_change(move |error, _, _| {
+                                errors.borrow_mut().push(error.is_some());
+                            }),
+                    )
+                })
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let field = &nodes_with_role(cx, "SpinButton")[0].to_string();
+    assert!(field.contains("2.0") && field.contains("9.0"), "{field}");
+    click(cx, FIELD.0, FIELD.1);
+    cx.simulate_input("x");
+    press(cx, "enter");
+    assert_eq!(*errors.borrow(), [true]);
+    shown.set(false);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(*errors.borrow(), [true, false]);
+}
+
+#[gpui::test]
 fn number_input_keys_step_on_the_grid(cx: &mut TestAppContext) {
     let value = Rc::new(Cell::new(Some(5.0)));
     let reported = Rc::new(RefCell::new(Vec::new()));
@@ -6609,8 +6646,13 @@ fn number_steppers_step_and_a_hold_commits_once_on_release(cx: &mut TestAppConte
     assert_eq!(reported.borrow().last(), Some(&Some(9.0)));
     // At the bound, the increment does nothing.
     let count = reported.borrow().len();
+    cx.update(|window, cx| window.blur(cx));
     click(cx, INCREMENT.0, INCREMENT.1);
     assert_eq!(reported.borrow().len(), count);
+    let focused = |cx: &mut VisualTestContext| cx.update(|window, cx| window.focused(cx).is_some());
+    assert!(!focused(cx), "and leaves focus alone");
+    click(cx, DECREMENT.0, DECREMENT.1);
+    assert!(focused(cx), "a step takes it to the field");
 }
 
 #[gpui::test]
@@ -9774,6 +9816,122 @@ fn multi_selector_opens_from_the_apps_own_control(cx: &mut TestAppContext) {
         assert_eq!(opened.borrow().len(), 6);
         assert_eq!(opened.borrow().last(), Some(&false));
     }
+}
+
+#[gpui::test]
+fn a_searchable_list_opened_by_the_app_takes_typing(cx: &mut TestAppContext) {
+    for by_default in [false, true] {
+        let mut cx = cx.clone();
+        let picked: Picked = Rc::default();
+        let store = picked.clone();
+        let cx = mount_in_root(&mut cx, move || {
+            let store = store.clone();
+            MultiSelector::new("teams", "Teams")
+                .options(["Design", "Sales", "Legal"])
+                .has_search(true)
+                .map(|s| match by_default {
+                    true => s.default_open(true),
+                    false => s.open(true),
+                })
+                .on_change(move |next, _, _| *store.borrow_mut() = next.to_vec())
+                .into_any_element()
+        });
+        activate(cx);
+        settle(cx);
+        cx.simulate_input("leg");
+        settle(cx);
+        press_settled(cx, "down");
+        press_settled(cx, "enter");
+        assert_eq!(*picked.borrow(), ["Legal"], "by default: {by_default}");
+    }
+}
+
+#[gpui::test]
+fn a_list_closed_by_read_only_stays_closed(cx: &mut TestAppContext) {
+    let read_only = Rc::new(Cell::new(false));
+    let (cx, _, opened) = mount_multi_selector(cx, &[], {
+        let read_only = read_only.clone();
+        move |s| s.read_only(read_only.get())
+    });
+    press_settled(cx, "enter");
+    for locked in [true, false] {
+        read_only.set(locked);
+        cx.update(|window, _| window.refresh());
+        settle_layers(cx);
+        assert_eq!(*opened.borrow(), [true, false], "read-only: {locked}");
+        assert_eq!(open_layers(cx), 0);
+    }
+}
+
+#[gpui::test]
+fn a_press_on_a_selectors_clear_button_moves_no_focus(cx: &mut TestAppContext) {
+    for multiple in [false, true] {
+        let value = Rc::new(Cell::new(Some("One")));
+        let store = value.clone();
+        let cx = mount_in_root(cx, move || {
+            let store = store.clone();
+            let selector = if multiple {
+                MultiSelector::new("f", "F")
+                    .options(["One", "Two"])
+                    .value(store.get())
+                    .has_clear(true)
+                    .on_change(move |_, _, _| store.set(None))
+                    .into_any_element()
+            } else {
+                Selector::new("f", "F")
+                    .options(["One", "Two"])
+                    .when_some(store.get(), Selector::value)
+                    .has_clear(true)
+                    .on_clear(move |(), _, _| store.set(None))
+                    .into_any_element()
+            };
+            div()
+                .child(Button::new("before", "Before"))
+                .child(selector)
+                .into_any_element()
+        });
+        activate(cx);
+        press(cx, "tab");
+        let clear = cx.update(|window, _| {
+            let found = window.find_all_by_role(Role::Button);
+            let mut labels = found
+                .iter()
+                .filter_map(|e| e.label().map(|l| l.to_string()));
+            labels.find(|l| l.contains("Clear")).unwrap()
+        });
+        click_label(cx, &clear);
+        settle(cx);
+        assert_eq!(value.get(), None);
+        assert_eq!(focused_label(cx).as_deref(), Some("Before"), "{multiple}");
+    }
+}
+
+#[gpui::test]
+fn a_multi_selector_counts_disabled_options_too(cx: &mut TestAppContext) {
+    let says = |cx: &mut VisualTestContext| -> Vec<String> {
+        announced(cx).into_iter().map(|(text, _)| text).collect()
+    };
+    let (cx, _, _) = mount_multi_selector(cx, &["design", "sales"], |s| {
+        s.has_search(true).has_create(true)
+    });
+    press_settled(cx, "enter");
+    cx.simulate_input("legal");
+    settle(cx);
+    press_settled(cx, "down");
+    press_settled(cx, "enter");
+    let said = says(cx);
+    assert!(said.iter().any(|s| s == "3 of 4 selected"), "{said:?}");
+    for _ in 0..5 {
+        press_settled(cx, "backspace");
+    }
+    cx.simulate_input("web");
+    settle(cx);
+    let said = says(cx);
+    assert!(said.iter().any(|s| s.starts_with("1 ")), "{said:?}");
+    cx.simulate_input("x");
+    settle(cx);
+    let said = says(cx);
+    assert!(said.iter().any(|s| s.contains("webx")), "{said:?}");
 }
 
 /// A press on a selector that can't open leaves focus on what was pressed.

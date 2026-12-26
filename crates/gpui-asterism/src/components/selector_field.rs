@@ -168,19 +168,17 @@ impl SelectorState {
     }
 }
 
-/// What a search says: how many enabled options it found, by the message
-/// `count_key`, or that there are none.
+/// What a search says: how many options it found, disabled ones too, by the
+/// message `count_key`, or `empty` when there are none.
 pub(super) fn search_results(
     count_key: &str,
     options: &[FlatOption],
     empty: &SharedString,
     cx: &App,
-) -> Option<SharedString> {
-    let count = options.iter().filter(|option| !option.disabled).count();
-    if count > 0 {
-        Some(translate(cx, count_key, &[("count", count.into())]))
-    } else {
-        options.is_empty().then(|| empty.clone())
+) -> SharedString {
+    match options.len() {
+        0 => empty.clone(),
+        count => translate(cx, count_key, &[("count", count.into())]),
     }
 }
 
@@ -356,6 +354,24 @@ pub(super) struct Opening {
     pub(super) default_open: bool,
     pub(super) state: Rc<SelectorState>,
     pub(super) request: OpenChangeHandler,
+    closed_now: bool,
+}
+
+impl Opening {
+    /// Closes the list for good, and says so, when a field turning read-only
+    /// is what hid it: it stays closed once the field is editable again.
+    pub(super) fn closed_by_read_only(
+        self,
+        read_only: bool,
+        window: &Window,
+        cx: &mut App,
+    ) -> Self {
+        if read_only && self.closed_now {
+            let request = self.request.clone();
+            window.defer(cx, move |window, cx| request(&false, window, cx));
+        }
+        self
+    }
 }
 
 /// Reads whether the list of `id` is open. When it has just closed, clears
@@ -405,6 +421,7 @@ pub(super) fn track_open(
         default_open,
         state,
         request,
+        closed_now: was_open && !open,
     }
 }
 

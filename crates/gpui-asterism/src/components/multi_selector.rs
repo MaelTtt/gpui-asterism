@@ -626,19 +626,19 @@ fn select_all_state(selected: &[SharedString], options: &[SharedString]) -> Chec
     }
 }
 
-/// What a change of the selection to `selected` says, counted over the
-/// `enabled` options.
-fn said_selection(selected: &[SharedString], enabled: &[SharedString], cx: &App) -> SharedString {
-    let count = enabled.iter().filter(|o| selected.contains(o)).count();
+/// What a change of the selection to `selected` says, counted over all the
+/// `options`, disabled ones too.
+fn said_selection(selected: &[SharedString], options: &[SharedString], cx: &App) -> SharedString {
+    let count = options.iter().filter(|o| selected.contains(o)).count();
     if count == 0 {
         translate(cx, "@astryx.multiSelector.selectionCleared", &[])
-    } else if count == enabled.len() {
+    } else if count == options.len() {
         translate(cx, "@astryx.multiSelector.allSelected", &[])
     } else {
         translate(
             cx,
             "@astryx.multiSelector.selectionCount",
-            &[("count", count.into()), ("total", enabled.len().into())],
+            &[("count", count.into()), ("total", options.len().into())],
         )
     }
 }
@@ -676,6 +676,7 @@ impl RenderOnce for MultiSelector {
             default_open,
             state,
             request,
+            ..
         } = track_open(
             &id,
             self.open,
@@ -684,7 +685,8 @@ impl RenderOnce for MultiSelector {
             self.on_open_change,
             window,
             cx,
-        );
+        )
+        .closed_by_read_only(read_only, window, cx);
         let value: Rc<[SharedString]> = self.value.into();
         // The selection as the list opened, which orders its rows until it
         // closes so that a toggled row stays under the pointer.
@@ -819,13 +821,10 @@ impl RenderOnce for MultiSelector {
         actions.extend(shown.iter().map(|o| Action::Toggle(o.value.clone())));
         items.extend(shown);
         let items = Rc::new(items);
+        let offers_create = matches!(actions.first(), Some(Action::Create(_)));
         let actions: Rc<[Action]> = actions.into();
 
-        let enabled: Vec<SharedString> = all
-            .iter()
-            .filter(|option| !option.disabled)
-            .map(|option| option.value.clone())
-            .collect();
+        let values: Vec<SharedString> = all.iter().map(|option| option.value.clone()).collect();
         let on_change = self.on_change;
         let choose: Rc<dyn Fn(usize, &mut Window, &mut App)> = {
             let (state, items, actions, value, on_change, on_create) = (
@@ -854,7 +853,7 @@ impl RenderOnce for MultiSelector {
                         "@astryx.multiSelector.optionCreated",
                         &[("label", text.clone().into())],
                     ),
-                    Action::Toggle(_) | Action::ToggleAll(_) => said_selection(&next, &enabled, cx),
+                    Action::Toggle(_) | Action::ToggleAll(_) => said_selection(&next, &values, cx),
                 });
                 if let Some(on_change) = &on_change {
                     on_change(&next, window, cx);
@@ -1015,9 +1014,9 @@ impl RenderOnce for MultiSelector {
                 move |window, cx| {
                     state.typed.clear();
                     clear(window, cx);
-                    // The button goes with the selection. Focus in the open
-                    // list's search field stays there.
-                    if !state.inside.get() {
+                    // The button goes with the selection, and a key's focus
+                    // with it; a press moved no focus.
+                    if window.last_input_was_keyboard() {
                         window.focus(&trigger_handle, cx);
                     }
                 },
@@ -1211,18 +1210,22 @@ impl RenderOnce for MultiSelector {
                     window,
                     cx,
                 );
-                if opened_by.flatten().is_some()
+                if opened_by.is_some()
                     && let Some(target) = search_focus
                 {
                     window.defer(cx, move |window, cx| window.focus(&target, cx));
                 }
 
-                let said_results = (searching && !loading)
-                    .then(|| {
-                        let key = "@astryx.multiSelector.resultCount";
-                        search_results(key, &items[lead_count..], &empty_message, cx)
-                    })
-                    .flatten();
+                let said_results = (searching && !loading).then(|| {
+                    let key = "@astryx.multiSelector.resultCount";
+                    // The row that offers to create an option is a result.
+                    let nothing = if offers_create {
+                        &items[0].label
+                    } else {
+                        &empty_message
+                    };
+                    search_results(key, &items[lead_count..], nothing, cx)
+                });
                 let said_option = state.key_highlight(&items);
                 let mut rows: Vec<AnyElement> = (0..lead_count)
                     .map(|index| list.lead_row(index).into_any_element())

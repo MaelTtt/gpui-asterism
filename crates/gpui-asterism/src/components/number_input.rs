@@ -6,9 +6,9 @@ use std::{rc::Rc, sync::Arc, time::Duration};
 
 use asterism_tokens::{Component, Tokens};
 use gpui::{
-    AnyElement, App, ElementId, Entity, Focusable as _, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Task, Window,
+    AnyElement, App, Context, ElementId, Entity, Focusable as _, InteractiveElement as _,
+    IntoElement, MouseButton, ParentElement as _, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window,
     base::{
         NumberInput as SpinButton,
         input::{Enter, Input, InputState, MaskPattern},
@@ -441,11 +441,30 @@ struct Draft {
     rules: Option<Rules>,
     /// The stepper under a press, and its repeats once held.
     press: Option<Press>,
-    /// The engine whose input mask was lifted.
-    unmasked: Option<gpui::EntityId>,
+    /// The engine whose input mask was lifted, and the range it was given.
+    engine: Option<(gpui::EntityId, [Option<u64>; 2])>,
     /// A live field's number from before the edit, which a draft that
     /// cannot commit restores.
     edit_start: Option<f64>,
+    on_error: Option<EntryErrorHandler>,
+    _release: Option<Subscription>,
+}
+
+impl Draft {
+    fn new(window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
+        // The rejection ends with the field.
+        let release = cx.on_release_in(window, |this, window, cx| {
+            if this.reported.take().is_some()
+                && let Some(handler) = &this.on_error
+            {
+                handler(&None, window, cx);
+            }
+        });
+        Self {
+            _release: Some(release),
+            ..Self::default()
+        }
+    }
 }
 
 struct Press {
@@ -701,7 +720,8 @@ impl Control {
     /// The press ends: released on its stepper before the first repeat, it
     /// is a click and steps once; after a repeat, wherever it is released,
     /// the held value commits.
-    fn release(&self, direction: i8, inside: bool, window: &mut Window, cx: &mut App) {
+    /// Returns whether the press did anything.
+    fn release(&self, direction: i8, inside: bool, window: &mut Window, cx: &mut App) -> bool {
         // Each stepper hears a release anywhere; only the pressed one ends
         // the press.
         let Some(press) = self.draft.update(cx, |draft, cx| {
@@ -711,18 +731,22 @@ impl Control {
             cx.notify();
             draft.press.take()
         }) else {
-            return;
+            return false;
         };
         if self.disabled || self.read_only {
-            return;
+            return false;
         }
         match press.held {
             Some(held) => {
                 self.end_draft(window, cx);
                 self.change(held, window, cx);
+                true
             }
-            None if inside && self.can_step(direction, cx) => self.step(direction, window, cx),
-            None => {}
+            None if inside && self.can_step(direction, cx) => {
+                self.step(direction, window, cx);
+                true
+            }
+            None => false,
         }
     }
 }
@@ -762,10 +786,11 @@ impl RenderOnce for NumberInput {
         };
 
         // Bring the remembered draft up to this render's props.
-        let draft = window.use_keyed_state(named("draft"), cx, |_, _| Draft::default());
+        let draft = window.use_keyed_state(named("draft"), cx, Draft::new);
         let value_bits = self.value.map(f64::to_bits);
         let ended = draft.update(cx, |draft, _| {
             let mut ended = false;
+            draft.on_error.clone_from(&self.on_entry_error_change);
             // A field that turns disabled drops its draft; one that turns
             // disabled or read-only ends a held stepper with no commit.
             if disabled && (draft.pending.is_some() || draft.rejection.is_some()) {
@@ -911,11 +936,18 @@ impl RenderOnce for NumberInput {
         let editor = slot.read(cx).editor.clone();
         // Astryx's field takes any text and judges it at commit; the spin
         // button would otherwise mask what can be typed.
-        if draft.read(cx).unmasked != Some(editor.entity_id()) {
+        let engine = (
+            editor.entity_id(),
+            [self.min, self.max].map(|n| n.map(f64::to_bits)),
+        );
+        if draft.read(cx).engine != Some(engine) {
             editor.update(cx, |state, cx| {
                 state.set_mask_pattern(MaskPattern::None, window, cx);
+                // Only told to screen readers: without a mask it clamps nothing.
+                state.set_min(self.min, window, cx);
+                state.set_max(self.max, window, cx);
             });
-            draft.update(cx, |draft, _| draft.unmasked = Some(editor.entity_id()));
+            draft.update(cx, |draft, _| draft.engine = Some(engine));
         }
         let focus = editor.read(cx).focus_handle(cx);
         let label_press = LabelPress::focus(focus.clone());
@@ -1019,15 +1051,16 @@ impl RenderOnce for NumberInput {
                             .active(|s| s.bg(c.overlay_pressed.over(surface).hsla()))
                     })
                     .aria_label(label)
-                    // The press keeps focus where it is; the click focuses
-                    // the field, as Astryx's stepper buttons.
+                    // The press keeps focus where it is; a click that steps
+                    // focuses the field, as Astryx's stepper buttons.
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {
                         cx.stop_propagation();
                         press.press(direction, window, cx);
                     })
                     .on_mouse_up(MouseButton::Left, move |_, window, cx| {
-                        focus.focus(window, cx);
-                        release.release(direction, true, window, cx);
+                        if release.release(direction, true, window, cx) {
+                            focus.focus(window, cx);
+                        }
                     })
                     .on_mouse_up_out(MouseButton::Left, move |_, window, cx| {
                         release_out.release(direction, false, window, cx);
