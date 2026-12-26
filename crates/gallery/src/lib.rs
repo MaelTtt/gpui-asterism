@@ -3125,6 +3125,7 @@ impl Render for Gallery {
                 .child(
                     TreeList::new("tree-teams")
                         .aria_label("Teams")
+                        .animated_layout(true)
                         .variant(TreeListVariant::NoGuides)
                         .density(TreeListDensity::Compact)
                         .item(
@@ -6197,6 +6198,7 @@ impl Render for Gallery {
                                     }
                                     cx.notify();
                                 }))
+                                .animated_layout(true)
                                 .on_toggle_expand(cx.listener(
                                     |this, (key, next): &(SharedString, bool), _, cx| {
                                         if *next {

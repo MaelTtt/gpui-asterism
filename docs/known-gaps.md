@@ -324,12 +324,13 @@ masks or slanting a font without italics.
   The focus ring follows the block's rounded corners, where Chrome cuts a
   square ring along them.
 - `animatedLayout` is a switch, `animated_layout`, on `Collapsible`,
-  `CollapsibleGroup`, `List` and `TreeList`, where Astryx passes a handle for
-  a container: what comes after them moves because their height changes, so
-  content placed beside or before them, such as in a centered column, moves
-  with the layout too. Other components that take the handle (`Table`'s row
-  expansion) change at once. Parity compares states at rest, so headless
-  tests cover the motion. A row removed from a `List` disappears at once while
+  `CollapsibleGroup`, `List`, `TreeList` and `Table` (its detail panels),
+  where Astryx passes a handle for a container: what comes after them moves
+  because their height changes, so content placed beside or before them, such
+  as in a centered column, moves with the layout too. A detail panel folds
+  away only if the app still gives it to its collapsed row
+  (`TableRow::detail`). Parity compares states at rest, so headless tests
+  cover the motion. A row removed from a `List` disappears at once while
   the others close the gap, where Astryx folds it away: GPUI keeps nothing of
   an element that is no longer rendered.
 - `CommandPalette` announces the highlighted command as keys move to it:

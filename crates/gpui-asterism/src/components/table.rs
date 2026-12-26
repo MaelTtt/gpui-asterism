@@ -37,6 +37,7 @@ use super::{
     table_sticky::{RowCells, Sticky, StickyShadows},
     text::{plain_string, plain_text},
     truncate::{line_width, truncated_line},
+    unfold::{Unfold, layout_transition},
     virtual_rows::VirtualRows,
     wrapped_text::{exact_text, wrapped_content, wrapped_text},
 };
@@ -1054,6 +1055,7 @@ pub struct Table {
     on_toggle_expand: Option<RowToggleHandler>,
     // Column settings
     active_columns: Option<Vec<SharedString>>,
+    animated_layout: bool,
     // Grouped rows
     collapsed_groups: Vec<SharedString>,
     group_order: Vec<SharedString>,
@@ -1126,6 +1128,7 @@ impl Table {
             expandable: false,
             on_toggle_expand: None,
             active_columns: None,
+            animated_layout: false,
             collapsed_groups: Vec::new(),
             group_order: Vec::new(),
             on_toggle_group: None,
@@ -1424,6 +1427,15 @@ impl Table {
     #[must_use]
     pub fn expandable(mut self, expandable: bool) -> Self {
         self.expandable = expandable;
+        self
+    }
+
+    /// Unfolds and folds the rows' detail panels, moving what comes after
+    /// them along, instead of showing and hiding them at once. Give a
+    /// collapsed row its [`detail`](TableRow::detail) too: it folds away.
+    #[must_use]
+    pub fn animated_layout(mut self, animated: bool) -> Self {
+        self.animated_layout = animated;
         self
     }
 
@@ -1786,6 +1798,7 @@ struct TablePaintCtx {
     vertical_align: TableVerticalAlign,
     text_overflow: TableTextOverflow,
     auto_layout: bool,
+    animated_layout: bool,
     border_width: f32,
     border_color: Color,
     header_type: TypeStyle,
@@ -3978,7 +3991,24 @@ fn render_row(
     let total_cols = ctx.tracks.len();
     let is_header = row.is_header_row;
     let is_even = display_index % 2 == 1;
-    let has_detail = !is_header && row.expanded && row.detail.is_some();
+    let row_id: ElementId = (
+        ctx.table_id.clone(),
+        SharedString::from(format!("row-{aria_row_index}-{}", row.key)),
+    )
+        .into();
+    let panel_target = if row.expanded { 1.0 } else { 0.0 };
+    let panel_shown = if ctx.animated_layout && !is_header && row.detail.is_some() {
+        motion::transition(
+            ElementId::from((row_id.clone(), "panel")),
+            panel_target,
+            layout_transition(cx),
+            window,
+            cx,
+        )
+    } else {
+        panel_target
+    };
+    let has_detail = !is_header && row.detail.is_some() && (row.expanded || panel_shown > 0.0);
     // When expanded, the row hands its bottom divider to the detail panel so
     // the row-plus-panel pair reads as one unit (`useTableRowExpansion.tsx`).
     let row_bottom_border = if is_header {
@@ -3996,11 +4026,6 @@ fn render_row(
         None
     };
 
-    let row_id: ElementId = (
-        ctx.table_id.clone(),
-        SharedString::from(format!("row-{aria_row_index}-{}", row.key)),
-    )
-        .into();
     if let Some(header) = row.group_header.take() {
         return vec![render_group_header(
             row_id,
@@ -4352,7 +4377,7 @@ fn render_row(
 
     let mut out = vec![row_el];
 
-    if let Some(detail) = row.detail.filter(|_| !is_header && row.expanded) {
+    if let Some(detail) = row.detail.filter(|_| has_detail) {
         let detail_border = ctx.dividers.has_rows() && !is_last_in_section;
         let detail_id: ElementId = (row_id, SharedString::from("detail")).into();
         let indent = if has_selection_col {
@@ -4367,11 +4392,9 @@ fn render_row(
         // Astryx `useTableRowExpansion.tsx`: `expandedCell` uses `spacing-4`
         // block padding and `spacing-5` inline-end padding.
         let [detail_pt, detail_pb] = ctx.trimmed_pad(t.space.s4, false, is_bottom_row);
-        let detail_el = div()
-            .id(detail_id)
+        let panel = div()
+            .id(detail_id.clone())
             .w_full()
-            .when(c_br > 0.0, |this| this.rounded_br(px(c_br)))
-            .when(c_bl > 0.0, |this| this.rounded_bl(px(c_bl)))
             .pt(px(detail_pt))
             .pb(px(detail_pb))
             .pl(px(if indent > 0.0 {
@@ -4380,13 +4403,32 @@ fn render_row(
                 ctx.edge_inline_start
             }))
             .pr(px(t.space.s5))
+            .type_style(&ctx.body_type)
+            .text_color(ctx.text_primary.hsla())
+            .child(wrapped_content(detail));
+        let panel = if ctx.animated_layout {
+            Unfold::faded(&detail_id, panel_shown, panel, window, cx)
+                .spills_open()
+                .into_any_element()
+        } else {
+            panel.into_any_element()
+        };
+        // The row under a folded panel is trimmed, one over a panel is not:
+        // the panel takes the difference back as it folds.
+        let [untrimmed, trimmed] =
+            [false, is_bottom_row].map(|trim| ctx.cell_pad_block(false, trim)[1]);
+        let folded = (untrimmed - trimmed) * (1.0 - panel_shown);
+        // The divider stays out of the fold, which would clip it.
+        let detail_el = div()
+            .w_full()
+            .when(c_br > 0.0, |this| this.rounded_br(px(c_br)))
+            .when(c_bl > 0.0, |this| this.rounded_bl(px(c_bl)))
+            .when(folded > 0.0, |this| this.mb(px(-folded)))
             .when(detail_border, |this| {
                 this.border_b(px(ctx.border_width))
                     .border_color(ctx.border_color.hsla())
             })
-            .type_style(&ctx.body_type)
-            .text_color(ctx.text_primary.hsla())
-            .child(wrapped_content(detail))
+            .child(panel)
             .into_any_element();
         out.push(detail_el);
     }
@@ -4745,6 +4787,7 @@ impl RenderOnce for Table {
             vertical_align: self.vertical_align,
             text_overflow: self.text_overflow,
             auto_layout: children_mode,
+            animated_layout: self.animated_layout,
             border_width,
             border_color: t.color.border,
             header_type,

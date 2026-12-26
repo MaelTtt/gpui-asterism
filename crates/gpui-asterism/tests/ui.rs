@@ -20411,6 +20411,70 @@ mod animated_layout {
         assert!((top(cx, "After") - closed).abs() < 0.01);
     }
 
+    #[gpui::test]
+    fn a_tables_detail_panel_unfolds(cx: &mut TestAppContext) {
+        let open = Rc::new(RefCell::new(None::<SharedString>));
+        let cx = mount(cx, {
+            move || {
+                let row = |key: &'static str| {
+                    TableRow::new(key)
+                        .label(key)
+                        .expanded(open.borrow().as_deref() == Some(key))
+                        .detail(Button::new(format!("in-{key}"), format!("In {key}")))
+                        .cell(TableCell::new(Button::new(key, key)))
+                };
+                // The card's border trims the last row's padding.
+                over_after(
+                    Card::new().child(
+                        Table::new("people")
+                            .animated_layout(true)
+                            .on_toggle_expand({
+                                let open = open.clone();
+                                move |(key, next), window, _| {
+                                    *open.borrow_mut() = next.then(|| key.clone());
+                                    window.refresh();
+                                }
+                            })
+                            .columns([TableColumn::new("name", "Name")])
+                            .rows([row("Ada"), row("Alan")]),
+                    ),
+                )
+            }
+        });
+        // The row's chevron is in its first column.
+        let toggle = |cx: &mut VisualTestContext, name: &str| {
+            let y = top(cx, name);
+            click(cx, 22.0, y);
+        };
+        let closed = top(cx, "After");
+        for (name, below) in [("Ada", "Alan"), ("Alan", "After")] {
+            let rest = top(cx, below);
+            toggle(cx, name);
+            for _ in 0..60 {
+                step(cx, 16);
+            }
+            let opened = top(cx, "After");
+            assert!(opened > closed + 40.0, "{name} opens");
+            assert!(top(cx, below) > rest + 40.0, "{name} moves what follows");
+            toggle(cx, name);
+            glides_back(cx, opened, closed);
+            let inside = format!("In {name}");
+            assert!(
+                cx.update(|window, _| window.try_find_by_label(&inside).is_none()),
+                "a closed panel is out of reach"
+            );
+            toggle(cx, name);
+            glides_back(cx, closed, opened);
+            toggle(cx, name);
+            glides_back(cx, opened, closed);
+        }
+
+        cx.update(|_, cx| cx.set_reduce_motion(true));
+        toggle(cx, "Ada");
+        step(cx, 0);
+        assert!(top(cx, "After") > closed + 40.0, "at once");
+    }
+
     fn rows(order: &Rc<RefCell<Vec<&'static str>>>) -> impl Fn() -> AnyElement + use<> {
         let order = order.clone();
         move || {
