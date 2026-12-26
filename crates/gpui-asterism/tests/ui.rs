@@ -12663,7 +12663,7 @@ fn the_last_batch_keeps_the_place_of_a_focused_load_more_button(cx: &mut TestApp
     let rows = Rc::new(RefCell::new(vec!["row 0".to_owned(), "row 1".to_owned()]));
     let loads = Rc::new(Cell::new(0));
     let cx = mount_in_root(cx, {
-        let (rows, loads) = (rows.clone(), loads.clone());
+        let loads = loads.clone();
         move || {
             div()
                 .child(Button::new("before", "Before"))
