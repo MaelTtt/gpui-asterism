@@ -22,6 +22,8 @@ pub(super) struct Draft {
     pub(super) time: Option<Time>,
     /// Whether its field holds text it could not read.
     pub(super) is_rejected: bool,
+    /// Whether its number was deleted and no other typed.
+    pub(super) is_blank: bool,
 }
 
 impl Draft {
@@ -76,7 +78,7 @@ impl Draft {
             self.filters.clear();
             (self.date, self.time) = (None, None);
         }
-        self.is_rejected = false;
+        (self.is_rejected, self.is_blank) = (false, false);
         self.operator = Some(operator.key.clone());
     }
 
@@ -96,7 +98,7 @@ impl Draft {
     }
 
     pub(super) fn holds_rejected(&self) -> bool {
-        self.is_rejected || self.filters.iter().any(Self::holds_rejected)
+        self.is_rejected || self.is_blank || self.filters.iter().any(Self::holds_rejected)
     }
 
     /// The filter `path` leads to through the groups.

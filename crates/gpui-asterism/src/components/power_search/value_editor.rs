@@ -374,6 +374,7 @@ impl ValueEditor<'_> {
         };
         let write = self.writer(false);
         let rejection = self.rejection();
+        let edit = self.edit.clone();
         NumberInput::new(self.id, text("value", cx))
             .label_hidden(true)
             .placeholder(text("enterNumberPlaceholder", cx))
@@ -383,6 +384,9 @@ impl ValueEditor<'_> {
             .when_some(numbers.units.clone(), NumberInput::units)
             .value(held)
             .on_entry_error_change(rejection)
+            .on_blank_change(move |is_blank, window, cx| {
+                edit(&|draft| draft.is_blank = is_blank, false, window, cx);
+            })
             .on_change(move |number, window, cx| {
                 let Some(number) = *number else {
                     return;

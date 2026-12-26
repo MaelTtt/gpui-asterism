@@ -14,6 +14,7 @@ use gpui::{
 };
 
 use crate::mirror::{self, div};
+use gpui::accesskit::AriaCurrent;
 
 use super::{
     AstryxValue as _, Tooltip, astryx_values,
@@ -30,7 +31,9 @@ use super::{
     wrapped_text::wrapped_text,
 };
 use crate::{
-    AsterismStyled as _, container,
+    AsterismStyled as _,
+    aria::Aria as _,
+    container,
     scope::{scope, scoped_tokens},
     styled::tabular_figures,
     theme::{ActiveTheme as _, ColorExt as _, FontStack},
@@ -984,7 +987,7 @@ impl RenderOnce for ListItem {
             c.background_body
         };
 
-        let layout = RowLayout {
+        let mut layout = RowLayout {
             align: self.align,
             gap: t.space.s2,
             block,
@@ -1051,12 +1054,23 @@ impl RenderOnce for ListItem {
                 .into_any_element();
         }
 
+        let selected = self.selected;
         if self.on_click.is_none() && self.href.is_none() {
             return layout
                 .apply(div().id(self.id), &t, cx)
                 .when(dragged, |this| this.opacity(MOVING_OPACITY))
                 .role(Role::ListItem)
                 .aria_label(self.label)
+                .when(selected || disabled, |this| {
+                    this.aria(move |node| {
+                        if selected {
+                            node.set_aria_current(AriaCurrent::True);
+                        }
+                        if disabled {
+                            node.set_disabled();
+                        }
+                    })
+                })
                 .when_some(description, |this, text| this.aria_description(text))
                 .children(children)
                 .into_any_element();
@@ -1093,8 +1107,19 @@ impl RenderOnce for ListItem {
         let on_click = self.on_click;
         let href = self.href;
         let is_link = href.is_some();
-        layout
+        // Only assistive technology notices the item around the control.
+        let place = layout.place.take();
+        let item = window.is_a11y_active().then(|| {
+            div()
+                .id((self.id.clone(), "item"))
+                .role(Role::ListItem)
+                .when_some(place, in_set)
+                .flex()
+                .flex_col()
+        });
+        let control = layout
             .apply(mirror::Button::new(self.id), &t, cx)
+            .when(selected, |this| this.aria_current(AriaCurrent::True))
             .track_focus(&focus.handle)
             .disabled(disabled)
             .when(is_link, |this| this.role(Role::Link))
@@ -1125,9 +1150,17 @@ impl RenderOnce for ListItem {
             })
             .children(tint)
             .children(children)
-            .children(ring)
-            .into_any_element()
+            .children(ring);
+        match item {
+            Some(item) => item.child(control).into_any_element(),
+            None => control.into_any_element(),
+        }
     }
+}
+
+/// The row's place among the others, for assistive technology.
+fn in_set<E: StatefulInteractiveElement>(row: E, [number, count]: [usize; 2]) -> E {
+    row.aria_position_in_set(number).aria_size_of_set(count)
 }
 
 /// The box of an Astryx `Item` row.
@@ -1149,7 +1182,7 @@ impl RowLayout {
     fn apply<E: Styled + StatefulInteractiveElement>(&self, row: E, t: &Tokens, cx: &App) -> E {
         let [tl, tr, br, bl] = self.corners;
         let row = match self.place {
-            Some([number, count]) => row.aria_position_in_set(number).aria_size_of_set(count),
+            Some(place) => in_set(row, place),
             None => row,
         };
         let row = row

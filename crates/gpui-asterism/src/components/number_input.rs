@@ -64,6 +64,7 @@ const HOLD_MIN_MS: f64 = 50.0;
 
 type ValueHandler = Rc<dyn Fn(&Option<f64>, &mut Window, &mut App)>;
 type EntryErrorHandler = Rc<dyn Fn(&Option<NumberInputEntryError>, &mut Window, &mut App)>;
+type BlankHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 type Formatter = Rc<dyn Fn(f64) -> SharedString>;
 
 /// An Astryx number input: a label and an optional description above a
@@ -94,6 +95,7 @@ pub struct NumberInput {
     value: Option<f64>,
     on_change: Option<ValueHandler>,
     on_entry_error_change: Option<EntryErrorHandler>,
+    on_blank_change: Option<BlankHandler>,
     on_focus: Option<FocusChangeHandler>,
     on_blur: Option<FocusChangeHandler>,
     on_enter: Option<ValueHandler>,
@@ -123,6 +125,7 @@ impl NumberInput {
             value: None,
             on_change: None,
             on_entry_error_change: None,
+            on_blank_change: None,
             on_focus: None,
             on_blur: None,
             on_enter: None,
@@ -412,6 +415,17 @@ impl NumberInput {
         self
     }
 
+    /// Called with whether all the text was deleted and nothing decided yet,
+    /// at each edit and once the draft ends.
+    #[must_use]
+    pub(crate) fn on_blank_change(
+        mut self,
+        handler: impl Fn(bool, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.on_blank_change = Some(Rc::new(handler));
+        self
+    }
+
     /// Called with the number when Enter is pressed in the field, after the
     /// draft commits. A draft that is refused leaves the number as it was.
     #[must_use]
@@ -485,6 +499,7 @@ struct Control {
     read_only: bool,
     on_change: Option<ValueHandler>,
     on_error: Option<EntryErrorHandler>,
+    on_blank_change: Option<BlankHandler>,
     live: bool,
 }
 
@@ -557,6 +572,13 @@ impl Control {
             cx.notify();
         });
         self.report(None, window, cx);
+        self.report_blank(false, window, cx);
+    }
+
+    fn report_blank(&self, is_blank: bool, window: &mut Window, cx: &mut App) {
+        if let Some(handler) = &self.on_blank_change {
+            handler(is_blank, window, cx);
+        }
     }
 
     /// Keeps the whole edit as a draft; a shown rejection ends once the
@@ -581,6 +603,7 @@ impl Control {
         if ends {
             self.report(None, window, cx);
         }
+        self.report_blank(text.trim().is_empty(), window, cx);
         self.report_live(text, window, cx);
     }
 
@@ -613,6 +636,9 @@ impl Control {
             cx.notify();
         });
         self.report(None, window, cx);
+        if blur {
+            self.report_blank(false, window, cx);
+        }
         match decision {
             Commit::Clear => {
                 self.clear(window, cx);
@@ -831,6 +857,7 @@ impl RenderOnce for NumberInput {
             read_only,
             on_change: self.on_change.clone(),
             on_error: self.on_entry_error_change.clone(),
+            on_blank_change: self.on_blank_change.clone(),
             live: self.live,
         });
         if ended || draft.read(cx).rejection != draft.read(cx).reported {

@@ -182,6 +182,17 @@ struct ReorderState {
     said: Option<SharedString>,
     /// A move was reported, and its row's place is not read out yet.
     moved: bool,
+    /// A drop was reported, and whether the row moved is not read out yet.
+    dropped: Option<Dropped>,
+    /// Reorder mode's row is to scroll into view once laid out.
+    reveals: bool,
+    reveal_in: Option<Entity<Scroller>>,
+}
+
+struct Dropped {
+    key: SharedString,
+    from: usize,
+    to: usize,
 }
 
 struct Press {
@@ -341,22 +352,28 @@ impl Session {
                     .clone()
             }));
         }
-        // Reorder mode ends when its handle loses focus or its row goes; a
-        // drag ends when its row goes.
+        // Reorder mode and a drag end when their row goes. Reorder mode
+        // outlives its handle's focus: back on it, the arrows move the row.
         state.update(cx, |s, cx| {
             let index_of = |key: &SharedString| keys.iter().position(|k| k.as_ref() == Some(key));
             if std::mem::take(&mut s.moved)
                 && let Some(index) = s.mode.as_ref().and_then(index_of)
             {
                 s.said = Some(said_place(&names, index, cx));
+                s.reveals = true;
             }
-            if let Some(key) = &s.mode {
-                let focused = index_of(key)
-                    .and_then(|i| focus[i].as_ref())
-                    .is_some_and(|handle| handle.is_focused(window));
-                if !focused {
-                    s.mode = None;
-                }
+            if let Some(Dropped { key, from, to }) = s.dropped.take()
+                && let Some(index) = index_of(&key)
+            {
+                // The app may keep the order.
+                s.said = if index == to {
+                    said_at(&names, "@astryx.list.reorderDropped", to, cx)
+                } else {
+                    said_at(&names, "@astryx.list.reorderCancelled", from, cx)
+                };
+            }
+            if s.mode.as_ref().is_some_and(|key| index_of(key).is_none()) {
+                s.mode = None;
             }
             if s.drag
                 .as_ref()
@@ -458,15 +475,7 @@ impl Session {
 
     /// The message `key` for the row at `index`, by its place.
     fn said_at(&self, key: &str, index: usize, cx: &App) -> Option<SharedString> {
-        Some(translate(
-            cx,
-            key,
-            &[
-                ("label", self.names.get(index)?.clone().into()),
-                ("position", (index + 1).into()),
-                ("total", self.names.len().into()),
-            ],
-        ))
+        said_at(&self.names, key, index, cx)
     }
 
     fn index_of(&self, key: &SharedString) -> Option<usize> {
@@ -484,13 +493,18 @@ impl Session {
         let session = self.clone();
         canvas(
             move |bounds, window, cx| {
-                let scroller = state.read(cx).drag.is_some().then(|| {
+                let s = state.read(cx);
+                let scrolls = s.drag.is_some() || s.reveals;
+                let scroller = scrolls.then(|| {
                     window.with_global_id("reorder-drag".into(), |path, window| {
                         scroller_around(path, window, cx)
                     })
                 });
                 state.update(cx, |s, _| {
                     s.list = Some(bounds);
+                    if s.reveals {
+                        s.reveal_in = scroller.clone().flatten();
+                    }
                     let Some(drag) = &mut s.drag else { return };
                     drag.scroller = scroller.flatten();
                     let scrolled = f32::from(bounds.top()) - drag.list_top;
@@ -555,9 +569,43 @@ impl Session {
         });
     }
 
+    /// Scrolls the container around the list by the least that shows the row
+    /// reorder mode just moved.
+    fn reveal(&self, window: &Window, cx: &mut App) {
+        let (row, scroller) = self.state.update(cx, |s, _| {
+            let reveals = std::mem::take(&mut s.reveals);
+            let row = s.mode.as_ref().filter(|_| reveals);
+            let row = row.and_then(|key| s.rows.get(self.index_of(key)?).copied());
+            (row, s.reveal_in.take())
+        });
+        let (Some(row), Some(scroller)) = (row, scroller) else {
+            return;
+        };
+        let (handle, view) = {
+            let scroller = scroller.read(cx);
+            (scroller.handle.clone(), scroller.view)
+        };
+        let shown = handle.bounds();
+        let step = if row.top() < shown.top() {
+            shown.top() - row.top()
+        } else {
+            (shown.bottom() - row.bottom()).min(px(0.0))
+        };
+        if step == px(0.0) {
+            return;
+        }
+        window.on_next_frame(move |_, cx| {
+            let from = handle.offset();
+            let to = (from.y + step).clamp(-handle.max_offset().y, px(0.0));
+            handle.set_offset(point(from.x, to));
+            cx.notify(view);
+        });
+    }
+
     fn paint(self: &Rc<Self>, window: &mut Window, cx: &mut App) {
         let viewport = f32::from(window.viewport_size().height);
         self.autoscroll(viewport, window, cx);
+        self.reveal(window, cx);
         let s = self.state.read(cx);
         if let Some(line) = self.line(s, viewport, cx) {
             let accent = cx.tokens().color.accent.hsla();
@@ -676,8 +724,16 @@ impl Session {
             s.took_drag = true;
             cx.notify();
             let to = drag.position(viewport, cx);
-            s.said = self.said_at("@astryx.list.reorderDropped", to, cx);
-            (to != drag.index).then_some(ReorderMove { key: drag.key, to })
+            if to == drag.index {
+                s.said = self.said_at("@astryx.list.reorderDropped", to, cx);
+                return None;
+            }
+            s.dropped = Some(Dropped {
+                key: drag.key.clone(),
+                from: drag.index,
+                to,
+            });
+            Some(ReorderMove { key: drag.key, to })
         });
         if let Some(moved) = moved {
             (self.on_reorder)(&moved, window, cx);
@@ -818,6 +874,19 @@ impl Session {
             cx,
         )
     }
+}
+
+/// The message `key` for the row at `index` of those with these `names`.
+fn said_at(names: &[SharedString], key: &str, index: usize, cx: &App) -> Option<SharedString> {
+    Some(translate(
+        cx,
+        key,
+        &[
+            ("label", names.get(index)?.clone().into()),
+            ("position", (index + 1).into()),
+            ("total", names.len().into()),
+        ],
+    ))
 }
 
 /// Where the row at `index` is among rows with these `names`.

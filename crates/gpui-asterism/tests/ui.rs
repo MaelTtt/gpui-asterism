@@ -12325,6 +12325,143 @@ fn list_rows_move_in_reorder_mode(cx: &mut TestAppContext) {
     click(cx, HANDLE_X, row_center(2));
     press(cx, "up");
     assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+
+    // The mode outlives the focus: another handle's arrows move nothing,
+    // and back on the row's, they move it.
+    press(cx, "tab");
+    press(cx, "down");
+    press(cx, "up");
+    assert_eq!(*order.borrow(), ["eggs", "bread", "milk"]);
+    press(cx, "shift-tab");
+    press(cx, "down");
+    assert_eq!(*order.borrow(), ["eggs", "milk", "bread"]);
+}
+
+#[gpui::test]
+fn a_row_moved_in_reorder_mode_scrolls_into_view(cx: &mut TestAppContext) {
+    let order = Rc::new(RefCell::new((0..12).collect::<Vec<usize>>()));
+    let scroll = ScrollHandle::new();
+    let cx = mount_in_root(cx, {
+        let scroll = scroll.clone();
+        move || {
+            let moves = order.clone();
+            let reorderable = Reorderable::new(move |step, window, _| {
+                let mut rows = moves.borrow_mut();
+                let row: usize = step.key.parse().unwrap();
+                rows.retain(|r| *r != row);
+                rows.insert(step.to, row);
+                window.refresh();
+            });
+            let rows = order.borrow().clone();
+            let rows = rows
+                .into_iter()
+                .map(|i| ListItem::new(i, format!("Row {i}")).item_key(i.to_string()));
+            div()
+                .id("area")
+                .w(px(240.0))
+                .h(px(180.0))
+                .overflow_y_scroll()
+                .track_scroll(&scroll)
+                .contain_scroll(&scroll)
+                .child(List::new("rows").reorderable(reorderable).items(rows))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    settle(cx);
+    cx.update(|window, cx| window.focus_next(cx));
+    press(cx, "enter");
+    let step = |cx: &mut VisualTestContext, key: &str| {
+        press(cx, key);
+        settle(cx);
+        cx.update(|window, cx| {
+            window.simulate_next_frame(cx);
+            window.draw(cx).clear(cx);
+        });
+    };
+    for _ in 0..3 {
+        step(cx, "down");
+    }
+    assert_eq!(scroll.offset().y, px(0.0), "the fourth row shows whole");
+    step(cx, "down");
+    let fifth = scroll.offset().y;
+    assert_eq!(fifth, px(-8.0), "just enough for the row");
+    step(cx, "down");
+    assert_eq!(scroll.offset().y, fifth - px(38.0), "a row and the gap");
+    for _ in 0..5 {
+        step(cx, "up");
+    }
+    assert_eq!(scroll.offset().y, px(0.0));
+}
+
+#[gpui::test]
+fn a_dropped_row_says_whether_the_app_moved_it(cx: &mut TestAppContext) {
+    let accepts = Rc::new(Cell::new(false));
+    let order = Rc::new(RefCell::new(vec!["milk", "eggs"]));
+    let cx = mount_in_root(cx, {
+        let accepts = accepts.clone();
+        move || {
+            let (accepts, moves) = (accepts.clone(), order.clone());
+            let reorderable = Reorderable::new(move |_, window, _| {
+                if accepts.get() {
+                    moves.borrow_mut().reverse();
+                    window.refresh();
+                }
+            });
+            let rows = order.borrow().clone().into_iter();
+            div()
+                .w(px(240.0))
+                .child(
+                    List::new("groceries")
+                        .reorderable(reorderable)
+                        .items(rows.map(|key| ListItem::new(key, key).item_key(key))),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let at = |index: usize| point(px(HANDLE_X), px(row_center(index)));
+    let drop = |cx: &mut VisualTestContext| {
+        cx.simulate_mouse_down(at(0), MouseButton::Left, Modifiers::default());
+        settle(cx);
+        for to in [
+            at(0) + point(px(0.0), px(8.0)),
+            at(1) + point(px(0.0), px(6.0)),
+        ] {
+            cx.simulate_mouse_move(to, Some(MouseButton::Left), Modifiers::default());
+            settle(cx);
+        }
+        cx.simulate_mouse_up(at(1), MouseButton::Left, Modifiers::default());
+        settle(cx);
+        announced(cx).pop().map(|(text, _)| text)
+    };
+    let kept = "Reorder cancelled, back to position 1 of 2";
+    assert_eq!(drop(cx).as_deref(), Some(kept));
+    accepts.set(true);
+    assert_eq!(drop(cx).as_deref(), Some("Dropped, position 2 of 2"));
+}
+
+#[gpui::test]
+fn list_rows_tell_what_they_are_and_their_states(cx: &mut TestAppContext) {
+    use gpui::accesskit::AriaCurrent;
+    let cx = mount(cx, || {
+        List::new("files")
+            .item(ListItem::new("notes", "Notes").selected(true))
+            .item(ListItem::new("old", "Old").disabled(true))
+            .item(
+                ListItem::new("photos", "Photos")
+                    .selected(true)
+                    .on_click(|_, _, _| {}),
+            )
+            .into_any_element()
+    });
+    for name in ["Notes", "Photos"] {
+        let current = written_node(cx, name).aria_current();
+        assert_eq!(current, Some(AriaCurrent::True), "{name}");
+    }
+    assert!(written_node(cx, "Old").is_disabled());
+    assert_eq!(nodes_with_role(cx, "ListItem").len(), 3);
+    assert_eq!(nodes_with_role(cx, "Button").len(), 1);
 }
 
 #[gpui::test]
@@ -24408,6 +24545,23 @@ mod power_search {
         apply(cx);
         assert_eq!(log.changes(), ["Add 0"]);
         assert_eq!(log.value(0), PowerSearchValue::Integer(15));
+        assert!(!edits(cx));
+    }
+
+    #[gpui::test]
+    fn enter_on_a_deleted_number_saves_nothing(cx: &mut TestAppContext) {
+        let held = PowerSearchFilter::new("size", "over", PowerSearchValue::Integer(15));
+        let log = Log::holding([held]);
+        let cx = open(cx, &log, |search| search);
+        click_named(cx, "Size: over 15");
+        key(cx, "secondary-a");
+        key(cx, "backspace");
+        key(cx, "enter");
+        assert!(edits(cx) && log.changes().is_empty());
+        type_text(cx, "20");
+        key(cx, "enter");
+        assert_eq!(log.changes(), ["Edit 0"]);
+        assert_eq!(log.value(0), PowerSearchValue::Integer(20));
         assert!(!edits(cx));
     }
 
