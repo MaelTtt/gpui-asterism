@@ -295,7 +295,7 @@ fn reachable(blocked: bool, part: impl IntoElement) -> AnyElement {
         .flex_col()
         .min_w_0()
         .child(part)
-        .child(div().absolute().inset_0().occlude())
+        .child(div().absolute().inset_0().block_mouse_except_scroll())
         .into_any_element()
 }
 

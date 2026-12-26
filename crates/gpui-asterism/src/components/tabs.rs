@@ -964,7 +964,7 @@ impl RenderOnce for TabList {
                         .text_color(c.text_secondary.hsla())
                         .hover(move |s| s.text_color(text_primary))
                         .cursor_pointer()
-                        .occlude()
+                        .block_mouse_except_scroll()
                         .child(current_color_icon(
                             glyph.directional().of(icons),
                             f32::from(window.rem_size()),

@@ -591,7 +591,7 @@ impl RenderOnce for TextArea {
             .child(
                 div()
                     .id(grip_id.clone())
-                    .occlude()
+                    .block_mouse_except_scroll()
                     .absolute()
                     .right(px(border_width + wrap_end))
                     .bottom(px(border_width + wrap_bottom))

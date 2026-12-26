@@ -597,7 +597,7 @@ impl RenderOnce for Carousel {
                     .rounded(px(t.radius.full))
                     .bg(t.color.background_popover.hsla())
                     .when(shown < 1.0, |this| this.opacity(shown))
-                    .when(reach, gpui::InteractiveElement::occlude)
+                    .when(reach, gpui::InteractiveElement::block_mouse_except_scroll)
                     .when(!outset.is_empty(), |this| {
                         this.child(drop_shadows(outset, corners, 0.0))
                     })

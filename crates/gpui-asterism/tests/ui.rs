@@ -2222,6 +2222,44 @@ fn a_wheel_scrolls_only_the_innermost_area_until_its_end(cx: &mut TestAppContext
 }
 
 #[gpui::test]
+fn the_wheel_scrolls_the_page_through_a_control_over_content(cx: &mut TestAppContext) {
+    let page = gpui::ScrollHandle::new();
+    let cx = mount(cx, {
+        let page = page.clone();
+        move || {
+            div()
+                .id("page")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&page)
+                .child(
+                    gpui_asterism::ChatComposer::new("composer")
+                        .disabled(true)
+                        .on_submit(|_, _, _| {}),
+                )
+                .child(gpui_asterism::Carousel::new("row").label("Row").children(
+                    (0..5).map(|_| div().flex_none().w(px(100.0)).h(px(80.0)).child("x")),
+                ))
+                .child(div().h(px(2000.0)))
+                .into_any_element()
+        }
+    });
+    settle(cx);
+    let next = cx.update(|window, _| window.find_by_label("Scroll right").bounds().center());
+    for at in [point(px(60.0), px(20.0)), next] {
+        page.set_offset(point(px(0.0), px(0.0)));
+        settle(cx);
+        cx.simulate_event(ScrollEvent {
+            position: at,
+            delta: ScrollDelta::Pixels(point(px(0.0), px(-30.0))),
+            ..Default::default()
+        });
+        settle(cx);
+        assert_eq!(page.offset().y, px(-30.0), "at {at:?}");
+    }
+}
+
+#[gpui::test]
 fn an_upright_wheel_over_what_scrolls_sideways_scrolls_the_page(cx: &mut TestAppContext) {
     let page = gpui::ScrollHandle::new();
     let cx = mount(cx, {
