@@ -16,6 +16,7 @@ use super::{
     Avatar, AvatarShape, AvatarSize,
     avatar::{GROUP_RING_WIDTH, Side},
     focus::ControlFocus,
+    one_stop::OneTabStop,
     wrapped_text::wrapped_content,
 };
 use crate::{
@@ -177,12 +178,12 @@ impl RenderOnce for AvatarGroup {
             // GPUI Kit's toolbar moves focus between the faces with the arrow
             // keys, as Astryx's roving focus does.
             let hint = translate(cx, "@astryx.avatarGroup.keyboardHint", &[]);
-            let mut toolbar = mirror::Toolbar::new(self.id)
+            let mut toolbar = mirror::Toolbar::new(self.id.clone())
                 .aria_label(label)
                 .aria_description(hint)
                 .children(faces);
             *toolbar.style() = row(StyleRefinement::default());
-            toolbar.into_any_element()
+            OneTabStop::new(self.id, toolbar).into_any_element()
         } else {
             let mut group = div()
                 .id(self.id)

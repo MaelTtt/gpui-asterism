@@ -83,6 +83,7 @@ mod multi_selector;
 mod nav_icon;
 mod number_input;
 mod number_parse;
+mod one_stop;
 mod option_layer;
 mod outline;
 mod overflow_list;
@@ -338,6 +339,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     drawer::init(cx);
     dropdown_menu::init(cx);
     menu_bar::init(cx);
+    one_stop::init(cx);
     power_search::init(cx);
     selection::init(cx);
     selector_field::init(cx);

@@ -22,6 +22,7 @@ use super::{
     InputStatus, PopoverPlacement, Tooltip, astryx_values,
     field::{Field, Optionality, described_by},
     focus::ControlFocus,
+    one_stop::OWN_ARROWS,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -855,6 +856,7 @@ impl RenderOnce for Slider {
                         SharedString::from(format!("thumb-focus-{thumb_idx}")),
                     ))
                     .test_support()
+                    .key_context(OWN_ARROWS)
                     .track_focus(&focus.handle.clone().tab_stop(true))
                     .role(Role::Slider)
                     .when_some(thumb_label, |this, lbl| this.aria_label(lbl))

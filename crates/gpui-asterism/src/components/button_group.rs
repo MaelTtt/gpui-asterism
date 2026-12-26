@@ -9,7 +9,7 @@ use gpui::{
 
 use crate::mirror;
 
-use super::{ElementSize, Elevation, drop_shadows, padding_box};
+use super::{ElementSize, Elevation, drop_shadows, one_stop::OneTabStop, padding_box};
 use crate::{
     container::{ButtonGroupMember, current_size, publish_button_group_member, publish_size},
     theme::{ActiveTheme as _, shadows},
@@ -128,7 +128,7 @@ impl RenderOnce for ButtonGroup {
         let radius = t.radius.element;
         // GPUI Kit's toolbar moves focus between the members with the arrow
         // keys, as Astryx's roving focus does.
-        let mut group = mirror::Toolbar::new(self.id)
+        let mut group = mirror::Toolbar::new(self.id.clone())
             .axis(self.orientation)
             .aria_label(self.label)
             .flex()
@@ -145,7 +145,7 @@ impl RenderOnce for ButtonGroup {
             })
             .children(members);
         group.style().refine(&self.style);
-        publish_size(size, group)
+        publish_size(size, OneTabStop::new(self.id, group))
     }
 }
 

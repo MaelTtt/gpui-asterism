@@ -5,8 +5,11 @@ use gpui::{
     Anchor, AnyElement, App, Bounds, Element, ElementId, Entity, FocusHandle, Focusable as _,
     GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
     ParentElement as _, Pixels, Point, RenderOnce, SharedString, Size, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window, base::LayoutDirection, canvas, point,
-    prelude::FluentBuilder as _, px, relative,
+    StatefulInteractiveElement as _, Styled as _, Window,
+    base::{FocusTrapElement as _, LayoutDirection},
+    canvas, point,
+    prelude::FluentBuilder as _,
+    px, relative,
 };
 
 use crate::mirror::{Div, div, on_layer};
@@ -836,6 +839,10 @@ impl RenderOnce for Popover {
                 let entering = entrance(entrance_id, true, gap, window, cx);
                 let t = cx.tokens();
                 let radius = t.radius.container;
+                let trap = window
+                    .use_keyed_state("trap-focus", cx, |_, cx| cx.focus_handle().tab_stop(false))
+                    .read(cx)
+                    .clone();
                 let handle = state.focus_handle(cx);
                 let focus = ControlFocus {
                     visible: is_focus_visible(&handle, window),
@@ -885,7 +892,9 @@ impl RenderOnce for Popover {
                     .child(content)
                     .child(placed.measure_layer())
                     .children(focus.ring(&t, t.focus.outline_color, radius, 0.0))
-                    .children(close);
+                    .children(close)
+                    // Astryx keeps Tab inside an open popover.
+                    .focus_trap("trap", &trap);
                 let step = (toward.0 * entering.step, toward.1 * entering.step);
                 // Themes recolor text inside the surface (`astryx-popover`).
                 scope(

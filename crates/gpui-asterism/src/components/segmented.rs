@@ -16,6 +16,7 @@ use super::{
     AstryxValue as _, ElementSize, astryx_values, drop_shadows,
     focus::{ControlFocus, is_focus_visible},
     keyboard_hint::KeyboardHint,
+    one_stop::OWN_ARROWS,
     padding_box, paint_outside,
     tooltip::Tooltip,
     truncate::truncated_line,
@@ -525,7 +526,7 @@ impl RenderOnce for SegmentedControl {
 
         let [top, right, bottom, left] = padding;
         let style = self.style;
-        let hint_layer = hint.element(cx);
+        let hint_layer = hint.element(Axis::Horizontal, cx);
         let message = self
             .disabled_message
             .filter(|_| self.disabled)
@@ -550,6 +551,7 @@ impl RenderOnce for SegmentedControl {
             .when_some(disabled_reason, |this, reason| {
                 this.aria_description(reason)
             })
+            .key_context(OWN_ARROWS)
             .capture_key_down(hint.on_key_down())
             .flex()
             .items_center()

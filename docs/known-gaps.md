@@ -175,12 +175,11 @@ masks or slanting a font without italics.
   Chrome's in the themes on Liberation Sans, from the same font metric
   rounding as other text.
 - `AvatarGroup` moves focus between clickable faces with GPUI Kit's
-  `Toolbar`: the arrow keys wrap through them as in Astryx, but each
-  clickable face (and a clickable overflow) is its own Tab stop where
-  Astryx's group is one Tab stop with roving focus, Home and End do not
-  jump to the ends, and such a group announces itself as a toolbar rather
-  than a group. Astryx's keyboard hint is the toolbar's accessible
-  description.
+  `Toolbar`, so such a group announces itself as a toolbar rather than a
+  group. It is one Tab stop, as in Astryx, though assistive technology is
+  told of each face as a stop of its own (`one_stop.rs` answers Tab for the
+  group, as GPUI cannot take a stop from an element it is given). Astryx's
+  keyboard hint is the toolbar's accessible description.
 - `Banner`'s edge compensation pulls in a ghost `Button` passed as
   `end_content` directly, not one wrapped in another element.
 - An element in a `Blockquote`'s cite whose line is taller than the cite's
@@ -203,9 +202,9 @@ masks or slanting a font without italics.
   showing a cut label on keyboard focus. With an `href` it opens the link
   with the platform, so `target`, `rel` and `as` are not ported.
 - `ButtonGroup` moves focus with GPUI Kit's `Toolbar`, with `AvatarGroup`'s
-  gaps: each button is its own Tab stop where Astryx's group is one Tab stop
-  with roving focus, Home and End do not jump to the ends, and the group
-  announces itself as a toolbar rather than a group. A disabled group's
+  gaps: it announces itself as a toolbar rather than a group. In a
+  `Toolbar`, Tab goes on from the group to the toolbar's next control, since
+  the arrow keys stay in the group. A disabled group's
   buttons leave the tab order, as a disabled `Button` does, where Astryx
   keeps the group's one stop. The touch presentation (a press that slides
   across the buttons, grown touch targets) is not ported. Its parity cases with solid
@@ -805,13 +804,13 @@ masks or slanting a font without italics.
   takes no names from PowerSearch (Astryx's `TokenNamingContext`), and
   a link token with a remove button has no Cmd/Ctrl-click to open in a new
   tab.
-- `Toolbar` moves focus with GPUI Kit's `Toolbar`, with `AvatarGroup`'s
-  gaps: each control is its own Tab stop where Astryx's toolbar is one Tab
-  stop with roving focus, and Home and End do not jump to the ends. It
-  shows no "← → to navigate" hint (the hint is placed from the focused
-  item, which a toolbar of arbitrary controls cannot measure) and does not
-  watch its lanes wrap to move a bottom divider onto a tab list's
-  indicator.
+- `Toolbar` is one Tab stop as in Astryx, but from a control that uses the
+  arrow keys itself (a text field, a slider, a segmented control, a
+  `ButtonGroup`) Tab goes on to the toolbar's next control rather than
+  leaving it: the arrow keys never bring focus out of these here. Its
+  "← → to navigate" hint shows on the library's buttons and avatars only,
+  which note where they are. It does not watch its lanes wrap to move a
+  bottom divider onto a tab list's indicator.
 - `Tooltip` fades and slides in as Astryx's does, but does not grow from 95%
   (GPUI cannot scale an element). It does not describe its trigger to screen
   readers (`aria-describedby`): GPUI's accessibility tree has no relations

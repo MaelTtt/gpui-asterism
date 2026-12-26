@@ -13,7 +13,7 @@ use crate::mirror::{self, Div, div};
 
 use super::{
     Button, ElementSize, IconButton, OverflowList, Section, SectionDivider, SectionVariant,
-    SpacingStep, Tab, TabList,
+    SpacingStep, Tab, TabList, one_stop::OneTabStop,
 };
 use crate::{
     container::{AlignsEdges, publish_scoped, publish_size},
@@ -288,7 +288,7 @@ impl RenderOnce for Toolbar {
             }
         }
 
-        let row = mirror::Toolbar::new(self.id)
+        let row = mirror::Toolbar::new(self.id.clone())
             .axis(self.orientation)
             .aria_label(self.label)
             .flex()
@@ -305,7 +305,10 @@ impl RenderOnce for Toolbar {
         section.style().refine(&self.style);
         publish_scoped(
             AlignsEdges(true),
-            publish_size(self.size, section.child(row)),
+            publish_size(
+                self.size,
+                section.child(OneTabStop::new(self.id, row).hint(self.orientation)),
+            ),
         )
     }
 }

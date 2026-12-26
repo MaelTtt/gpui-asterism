@@ -668,6 +668,138 @@ fn toolbar_arrows_move_across_its_lanes(cx: &mut TestAppContext) {
     );
 }
 
+/// The name of the button, field or segment that has focus.
+fn focused_label(cx: &mut VisualTestContext) -> Option<String> {
+    [Role::Button, Role::TextInput, Role::RadioButton]
+        .into_iter()
+        .find_map(|role| focused_of(cx, role))
+}
+
+/// A toolbar between two buttons, holding buttons, a button group, a text
+/// field and a segmented control.
+#[gpui::test]
+fn a_toolbar_is_one_tab_stop(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .child(Button::new("before", "Before"))
+            .child(
+                Toolbar::new("tools", "Tools")
+                    .start(Button::new("cut", "Cut"))
+                    .start(Button::new("copy", "Copy"))
+                    .start(
+                        ButtonGroup::new("history", "History")
+                            .child(Button::new("undo", "Undo"))
+                            .child(Button::new("redo", "Redo")),
+                    )
+                    .start(TextInput::new("find", "Find").label_hidden(true))
+                    .start(
+                        SegmentedControl::new("view", "View")
+                            .value("list")
+                            .item(SegmentedControlItem::new("list", "List"))
+                            .item(SegmentedControlItem::new("grid", "Grid"))
+                            .on_change(|_, _, _| {}),
+                    )
+                    .end(Button::new("save", "Save")),
+            )
+            .child(Button::new("after", "After"))
+            .into_any_element()
+    });
+    activate(cx);
+    let mut go = |keys: &[&str], to: &str, why: &str| {
+        for key in keys {
+            press_settled(cx, key);
+        }
+        assert_eq!(focused_label(cx).as_deref(), Some(to), "{why}");
+    };
+    go(&["tab"], "Before", "the first stop of the window");
+    go(&["tab"], "Cut", "Tab enters at the first item");
+    go(&["tab"], "After", "and leaves from there");
+    go(
+        &["shift-tab"],
+        "Cut",
+        "entered backward, the same item has it",
+    );
+    go(&["right"], "Copy", "arrows move inside");
+    go(&["shift-tab"], "Before", "Shift-Tab leaves");
+    go(&["tab"], "Copy", "the item that had focus gets it back");
+    go(&["end"], "Save", "End goes to the last item");
+    go(&["home"], "Cut", "and Home to the first");
+    go(&["left", "tab"], "After", "the last item leaves too");
+    go(
+        &["shift-tab", "home", "right", "right"],
+        "Undo",
+        "into a group",
+    );
+    go(&["right"], "Redo", "whose arrows stay in it");
+    go(&["tab"], "Find", "so Tab goes on in the toolbar");
+    go(&["tab"], "List", "a field's arrows move its caret");
+    go(&["tab"], "Save", "a control's own arrows choose in it");
+    go(&["tab"], "After", "and the last item leaves");
+    go(&["tab"], "Before", "around the window's end");
+
+    cx.update(|window, cx| {
+        gpui::base::LayoutDirection::Rtl.set_global(cx);
+        window.refresh();
+    });
+    settle(cx);
+    let mut go = |keys: &[&str], to: &str| {
+        for key in keys {
+            press_settled(cx, key);
+        }
+        assert_eq!(focused_label(cx).as_deref(), Some(to), "right to left");
+    };
+    go(&["tab", "home"], "Cut");
+    go(&["left"], "Copy");
+    go(&["tab"], "After");
+}
+
+/// A menu's keys stay its own while it is open from a toolbar.
+#[gpui::test]
+fn a_menu_opened_from_a_toolbar_keeps_its_keys(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .child(
+                Toolbar::new("tools", "Tools")
+                    .start(Button::new("cut", "Cut"))
+                    .start(
+                        Popover::new("more", Button::new("open", "Open"))
+                            .has_close_button(false)
+                            .content(
+                                div()
+                                    .child(Button::new("one", "One"))
+                                    .child(Button::new("two", "Two")),
+                            ),
+                    ),
+            )
+            .child(Button::new("after", "After"))
+            .into_any_element()
+    });
+    activate(cx);
+    for key in ["tab", "right", "enter"] {
+        press_settled(cx, key);
+        settle(cx);
+    }
+    settle(cx);
+    let mut go = |keys: &[&str], to: &str, why: &str| {
+        for key in keys {
+            press_settled(cx, key);
+            settle(cx);
+        }
+        assert_eq!(focused_label(cx).as_deref(), Some(to), "{why}");
+    };
+    go(&[], "One", "the popover takes focus");
+    go(&["tab"], "Two", "Tab moves in it");
+    go(&["tab"], "One", "and stays in it");
+    go(
+        &["right"],
+        "One",
+        "arrows do not take it back to the toolbar",
+    );
+    go(&["end"], "One", "nor does End");
+    go(&["escape"], "Open", "closing it returns to its button");
+    go(&["tab"], "After", "which is an item of the toolbar again");
+}
+
 #[gpui::test]
 fn button_group_arrows_move_between_its_buttons(cx: &mut TestAppContext) {
     let clicks = Rc::new(RefCell::new(Vec::new()));
@@ -11491,6 +11623,41 @@ fn a_segmented_control_shows_its_keyboard_hint_once(cx: &mut TestAppContext) {
     press(cx, "tab");
     wait(cx, 200);
     assert!(keyboard_hint(cx).is_none());
+}
+
+#[gpui::test]
+fn a_toolbar_shows_its_keyboard_hint_once(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .child(
+                Toolbar::new("tools", "Tools")
+                    .start(Button::new("cut", "Cut"))
+                    .start(Button::new("copy", "Copy")),
+            )
+            .child(Button::new("after", "After"))
+            .into_any_element()
+    });
+    activate(cx);
+    press(cx, "tab");
+    settle(cx);
+    wait(cx, 200);
+    let (opacity, top) = keyboard_hint(cx).expect("the hint shows on keyboard entry");
+    let (_, center) = center_of(cx, "Cut");
+    let below = cx.update(|_, cx| cx.tokens().size.element_md / 2.0 + cx.tokens().space.s2);
+    assert_eq!(opacity, 1.0);
+    assert!((top - center - below).abs() < 0.01, "below Cut: {top}");
+
+    press(cx, "right");
+    settle(cx);
+    wait(cx, 200);
+    assert_eq!(focused_label(cx).as_deref(), Some("Copy"));
+    assert!(keyboard_hint(cx).is_none(), "an arrow key dismisses it");
+    for key in ["tab", "shift-tab"] {
+        press_settled(cx, key);
+    }
+    wait(cx, 200);
+    assert_eq!(focused_label(cx).as_deref(), Some("Copy"));
+    assert!(keyboard_hint(cx).is_none(), "it does not come back");
 }
 
 #[gpui::test]

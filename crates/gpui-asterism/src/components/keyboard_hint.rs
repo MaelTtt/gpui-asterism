@@ -6,13 +6,13 @@ use std::{sync::Arc, time::Duration};
 
 use asterism_tokens::Tokens;
 use gpui::{
-    AnyElement, App, ElementId, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
+    AnyElement, App, Axis, ElementId, Entity, InteractiveElement as _, IntoElement, KeyDownEvent,
     ParentElement as _, Styled as _, Window, anchored,
     base::{
         POPUP_PRIORITY, layer_priority,
         motion::{self, Transition},
     },
-    deferred, point,
+    canvas, deferred, point,
     prelude::FluentBuilder as _,
     px,
 };
@@ -21,6 +21,7 @@ use crate::mirror::{div, layered};
 
 use super::{
     Kbd, PopoverAlignment, PopoverPlacement,
+    focus::bounds_of,
     kbd::KEY_BORDER_BOTTOM,
     popover::{Placed, place},
     wrapped_text::wrapped_text,
@@ -135,17 +136,46 @@ impl KeyboardHint {
         self.placed.measure_trigger(self.shown)
     }
 
-    /// The hint layer while it shows or fades out: add it to the group's
-    /// positioned root, as it is placed from the item [`Self::measure`]
-    /// notes.
-    /// It shows the left and right arrows: the groups ported so far move
-    /// along a row (Astryx's `orientation: 'horizontal'`).
-    pub(crate) fn element(&self, cx: &App) -> Option<AnyElement> {
+    /// The same for a group of items it did not build, from where the
+    /// focused one says it is ([`ControlFocus::locator`]): add it to the
+    /// group after them. A control that does not say gets no hint.
+    ///
+    /// [`ControlFocus::locator`]: super::focus::ControlFocus::locator
+    pub(crate) fn measure_focused(&self) -> impl IntoElement + use<> {
+        let (geometry, shown) = (self.placed.geometry.clone(), self.shown);
+        canvas(
+            move |_, window, cx| {
+                if !shown {
+                    return;
+                }
+                let bounds = window.focused(cx).and_then(|focused| bounds_of(&focused));
+                let moved = geometry.update(cx, |geometry, _| {
+                    let moved = geometry.trigger != bounds;
+                    geometry.trigger = bounds;
+                    moved
+                });
+                if moved {
+                    window.request_animation_frame();
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .size_0()
+    }
+
+    /// The hint layer while it shows or fades out, with the arrow keys along
+    /// `axis`: add it to the group's positioned root, as it is placed from
+    /// the item [`Self::measure`] notes.
+    pub(crate) fn element(&self, axis: Axis, cx: &App) -> Option<AnyElement> {
         if !self.shown && self.opacity <= 0.0 {
             return None;
         }
         let t = cx.tokens();
-        let keys = ["left", "right"];
+        let keys = match axis {
+            Axis::Horizontal => ["left", "right"],
+            Axis::Vertical => ["up", "down"],
+        };
         let label = translate(cx, "@astryx.keyboardHint.toNavigate", &[]);
         let below = keys_below(&t);
         anchored_hint(

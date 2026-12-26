@@ -35,6 +35,7 @@ use super::{
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, turned},
     keyboard_hint::KeyboardHint,
+    one_stop::OWN_ARROWS,
     padding_box,
     popover::{Placed, anchor, place, toward},
     scroll_chain::ContainScroll as _,
@@ -871,6 +872,7 @@ impl RenderOnce for TabList {
             .collect();
         let tab_strip = mirror::Tabs::new(self.id.clone())
             .aria_label(label)
+            .key_context(OWN_ARROWS)
             .capture_key_down(hint.on_key_down())
             .flex()
             .items_stretch()
@@ -1018,7 +1020,7 @@ impl RenderOnce for TabList {
             .child(tab_strip)
             .children(fades.into_iter().flatten())
             .children(arrows.into_iter().flatten())
-            .children(hint.element(cx))
+            .children(hint.element(gpui::Axis::Horizontal, cx))
             .map(|mut this| {
                 this.style().refine(&style);
                 this
