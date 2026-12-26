@@ -18,7 +18,7 @@ use crate::{
     aria::{Aria as _, read_as, read_id},
     mirror::{self, Div, div},
 };
-use gpui::accesskit::AriaCurrent;
+use gpui::accesskit::{Action, AriaCurrent};
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, Icon, Link, NavIcon, PopoverAlignment,
@@ -1766,7 +1766,12 @@ impl RenderOnce for SideNavItem {
                 let trigger = mirror::Button::new(ElementId::Name(format!("{id}-trigger").into()))
                     .accessibility_label(self.label)
                     .aria_expanded(hover.read(cx).is_open())
-                    .when(selected, |b| b.aria_current(AriaCurrent::Page))
+                    .aria(move |node| {
+                        node.add_action(Action::Click);
+                        if selected {
+                            node.set_aria_current(AriaCurrent::Page);
+                        }
+                    })
                     .track_focus(&focus.handle)
                     .relative()
                     .flex()

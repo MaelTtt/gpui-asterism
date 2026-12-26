@@ -1496,6 +1496,7 @@ impl RenderOnce for HeadingMenu {
         let button = mirror::Button::new((id.clone(), "menu"))
             .accessibility_label(button_label)
             .aria_expanded(is_open)
+            .aria_clickable()
             .track_focus(&focus.handle)
             .relative()
             .rounded(px(t.radius.element))

@@ -47,6 +47,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::Aria as _,
     container::{AlignsEdges, current_scoped, publish_scoped},
     fade,
     i18n::translate,
@@ -396,6 +397,7 @@ impl Trigger {
             .apply(mirror::Button::new((id.clone(), "button")))
             .accessibility_label(label.clone())
             .aria_expanded(is_open)
+            .aria_clickable()
             .track_focus(&focus.handle)
             .relative()
             .flex_row()

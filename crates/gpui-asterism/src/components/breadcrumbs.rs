@@ -13,7 +13,7 @@ use crate::{
     aria::Aria as _,
     mirror::{self, div},
 };
-use gpui::accesskit::{AriaCurrent, HasPopup};
+use gpui::accesskit::{Action, AriaCurrent, HasPopup};
 
 use super::{
     DropdownMenu, DropdownMenuEntry, ElementSize, PopoverAlignment, PopoverPlacement, Text,
@@ -270,6 +270,7 @@ impl RenderOnce for Breadcrumbs {
                         }
                         if opens_menu {
                             node.set_has_popup(HasPopup::Menu);
+                            node.add_action(Action::Click);
                         }
                     })
                     .child(content(text, icon))

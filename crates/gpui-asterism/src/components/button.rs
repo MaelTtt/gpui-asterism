@@ -12,7 +12,7 @@ use crate::{
     aria::{Aria as _, ControlStates},
     mirror::{self, div},
 };
-use gpui::accesskit::{AriaCurrent, HasPopup};
+use gpui::accesskit::{Action, AriaCurrent, HasPopup};
 
 use super::{
     ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, RowLayer, Spinner, SpinnerShade,
@@ -716,6 +716,11 @@ impl RenderOnce for Button {
                     states.write(node);
                     if let Some(popup) = popup {
                         node.set_has_popup(popup);
+                        // GPUI says so only of an element with a click
+                        // listener; the popup around this one has it.
+                        if !(disabled || busy) {
+                            node.add_action(Action::Click);
+                        }
                     }
                     if let Some(current) = current {
                         node.set_aria_current(current);

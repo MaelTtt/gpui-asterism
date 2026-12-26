@@ -24,7 +24,7 @@ use crate::{
     aria::{Aria as _, ControlStates},
     mirror::{self, Div, div},
 };
-use gpui::accesskit::HasPopup;
+use gpui::accesskit::{Action, HasPopup};
 
 use super::{
     AstryxValue as _, Divider, ElementSize, EnterKeyHint, InputStatus, InputStatusType,
@@ -615,6 +615,9 @@ impl TriggerBox<'_> {
             .aria(move |node| {
                 states.write(node);
                 node.set_has_popup(popup);
+                if can_open {
+                    node.add_action(Action::Click);
+                }
                 if let Some(value) = value {
                     node.set_value(value.to_string());
                 }

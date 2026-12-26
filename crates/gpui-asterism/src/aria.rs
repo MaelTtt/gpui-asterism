@@ -13,7 +13,7 @@ use std::{
 use gpui::{
     AnyElement, App, ElementId, InteractiveElement as _, IntoElement, RenderOnce, Role,
     SharedString, StatefulInteractiveElement, Window,
-    accesskit::{AriaCurrent, Invalid, Live, Node},
+    accesskit::{Action, AriaCurrent, Invalid, Live, Node},
 };
 
 use crate::mirror::Div;
@@ -63,6 +63,12 @@ pub(crate) trait Aria: StatefulInteractiveElement {
     /// The current page, step or date among its siblings.
     fn aria_current(self, current: AriaCurrent) -> Self {
         self.aria(move |node| node.set_aria_current(current))
+    }
+
+    /// Lets assistive technology click the element, whose clicks the popup
+    /// around it takes: GPUI offers that only with a click listener.
+    fn aria_clickable(self) -> Self {
+        self.aria(|node| node.add_action(Action::Click))
     }
 
     /// Disabled, for an element that keeps its place in the tab order.
