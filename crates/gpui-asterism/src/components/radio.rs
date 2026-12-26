@@ -15,7 +15,7 @@ use super::{
     focus::{ControlFocus, hover_group},
     indicator::{IndicatorColors, with_press_overlay},
     list::{ItemAlign, strut},
-    nested_press::NestedPress,
+    nested_press::{NestedPress, keep_presses},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -332,6 +332,7 @@ impl RenderOnce for RadioList {
                     })
                     .gap(px(t.space.s2))
                     .when(!disabled, |this| this.cursor_pointer())
+                    .when(disabled, keep_presses)
                     .when_some(on_change, |this, on_change| {
                         this.on_any_mouse_down(nested.watch()).on_change(
                             move |_, event, window, cx| {

@@ -37,6 +37,7 @@ mod markdown;
 #[cfg(not(target_os = "macos"))]
 mod menu_bar;
 mod menus;
+mod nested;
 mod notices;
 mod number_input;
 mod opening_a_menu;

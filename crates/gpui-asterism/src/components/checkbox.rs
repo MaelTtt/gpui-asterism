@@ -21,6 +21,7 @@ use super::{
     focus::{ControlFocus, FocusChangeHandler, hover_group, watch_focus},
     icon::{Glyph, current_color_icon},
     indicator::{IndicatorColors, with_press_overlay},
+    nested_press::keep_presses,
     toggle_setters,
 };
 use crate::{
@@ -277,6 +278,7 @@ impl RenderOnce for Checkbox {
             .min_w_0()
             .gap(px(t.space.s2))
             .when(!disabled, |this| this.cursor_pointer())
+            .when(disabled, keep_presses)
             .when_some(on_change, |this, on_change| {
                 this.on_change(move |state, _, window, cx| {
                     on_change(&(state == CheckboxState::Checked), window, cx);

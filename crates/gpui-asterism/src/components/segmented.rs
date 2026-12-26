@@ -16,6 +16,7 @@ use super::{
     AstryxValue as _, ElementSize, astryx_values, drop_shadows,
     focus::{ControlFocus, is_focus_visible},
     keyboard_hint::KeyboardHint,
+    nested_press::keep_presses,
     one_stop::OWN_ARROWS,
     padding_box, paint_outside,
     radio_keys::horizontal_radio_keys,
@@ -457,6 +458,7 @@ impl RenderOnce for SegmentedControl {
                         this.aria_description(reason)
                     })
                     .set_position(i + 1, count)
+                    .when(disabled, keep_presses)
                     .relative()
                     .flex()
                     .items_center()

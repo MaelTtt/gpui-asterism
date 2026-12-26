@@ -2,9 +2,15 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui::{App, ClickEvent, ElementId, MouseDownEvent, Window};
+use gpui::{App, ClickEvent, ElementId, InteractiveElement, MouseDownEvent, Window};
 
 use super::selection::selected_text;
+
+/// Keeps a disabled control's presses from the surface it is in, as a focusable
+/// one does: GPUI Kit's disabled checkbox and radio take no focus.
+pub(super) fn keep_presses<E: InteractiveElement>(control: E) -> E {
+    control.on_any_mouse_down(|_, window, _| window.prevent_default())
+}
 
 /// Whether the press a click ends began on a control inside a clickable
 /// surface (a card, a row), which keeps that click. GPUI's focusable elements
