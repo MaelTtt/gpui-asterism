@@ -803,7 +803,14 @@ impl RenderOnce for FileInput {
             .when(dropzone && !locked, |this| this.child(drop_target(&state)));
         let control = scope(scoped, control);
         let control = f.explain_disabled(control, self.disabled_message, None);
-        wrap(self.field, control, status_variant, element / 2.0, cx)
+        wrap(
+            self.field,
+            control,
+            status_variant,
+            element / 2.0,
+            window,
+            cx,
+        )
     }
 }
 
@@ -864,7 +871,8 @@ fn wrap(
     control: AnyElement,
     variant: FieldStatusVariant,
     overlap: f32,
-    cx: &App,
+    window: &mut Window,
+    cx: &mut App,
 ) -> Div {
     let label_tooltip = field
         .label_tooltip
@@ -887,7 +895,7 @@ fn wrap(
         width: field.width.map(Into::into),
         ..Field::new(field.label)
     }
-    .render(control, cx)
+    .render(&field.id, control, window, cx)
 }
 
 #[cfg(test)]

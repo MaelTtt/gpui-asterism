@@ -19752,6 +19752,47 @@ mod animated_layout {
     }
 
     #[gpui::test]
+    fn a_status_message_slides_in_on_a_field_already_shown(cx: &mut TestAppContext) {
+        let wrong = Rc::new(Cell::new(true));
+        let cx = mount(cx, {
+            let wrong = wrong.clone();
+            move || {
+                Switch::new("wifi", "Wi-Fi")
+                    .when(wrong.get(), |this| {
+                        this.status(InputStatus::error("No network"))
+                    })
+                    .into_any_element()
+            }
+        });
+        let message = |cx: &mut VisualTestContext| layer_surface(cx, |t| t.color.error_muted);
+        let show = |cx: &mut VisualTestContext, next: bool| {
+            wrong.set(next);
+            cx.update(|window, _| window.refresh());
+            step(cx, 0);
+        };
+        let rest = message(cx).expect("the message shows");
+        assert_eq!(rest.0, 1.0, "drawn with the switch, it does not animate");
+
+        show(cx, false);
+        assert_eq!(message(cx), None);
+        show(cx, true);
+        assert_eq!(message(cx), None, "starts out clear");
+        step(cx, 16);
+        let (opacity, top) = message(cx).expect("the message shows");
+        assert!(opacity < 0.5 && top < rest.1 - 2.0, "{opacity} at {top}");
+        step(cx, 50);
+        let (halfway, lower) = message(cx).expect("the message shows");
+        assert!(halfway > opacity && halfway < 1.0 && lower > top && lower < rest.1);
+        step(cx, 500);
+        assert_eq!(message(cx), Some(rest));
+
+        cx.update(|_, cx| cx.set_reduce_motion(true));
+        show(cx, false);
+        show(cx, true);
+        assert_eq!(message(cx), Some(rest), "at once");
+    }
+
+    #[gpui::test]
     fn a_nested_side_nav_item_unfolds(cx: &mut TestAppContext) {
         let cx = mount(cx, || {
             over_after(

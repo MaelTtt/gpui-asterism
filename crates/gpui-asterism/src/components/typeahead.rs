@@ -694,7 +694,7 @@ impl RenderOnce for Typeahead {
             Some(_) => control,
             None => self
                 .field
-                .wrap(control, self.status_variant, &base, cx)
+                .wrap(control, self.status_variant, &base, window, cx)
                 .into_any_element(),
         }
     }

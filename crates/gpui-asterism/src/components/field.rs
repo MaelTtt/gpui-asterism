@@ -1,4 +1,7 @@
+use std::time::Duration;
+
 use asterism_tokens::{Component, Property, Tokens};
+use gpui::base::motion::{self, Transition};
 use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, Length,
     MouseButton, ParentElement as _, SharedString, Styled as _, Window,
@@ -212,8 +215,16 @@ impl Field {
         }
     }
 
-    pub(crate) fn render(self, control: impl IntoElement, cx: &App) -> Div {
+    /// `id` is the control's.
+    pub(crate) fn render(
+        self,
+        id: &ElementId,
+        control: impl IntoElement,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
         let t = cx.tokens();
+        let entry = StatusEntry::new(id, self.status.is_some(), window, cx);
         let placement = current_form(cx).labels;
         let beside = matches!(placement, Some(LabelPlacement::Beside(_)));
         let (control, detached) = match self.status {
@@ -225,14 +236,14 @@ impl Field {
                 div()
                     .flex()
                     .flex_col_reverse()
-                    .child(attached_status(status, cx).when(beside, fill_only))
+                    .child(entry.play(attached_status(status, cx).when(beside, fill_only)))
                     .child(control)
                     .into_any_element(),
                 None,
             ),
             Some(FieldStatusBox::Detached { status, message }) => (
                 control.into_any_element(),
-                Some(detached_status(status, message, t.space.s1, cx)),
+                Some(entry.play(detached_status(status, message, t.space.s1, cx))),
             ),
         };
         // Astryx's `FieldLabel` puts the info button beside the label, not
@@ -448,6 +459,43 @@ pub(crate) fn supporting_text(text: SharedString, t: &Tokens, cx: &App) -> Div {
         .font_weight(FontWeight(t.font.weight.normal))
         .text_color(t.color.text_secondary.hsla())
         .child(wrapped_text(text).own_direction())
+}
+
+/// Astryx's `useEntryAnimation('slideDown')`: a message fades in and slides
+/// down one step (`--spacing-2`) over `--duration-fast-max` when a control
+/// already on screen gets one. A control drawn with its message shows it at
+/// once, as Astryx's does on page load.
+#[derive(Clone, Copy)]
+pub(crate) struct StatusEntry {
+    shown: f32,
+    step: f32,
+}
+
+impl StatusEntry {
+    /// `id` is the control's; call it without a message too, or the next one
+    /// passes for the control's first.
+    pub(crate) fn new(id: &ElementId, message: bool, window: &mut Window, cx: &mut App) -> Self {
+        let t = cx.tokens();
+        let ease = t.motion.ease.standard;
+        let timing = if message {
+            Transition::new(t.motion.duration.fast_max).ease(move |p| ease.ease(p))
+        } else {
+            Transition::new(Duration::ZERO)
+        };
+        let id = ElementId::from((id.clone(), "status-entry"));
+        Self {
+            shown: motion::transition(id, f32::from(u8::from(message)), timing, window, cx),
+            step: t.space.s2,
+        }
+    }
+
+    pub(crate) fn play(self, status: Div) -> Div {
+        status.when(self.shown < 1.0, |this| {
+            this.relative()
+                .top(px(-self.step * (1.0 - self.shown)))
+                .opacity(self.shown)
+        })
+    }
 }
 
 pub(crate) fn attached_status(status: AttachedStatus, cx: &App) -> Div {

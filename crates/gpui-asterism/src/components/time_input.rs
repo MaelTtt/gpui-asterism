@@ -711,7 +711,7 @@ impl RenderOnce for TimeInput {
             return element;
         }
         self.field
-            .wrap(element, self.status_variant, t, cx)
+            .wrap(element, self.status_variant, t, window, cx)
             .into_any_element()
     }
 }

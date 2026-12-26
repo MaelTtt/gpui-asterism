@@ -17,7 +17,10 @@ use super::{
     AstryxValue as _, ControlSize, InfoTip, InputStatus, Spinner, SpinnerSize, Tooltip,
     astryx_values,
     copied::announcement,
-    field::{Optionality, described_by, detached_status, marked_field_label, supporting_text},
+    field::{
+        Optionality, StatusEntry, described_by, detached_status, marked_field_label,
+        supporting_text,
+    },
     focus::{ControlFocus, FocusChangeHandler, hover_group, watch_focus},
     icon::{Glyph, current_color_icon},
     toggle_setters,
@@ -506,12 +509,13 @@ impl RenderOnce for Switch {
                 cx,
             ))
         });
+        let entry = StatusEntry::new(&self.id, status.is_some(), window, cx);
         div()
             .flex()
             .flex_col()
             .when_some(self.width, |this, width| this.w(width))
             .child(row)
-            .children(status)
+            .children(status.map(|status| entry.play(status)))
             .children(said)
     }
 }

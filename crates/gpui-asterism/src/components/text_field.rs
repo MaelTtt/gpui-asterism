@@ -262,7 +262,8 @@ impl FieldProps {
         control: impl IntoElement,
         variant: FieldStatusVariant,
         t: &Tokens,
-        cx: &App,
+        window: &mut Window,
+        cx: &mut App,
     ) -> Div {
         let overlap = self.size.element(t) / 2.0;
         let label_tooltip = self
@@ -288,7 +289,7 @@ impl FieldProps {
             sizes_column: true,
             ..Field::new(self.label)
         }
-        .render(control, cx)
+        .render(&self.id, control, window, cx)
     }
 
     /// The status icon after a field's text, with the message in a tooltip

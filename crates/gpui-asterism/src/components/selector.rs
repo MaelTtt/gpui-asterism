@@ -1455,6 +1455,7 @@ impl RenderOnce for Selector {
             status_variant,
             self.disabled_message.filter(|_| disabled),
             &t,
+            window,
             cx,
         );
         scope(scoped, wrapped)

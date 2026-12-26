@@ -300,7 +300,7 @@ impl ParentElement for InputGroup {
 }
 
 impl RenderOnce for InputGroup {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
         let size = self.size.or_else(|| current_size(cx)).unwrap_or_default();
         let status = self.status.as_ref().map(InputStatus::status_type);
@@ -351,7 +351,7 @@ impl RenderOnce for InputGroup {
             sizes_column: true,
             ..Field::new(self.label)
         }
-        .render(row, cx)
+        .render(&self.id, row, window, cx)
     }
 }
 

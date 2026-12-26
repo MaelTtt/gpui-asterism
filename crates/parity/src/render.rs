@@ -801,6 +801,11 @@ fn capture(
         fonts.0.extend(counts);
         fonts.1.extend(metrics);
     } else {
+        if !case.keys.is_empty() {
+            // A message these keys brought up slides in.
+            past_entrance(cx);
+            page.frame(cx)?;
+        }
         let (counts, metrics) = text_system.recorded_fonts();
         reached_with = counts;
         fonts.1.extend(metrics);

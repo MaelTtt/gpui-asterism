@@ -748,7 +748,7 @@ impl RenderOnce for DateRangeInput {
                 .into_any_element(),
             None => element.into_any_element(),
         };
-        self.field.wrap(element, self.status_variant, t, cx)
+        self.field.wrap(element, self.status_variant, t, window, cx)
     }
 }
 

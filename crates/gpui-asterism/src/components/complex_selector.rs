@@ -440,6 +440,7 @@ impl RenderOnce for ComplexSelector {
             status_variant,
             self.disabled_message.filter(|_| disabled),
             &t,
+            window,
             cx,
         );
         scope(scoped, wrapped)

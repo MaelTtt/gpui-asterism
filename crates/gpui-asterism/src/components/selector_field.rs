@@ -1092,6 +1092,7 @@ pub(super) fn field(
     status_variant: FieldStatusVariant,
     disabled_message: Option<SharedString>,
     t: &Tokens,
+    window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
     let overlap = size.element(t) / 2.0;
@@ -1113,6 +1114,6 @@ pub(super) fn field(
         said,
         ..field
     }
-    .render(control, cx)
+    .render(id, control, window, cx)
     .into_any_element()
 }

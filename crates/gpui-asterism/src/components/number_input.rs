@@ -1165,7 +1165,7 @@ impl RenderOnce for NumberInput {
         }
         self.field.label_icon = self.label_icon.take().map(|icon| icon.resolve(window, cx));
         self.field
-            .wrap(element, self.status_variant, t, cx)
+            .wrap(element, self.status_variant, t, window, cx)
             .into_any_element()
     }
 }

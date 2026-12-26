@@ -660,7 +660,8 @@ impl RenderOnce for TextArea {
             window,
             cx,
         );
-        self.field.wrap(control, self.status_variant, &t, cx)
+        self.field
+            .wrap(control, self.status_variant, &t, window, cx)
     }
 }
 

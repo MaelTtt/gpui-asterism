@@ -843,7 +843,7 @@ impl RenderOnce for DateTimeInput {
             .field
             .explain_editor(element, reason, None, self.loading, window, cx);
         self.field
-            .wrap(element, FieldStatusVariant::Detached, &t, cx)
+            .wrap(element, FieldStatusVariant::Detached, &t, window, cx)
     }
 }
 

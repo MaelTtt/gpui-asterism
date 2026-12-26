@@ -1183,7 +1183,7 @@ impl RenderOnce for Slider {
             width: self.width,
             ..Field::new(self.label)
         }
-        .render(slider_row, cx)
+        .render(&self.id, slider_row, window, cx)
     }
 }
 

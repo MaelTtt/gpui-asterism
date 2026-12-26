@@ -581,7 +581,7 @@ impl RenderOnce for SelectableCardGroup {
             disabled: self.disabled,
             ..Field::new(self.label)
         }
-        .render(publish_scoped(Some(link), control), cx)
+        .render(&self.id, publish_scoped(Some(link), control), window, cx)
     }
 }
 

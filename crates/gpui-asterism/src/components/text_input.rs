@@ -393,7 +393,7 @@ impl RenderOnce for TextInput {
             Some(_) => control,
             None => self
                 .field
-                .wrap(control, self.status_variant, &t, cx)
+                .wrap(control, self.status_variant, &t, window, cx)
                 .into_any_element(),
         }
     }

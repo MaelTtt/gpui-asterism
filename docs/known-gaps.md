@@ -420,9 +420,11 @@ masks or slanting a font without italics.
   typeahead, as Astryx's do.
 - `FieldStatus` on its own announces its message only with an `id`, which
   tells it from others, where Astryx's always does; a control cannot point
-  at it (`aria-describedby`). It appears at once, without Astryx's slide-down entry. Alone, an attached status paints over
-  the control above it as on the web, where a field keeps its control on
-  top; the docs show the reversed column that does the same.
+  at it (`aria-describedby`). It also appears at once, without Astryx's
+  slide-down entry, which a field's own status plays when the field was on
+  screen before it. Alone, an attached status paints over the control above
+  it as on the web, where a field keeps its control on top; the docs show
+  the reversed column that does the same.
 - `FormLayout`'s horizontal-labels layout gives only fields (text
   inputs, text areas, number inputs, selectors, sliders and radio lists)
   their two cells; anything else takes a whole row, where Astryx's grid

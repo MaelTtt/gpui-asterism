@@ -453,7 +453,7 @@ impl RenderOnce for CheckboxList {
             width: self.width.map(Into::into),
             ..Field::new(self.label)
         }
-        .render(group, cx)
+        .render(&self.id, group, window, cx)
     }
 }
 
