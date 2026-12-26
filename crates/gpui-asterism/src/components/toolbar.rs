@@ -70,6 +70,13 @@ impl LaneItem {
 ///
 /// The toolbar's size is the default size of the buttons in it. Left and
 /// Right (Up and Down when vertical) move focus between its controls.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Toolbar::new("document", "Document")
+///     .start(Button::new("undo", "Undo").variant(ButtonVariant::Ghost))
+///     .end(Button::new("share", "Share"));
+/// ```
 #[derive(IntoElement)]
 pub struct Toolbar {
     id: ElementId,

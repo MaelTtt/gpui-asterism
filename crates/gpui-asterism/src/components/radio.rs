@@ -94,6 +94,15 @@ impl RadioListItem {
 ///
 /// Controlled: `on_change` reports the value of the option picked; store it
 /// and pass it back through [`RadioList::value`] on the next render.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// RadioList::new("plan", "Plan")
+///     .value("free")
+///     .item(RadioListItem::new("free", "Free").description("One project"))
+///     .item(RadioListItem::new("team", "Team"))
+///     .on_change(|value, _, _| println!("{value}"));
+/// ```
 #[derive(IntoElement)]
 pub struct RadioList {
     id: ElementId,

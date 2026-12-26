@@ -603,6 +603,13 @@ pub(super) fn capped(
 /// (`gpui-base`'s `Popover`). After the content, Tab reaches a close
 /// button that shows below the surface only while it has focus, for
 /// keyboard and screen reader users.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Popover::new("filters", Button::new("filters-button", "Filters"))
+///     .placement(PopoverPlacement::Below)
+///     .content(Checkbox::new("unread", "Unread only").checked(true));
+/// ```
 #[derive(IntoElement)]
 pub struct Popover {
     id: ElementId,

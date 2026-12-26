@@ -24,6 +24,16 @@ pub type HoverCardFocusTrigger = TooltipFocusTrigger;
 ///
 /// [`HoverCard::text`] makes a run of text the trigger: it takes Tab focus,
 /// shows the focus outline and, by default, a dashed underline.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// HoverCard::text("ada", "@ada").content(
+///     VStack::new()
+///         .gap(SpacingStep::S1)
+///         .child(Heading::new(4, "Ada Lovelace"))
+///         .child(Text::new("Wrote the first program.")),
+/// );
+/// ```
 #[derive(IntoElement)]
 pub struct HoverCard {
     pub(super) inner: Tooltip,

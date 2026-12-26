@@ -83,6 +83,19 @@ impl SkeletonRadius {
 /// [`height`](Self::height) to sketch a line of text or an avatar. Skeletons
 /// with sequential [`index`](Self::index)es pulse in a wave. A skeleton is
 /// decorative: the surrounding region should say it is loading.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// HStack::new()
+///     .gap(SpacingStep::S3)
+///     .child(
+///         Skeleton::new("photo")
+///             .width(px(40.0))
+///             .height(px(40.0))
+///             .radius(SkeletonRadius::Rounded),
+///     )
+///     .child(Skeleton::new("name").width(px(160.0)).height(px(16.0)).index(1));
+/// ```
 #[derive(IntoElement)]
 pub struct Skeleton {
     id: ElementId,

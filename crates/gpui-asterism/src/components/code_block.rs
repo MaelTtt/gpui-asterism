@@ -78,6 +78,15 @@ astryx_values!(CodeBlockContainer { Card => "card", Section => "section" });
 /// SQL, Swift, Thrift, TOML, TypeScript and YAML. Another one only names the
 /// block.
 ///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// CodeBlock::new("main", "fn main() {\n    println!(\"Hello\");\n}")
+///     .language("rust")
+///     .title("src/main.rs")
+///     .line_numbers(true)
+///     .highlight_lines([2]);
+/// ```
+///
 /// [`Text`]: crate::Text
 #[derive(IntoElement)]
 pub struct CodeBlock {

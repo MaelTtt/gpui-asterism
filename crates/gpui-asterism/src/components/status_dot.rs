@@ -68,6 +68,11 @@ astryx_values!(StatusDotVariant {
 /// Color alone carries the status, so pair the dot with visible text, give
 /// it a different [`icon`](Self::icon) per status, or convey the status
 /// elsewhere. A [`tooltip`](Self::tooltip) explains it on hover.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// StatusDot::new("api", StatusDotVariant::Success, "Online").pulsing(true);
+/// ```
 #[derive(IntoElement)]
 pub struct StatusDot {
     id: ElementId,

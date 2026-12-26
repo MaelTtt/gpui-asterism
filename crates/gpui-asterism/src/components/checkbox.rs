@@ -35,6 +35,14 @@ type ChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 ///
 /// Controlled: `on_change` reports the next value; store it and pass it back
 /// through [`Checkbox::checked`] on the next render.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// # let accepted = false;
+/// Checkbox::new("terms", "I accept the terms")
+///     .checked(accepted)
+///     .on_change(|next, _, _| println!("accepted: {next}"));
+/// ```
 #[derive(IntoElement)]
 pub struct Checkbox {
     id: ElementId,

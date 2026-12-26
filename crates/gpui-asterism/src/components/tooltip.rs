@@ -104,6 +104,11 @@ astryx_values!(TooltipFocusTrigger { Auto => "auto", Always => "always", Never =
 ///
 /// [`Tooltip::text`] makes a run of text the trigger: it takes Tab focus,
 /// shows the focus outline and, by default, a dashed underline.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Tooltip::new("save-tip", Button::new("save", "Save")).content("Saves to the cloud");
+/// ```
 #[derive(IntoElement)]
 pub struct Tooltip {
     id: ElementId,

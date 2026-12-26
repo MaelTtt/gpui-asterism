@@ -24,6 +24,11 @@ pub enum DividerVariant {
 astryx_values!(DividerVariant { Subtle => "subtle", Strong => "strong" });
 
 /// A rule that separates content, optionally labelled.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Divider::horizontal().label("or");
+/// ```
 #[derive(IntoElement)]
 pub struct Divider {
     vertical: bool,

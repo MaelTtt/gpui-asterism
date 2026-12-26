@@ -85,6 +85,13 @@ const PAGE_SHARE: f32 = 0.875;
 /// then becomes a tab stop named by its label that arrow, Page, Home, End
 /// and Space keys scroll. Its padding reaches full-bleed children as a
 /// container's does.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// ScrollableArea::new("log", "Build log")
+///     .height(px(200.0))
+///     .child(Text::new("Compiling gpui-asterism"));
+/// ```
 #[derive(IntoElement)]
 pub struct ScrollableArea {
     id: ElementId,

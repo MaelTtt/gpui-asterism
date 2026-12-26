@@ -45,6 +45,12 @@ const DISABLED_OPACITY: f32 = 0.5;
 /// [`on_click`](Self::on_click) action. An [`external`](Self::external) link
 /// shows the external-link icon and tells assistive technology it opens in
 /// a new tab.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Link::new("docs", "Read the docs").href("https://gpui.rs").external(true);
+/// Link::new("resend", "Send it again").on_click(|_, _, _| println!("sent"));
+/// ```
 #[derive(IntoElement)]
 pub struct Link {
     id: ElementId,

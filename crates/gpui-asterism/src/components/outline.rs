@@ -108,6 +108,20 @@ struct OutlineState {
 /// heading whose top has reached the container's top (plus
 /// [`offset`](Self::offset)), or the last item once the container is
 /// scrolled to the end. Activating a link scrolls its heading there.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// # let scroll = ScrollHandle::new();
+/// Outline::new(
+///     "contents",
+///     [
+///         OutlineItem::new("install", "Install", 2).target(0),
+///         OutlineItem::new("linux", "On Linux", 3).target(1),
+///     ],
+/// )
+/// // What the container of the headings tracks its scroll with.
+/// .scroll_handle(&scroll);
+/// ```
 #[derive(IntoElement)]
 pub struct Outline {
     id: ElementId,

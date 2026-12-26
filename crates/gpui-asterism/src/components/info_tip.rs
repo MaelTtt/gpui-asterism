@@ -57,6 +57,12 @@ impl InfoTipSize {
 /// reports itself expanded) until Escape, a second press, a press outside
 /// or focus leaving. Use it beside labels, values and metrics for short,
 /// non-interactive help; essential information belongs inline.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// InfoTip::new("churn", Text::new("Customers who left this month"))
+///     .label("About churn");
+/// ```
 #[derive(IntoElement)]
 pub struct InfoTip {
     id: ElementId,

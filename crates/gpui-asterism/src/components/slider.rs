@@ -99,6 +99,16 @@ impl SliderMark {
 /// keyboard stepping, and `on_change_end` reports the final value on pointer
 /// release or keyboard step. Store the value and pass it back through
 /// [`Slider::value`] on the next render.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Slider::new("volume", "Volume")
+///     .value(40.0)
+///     .step(5.0)
+///     .on_change(|value, _, _| println!("{value:?}"));
+/// // Two values make it a range.
+/// Slider::new("price", "Price").value((20.0, 80.0));
+/// ```
 #[derive(IntoElement)]
 pub struct Slider {
     id: ElementId,

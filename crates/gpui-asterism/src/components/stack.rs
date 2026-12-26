@@ -112,6 +112,15 @@ astryx_values!(StackWrap { NoWrap => "nowrap", Wrap => "wrap", WrapReverse => "w
 /// and [`align`](Self::align) along its axes. [`HStack`] and [`VStack`] fix
 /// the direction. Size it with GPUI's `Styled` methods (`w`, `h`, `max_w`,
 /// `min_h`).
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// HStack::new()
+///     .gap(SpacingStep::S2)
+///     .v_align(StackAlign::Center)
+///     .child(StackItem::new().size(StackItemSize::Fill).child(Text::new("report.pdf")))
+///     .child(Button::new("open", "Open"));
+/// ```
 #[derive(IntoElement)]
 pub struct Stack {
     direction: Axis,

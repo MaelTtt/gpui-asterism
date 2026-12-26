@@ -271,6 +271,16 @@ fn placed_extent(items: impl IntoIterator<Item = (Option<u16>, u16)>, columns: u
 /// columns or as many of a minimum width as fit. [`span`](Self::span) adds
 /// an item spanning columns or rows. Size it with GPUI's `Styled` methods
 /// (`w`, `h`, `max_w`, `min_h`).
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// // As many columns of at least 240 pixels as fit.
+/// Grid::new("projects")
+///     .columns(GridColumns::min_width(240.0))
+///     .gap(SpacingStep::S4)
+///     .child(Card::new().child(Text::new("Atlas")))
+///     .child(Card::new().child(Text::new("Borealis")));
+/// ```
 #[derive(IntoElement)]
 pub struct Grid {
     id: ElementId,

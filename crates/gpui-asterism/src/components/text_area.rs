@@ -71,6 +71,16 @@ impl CounterZone {
 /// Controlled: `on_change` reports the text after each edit; store it and
 /// pass it back through [`TextArea::value`] on the next render. Editing,
 /// selection, clipboard and IME come from `gpui-base`'s input engine.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// # let bio = "";
+/// TextArea::new("bio", "Bio")
+///     .value(bio)
+///     .rows(4)
+///     .max_length(120)
+///     .on_change(|text, _, _| println!("{text}"));
+/// ```
 #[derive(IntoElement)]
 pub struct TextArea {
     field: FieldProps,

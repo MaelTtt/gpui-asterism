@@ -36,7 +36,16 @@ pub enum CardVariant {
     Yellow,
 }
 
-/// A container for one self-contained item.
+/// A container for one self-contained item. Its children are in a column
+/// unless you say otherwise with GPUI's `Styled` methods.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Card::new()
+///     .elevation(Elevation::Low)
+///     .child(Heading::new(3, "Storage"))
+///     .child(Text::new("12 of 50 GB used"));
+/// ```
 #[derive(IntoElement)]
 pub struct Card {
     variant: CardVariant,

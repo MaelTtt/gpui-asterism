@@ -202,6 +202,18 @@ impl Element for Raised {
 /// description and status icon: the group's label names the row, and its
 /// status message shows under it. The group's size and disabled state
 /// carry to its members.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// # let site = "example.com";
+/// InputGroup::new("site", "Website")
+///     .child(InputGroupText::new("https://"))
+///     .child(
+///         TextInput::new("site-address", "Address")
+///             .value(site)
+///             .on_change(|text, _, _| println!("{text}")),
+///     );
+/// ```
 #[derive(IntoElement)]
 pub struct InputGroup {
     id: ElementId,

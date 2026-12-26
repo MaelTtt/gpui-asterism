@@ -77,6 +77,17 @@ type Formatter = Rc<dyn Fn(f64) -> SharedString>;
 /// Text that is no number stays in the field, marked "Invalid number".
 /// Up and Down, the wheel over the focused field and the optional steppers
 /// step the value on the grid from `min` by `step`.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// # let seats = Some(4.0);
+/// NumberInput::new("seats", "Seats")
+///     .value(seats)
+///     .min(1.0)
+///     .max(12.0)
+///     .integer_only(true)
+///     .on_change(|seats, _, _| println!("{seats:?}"));
+/// ```
 #[derive(IntoElement)]
 pub struct NumberInput {
     field: FieldProps,

@@ -443,6 +443,15 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 /// [`tooltip`](Self::tooltip)); the avatar then takes Tab focus. With
 /// [`href`](Self::href) or [`on_click`](Self::on_click) it is a link or a
 /// button. A [status dot](Self::status) sits on its corner.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Avatar::new("ada")
+///     .name("Ada Lovelace")
+///     .src("https://example.com/ada.png")
+///     .size(AvatarSize::Sm)
+///     .status(AvatarStatusDot::new().label("Online"));
+/// ```
 #[derive(IntoElement)]
 pub struct Avatar {
     id: ElementId,

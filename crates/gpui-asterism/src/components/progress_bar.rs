@@ -64,6 +64,11 @@ astryx_values!(ProgressBarVariant { Accent => "accent", Success => "success", Wa
 ///
 /// [`mark`](Self::mark) adds target marks on the track, each named by a
 /// label that a tooltip shows on hover and keyboard focus.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// ProgressBar::new("upload", "Uploading").value(40.0).value_label(true);
+/// ```
 #[derive(IntoElement)]
 pub struct ProgressBar {
     id: ElementId,

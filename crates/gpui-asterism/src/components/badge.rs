@@ -37,6 +37,11 @@ pub enum BadgeVariant {
 astryx_values!(BadgeVariant { Neutral => "neutral", Info => "info", Success => "success", Warning => "warning", Error => "error", Blue => "blue", Cyan => "cyan", Green => "green", Orange => "orange", Pink => "pink", Purple => "purple", Red => "red", Teal => "teal", Yellow => "yellow" });
 
 /// A small pill that labels status or a count.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Badge::new("Active").variant(BadgeVariant::Success);
+/// ```
 #[derive(IntoElement)]
 pub struct Badge {
     label: SharedString,

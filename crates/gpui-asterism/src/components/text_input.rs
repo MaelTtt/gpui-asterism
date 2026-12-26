@@ -120,6 +120,22 @@ impl InputStatus {
 /// Controlled: `on_change` reports the text after each edit; store it and
 /// pass it back through [`TextInput::value`] on the next render. Editing,
 /// selection, clipboard and IME come from `gpui-base`'s input engine.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// # struct Profile { name: SharedString }
+/// # impl Profile { fn field(&self, cx: &mut Context<'_, Self>) -> TextInput {
+/// // In a view's `render`; without `on_change` storing it, what is typed
+/// // goes away again.
+/// TextInput::new("name", "Name")
+///     .value(self.name.clone())
+///     .placeholder("Ada Lovelace")
+///     .on_change(cx.listener(|this, text: &SharedString, _, cx| {
+///         this.name = text.clone();
+///         cx.notify();
+///     }))
+/// # } }
+/// ```
 #[derive(IntoElement)]
 pub struct TextInput {
     field: FieldProps,

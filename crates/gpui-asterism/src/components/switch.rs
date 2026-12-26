@@ -66,6 +66,20 @@ astryx_values!(SwitchLabelSpacing { Hug => "hug", Spread => "spread" });
 /// through [`Switch::checked`] on the next render. A press on the track or
 /// the label (and its description) toggles it; Space and Enter toggle it
 /// while it has focus.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// # struct Settings { wifi: bool }
+/// # impl Settings { fn row(&self, cx: &mut Context<'_, Self>) -> Switch {
+/// // In a view's `render`:
+/// Switch::new("wifi", "Wi-Fi")
+///     .checked(self.wifi)
+///     .on_change(cx.listener(|this, next, _, cx| {
+///         this.wifi = *next;
+///         cx.notify();
+///     }))
+/// # } }
+/// ```
 #[derive(IntoElement)]
 pub struct Switch {
     id: ElementId,

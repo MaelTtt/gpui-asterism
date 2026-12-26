@@ -50,6 +50,15 @@ astryx_values!(SectionDivider { Top => "top", Bottom => "bottom", Start => "star
 /// the first or last child at. Its own padding, the theme's section padding
 /// unless set, insets its content and is what a full-bleed child inside it
 /// reaches into.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// Card::new().child(
+///     Section::new()
+///         .variant(SectionVariant::Muted)
+///         .child(Text::new("Billed every month")),
+/// );
+/// ```
 #[derive(IntoElement)]
 pub struct Section {
     variant: SectionVariant,

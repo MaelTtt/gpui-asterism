@@ -141,6 +141,15 @@ impl CheckboxListItem {
 ///
 /// Controlled: with [`CheckboxList::value`], `on_change` reports the next
 /// checked values; store them and pass them back on the next render.
+///
+/// ```no_run
+/// # use gpui_asterism::*;
+/// CheckboxList::new("notify", "Notify me by")
+///     .value(["email"])
+///     .item(CheckboxListItem::new("email", "Email").description("Once a day"))
+///     .item(CheckboxListItem::new("push", "Push"))
+///     .on_change(|values, _, _| println!("{values:?}"));
+/// ```
 #[derive(IntoElement)]
 pub struct CheckboxList {
     id: ElementId,
