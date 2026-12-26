@@ -2,6 +2,45 @@
 //! (`@astryxdesign/template-icons`): Heroicons 2.2.0, 24px outline, and one
 //! solid. The brand marks are drawn in the Login Card template itself.
 
+pub(super) const ARROW_RIGHT: &[u8] = include_bytes!("icons/arrow-right.svg");
+pub(super) const ARROW_UP: &[u8] = include_bytes!("icons/arrow-up.svg");
+pub(super) const BOOKMARK: &[u8] = include_bytes!("icons/bookmark.svg");
+pub(super) const CALENDAR: &[u8] = include_bytes!("icons/calendar.svg");
+pub(super) const CHATS: &[u8] = include_bytes!("icons/chat-bubble-left-right.svg");
+pub(super) const COG: &[u8] = include_bytes!("icons/cog-6-tooth.svg");
+pub(super) const GIF: &[u8] = include_bytes!("icons/gif.svg");
+pub(super) const GIFT: &[u8] = include_bytes!("icons/gift.svg");
+pub(super) const HASH: &[u8] = include_bytes!("icons/hashtag.svg");
+pub(super) const HEADPHONES: &[u8] = include_bytes!("icons/l-headphones.svg");
+pub(super) const HELP: &[u8] = include_bytes!("icons/question-mark-circle.svg");
+pub(super) const INVITE: &[u8] = include_bytes!("icons/user-plus.svg");
+pub(super) const MEGAPHONE: &[u8] = include_bytes!("icons/megaphone.svg");
+pub(super) const MIC: &[u8] = include_bytes!("icons/microphone.svg");
+pub(super) const PIN: &[u8] = include_bytes!("icons/l-pin.svg");
+pub(super) const PLUS_CIRCLE: &[u8] = include_bytes!("icons/plus-circle.svg");
+pub(super) const SMILE: &[u8] = include_bytes!("icons/face-smile.svg");
+pub(super) const SPEAKER: &[u8] = include_bytes!("icons/speaker-wave.svg");
+pub(super) const STICKER: &[u8] = include_bytes!("icons/l-sticker.svg");
+pub(super) const USERS: &[u8] = include_bytes!("icons/users.svg");
+
+pub(super) const ACTIVITY: &[u8] = include_bytes!("icons/l-activity.svg");
+pub(super) const APERTURE: &[u8] = include_bytes!("icons/l-aperture.svg");
+pub(super) const ASTERISK: &[u8] = include_bytes!("icons/l-asterisk.svg");
+pub(super) const BRANCH: &[u8] = include_bytes!("icons/l-git-branch.svg");
+pub(super) const DOWNLOAD: &[u8] = include_bytes!("icons/l-download.svg");
+pub(super) const EDIT: &[u8] = include_bytes!("icons/l-pencil.svg");
+pub(super) const FOLDER_OUTLINE: &[u8] = include_bytes!("icons/l-folder.svg");
+pub(super) const HEXAGON: &[u8] = include_bytes!("icons/l-hexagon.svg");
+pub(super) const LOCK_OPEN: &[u8] = include_bytes!("icons/l-lock-open.svg");
+pub(super) const MAXIMIZE: &[u8] = include_bytes!("icons/l-maximize-2.svg");
+pub(super) const ORBIT: &[u8] = include_bytes!("icons/l-orbit.svg");
+pub(super) const PANEL_LEFT: &[u8] = include_bytes!("icons/l-panel-left.svg");
+pub(super) const PANEL_RIGHT: &[u8] = include_bytes!("icons/l-panel-right.svg");
+pub(super) const PANEL_TOP: &[u8] = include_bytes!("icons/l-panel-top.svg");
+pub(super) const PULL_REQUEST: &[u8] = include_bytes!("icons/l-git-pull-request.svg");
+pub(super) const SPLIT: &[u8] = include_bytes!("icons/l-columns-2.svg");
+pub(super) const WRAP: &[u8] = include_bytes!("icons/l-wrap-text.svg");
+
 pub(super) const APPLE: &[u8] = include_bytes!("icons/apple.svg");
 pub(super) const APPS: &[u8] = include_bytes!("icons/squares-plus.svg");
 pub(super) const GOOGLE: &[u8] = include_bytes!("icons/google.svg");

@@ -3,11 +3,13 @@
 
 mod ai_chat;
 mod contact_form;
+mod discord;
 mod file_explorer;
 mod icons;
 mod kanban_board;
 mod login_pages;
 mod settings_panels;
+mod zeron;
 
 pub(crate) use ai_chat::AiChat;
 pub(crate) use contact_form::ContactForm;
@@ -41,10 +43,14 @@ pub enum Template {
     LoginSplit,
     /// An account's settings: sections beside their list, edited in place.
     SettingsPanels,
+    Discord,
+    Zeron,
 }
 
 impl Template {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 11] = [
+        Self::Discord,
+        Self::Zeron,
         Self::AiChat,
         Self::ContactForm,
         Self::Dashboard,
@@ -68,6 +74,8 @@ impl Template {
             Self::LoginCard => "Login Card",
             Self::LoginSplit => "Login Split",
             Self::SettingsPanels => "Settings Panels",
+            Self::Discord => "Discord",
+            Self::Zeron => "Zeron",
         }
     }
 
@@ -84,6 +92,8 @@ impl Template {
             Self::LoginCard => "login-card",
             Self::LoginSplit => "login-split",
             Self::SettingsPanels => "settings-panels",
+            Self::Discord => "discord",
+            Self::Zeron => "zeron",
         }
     }
 
@@ -105,6 +115,8 @@ impl Template {
             Self::LoginCard => "A sign-in form in a centered card.",
             Self::LoginSplit => "A sign-in form beside a cover.",
             Self::SettingsPanels => "Account settings beside their list, edited in place.",
+            Self::Discord => "A static mock-up of Discord's window.",
+            Self::Zeron => "A static mock-up of Zeron's window.",
         }
     }
 
@@ -164,6 +176,8 @@ impl Gallery {
         cx: &mut Context<'_, Self>,
     ) -> AnyElement {
         match template {
+            Template::Discord => discord::page(cx),
+            Template::Zeron => zeron::page(cx),
             Template::AiChat => self
                 .ai_chat
                 .get_or_insert_with(|| cx.new(|_| AiChat::new()))
