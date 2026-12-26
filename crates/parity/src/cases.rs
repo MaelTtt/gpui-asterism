@@ -3727,12 +3727,15 @@ fn icon(
     _: &mut Children<'_>,
     id: ElementId,
 ) -> Result<AnyElement, String> {
+    Ok(typed_icon(props, id)?.into_any_element())
+}
+
+fn typed_icon(props: &Map<String, Value>, id: ElementId) -> Result<Icon, String> {
     let p: IconProps = parse(props)?;
     Ok(Icon::new(p.icon.0)
         .when_some(p.size, |this, size| this.size(size.0))
         .when_some(p.color, |this, color| this.color(color.0))
-        .when_some(p.label, |this, label| this.label(id, label))
-        .into_any_element())
+        .when_some(p.label, |this, label| this.label(id, label)))
 }
 
 #[derive(Deserialize)]
@@ -8795,7 +8798,14 @@ fn side_nav_heading(
         .when_some(p.subheading, SideNavHeading::subheading)
         .when_some(p.subheading_href, SideNavHeading::subheading_href);
     if let Some(icon) = p.icon {
-        heading = heading.icon(icon.build(&id, "icon")?);
+        // Both stay typed: the heading sets a NavIcon flush with its edge,
+        // and a collapsed one draws an Icon in its menu too.
+        let icon_id = ElementId::from(format!("{id}-icon"));
+        heading = match icon.component.as_str() {
+            "NavIcon" => heading.icon(typed_nav_icon(&icon.props, icon_id)?),
+            "Icon" => heading.icon(typed_icon(&icon.props, icon_id)?),
+            _ => heading.icon(icon.build(&id, "icon")?),
+        };
     }
     if let Some(menu) = p.menu {
         heading = heading.menu(menu.build(&id, "menu")?);

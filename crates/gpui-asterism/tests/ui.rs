@@ -10349,6 +10349,115 @@ fn links_in_a_top_nav_heading_do_not_open_its_menu(cx: &mut TestAppContext) {
     assert!(!is_shown(cx, "Switch port"));
 }
 
+/// A side navigation whose heading, a link too, opens a menu.
+fn side_heading_menu(collapsed: bool, linked: bool) -> impl Fn() -> AnyElement + 'static {
+    move || {
+        let heading = SideNavHeading::new("heading", "Harbor")
+            .icon(gpui_asterism::Icon::new(gpui_asterism::IconName::Info))
+            .header_end_content(Button::new("end", "End"))
+            .menu(Button::new("switch", "Switch port"))
+            .when(linked, |heading| {
+                heading.heading_href("https://example.com/harbor")
+            });
+        div()
+            .h(px(400.0))
+            .flex()
+            .child(
+                SideNav::new("nav")
+                    .collapsed(collapsed)
+                    .header(heading)
+                    .child(SideNavItem::new("home", "Home").icon_named("info")),
+            )
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_side_nav_heading_opens_its_menu_on_hover(cx: &mut TestAppContext) {
+    for collapsed in [false, true] {
+        let cx = mount_in_root(cx, side_heading_menu(collapsed, false));
+        cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+        activate(cx);
+        let trigger = if collapsed { "Harbor" } else { HEADING_MENU };
+        let (x, y) = center_of(cx, trigger);
+        let away = (700.0, 500.0);
+        if collapsed {
+            let button = cx.update(|window, _| window.find_by_label(trigger).bounds());
+            assert_eq!(button.size.width, px(32.0), "it fills the rail");
+        }
+
+        hover(cx, x, y);
+        wait(cx, 100);
+        // Drawing again takes the pointer to the test window's corner.
+        assert!(!is_shown(cx, "Switch port"), "{trigger}: not at once");
+        hover(cx, x, y);
+        wait(cx, 200);
+        settle(cx);
+        assert!(is_shown(cx, "Switch port"), "{trigger}");
+        let (menu_x, menu_y) = center_of(cx, "Switch port");
+        hover(cx, menu_x, menu_y);
+        wait(cx, 1000);
+        assert!(is_shown(cx, "Switch port"), "{trigger}: from the menu");
+        hover(cx, away.0, away.1);
+        wait(cx, 250);
+        assert!(!is_shown(cx, "Switch port"), "{trigger}: once it leaves");
+
+        // A press soon after a hover opened it keeps it open.
+        wait(cx, 300);
+        hover(cx, x, y);
+        wait(cx, 200);
+        settle(cx);
+        click(cx, x, y);
+        settle(cx);
+        assert!(is_shown(cx, "Switch port"), "{trigger}: the press confirms");
+        assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Switch port"));
+        hover(cx, away.0, away.1);
+        wait(cx, 1000);
+        assert!(is_shown(cx, "Switch port"), "{trigger}: pinned");
+        press_settled(cx, "escape");
+        assert!(!is_shown(cx, "Switch port"));
+        assert_eq!(
+            focused_of(cx, Role::Button).as_deref(),
+            Some(trigger),
+            "Escape gives focus back"
+        );
+    }
+}
+
+#[gpui::test]
+fn links_in_a_side_nav_heading_do_not_open_its_menu(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, side_heading_menu(false, true));
+    cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+    activate(cx);
+    let (menu_x, menu_y) = center_of(cx, HEADING_MENU);
+    let (end_x, end_y) = center_of(cx, "End");
+    // The heading's text is a link, after its icon and before the chevron.
+    let link = (menu_x - 24.0, menu_y);
+    for (x, y) in [link, (end_x, end_y)] {
+        hover(cx, x, y);
+        wait(cx, 1000);
+        assert!(!is_shown(cx, "Switch port"), "at {x}");
+        click(cx, x, y);
+        settle(cx);
+        assert!(!is_shown(cx, "Switch port"), "a press at {x}");
+    }
+    assert_eq!(
+        cx.opened_url().as_deref(),
+        Some("https://example.com/harbor")
+    );
+
+    // From the menu's button onto a link, the pointer leaves the trigger.
+    hover(cx, menu_x, menu_y);
+    wait(cx, 100);
+    hover(cx, link.0, link.1);
+    wait(cx, 1000);
+    assert!(!is_shown(cx, "Switch port"));
+    hover(cx, menu_x, menu_y);
+    wait(cx, 200);
+    settle(cx);
+    assert!(is_shown(cx, "Switch port"));
+}
+
 /// A bar with a "Products" menu, a "Services" mega menu and an "After" item.
 /// `presses` counts what is picked, and `changes` each opening and closing
 /// of the mega menu.

@@ -40,6 +40,8 @@ pub(super) struct MenuHover {
     by_hover: bool,
     opened_at: Option<Instant>,
     closed_at: Option<Instant>,
+    over_area: bool,
+    over_nested: Option<&'static str>,
     over_trigger: bool,
     over_menu: bool,
     show_delay: Duration,
@@ -74,6 +76,8 @@ impl MenuHover {
                 by_hover: false,
                 opened_at: None,
                 closed_at: None,
+                over_area: false,
+                over_nested: None,
                 over_trigger: false,
                 over_menu: false,
                 show_delay: Duration::ZERO,
@@ -104,10 +108,15 @@ impl MenuHover {
         self.on_change = on_change;
     }
 
+    /// Waits before a hover opens the menu.
+    pub(super) fn waits(&mut self) {
+        self.show_delay = SHOW_DELAY;
+    }
+
     /// For a menu that does not cover its trigger: it waits before a hover
     /// opens it, and a press on the trigger closes it however it opened.
     pub(super) fn opens_beside(&mut self) {
-        self.show_delay = SHOW_DELAY;
+        self.waits();
         self.click_guard = Duration::ZERO;
     }
 
@@ -141,6 +150,43 @@ impl MenuHover {
     pub(super) fn keeps_focus(&self, window: &Window, cx: &App) -> Option<FocusHandle> {
         self.by_hover
             .then(|| window.focused(cx).unwrap_or_else(|| self.nowhere.clone()))
+    }
+
+    /// The pointer reached or left the box the trigger fills but for the
+    /// links and controls in it.
+    pub(super) fn area_hovered(
+        &mut self,
+        over: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.over_area = over;
+        self.part_hovered(window, cx);
+    }
+
+    /// The pointer reached or left `part`, a link or a control inside the
+    /// trigger's box: there it is off the trigger.
+    pub(super) fn nested_hovered(
+        &mut self,
+        part: &'static str,
+        over: bool,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if over {
+            self.over_nested = Some(part);
+        } else if self.over_nested == Some(part) {
+            // It may have reached another before leaving this one.
+            self.over_nested = None;
+        }
+        self.part_hovered(window, cx);
+    }
+
+    fn part_hovered(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let over = self.over_area && self.over_nested.is_none();
+        if over != self.over_trigger {
+            self.trigger_hovered(over, window, cx);
+        }
     }
 
     /// The pointer reached or left the trigger.
@@ -305,7 +351,18 @@ impl MenuHover {
         } else if self.over_trigger {
             self.pressed(window, cx);
         } else {
+            let pinned = !self.by_hover;
             self.close(window, cx);
+            if pinned {
+                // The popover gives focus back to what had it before the
+                // menu opened: nothing, where a hover opened it.
+                let (nowhere, trigger) = (self.nowhere.clone(), self.trigger.clone());
+                window.defer(cx, move |window, cx| {
+                    if nowhere.is_focused(window) {
+                        window.focus(&trigger, cx);
+                    }
+                });
+            }
         }
     }
 

@@ -26,7 +26,7 @@ use crate::{
 use gpui::accesskit::AriaCurrent;
 
 use super::{
-    Divider, ElementSize, Link, MobileNavToggle, NavIcon, PopoverAlignment, PopoverPlacement,
+    Divider, ElementSize, Link, MobileNavToggle, NavIcon, PopoverAlignment, PopoverPlacement, Text,
     TextColor, TextSize, TextWeight, ThemedBox,
     app_shell::Builder,
     citation::is_safe_url,
@@ -997,13 +997,17 @@ impl Styled for TopNavHeading {
 
 /// A heading's text and where it links to.
 #[derive(Clone, Default)]
-struct Lines {
-    heading: Option<SharedString>,
-    heading_href: Option<SharedString>,
-    superheading: Option<SharedString>,
-    superheading_href: Option<SharedString>,
-    subheading: Option<SharedString>,
-    subheading_href: Option<SharedString>,
+pub(super) struct Lines {
+    pub(super) heading: Option<SharedString>,
+    pub(super) heading_href: Option<SharedString>,
+    /// Hears of a press on the heading's link, before it opens.
+    pub(super) on_heading_click: Option<ClickHandler>,
+    pub(super) superheading: Option<SharedString>,
+    pub(super) superheading_href: Option<SharedString>,
+    pub(super) subheading: Option<SharedString>,
+    pub(super) subheading_href: Option<SharedString>,
+    /// The menu whose trigger the pointer is off while over a link.
+    pub(super) beside: Option<Entity<MenuHover>>,
 }
 
 /// Which lines of a heading are links of their own.
@@ -1048,11 +1052,21 @@ impl Lines {
         // Without links the lines are in a control, which they name.
         let alone = links != LineLinks::None;
         let mut secondary =
-            |name: &str, text: &Option<SharedString>, href: &Option<SharedString>| {
+            |name: &'static str, text: &Option<SharedString>, href: &Option<SharedString>| {
                 let text = text.clone()?;
-                let href = href.clone().filter(|_| alone);
+                if href.is_some() && !alone {
+                    // It takes the room of the link it repeats.
+                    let line = Text::new(text)
+                        .size(TextSize::Xsm)
+                        .color(TextColor::Secondary)
+                        .silent();
+                    return Some(line.into_any_element());
+                }
+                let href = href.clone();
                 Some(match href {
                     Some(href) => own_press(
+                        &self.beside,
+                        name,
                         line_link(id, name, text, href)
                             .color(TextColor::Secondary)
                             .size(TextSize::Xsm),
@@ -1081,6 +1095,8 @@ impl Lines {
                 plain_line(text, read, &heading_style, ink)
             }
             (Some(href), LineLinks::Alone) => own_press(
+                &self.beside,
+                "beside-heading",
                 line_link(id, "heading", text, href)
                     .color(TextColor::Primary)
                     .weight(TextWeight::Semibold),
@@ -1088,8 +1104,11 @@ impl Lines {
             (Some(href), _) => {
                 let id = ElementId::Name(format!("{id}-heading").into());
                 let focus = ControlFocus::new(&(id.clone(), "focus").into(), false, window, cx);
+                let on_click = self.on_heading_click.clone();
                 own_press(
-                    link_button(id, href, &focus)
+                    &self.beside,
+                    "beside-heading",
+                    link_button(id, href, on_click, &focus)
                         .accessibility_label(text.clone())
                         .max_w_full()
                         .child(plain_line(text, None, &heading_style, ink))
@@ -1141,14 +1160,22 @@ fn line_link(id: &ElementId, name: &str, text: SharedString, href: SharedString)
 }
 
 /// An unstyled link to `href`.
-fn link_button(id: ElementId, href: SharedString, focus: &ControlFocus) -> mirror::Button {
+fn link_button(
+    id: ElementId,
+    href: SharedString,
+    on_click: Option<ClickHandler>,
+    focus: &ControlFocus,
+) -> mirror::Button {
     mirror::Button::new(id)
         .role(Role::Link)
         .track_focus(&focus.handle)
         .relative()
         .justify_start()
         .cursor(CursorStyle::PointingHand)
-        .on_click(move |_, _, cx| {
+        .on_click(move |event, window, cx| {
+            if let Some(on_click) = &on_click {
+                on_click(event, window, cx);
+            }
             if is_safe_url(&href) {
                 cx.open_url(&href);
             }
@@ -1156,9 +1183,23 @@ fn link_button(id: ElementId, href: SharedString, focus: &ControlFocus) -> mirro
 }
 
 /// Keeps the presses and keys of a control inside a menu's trigger from the
-/// trigger, as Astryx's `stopPropagation`.
-fn own_press(control: impl IntoElement) -> AnyElement {
-    stands_alone(control).min_w_0().into_any_element()
+/// trigger, as Astryx's `stopPropagation`, and with `beside`, its hovers from
+/// that menu.
+fn own_press(
+    beside: &Option<Entity<MenuHover>>,
+    id: &'static str,
+    control: impl IntoElement,
+) -> AnyElement {
+    let control = stands_alone(control).min_w_0();
+    let Some(hover) = beside.clone() else {
+        return control.into_any_element();
+    };
+    control
+        .id(id)
+        .on_hover(move |&over, window, cx| {
+            hover.update(cx, |hover, cx| hover.nested_hovered(id, over, window, cx));
+        })
+        .into_any_element()
 }
 
 fn logo_box(logo: impl IntoElement) -> Div {
@@ -1276,6 +1317,23 @@ impl RenderOnce for HeadingBody {
         });
 
         if let Some(menu) = menu {
+            let has_heading = if lines.heading.is_some() {
+                "true"
+            } else {
+                "false"
+            };
+            let button_label = translate(
+                cx,
+                "@astryx.topNav.heading.openMenu",
+                &[
+                    ("heading", lines.heading.clone().unwrap_or_default().into()),
+                    ("hasHeading", has_heading.into()),
+                ],
+            );
+            let menu_label = lines
+                .heading
+                .clone()
+                .unwrap_or_else(|| translate(cx, "@astryx.topNav.heading.dialogLabel", &[]));
             return HeadingMenu {
                 id,
                 logo,
@@ -1285,8 +1343,12 @@ impl RenderOnce for HeadingBody {
                 end_content,
                 menu,
                 around: self.around,
+                button_label,
+                menu_label,
+                in_side_nav: false,
+                trigger: HeadingTrigger::Heading(Box::new(root)),
             }
-            .draw(root, window, cx);
+            .into_any_element();
         }
 
         let has_text = lines.heading.is_some();
@@ -1305,7 +1367,7 @@ impl RenderOnce for HeadingBody {
             return root(div())
                 .p_0()
                 .child(
-                    link_button(id, href, &focus)
+                    link_button(id, href, lines.on_heading_click, &focus)
                         .accessibility_label(name)
                         .flex_1()
                         .min_w_0()
@@ -1353,42 +1415,67 @@ fn logo_link(
     let id = ElementId::Name(format!("{id}-logo").into());
     let focus = ControlFocus::new(&(id.clone(), "focus").into(), false, window, cx);
     let t = cx.tokens();
-    let link = link_button(id, href, &focus)
+    let link = link_button(id, href, lines.on_heading_click.clone(), &focus)
         .accessibility_label(label.unwrap_or_default())
         .child(logo)
         .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0));
-    div().flex_none().child(own_press(link)).into_any_element()
+    div()
+        .flex_none()
+        .child(own_press(&lines.beside, "beside-logo", link))
+        .into_any_element()
 }
 
-/// A heading that opens a menu.
-struct HeadingMenu {
-    id: ElementId,
-    logo: Option<AnyElement>,
+/// What opens a heading's menu.
+pub(super) enum HeadingTrigger {
+    /// The heading, in the box this makes. The menu covers it.
+    Heading(Box<dyn FnOnce(Div) -> Div>),
+    /// Its logo alone, a button in a collapsed [`SideNav`](super::SideNav).
+    /// The menu opens under it, showing `copy` beside its lines: both are on
+    /// screen at once, and GPUI draws an element once.
+    Logo {
+        style: Box<StyleRefinement>,
+        copy: Option<AnyElement>,
+    },
+}
+
+/// A heading that opens a menu, of a [`TopNav`] or a
+/// [`SideNav`](super::SideNav).
+#[derive(IntoElement)]
+pub(super) struct HeadingMenu {
+    pub(super) id: ElementId,
+    pub(super) logo: Option<AnyElement>,
     /// The padding before the logo.
-    start: f32,
-    logo_label: Option<SharedString>,
-    lines: Lines,
-    end_content: Option<Div>,
-    menu: AnyElement,
-    around: Rc<Tokens>,
+    pub(super) start: f32,
+    pub(super) logo_label: Option<SharedString>,
+    pub(super) lines: Lines,
+    pub(super) end_content: Option<Div>,
+    pub(super) menu: AnyElement,
+    /// The tokens the menu draws with.
+    pub(super) around: Rc<Tokens>,
+    pub(super) button_label: SharedString,
+    pub(super) menu_label: SharedString,
+    /// Whether it is a side navigation's: the pointer waits before the menu
+    /// opens and is off the trigger over a link or the end content, and the
+    /// menu repeats the lines as text.
+    pub(super) in_side_nav: bool,
+    pub(super) trigger: HeadingTrigger,
 }
 
-impl HeadingMenu {
-    fn draw(
-        self,
-        root: impl FnOnce(Div) -> Div + 'static,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> AnyElement {
+impl RenderOnce for HeadingMenu {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self {
             id,
             logo,
             start,
             logo_label,
-            lines,
+            mut lines,
             end_content,
             menu,
             around,
+            button_label,
+            menu_label,
+            in_side_nav,
+            trigger,
         } = self;
         let t = cx.tokens();
         let has_href = lines.has_href();
@@ -1398,37 +1485,22 @@ impl HeadingMenu {
             LineLinks::None
         };
         let hover = MenuHover::of(&id, window, cx);
+        if in_side_nav {
+            hover.update(cx, |hover, _| hover.waits());
+            lines.beside = Some(hover.clone());
+        }
         let is_open = hover.read(cx).is_open();
         let keeps_focus = hover.read(cx).keeps_focus(window, cx);
 
         let focus = ControlFocus::with_handle(hover.read(cx).trigger_focus(), false, window);
-        let heading = lines.heading.clone().unwrap_or_default();
-        let has_heading = if lines.heading.is_some() {
-            "true"
-        } else {
-            "false"
-        };
-        let button_label = translate(
-            cx,
-            "@astryx.topNav.heading.openMenu",
-            &[
-                ("heading", heading.into()),
-                ("hasHeading", has_heading.into()),
-            ],
-        );
-        let overlay = t.color.overlay_hover.hsla();
         let button = mirror::Button::new((id.clone(), "menu"))
             .accessibility_label(button_label)
             .aria_expanded(is_open)
             .track_focus(&focus.handle)
             .relative()
-            .flex_none()
             .rounded(px(t.radius.element))
             .cursor(CursorStyle::PointingHand)
-            .hover(move |s| s.bg(overlay))
-            .child(chevron(&t, 0.0, cx))
             .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
-        let column = lines.column(&id, links, Some(button.into_any_element()), window, cx);
 
         let spot = window
             .use_keyed_state((id.clone(), "logo-spot"), cx, |_, _| {
@@ -1439,42 +1511,83 @@ impl HeadingMenu {
         if !is_open {
             spot.in_menu.set(false);
         }
-        let logo = logo.map(|logo| Rc::new(RefCell::new(Some(logo))));
-        let trigger_logo = logo.as_ref().map(|logo| {
-            let own = if spot.in_menu.get() {
-                None
-            } else {
-                logo.borrow_mut().take()
-            };
-            let drawn = match own {
-                Some(logo) => {
-                    let spot = spot.clone();
-                    logo_box(logo).relative().child(
-                        canvas(
-                            move |bounds, _, _| spot.size.set(bounds.size),
-                            |_, (), _, _| {},
-                        )
-                        .absolute()
-                        .inset_0(),
-                    )
-                }
-                None => logo_room(&spot),
-            };
-            logo_link(&id, drawn, logo_label, &lines, window, cx)
-        });
-        let trigger = root(div())
-            .rounded(px(t.radius.element))
-            .when(!has_href, |this| this.cursor(CursorStyle::PointingHand))
-            .children(trigger_logo)
-            .child(column)
-            .children(end_content);
+        let covers = matches!(trigger, HeadingTrigger::Heading(_));
+        let (trigger, logo) = match trigger {
+            HeadingTrigger::Heading(root) => {
+                let overlay = t.color.overlay_hover.hsla();
+                let button = button
+                    .flex_none()
+                    .hover(move |s| s.bg(overlay))
+                    .child(chevron(&t, 0.0, cx));
+                let column = lines.column(&id, links, Some(button.into_any_element()), window, cx);
+                let logo = logo.map(|logo| Rc::new(RefCell::new(Some(logo))));
+                let trigger_logo = logo.as_ref().map(|logo| {
+                    let own = if spot.in_menu.get() {
+                        None
+                    } else {
+                        logo.borrow_mut().take()
+                    };
+                    let drawn = match own {
+                        Some(logo) => {
+                            let spot = spot.clone();
+                            logo_box(logo).relative().child(
+                                canvas(
+                                    move |bounds, _, _| spot.size.set(bounds.size),
+                                    |_, (), _, _| {},
+                                )
+                                .absolute()
+                                .inset_0(),
+                            )
+                        }
+                        None => logo_room(&spot),
+                    };
+                    logo_link(&id, drawn, logo_label, &lines, window, cx)
+                });
+                let end_content = end_content.map(|end| {
+                    if in_side_nav {
+                        div()
+                            .flex_none()
+                            .ml_auto()
+                            .child(own_press(&lines.beside, "beside-end", end))
+                            .into_any_element()
+                    } else {
+                        end.into_any_element()
+                    }
+                });
+                let trigger = root(div())
+                    .rounded(px(t.radius.element))
+                    .when(!has_href, |this| this.cursor(CursorStyle::PointingHand))
+                    .children(trigger_logo)
+                    .child(column)
+                    .children(end_content);
+                (trigger, logo)
+            }
+            HeadingTrigger::Logo { style, copy } => {
+                let mut button = button
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w_full()
+                    .min_h(px(t.size.element_md))
+                    .children(logo.map(logo_box));
+                button.style().refine(&style);
+                let trigger = div().relative().flex().flex_col().w_full().child(button);
+                (trigger, copy.map(|copy| Rc::new(RefCell::new(Some(copy)))))
+            }
+        };
 
-        // The menu covers the heading it opens from.
+        let gap = if covers { 0.0 } else { t.space.s1 };
+        let overlap = match (covers, in_side_nav) {
+            (false, _) => 0.0,
+            // The menu's padding and its heading's margin.
+            (true, true) => 2.0 * t.space.s1,
+            (true, false) => MENU_OVERLAP,
+        };
         let placed = place(
             &id,
             PopoverPlacement::Below,
             PopoverAlignment::Start,
-            0.0,
+            gap,
             window,
             cx,
         );
@@ -1486,38 +1599,42 @@ impl HeadingMenu {
                     trigger,
                     size,
                     viewport: window.viewport_size(),
-                    gap: -(trigger.size.height + px(MENU_OVERLAP)),
+                    gap: if covers {
+                        -(trigger.size.height + px(overlap))
+                    } else {
+                        px(gap)
+                    },
                     gutter: px(t.space.s4),
                     rtl,
                 },
                 PopoverPlacement::Below,
                 PopoverAlignment::Start,
             );
+            if !covers {
+                return bounds;
+            }
             if side == PopoverPlacement::Below {
                 // Not through the heading's height, whose rounding error
                 // GPUI would snap to a device pixel.
-                bounds.origin.y = trigger.top() - px(MENU_OVERLAP);
+                bounds.origin.y = trigger.top() - px(overlap);
             }
-            bounds.origin.x += px(if rtl { MENU_OVERLAP } else { -MENU_OVERLAP });
+            bounds.origin.x += px(if rtl { overlap } else { -overlap });
             bounds
         });
-        let min_width = placed.trigger_width(cx) + px(2.0 * MENU_OVERLAP);
+        let min_width = placed.trigger_width(cx) + px(2.0 * overlap);
         if !is_open {
             entrance(id.clone(), false, t.space.s1, window, cx);
         }
         hover.update(cx, |hover, _| hover.drawn_at(boundary));
-        let menu_label = lines
-            .heading
-            .clone()
-            .unwrap_or_else(|| translate(cx, "@astryx.topNav.heading.dialogLabel", &[]));
         let surface = MenuSurface {
             id: id.clone(),
             logo,
             spot,
             start,
             lines,
-            links,
+            links: if in_side_nav { LineLinks::None } else { links },
             menu_label,
+            covers,
             min_width,
             origin: boundary.map(|bounds| bounds.origin),
             menu,
@@ -1526,6 +1643,7 @@ impl HeadingMenu {
         };
         Popover::new(id.clone())
             .anchor(Anchor::TopLeft)
+            .when(!covers, |this| this.flex().flex_col().w_full())
             .when_some(boundary, Popover::boundary)
             .open(is_open)
             .when_some(keeps_focus, |this, handle| this.track_focus(&handle))
@@ -1540,7 +1658,7 @@ impl HeadingMenu {
                 trigger
                     .id((id, "trigger"))
                     .on_hover(move |&over, window, cx| {
-                        hover.update(cx, |hover, cx| hover.trigger_hovered(over, window, cx));
+                        hover.update(cx, |hover, cx| hover.area_hovered(over, window, cx));
                     })
                     // Before the popover's own, which would close an open menu.
                     .on_action(move |_: &Confirm, window, cx| {
@@ -1570,6 +1688,9 @@ struct MenuSurface {
     lines: Lines,
     links: LineLinks,
     menu_label: SharedString,
+    /// Whether it covers what opens it, so a press meant for that lands on
+    /// its heading.
+    covers: bool,
     min_width: Pixels,
     /// Where it goes in the window, once it has been measured.
     origin: Option<Point<Pixels>>,
@@ -1624,6 +1745,7 @@ impl RenderOnce for MenuSurface {
             .lines
             .column(&part("menu"), self.links, Some(arrow), window, cx);
         let (hover, press) = (self.hover.clone(), self.hover);
+        let covers = self.covers;
         // Closes the menu, as pressing the heading again does.
         let heading = mirror::Button::new(part("close"))
             .accessibility_label(self.lines.name())
@@ -1640,7 +1762,13 @@ impl RenderOnce for MenuSurface {
             .mx(px(t.space.s1))
             .cursor(CursorStyle::PointingHand)
             .on_click(move |_, window, cx| {
-                press.update(cx, |hover, cx| hover.pressed(window, cx));
+                press.update(cx, |hover, cx| {
+                    if covers {
+                        hover.pressed(window, cx);
+                    } else {
+                        hover.close_to_trigger(window, cx);
+                    }
+                });
             })
             .children(logo)
             .child(lines)

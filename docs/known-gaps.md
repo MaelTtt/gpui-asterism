@@ -654,8 +654,9 @@ masks or slanting a font without italics.
   rail's icons into each other, and the content beside it reflows along the
   way instead of gliding. A `SideNavItem` is named by its label alone, without its end content; with
   nested items, its icon in the collapsed rail shows no label tooltip on
-  keyboard focus. A
-  `SideNavHeading`'s menu opens on a press or a key, not on hover. When the
+  keyboard focus. The
+  menu of a collapsed `SideNavHeading` repeats its icon only where that is an
+  `Icon`: GPUI draws any other element once. When the
   nav collapses over the control with focus, focus goes to the collapse
   button, or without one to the rail's first control, where Astryx looks for
   the nearest row the rail keeps.

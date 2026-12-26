@@ -1,28 +1,28 @@
 //! Astryx's `SideNav` family: [`SideNav`], [`SideNavHeading`],
 //! [`SideNavSection`], [`SideNavItem`] and [`SideNavCollapseButton`].
 
-use std::{cell::RefCell, rc::Rc};
+use std::{any::Any, cell::RefCell, rc::Rc};
 
 use asterism_tokens::{Component, TypeStyle};
 use gpui::{
-    Anchor, AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Empty, Entity,
+    AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Empty, Entity,
     FocusHandle, GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _, IntoElement,
     LayoutId, ParentElement, Pixels, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    base::{Popover, TestSupportExt as _, motion},
+    base::{TestSupportExt as _, motion},
     prelude::FluentBuilder as _,
     px,
 };
 
 use crate::{
     aria::{Aria as _, read_as, read_id},
-    mirror::{self, div},
+    mirror::{self, Div, div},
 };
 use gpui::accesskit::AriaCurrent;
 
 use super::{
-    AstryxValue as _, Button, ButtonVariant, ElementSize, Link, PopoverAlignment, PopoverPlacement,
-    SpacingStep, TextColor, TextSize, TextWeight, Tooltip,
+    AstryxValue as _, Button, ButtonVariant, ElementSize, Icon, Link, NavIcon, PopoverAlignment,
+    PopoverPlacement, SpacingStep, TextColor, TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
     focus_within::focus_within,
     icon::{Glyph, current_color_icon, icon as painted_icon, turned},
@@ -30,7 +30,7 @@ use super::{
     mobile_nav::{MobileNav, ShellNav},
     resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition},
     scroll_chain::{ContainScroll as _, scroll_handle},
-    top_nav::TopNavMode,
+    top_nav::{HeadingMenu, HeadingTrigger, Lines, TopNavMode},
     truncate::truncated_line,
     unfold::{Unfold, layout_transition},
 };
@@ -39,7 +39,7 @@ use crate::{
     container::{current_scoped, current_size, publish_scoped, publish_size},
     i18n::translate,
     scope::{scope, scoped_tokens},
-    theme::{ActiveTheme as _, ColorExt as _, shadows},
+    theme::{ActiveTheme as _, ColorExt as _},
 };
 
 /// Default expanded sidebar width (`SideNav.tsx`).
@@ -832,6 +832,11 @@ impl RenderOnce for SideNav {
 pub struct SideNavHeading {
     id: ElementId,
     icon: Option<AnyElement>,
+    /// The icon is a [`NavIcon`], which sits flush with the heading's start.
+    flush_icon: bool,
+    /// The icon again, for the menu of a collapsed heading, which shows it
+    /// under the first.
+    icon_copy: Option<Icon>,
     heading: SharedString,
     heading_href: Option<SharedString>,
     on_heading_click: Option<ClickHandler>,
@@ -849,6 +854,8 @@ impl SideNavHeading {
         Self {
             id: id.into(),
             icon: None,
+            flush_icon: false,
+            icon_copy: None,
             heading: heading.into(),
             heading_href: None,
             on_heading_click: None,
@@ -862,8 +869,11 @@ impl SideNavHeading {
         }
     }
 
+    /// An icon or a [`NavIcon`] before the text.
     #[must_use]
-    pub fn icon(mut self, icon: impl IntoElement) -> Self {
+    pub fn icon<E: IntoElement + 'static>(mut self, icon: E) -> Self {
+        self.flush_icon = (&icon as &dyn Any).is::<NavIcon>();
+        self.icon_copy = (&icon as &dyn Any).downcast_ref::<Icon>().cloned();
         self.icon = Some(icon.into_any_element());
         self
     }
@@ -936,6 +946,7 @@ impl RenderOnce for SideNavHeading {
 
         let nav_ctx = current_side_nav(cx);
         let id = self.id;
+        let start = if self.flush_icon { 0.0 } else { t.space.s2 };
 
         if nav_ctx.is_collapsed {
             let Some(icon_el) = self.icon else {
@@ -949,6 +960,7 @@ impl RenderOnce for SideNavHeading {
                 .child(icon_el);
 
             let heading_tip = self.heading.clone();
+            let is_control = self.heading_href.is_some() || self.menu.is_some();
             let trigger: AnyElement = if let Some(href) = self.heading_href {
                 let focus = ControlFocus::new(
                     &ElementId::Name(format!("{id}-focus").into()),
@@ -982,145 +994,29 @@ impl RenderOnce for SideNavHeading {
                 btn.style().refine(&self.style);
                 btn.into_any_element()
             } else if let Some(menu) = self.menu {
-                let focus = ControlFocus::new(
-                    &ElementId::Name(format!("{id}-focus").into()),
-                    false,
-                    window,
-                    cx,
-                );
-                let heading = self.heading.clone();
-                let superheading = self.superheading.clone();
-                let subheading = self.subheading.clone();
-                let menu_slot = Rc::new(RefCell::new(Some(menu)));
-                let surface = t.color.background_popover.hsla();
-                let border = t.color.border.hsla();
-                let radius = t.radius.container;
-                let pad = t.space.s1;
-                let icons = cx.theme().astryx().icons;
-                let chevron_glyph = Glyph::ChevronDown.of(icons);
-                let body_size = t.text.body.size;
-                let icon_secondary = t.color.icon_secondary.hsla();
-                let text_primary = t.color.text_primary.hsla();
-                let text_secondary = t.color.text_secondary.hsla();
-                let large_style = TypeStyle {
-                    weight: t.font.weight.semibold,
-                    ..t.text.large
+                let menu = HeadingMenu {
+                    id: id.clone(),
+                    logo: Some(icon_box.into_any_element()),
+                    start,
+                    logo_label: None,
+                    lines: Lines {
+                        heading: Some(self.heading.clone()),
+                        superheading: self.superheading,
+                        subheading: self.subheading,
+                        ..Lines::default()
+                    },
+                    end_content: None,
+                    menu,
+                    around: base,
+                    button_label: self.heading.clone(),
+                    menu_label: self.heading,
+                    in_side_nav: true,
+                    trigger: HeadingTrigger::Logo {
+                        style: Box::new(self.style),
+                        copy: self.icon_copy.map(IntoElement::into_any_element),
+                    },
                 };
-                let supporting_style = t.text.supporting;
-                let s1 = t.space.s1;
-                let s2 = t.space.s2;
-                let s7 = t.space.s7;
-                let s8 = t.space.s8;
-                let open = popover_open(&id, window, cx);
-
-                Popover::new(id.clone())
-                    .anchor(Anchor::BottomLeft)
-                    .offset(px(s1))
-                    .trigger(
-                        mirror::Button::new(ElementId::Name(format!("{id}-trigger").into()))
-                            .accessibility_label(self.heading)
-                            .aria_expanded(*open.read(cx))
-                            .track_focus(&focus.handle)
-                            .relative()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .w_full()
-                            .min_h(px(t.size.element_md))
-                            .rounded(px(t.radius.element))
-                            .cursor(CursorStyle::PointingHand)
-                            .child(icon_box)
-                            .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0)),
-                    )
-                    .on_open_change(track_open(open))
-                    .content(move |_, _, cx| {
-                        let popover = cx.entity();
-                        let menu_el = menu_slot.borrow_mut().take();
-                        div()
-                            .id("menu")
-                            .role(Role::Group)
-                            .aria_label(translate(cx, "@astryx.sideNav.heading.dialogLabel", &[]))
-                            .flex()
-                            .flex_col()
-                            .bg(surface)
-                            .border_1()
-                            .border_color(border)
-                            .rounded(px(radius))
-                            .shadow(shadows(cx.tokens().shadow.high))
-                            .p(px(pad))
-                            .child(
-                                mirror::Button::new("popover-heading")
-                                    .accessibility_label(heading.clone())
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(s2))
-                                    .w_full()
-                                    .min_h(px(s8))
-                                    .px(px(s2))
-                                    .mt(px(s1))
-                                    .mb(px(s2))
-                                    .mx(px(s1))
-                                    .cursor(CursorStyle::PointingHand)
-                                    .on_click(move |_, window, cx| {
-                                        popover.update(cx, |s, cx| s.dismiss(window, cx));
-                                    })
-                                    .child(
-                                        div()
-                                            .flex_1()
-                                            .min_w_0()
-                                            .flex()
-                                            .flex_col()
-                                            .when_some(superheading.clone(), |d, sh| {
-                                                d.child(
-                                                    div()
-                                                        .type_style(&supporting_style)
-                                                        .text_color(text_secondary)
-                                                        .truncate()
-                                                        .child(sh),
-                                                )
-                                            })
-                                            .child(
-                                                div()
-                                                    .flex()
-                                                    .items_center()
-                                                    .gap(px(s1))
-                                                    .child(
-                                                        div()
-                                                            .type_style(&large_style)
-                                                            .text_color(text_primary)
-                                                            .truncate()
-                                                            .child(truncated_line(heading.clone())),
-                                                    )
-                                                    .child(
-                                                        div()
-                                                            .flex_none()
-                                                            .flex()
-                                                            .items_center()
-                                                            .justify_center()
-                                                            .min_w(px(s7))
-                                                            .min_h(px(s7))
-                                                            .text_color(icon_secondary)
-                                                            .child(current_color_icon(
-                                                                chevron_glyph,
-                                                                body_size,
-                                                                180.0,
-                                                            )),
-                                                    ),
-                                            )
-                                            .when_some(subheading.clone(), |d, sub| {
-                                                d.child(
-                                                    div()
-                                                        .type_style(&supporting_style)
-                                                        .text_color(text_secondary)
-                                                        .truncate()
-                                                        .child(sub),
-                                                )
-                                            }),
-                                    ),
-                            )
-                            .when_some(menu_el, |d, m| d.child(m))
-                    })
-                    .into_any_element()
+                menu.into_any_element()
             } else {
                 let mut el = div()
                     .flex()
@@ -1128,30 +1024,76 @@ impl RenderOnce for SideNavHeading {
                     .justify_center()
                     .gap(px(t.space.s2))
                     .min_h(px(t.space.s8))
-                    .px(px(t.space.s2))
+                    .pl(px(start))
+                    .pr(px(t.space.s2))
                     .child(icon_box);
                 el.style().refine(&self.style);
                 el.into_any_element()
             };
 
-            return scope(
-                scoped,
-                Tooltip::new(ElementId::Name(format!("{id}-tip").into()), trigger)
-                    .content(heading_tip)
-                    .placement(PopoverPlacement::End),
-            );
+            let tip = Tooltip::new(ElementId::Name(format!("{id}-tip").into()), trigger)
+                .content(heading_tip)
+                .placement(PopoverPlacement::End);
+            // A link or a button fills the rail, which centers what it holds.
+            let filled = div()
+                .flex()
+                .flex_col()
+                .when(is_control, Styled::w_full)
+                .child(tip);
+            return scope(scoped, filled);
         }
 
-        // Expanded mode
-        let has_menu = self.menu.is_some();
-        let has_any_href = self.heading_href.is_some()
-            || self.superheading_href.is_some()
-            || self.subheading_href.is_some();
+        if let Some(menu) = self.menu {
+            let (gap, end, height) = (t.space.s2, t.space.s2, t.space.s8);
+            let style = self.style;
+            let root = move |this: Div| {
+                let mut this = this
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .gap(px(gap))
+                    .min_h(px(height))
+                    .pl(px(start))
+                    .pr(px(end));
+                this.style().refine(&style);
+                this
+            };
+            let button_label = translate(
+                cx,
+                "@astryx.sideNav.heading.openMenu",
+                &[("heading", self.heading.clone().into())],
+            );
+            let heading = HeadingMenu {
+                id,
+                logo: self.icon,
+                start,
+                logo_label: Some(self.heading.clone()),
+                lines: Lines {
+                    heading: Some(self.heading.clone()),
+                    heading_href: self.heading_href,
+                    on_heading_click: self.on_heading_click,
+                    superheading: self.superheading,
+                    superheading_href: self.superheading_href,
+                    subheading: self.subheading,
+                    subheading_href: self.subheading_href,
+                    beside: None,
+                },
+                end_content: self
+                    .header_end_content
+                    .map(|end| div().flex().flex_none().items_center().child(end)),
+                menu,
+                around: base,
+                button_label,
+                menu_label: self.heading,
+                in_side_nav: true,
+                trigger: HeadingTrigger::Heading(Box::new(root)),
+            };
+            return scope(scoped, heading);
+        }
+
         let is_whole_heading_link = self.heading_href.is_some()
-            && !has_menu
             && self.superheading_href.is_none()
             && self.subheading_href.is_none();
-        let static_independent_links = has_any_href && !is_whole_heading_link && !has_menu;
 
         let supporting_style = t.text.supporting;
         let heading_style = TypeStyle {
@@ -1160,20 +1102,6 @@ impl RenderOnce for SideNavHeading {
         };
         let text_primary = t.color.text_primary.hsla();
         let text_secondary = t.color.text_secondary.hsla();
-        let icon_secondary = t.color.icon_secondary.hsla();
-        let hover_bg = t.color.overlay_hover.hsla();
-        let icons = cx.theme().astryx().icons;
-        let chevron_glyph = Glyph::ChevronDown.of(icons);
-        let body_size = t.text.body.size;
-
-        let head_link_focus = self.heading_href.as_ref().filter(|_| has_menu).map(|_| {
-            ControlFocus::new(
-                &ElementId::Name(format!("{id}-head-focus").into()),
-                false,
-                window,
-                cx,
-            )
-        });
 
         // The whole heading as a link names itself with these.
         let mut read = |text: Option<&SharedString>| {
@@ -1183,7 +1111,7 @@ impl RenderOnce for SideNavHeading {
         let read_super = read(self.superheading.as_ref());
         let read_heading = read(Some(&self.heading));
         let read_sub = read(self.subheading.as_ref());
-        let build_text_column = |inline_chevron: Option<AnyElement>| -> AnyElement {
+        let build_text_column = || -> AnyElement {
             let supporting_link = |part: &str, text: SharedString, href: SharedString| {
                 Link::new(ElementId::Name(format!("{id}-{part}").into()), text)
                     .href(href)
@@ -1211,50 +1139,23 @@ impl RenderOnce for SideNavHeading {
             let heading_href = self.heading_href.clone().filter(|_| !is_whole_heading_link);
             let on_click = self.on_heading_click.clone();
             let link_id = ElementId::Name(format!("{id}-head-link").into());
-            let heading_el: AnyElement =
-                if let Some(href) = heading_href.clone().filter(|_| static_independent_links) {
-                    Link::new(link_id, self.heading.clone())
-                        .href(href)
-                        .color(TextColor::Primary)
-                        .weight(TextWeight::Semibold)
-                        .when_some(on_click, |this, on_click| {
-                            this.on_click(move |event, window, cx| on_click(event, window, cx))
-                        })
-                        .into_any_element()
-                } else if let Some(href) = heading_href {
-                    let mut btn = mirror::Button::new(link_id)
-                        .role(Role::Link)
-                        .accessibility_label(self.heading.clone())
-                        .relative()
-                        .justify_start()
-                        .type_style(&heading_style)
-                        .text_color(text_primary)
-                        .truncate()
-                        .cursor(CursorStyle::PointingHand)
-                        .on_click(move |event, window, cx| {
-                            if let Some(cb) = &on_click {
-                                cb(event, window, cx);
-                            }
-                            cx.open_url(&href);
-                        })
-                        .child(truncated_line(self.heading.clone()));
-                    if let Some(focus) = &head_link_focus {
-                        btn = btn.track_focus(&focus.handle).children(focus.ring(
-                            &t,
-                            t.focus.outline_color,
-                            t.radius.element,
-                            0.0,
-                        ));
-                    }
-                    btn.into_any_element()
-                } else {
-                    div()
-                        .type_style(&heading_style)
-                        .text_color(text_primary)
-                        .truncate()
-                        .child(truncated_line(self.heading.clone()).read_with(read_heading.clone()))
-                        .into_any_element()
-                };
+            let heading_el: AnyElement = if let Some(href) = heading_href {
+                Link::new(link_id, self.heading.clone())
+                    .href(href)
+                    .color(TextColor::Primary)
+                    .weight(TextWeight::Semibold)
+                    .when_some(on_click, |this, on_click| {
+                        this.on_click(move |event, window, cx| on_click(event, window, cx))
+                    })
+                    .into_any_element()
+            } else {
+                div()
+                    .type_style(&heading_style)
+                    .text_color(text_primary)
+                    .truncate()
+                    .child(truncated_line(self.heading.clone()).read_with(read_heading.clone()))
+                    .into_any_element()
+            };
 
             let sub_el = self.subheading.clone().map(|text| {
                 if let Some(href) = self
@@ -1284,8 +1185,7 @@ impl RenderOnce for SideNavHeading {
                         .flex()
                         .items_center()
                         .gap(px(t.space.s1))
-                        .child(heading_el)
-                        .when_some(inline_chevron, |d, ch| d.child(ch)),
+                        .child(heading_el),
                 )
                 .when_some(sub_el, |d, el| d.child(el))
                 .into_any_element()
@@ -1310,160 +1210,6 @@ impl RenderOnce for SideNavHeading {
                 .child(end)
                 .into_any_element()
         });
-
-        // Menu mode (either whole heading or mixed links + chevron trigger)
-        if let Some(menu) = self.menu {
-            let open_menu_label = translate(
-                cx,
-                "@astryx.sideNav.heading.openMenu",
-                &[("heading", self.heading.clone().into())],
-            );
-            let open = popover_open(&id, window, cx);
-            let focus = ControlFocus::new(
-                &ElementId::Name(format!("{id}-menu-focus").into()),
-                false,
-                window,
-                cx,
-            );
-
-            let chevron_btn = mirror::Button::new(ElementId::Name(format!("{id}-menu").into()))
-                .accessibility_label(open_menu_label)
-                .aria_expanded(*open.read(cx))
-                .track_focus(&focus.handle)
-                .relative()
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .min_w(px(t.space.s7))
-                .min_h(px(t.space.s7))
-                .rounded(px(t.radius.element))
-                .text_color(icon_secondary)
-                .cursor(CursorStyle::PointingHand)
-                .hover(move |s| s.bg(hover_bg))
-                .child(current_color_icon(chevron_glyph, body_size, 0.0))
-                .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
-                .into_any_element();
-
-            let mut trigger_row = div()
-                .flex()
-                .items_center()
-                .gap(px(t.space.s2))
-                .min_h(px(t.space.s8))
-                .px(px(t.space.s2))
-                .rounded(px(t.radius.element))
-                .when(!has_any_href, |d| d.cursor(CursorStyle::PointingHand))
-                .when_some(icon_el, |d, ic| d.child(ic))
-                .child(build_text_column(Some(chevron_btn)))
-                .when_some(end_el, |d, end| d.child(end));
-            trigger_row.style().refine(&self.style);
-
-            let heading = self.heading.clone();
-            let superheading = self.superheading.clone();
-            let subheading = self.subheading.clone();
-            let menu_slot = Rc::new(RefCell::new(Some(menu)));
-            let surface = t.color.background_popover.hsla();
-            let border = t.color.border.hsla();
-            let radius = t.radius.container;
-            let s1 = t.space.s1;
-            let s2 = t.space.s2;
-            let s7 = t.space.s7;
-            let s8 = t.space.s8;
-
-            let popover = Popover::new(id)
-                .anchor(Anchor::BottomLeft)
-                .offset(px(s1))
-                .trigger_with(move |_, _, _| trigger_row.into_any_element())
-                .on_open_change(track_open(open))
-                .content(move |_, _, cx| {
-                    let popover = cx.entity();
-                    let menu_el = menu_slot.borrow_mut().take();
-                    div()
-                        .id("menu")
-                        .role(Role::Group)
-                        .aria_label(translate(cx, "@astryx.sideNav.heading.dialogLabel", &[]))
-                        .flex()
-                        .flex_col()
-                        .bg(surface)
-                        .border_1()
-                        .border_color(border)
-                        .rounded(px(radius))
-                        .shadow(shadows(cx.tokens().shadow.high))
-                        .p(px(s1))
-                        .child(
-                            mirror::Button::new("popover-heading")
-                                .accessibility_label(heading.clone())
-                                .flex()
-                                .items_center()
-                                .gap(px(s2))
-                                .w_full()
-                                .min_h(px(s8))
-                                .px(px(s2))
-                                .mt(px(s1))
-                                .mb(px(s2))
-                                .mx(px(s1))
-                                .cursor(CursorStyle::PointingHand)
-                                .on_click(move |_, window, cx| {
-                                    popover.update(cx, |s, cx| s.dismiss(window, cx));
-                                })
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w_0()
-                                        .flex()
-                                        .flex_col()
-                                        .when_some(superheading.clone(), |d, sh| {
-                                            d.child(
-                                                div()
-                                                    .type_style(&supporting_style)
-                                                    .text_color(text_secondary)
-                                                    .truncate()
-                                                    .child(sh),
-                                            )
-                                        })
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .items_center()
-                                                .gap(px(s1))
-                                                .child(
-                                                    div()
-                                                        .type_style(&heading_style)
-                                                        .text_color(text_primary)
-                                                        .truncate()
-                                                        .child(truncated_line(heading.clone())),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .flex_none()
-                                                        .flex()
-                                                        .items_center()
-                                                        .justify_center()
-                                                        .min_w(px(s7))
-                                                        .min_h(px(s7))
-                                                        .text_color(icon_secondary)
-                                                        .child(current_color_icon(
-                                                            chevron_glyph,
-                                                            body_size,
-                                                            180.0,
-                                                        )),
-                                                ),
-                                        )
-                                        .when_some(subheading.clone(), |d, sub| {
-                                            d.child(
-                                                div()
-                                                    .type_style(&supporting_style)
-                                                    .text_color(text_secondary)
-                                                    .truncate()
-                                                    .child(sub),
-                                            )
-                                        }),
-                                ),
-                        )
-                        .when_some(menu_el, |d, m| d.child(m))
-                });
-            return scope(scoped, popover);
-        }
 
         // Whole heading is a link (with or without end content)
         if is_whole_heading_link {
@@ -1491,7 +1237,8 @@ impl RenderOnce for SideNavHeading {
                     .items_center()
                     .gap(px(t.space.s2))
                     .min_h(px(t.space.s8))
-                    .px(px(t.space.s2))
+                    .pl(px(start))
+                    .pr(px(t.space.s2))
                     .child(
                         mirror::Button::new(id.clone())
                             .role(Role::Link)
@@ -1512,7 +1259,7 @@ impl RenderOnce for SideNavHeading {
                                 cx.open_url(&href);
                             })
                             .when_some(icon_el, |d, ic| d.child(ic))
-                            .child(build_text_column(None))
+                            .child(build_text_column())
                             .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0)),
                     )
                     .child(end);
@@ -1528,7 +1275,8 @@ impl RenderOnce for SideNavHeading {
                 .items_center()
                 .gap(px(t.space.s2))
                 .min_h(px(t.space.s8))
-                .px(px(t.space.s2))
+                .pl(px(start))
+                .pr(px(t.space.s2))
                 .rounded(px(t.radius.element))
                 .cursor(CursorStyle::PointingHand)
                 .on_click(move |event, window, cx| {
@@ -1538,7 +1286,7 @@ impl RenderOnce for SideNavHeading {
                     cx.open_url(&href);
                 })
                 .when_some(icon_el, |d, ic| d.child(ic))
-                .child(build_text_column(None))
+                .child(build_text_column())
                 .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
             link.style().refine(&self.style);
             return scope(scoped, link);
@@ -1550,9 +1298,10 @@ impl RenderOnce for SideNavHeading {
             .items_center()
             .gap(px(t.space.s2))
             .min_h(px(t.space.s8))
-            .px(px(t.space.s2))
+            .pl(px(start))
+            .pr(px(t.space.s2))
             .when_some(icon_el, |d, ic| d.child(ic))
-            .child(build_text_column(None))
+            .child(build_text_column())
             .when_some(end_el, |d, end| d.child(end));
         root.style().refine(&self.style);
         scope(scoped, root)
@@ -1872,25 +1621,6 @@ impl ParentElement for SideNavItem {
 impl Styled for SideNavItem {
     fn style(&mut self) -> &mut StyleRefinement {
         &mut self.style
-    }
-}
-
-/// Whether the popover of the item or heading `id` is open, for its trigger
-/// to announce: kept by [`track_open`].
-fn popover_open(id: &ElementId, window: &mut Window, cx: &mut App) -> Entity<bool> {
-    window.use_keyed_state(
-        ElementId::Name(format!("{id}-popover-open").into()),
-        cx,
-        |_, _| false,
-    )
-}
-
-fn track_open(open: Entity<bool>) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
-    move |next, _, cx| {
-        open.update(cx, |open, cx| {
-            *open = *next;
-            cx.notify();
-        });
     }
 }
 

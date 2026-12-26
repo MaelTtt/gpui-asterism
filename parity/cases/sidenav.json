@@ -333,6 +333,115 @@
       ]
     },
     {
+      "name": "heading-nav-icon",
+      "props": {
+        "style": {"height": 200},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "icon": {"component": "NavIcon", "props": {"icon": {"component": "Text", "props": {"color": "inherit", "weight": "bold"}, "children": "H"}}},
+            "heading": "Harbor",
+            "subheading": "Port team"
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home"}}
+      ]
+    },
+    {
+      "name": "heading-menu-open",
+      "overlay": true,
+      "width": 420,
+      "state": "hover",
+      "pointer": [40, 24],
+      "props": {
+        "style": {"height": 260},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Harbor",
+            "subheading": "Port team",
+            "menu": {"component": "List", "children": [
+              {"component": "ListItem", "props": {"label": "Harbor", "description": "Ships and berths"}},
+              {"component": "ListItem", "props": {"label": "Lighthouse", "description": "Signals"}}
+            ]}
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home"}}
+      ]
+    },
+    {
+      "name": "heading-menu-links-open",
+      "overlay": true,
+      "width": 420,
+      "state": "hover",
+      "pointer": [180, 34],
+      "props": {
+        "style": {"height": 260},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "superheading": "Harbor suite",
+            "superheadingHref": "/suite",
+            "heading": "Harbor",
+            "headingHref": "/",
+            "menu": {"component": "Text", "props": {"display": "block"}, "children": "Menu items"}
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home"}}
+      ]
+    },
+    {
+      "name": "heading-rail-link",
+      "overlay": true,
+      "width": 420,
+      "state": "hover",
+      "pointer": [24, 24],
+      "props": {
+        "collapsible": {"defaultIsCollapsed": true},
+        "style": {"height": 200},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "icon": {"component": "Icon", "props": {"icon": "info"}},
+            "heading": "Harbor",
+            "headingHref": "/"
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "icon": "check"}}
+      ]
+    },
+    {
+      "name": "heading-menu-rail-open",
+      "overlay": true,
+      "width": 420,
+      "clicks": [[24, 24]],
+      "state": "hover",
+      "pointer": [380, 180],
+      "props": {
+        "collapsible": {"defaultIsCollapsed": true},
+        "style": {"height": 200},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "icon": {"component": "Icon", "props": {"icon": "info"}},
+            "heading": "Harbor",
+            "menu": {"component": "Text", "props": {"display": "block"}, "children": "Menu items"}
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home", "icon": "check"}}
+      ]
+    },
+    {
       "name": "heading-menu",
       "props": {
         "style": {"height": 260},

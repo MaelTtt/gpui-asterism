@@ -124,6 +124,7 @@ impl IconColor {
     }
 }
 
+#[derive(Clone)]
 enum Source {
     Theme(Glyph),
     Svg(Cow<'static, [u8]>),
@@ -142,7 +143,7 @@ enum Source {
 /// </svg>"#;
 /// Icon::svg(HEART).color(IconColor::Red); // or `include_bytes!("heart.svg")`
 /// ```
-#[derive(IntoElement)]
+#[derive(Clone, IntoElement)]
 pub struct Icon {
     source: Source,
     size: IconSize,
