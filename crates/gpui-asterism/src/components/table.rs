@@ -1,12 +1,13 @@
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
 
 use asterism_tokens::{Color, Component, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, ContentMask, Corners, CursorStyle, DispatchPhase,
+    AnyElement, App, Bounds, ClickEvent, ContentMask, Context, Corners, CursorStyle, DispatchPhase,
     ElementId, Entity, FocusHandle, HighlightStyle, Hsla, InteractiveElement as _, IntoElement,
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation,
     PaintQuad, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle,
-    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText, Window,
+    SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText, Task,
+    Window,
     accesskit::SortDirection,
     base as base_table,
     base::TestSupportExt as _,
@@ -45,6 +46,10 @@ use crate::{
     container, i18n,
     theme::{ActiveTheme as _, ColorExt as _},
 };
+
+/// How long after a table last scrolled sideways its resize hints stay
+/// hidden (`useTableColumnResize.tsx`: `SCROLL_SETTLE_MS`).
+const SCROLL_SETTLE: Duration = Duration::from_millis(120);
 
 /// Default minimum width (px) for explicit proportional columns (`Table/columnUtils.ts`).
 const DEFAULT_MIN_COLUMN_WIDTH: f32 = 120.0;
@@ -2375,6 +2380,28 @@ struct ColumnResizeState {
     /// The column whose handle strip the pointer is on.
     hovered: Option<SharedString>,
     layout: Rc<RefCell<ResizeLayout>>,
+    /// How far the table was scrolled sideways when last drawn.
+    scrolled: Option<Pixels>,
+    /// Runs while the table scrolls and until it settles. The columns then
+    /// move under a still pointer, which asks for no hint
+    /// (`--resize-hint-gate`).
+    scrolling: Option<Task<()>>,
+}
+
+impl ColumnResizeState {
+    fn follow_scroll(&mut self, scrolled: Pixels, cx: &mut Context<'_, Self>) {
+        let last = self.scrolled.replace(scrolled);
+        if last.is_none_or(|last| last == scrolled) {
+            return;
+        }
+        self.scrolling = Some(cx.spawn(async move |state, cx| {
+            cx.background_executor().timer(SCROLL_SETTLE).await;
+            _ = state.update(cx, |state, cx| {
+                state.scrolling = None;
+                cx.notify();
+            });
+        }));
+    }
 }
 
 /// A resizable column (`resizable` not `false`).
@@ -2572,6 +2599,7 @@ fn render_resize_overlay(
     plan: &Rc<ResizePlan>,
     ctx: &TablePaintCtx,
     tracks: &[(usize, SharedString, bool)],
+    scroll: &ScrollHandle,
     t: &Tokens,
     window: &mut Window,
     cx: &mut App,
@@ -2580,10 +2608,13 @@ fn render_resize_overlay(
     // A column that becomes resizable, hides or moves must not leave its
     // old track's width behind: this frame's paint measures them again.
     plan.layout.borrow_mut().fixed_widths.clear();
+    plan.state
+        .update(cx, |state, cx| state.follow_scroll(scroll.offset().x, cx));
     let state = plan.state.read(cx);
     let dragged = state.drag.as_ref().map(|d| d.key.clone());
-    let header_hovered = state.header_hovered;
-    let hovered = state.hovered.clone();
+    let at_rest = state.scrolling.is_none();
+    let header_hovered = state.header_hovered && at_rest;
+    let hovered = state.hovered.clone().filter(|_| at_rest);
     let accent = t.color.accent.hsla();
     let hint = t.color.border.hsla();
     let mut columns = Vec::with_capacity(total);
@@ -5259,6 +5290,7 @@ impl RenderOnce for Table {
                     plan,
                     &ctx,
                     &resize_tracks,
+                    &scroll_handle,
                     &t,
                     window,
                     cx,

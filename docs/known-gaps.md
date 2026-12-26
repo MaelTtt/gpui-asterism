@@ -681,8 +681,7 @@ masks or slanting a font without italics.
   of the rows coming into view asks once per number of rows, so a batch
   that fails or adds nothing waits for the button, where Astryx pauses when
   the caller's promise rejects. The boundary
-  hints do not hide while the table scrolls sideways (Astryx's scroll
-  gate) and still take coarse pointers; and a focused separator shows its
+  hints still take coarse pointers, and a focused separator shows its
   accent line without the browser's own focus outline, which Astryx leaves
   unstyled. A separator announces the width its column had in the last
   frame. A resize keeps the width of every column it does not move (a

@@ -14153,6 +14153,49 @@ fn table_column_resize_drags_and_reports_on_release(cx: &mut TestAppContext) {
     assert_eq!(reports.borrow().len(), 1);
 }
 
+/// Columns scrolled under a still pointer show no resize hint until the
+/// table settles.
+#[gpui::test]
+fn table_resize_hints_hide_while_it_scrolls_sideways(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .w(px(200.0))
+            .child(
+                Table::new("resize-wide")
+                    .columns(
+                        ["a", "b", "c", "d"]
+                            .map(|key| TableColumn::new(key, key).width(ColumnWidth::pixel(100.0))),
+                    )
+                    .rows([TableRow::new("r").cells(["1", "2", "3", "4"])])
+                    .on_column_resize_end(|_, _, _| {}),
+            )
+            .into_any_element()
+    });
+    // Whether a boundary shows the accent line of one the pointer is on.
+    let hinted = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let accent = cx.tokens().color.accent.hsla();
+            let quads = &window.rendered_scene().quads;
+            quads
+                .iter()
+                .any(|q| q.background.as_solid() == Some(accent))
+        })
+    };
+    cx.simulate_mouse_move(point(px(97.0), px(10.0)), None, Modifiers::default());
+    assert!(hinted(cx));
+    cx.simulate_event(ScrollEvent {
+        position: point(px(97.0), px(10.0)),
+        delta: ScrollDelta::Pixels(point(px(-100.0), px(0.0))),
+        ..Default::default()
+    });
+    // B's strip is under the pointer now.
+    cx.simulate_mouse_move(point(px(97.0), px(10.0)), None, Modifiers::default());
+    assert!(!hinted(cx), "hidden while scrolling");
+    wait(cx, 200);
+    assert!(hinted(cx), "back at rest");
+}
+
 /// The farthest right edge painted, in logical pixels.
 fn painted_right_edge(cx: &mut VisualTestContext) -> f32 {
     cx.update(|window, cx| {
