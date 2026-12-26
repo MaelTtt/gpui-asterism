@@ -124,7 +124,8 @@ glyphs and colors across all themes and modes (details in
    them; add each one to the contract test there, which fails when Astryx
    documents a value the enum lacks. `docs/coverage.md` comes from
    these structs; `cargo xtask refresh` rewrites it. Give the component a
-   row in `docs/components.md` and its name in the README.
+   row in `docs/components.md`, its name in the README, and an example in
+   the gallery (`crates/gallery/src/demos/`, listed in `demos.rs`).
    `cargo test` fails on a mapped prop no case sets
    (`crates/parity/src/coverage.rs`).
 3. Run `cargo xtask parity <Component>` (narrow with `--theme`/`--mode`/`--case` while
