@@ -18346,6 +18346,81 @@ fn mount_markdown<'a>(
     })
 }
 
+/// Blocks of `mermaid`, math and images drawn by the app, among others.
+#[gpui::test]
+fn an_app_draws_some_of_markdown_itself(cx: &mut TestAppContext) {
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_markdown(
+        cx,
+        "One $x+y$ two ![a cat](cat.png) three\n\n```mermaid\nA-->B\n```\n\n\
+         ```mermaid\nB-->C\n```\n\n```rust\nlet a = 1;\n```\n\n$$\nz\n$$\n\n![a dog](dog.png)",
+        {
+            let seen = seen.clone();
+            move |markdown| {
+                let (codes, maths, images) = (seen.clone(), seen.clone(), seen.clone());
+                let note = |seen: &Rc<RefCell<Vec<String>>>, text: String| {
+                    if !seen.borrow().contains(&text) {
+                        seen.borrow_mut().push(text);
+                    }
+                };
+                markdown
+                    .render_code(move |code, _, _| {
+                        let language = code.language().cloned().unwrap_or_default();
+                        note(&codes, format!("{language}: {}", code.code()));
+                        // The same id in each: they are kept apart.
+                        (language == "mermaid")
+                            .then(|| Button::new("zoom", format!("Zoom {}", code.code())))
+                    })
+                    .render_math(move |math, _, _| {
+                        note(&maths, format!("{} {}", math.value(), math.is_block()));
+                        marker(if math.is_block() { 31.0 } else { 11.0 })
+                    })
+                    .render_image(move |image, _, _| {
+                        note(&images, format!("{} {}", image.src(), image.alt()));
+                        marker(17.0)
+                    })
+            }
+        },
+    );
+    settle(cx);
+    assert!(shows_block(cx, 11.0) && shows_block(cx, 31.0) && shows_block(cx, 17.0));
+    let mut said = seen.take();
+    said.sort();
+    assert_eq!(
+        said,
+        [
+            "cat.png a cat",
+            "dog.png a dog",
+            "mermaid: A-->B",
+            "mermaid: B-->C",
+            "rust: let a = 1;",
+            "x+y false",
+            "z true"
+        ]
+    );
+    let zooms: Vec<_> = ["Zoom A-->B", "Zoom B-->C"]
+        .map(|label| center_of_label(cx, label))
+        .into();
+    assert!(zooms[0].1 < zooms[1].1);
+    let blocks = nodes_with_role(cx, "ScrollView").len() + nodes_with_role(cx, "Region").len();
+    assert!(
+        blocks <= 1,
+        "a CodeBlock only for the one left to it: {blocks}"
+    );
+    activate(cx);
+    cx.run_until_parked();
+    drag(cx, (1.0, 10.0), (290.0, 10.0));
+    assert_eq!(selected(cx), "One $x+y$ two a cat three");
+}
+
+#[gpui::test]
+fn markdown_reads_no_math_without_a_renderer(cx: &mut TestAppContext) {
+    let cx = mount_markdown(cx, "From $5 to $6, *or* $x$", |markdown| markdown);
+    cx.run_until_parked();
+    drag(cx, (1.0, 10.0), (290.0, 10.0));
+    assert_eq!(selected(cx), "From $5 to $6, or $x$");
+}
+
 #[gpui::test]
 fn a_selection_crosses_the_styles_and_rows_of_markdown(cx: &mut TestAppContext) {
     let cx = mount_markdown(

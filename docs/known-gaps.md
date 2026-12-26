@@ -501,9 +501,12 @@ masks or slanting a font without italics.
   A cut label keeps the spaces and punctuation before its ellipsis, as
   Chrome does; GPUI's own truncation drops them, so List and
   SegmentedControl draw their own.
-- `Markdown` has no plugins (`plugins`, `inlinePlugins`), no elements of your
-  own in place of its (`components`), no languages of your own for its code
-  (`codeLanguages`) and no renderer for math, whose source shows as text. Its
+- `Markdown` has no plugins (`plugins`, `inlinePlugins`) and no languages of
+  your own for its code (`codeLanguages`). Of Astryx's `components` it takes
+  elements of your own for code (`render_code`, which may leave some to it),
+  math (`render_math`) and images (`render_image`), and none for its text:
+  links, headings, paragraphs, quotes, rules, citations. Such an element keeps
+  the space around the block it stands for, where Astryx's has none. Its
   headings have no ids to link to. A link without a scheme (`/docs`,
   `#usage`) opens nothing unless `on_link_click` handles it. A double click selects a run of letters, digits and underscores, where Chrome knows the
   words of languages written without spaces. While streaming, all of the

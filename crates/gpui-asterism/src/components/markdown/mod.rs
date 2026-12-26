@@ -4,6 +4,7 @@
 mod ast;
 mod autolink;
 pub(super) mod chips;
+mod custom;
 mod inline;
 mod parser;
 mod render;
@@ -25,8 +26,10 @@ use gpui::{
 
 use crate::mirror::div;
 
+pub use self::custom::{MarkdownCode, MarkdownImage, MarkdownMath};
 use self::{
     ast::{Block, Inline},
+    custom::Render,
     parser::ParseOptions,
     render::{Prose, Renderer},
     reveal::Reveal,
@@ -105,6 +108,9 @@ struct Settings {
     density: MarkdownDensity,
     heading_level_start: u8,
     on_link_click: Option<LinkHandler>,
+    render_code: Option<Render<MarkdownCode>>,
+    render_math: Option<Render<MarkdownMath>>,
+    render_image: Option<Render<MarkdownImage>>,
     sources: Option<HashMap<SharedString, MarkdownSource>>,
     citation_variant: CitationVariant,
     content_width: Option<Length>,
@@ -141,6 +147,9 @@ impl Markdown {
                 density: MarkdownDensity::default(),
                 heading_level_start: 1,
                 on_link_click: None,
+                render_code: None,
+                render_math: None,
+                render_image: None,
                 sources: None,
                 citation_variant: CitationVariant::default(),
                 content_width: Some(px(680.0).into()),
@@ -190,6 +199,58 @@ impl Markdown {
         handler: impl Fn(&str, &mut Window, &mut App) -> bool + 'static,
     ) -> Self {
         self.settings.on_link_click = Some(Rc::new(handler));
+        self
+    }
+
+    /// Draws the blocks of code you return an element for in place of the
+    /// [`CodeBlock`](crate::CodeBlock) others get: a diagram, a chart, a
+    /// block with buttons of your own. While
+    /// [`streaming`](Self::streaming), it is called with the code so far.
+    ///
+    /// ```no_run
+    /// # use gpui_asterism::*;
+    /// # fn diagram(_: &str) -> Card { Card::new() }
+    /// Markdown::new("notes", "```mermaid\ngraph TD; A-->B\n```").render_code(|code, _, _| {
+    ///     let is_diagram = code.language().is_some_and(|language| language == "mermaid");
+    ///     is_diagram.then(|| diagram(code.code()))
+    /// });
+    /// ```
+    #[must_use]
+    pub fn render_code<E: IntoElement>(
+        mut self,
+        render: impl Fn(&MarkdownCode, &mut Window, &mut App) -> Option<E> + 'static,
+    ) -> Self {
+        self.settings.render_code = Some(Rc::new(move |code, window, cx| {
+            Some(render(code, window, cx)?.into_any_element())
+        }));
+        self
+    }
+
+    /// Reads `$…$` and `$$…$$` as math, and draws it with `render`; without a
+    /// renderer they stay text. In a line, an element of its text's height
+    /// shares its baseline, and any other is centered on it.
+    #[must_use]
+    pub fn render_math<E: IntoElement>(
+        mut self,
+        render: impl Fn(&MarkdownMath, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.settings.render_math = Some(Rc::new(move |math, window, cx| {
+            Some(render(math, window, cx).into_any_element())
+        }));
+        self
+    }
+
+    /// Draws every image, in place of loading it from its address: to fetch
+    /// it yourself, add a caption, or open it in a
+    /// [`Lightbox`](crate::Lightbox).
+    #[must_use]
+    pub fn render_image<E: IntoElement>(
+        mut self,
+        render: impl Fn(&MarkdownImage, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.settings.render_image = Some(Rc::new(move |image, window, cx| {
+            Some(render(image, window, cx).into_any_element())
+        }));
         self
     }
 
@@ -246,7 +307,7 @@ impl Markdown {
                 .map(ToString::to_string)
                 .collect(),
             autolink: self.autolink,
-            math: false,
+            math: self.settings.render_math.is_some(),
         }
     }
 }

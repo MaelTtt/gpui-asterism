@@ -235,7 +235,8 @@ pub use link::Link;
 pub use list::{ItemAlign, List, ListDensity, ListEdge, ListItem, ListStyle};
 pub use list_reorder::{ReorderMove, Reorderable};
 pub use markdown::{
-    Markdown, MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MarkdownSource,
+    Markdown, MarkdownCode, MarkdownContentAlign, MarkdownDensity, MarkdownDisplay, MarkdownImage,
+    MarkdownMath, MarkdownSource,
 };
 pub use media_theme::{MediaTheme, MediaThemeMode};
 pub use menu_bar::{MenuBar, ToggleMenuBar};

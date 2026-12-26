@@ -15,6 +15,17 @@ pub use templates::Template;
 use themes::ThemeEditor;
 
 /// The Markdown example's source.
+const MARKDOWN_CUSTOM: &str = "\
+An app can draw some of it: math such as $a^2 + b^2 = c^2$ in a line, or a \
+block in a language of its own.
+
+```progress
+Tests: 80
+Docs: 45
+```
+
+Text goes on after it.";
+
 const MARKDOWN: &str = "\
 ## Releasing a version
 
@@ -945,6 +956,25 @@ impl Render for Gallery {
                             cx.notify();
                         },
                     )),
+                )
+                .child(
+                    // Its `progress` block and its math are drawn here.
+                    Markdown::new("markdown-custom", MARKDOWN_CUSTOM)
+                        .render_code(|code, _, _| {
+                            let is_progress = code.language().is_some_and(|it| it == "progress");
+                            is_progress.then(|| {
+                                let bars = code.code().lines().filter_map(|line| {
+                                    let (label, percent) = line.split_once(':')?;
+                                    let percent = percent.trim().parse().ok()?;
+                                    let label = label.to_owned();
+                                    Some(ProgressBar::new(label.clone(), label).value(percent))
+                                });
+                                Card::new().child(VStack::new().gap(SpacingStep::S3).children(bars))
+                            })
+                        })
+                        .render_math(|math, _, _| {
+                            Text::new(math.value().replace("^2", "²")).italic()
+                        }),
                 )
         });
 

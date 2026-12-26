@@ -16,6 +16,7 @@ use crate::mirror::{as_direction, div, in_direction, is_rtl, text_align};
 use super::{
     MarkdownDensity, Settings,
     ast::{self, Align, Block, Inline, blocks_read_rtl, plain_text, reads_rtl},
+    custom::{Custom, MarkdownCode, MarkdownImage, MarkdownMath, Render},
     reveal::Fade,
     table::Grid,
 };
@@ -173,6 +174,17 @@ impl<'a> Renderer<'a> {
                 Inline::Text(text) => {
                     out.text(text.clone(), self.fade.shades(text), inherited);
                 }
+                Inline::Math(value) if let Some(render) = self.settings.render_math.clone() => {
+                    self.fade.skip(value.len() + 2);
+                    out.pieces.push(Piece::Box(BoxPiece {
+                        content: BoxContent::Element(self.math(value, false, render)),
+                        // One in the text's own font and line height sits on
+                        // its baseline, any other in the line's middle.
+                        align: BoxAlign::Text(prose.font.clone()),
+                        link: inherited.link,
+                        text: format!("${value}$").into(),
+                    }));
+                }
                 // Without a renderer for math, its source is shown.
                 Inline::Math(value) => {
                     let text = format!("${value}$");
@@ -219,6 +231,17 @@ impl<'a> Renderer<'a> {
                     self.fade.skip(alt.len());
                     out.text(format!("[{alt}]"), Vec::new(), inherited);
                 }
+                Inline::Image { url, alt }
+                    if let Some(render) = self.settings.render_image.clone() =>
+                {
+                    self.fade.skip(alt.len());
+                    out.pieces.push(Piece::Box(BoxPiece {
+                        content: BoxContent::Element(self.custom_image(url, alt, false, render)),
+                        align: BoxAlign::Baseline,
+                        link: inherited.link,
+                        text: alt.clone().into(),
+                    }));
+                }
                 Inline::Image { url, alt } => {
                     self.fade.skip(alt.len());
                     let piece = self.image(url, alt, inherited);
@@ -235,6 +258,40 @@ impl<'a> Renderer<'a> {
                 }
             }
         }
+    }
+
+    fn math(&mut self, value: &str, is_block: bool, render: Render<MarkdownMath>) -> AnyElement {
+        Custom {
+            id: self.id("math"),
+            node: MarkdownMath {
+                value: value.to_owned().into(),
+                is_block,
+            },
+            render,
+            fallback: None,
+            is_block,
+        }
+        .into_any_element()
+    }
+
+    fn custom_image(
+        &mut self,
+        src: &str,
+        alt: &str,
+        is_block: bool,
+        render: Render<MarkdownImage>,
+    ) -> AnyElement {
+        Custom {
+            id: self.id("custom-image"),
+            node: MarkdownImage {
+                src: src.to_owned().into(),
+                alt: alt.to_owned().into(),
+            },
+            render,
+            fallback: None,
+            is_block,
+        }
+        .into_any_element()
     }
 
     /// Code in running text, as [`Code`](crate::Code) draws it.
@@ -465,6 +522,17 @@ impl<'a> Renderer<'a> {
                     .border_color(t.color.border.hsla())
                     .into_any_element()
             }
+            Block::Image { url, alt }
+                if !url.is_empty()
+                    && let Some(render) = self.settings.render_image.clone() =>
+            {
+                self.fade.skip(alt.len());
+                self.custom_image(url, alt, true, render)
+            }
+            Block::Math(value) if let Some(render) = self.settings.render_math.clone() => {
+                self.fade.skip(value.len() + 4);
+                self.math(value, true, render)
+            }
             Block::Image { url, alt } => {
                 let image = Inline::Image {
                     url: url.clone(),
@@ -490,6 +558,30 @@ impl<'a> Renderer<'a> {
 
     fn code_block(&mut self, language: Option<&str>, is_diff: bool, text: &str) -> AnyElement {
         self.fade.skip(text.len());
+        let block = self.default_code_block(language, is_diff, text);
+        let Some(render) = self.settings.render_code.clone() else {
+            return block;
+        };
+        Custom {
+            id: self.id("custom-code"),
+            node: MarkdownCode {
+                code: text.to_owned().into(),
+                language: language.map(|language| language.to_owned().into()),
+                is_diff,
+            },
+            render,
+            fallback: Some(block),
+            is_block: true,
+        }
+        .into_any_element()
+    }
+
+    fn default_code_block(
+        &mut self,
+        language: Option<&str>,
+        is_diff: bool,
+        text: &str,
+    ) -> AnyElement {
         let block = CodeBlock::new(self.id("code"), text.to_owned())
             .diff(is_diff)
             .when_some(language, |this, language| {
