@@ -14,6 +14,7 @@ use crate::{
         AstryxValue as _, Link, PopoverPlacement, astryx_values,
         decoration::{Decoration, DecorationLine, paint_decoration},
         flow::{BoxAlign, BoxContent, BoxPiece, Flow, FlowFont, Piece, TextPiece},
+        selection::copy_menu,
         truncate::truncated_line,
         wrapped_text::{clamped_lines, shown_lines, wrapped_text},
     },
@@ -496,6 +497,10 @@ impl RenderOnce for Text {
         let words = self.words();
         let sentence = Sentence::of(&mut self);
         let read = (!self.silent && sentence.is_none()).then(|| words.clone());
+        let selectable = match &sentence {
+            Some(sentence) => sentence.selectable.then(|| sentence.id.clone()),
+            None => self.selectable.clone().filter(|_| self.max_lines == 0),
+        };
         let text = self
             .styled_box(cx)
             .map(|this| {
@@ -516,6 +521,10 @@ impl RenderOnce for Text {
             .map(|mut this| {
                 this.style().refine(&style);
                 this
+            })
+            .map(|this| match selectable {
+                Some(id) => copy_menu(id, this, window, cx),
+                None => this,
             });
         match read {
             Some(content) => read_as(text, &content, self.level, window, cx),
@@ -810,6 +819,7 @@ impl RenderOnce for Heading {
         let themed = t.component(Component::Heading, &props);
         let (font, type_style) = themed_type(&themed, theme, theme.heading_font(), type_style);
         let style = self.style;
+        let selectable = self.selectable.clone().filter(|_| self.max_lines == 0);
         let heading = div()
             .font_stack(&font)
             .type_style(&type_style)
@@ -832,6 +842,10 @@ impl RenderOnce for Heading {
                 this.style().refine(&style);
                 this
             });
+        let heading = match selectable {
+            Some(id) => copy_menu(id, heading, window, cx),
+            None => heading,
+        };
         let level = self.accessibility_level.unwrap_or(self.level);
         read_as(heading, &content, Some(level), window, cx)
     }

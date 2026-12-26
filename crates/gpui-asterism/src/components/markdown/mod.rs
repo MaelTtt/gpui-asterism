@@ -31,7 +31,7 @@ use self::{
     render::{Prose, Renderer},
     reveal::Reveal,
 };
-use super::{CitationVariant, astryx_values};
+use super::{CitationVariant, astryx_values, selection::copy_menu};
 use crate::theme::{ActiveTheme as _, ColorExt as _};
 
 type LinkHandler = Rc<dyn Fn(&str, &mut Window, &mut App) -> bool>;
@@ -333,7 +333,7 @@ impl RenderOnce for Markdown {
             }
         };
         root.style().refine(&self.style);
-        root
+        copy_menu(self.id, root, window, cx)
     }
 }
 

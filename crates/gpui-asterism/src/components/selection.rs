@@ -1,8 +1,16 @@
 //! What selectable text ([`super::Text::selectable`]) asks of the rest of the
 //! window; `gpui-base` does the selecting.
 
-use gpui::{App, ClickEvent, ClipboardItem, Window};
+use std::{cell::RefCell, rc::Rc};
+
+use gpui::{
+    App, ClickEvent, ClipboardItem, ElementId, InteractiveElement, ParentElement, Styled, Window,
+    prelude::FluentBuilder,
+};
 use gpui_kit::base::{TextSelection, input::Copy};
+
+use super::{ContextMenu, ContextMenuItem, Kbd};
+use crate::i18n::translate;
 
 /// Copies the selected text while nothing is focused, as after a drag over
 /// it. GPUI then dispatches keys above the key context `Root` binds its own
@@ -29,6 +37,44 @@ pub(super) fn init(cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// `area`, which shows selectable text, with the menu a right-click opens
+/// while text is selected: Copy, as a browser's own menu. Where the app has a
+/// [`ContextMenu`] of its own around it, that one opens instead.
+pub(super) fn copy_menu<E>(id: ElementId, area: E, window: &mut Window, cx: &mut App) -> E
+where
+    E: InteractiveElement + ParentElement + Styled + FluentBuilder,
+{
+    // Kept from the press: one on the menu lets go of the selection.
+    let copied = window
+        .use_keyed_state((id.clone(), "copied"), cx, |_, _| {
+            Rc::new(RefCell::new(String::new()))
+        })
+        .read(cx)
+        .clone();
+    let selected = copied.clone();
+    ContextMenu::new((id, "copy-menu"))
+        .open_when(move |window, cx| {
+            let text = TextSelection::selected_text(window, cx).trim().to_owned();
+            let is_selected = !text.is_empty();
+            if is_selected {
+                *selected.borrow_mut() = text;
+            }
+            is_selected
+        })
+        .items_on_open(move |_, cx| {
+            vec![
+                ContextMenuItem::new(translate(cx, "@asterism.textMenu.copy", &[]))
+                    .end_content(Kbd::new("mod+c"))
+                    .on_click(move |_, _, cx| {
+                        let text = copied.borrow().clone();
+                        cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    })
+                    .into(),
+            ]
+        })
+        .on(area, window, cx)
 }
 
 /// Whether `event` ends a press that selected text, which is no click on the

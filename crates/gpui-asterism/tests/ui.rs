@@ -8391,8 +8391,8 @@ fn every_field_has_a_menu_for_its_text(cx: &mut TestAppContext) {
         press_settled(cx, "enter");
         assert_eq!(clipboard(cx).as_deref(), Some("12"), "{name}: cut");
         type_text(cx, "3");
-        press_settled(cx, "ctrl-a");
-        press_settled(cx, "ctrl-c");
+        press_settled(cx, "secondary-a");
+        press_settled(cx, "secondary-c");
         assert_eq!(clipboard(cx).as_deref(), Some("3"), "{name}: focus is back");
     }
 }
@@ -18468,6 +18468,127 @@ fn a_markdown_link_opens_from_each_of_its_rows_and_by_key(cx: &mut TestAppContex
     press(cx, "enter");
     assert_eq!(clicks.borrow().len(), 3);
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
+}
+
+/// Right-clicks at `at`, chooses Copy if a menu shows it, and says what the
+/// clipboard has.
+fn copied_from_menu(cx: &mut VisualTestContext, at: (f32, f32)) -> Option<String> {
+    cx.update(|_, cx| cx.write_to_clipboard(ClipboardItem::new_string("before".into())));
+    right_click(cx, at.0, at.1);
+    let rows = nodes_with_role(cx, "MenuItem");
+    if rows.is_empty() {
+        return None;
+    }
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    let (x, y) = center_of_label(cx, "Copy");
+    hover(cx, x, y);
+    click(cx, x, y);
+    settle(cx);
+    assert!(nodes_with_role(cx, "MenuItem").is_empty());
+    clipboard(cx)
+}
+
+#[gpui::test]
+fn a_right_click_on_selected_text_copies_it(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        let row = || div().h(px(40.0));
+        div()
+            .child(row().child(Heading::new(3, "Release notes").selectable("title")))
+            .child(row().child(Text::new("Faster lists").selectable("body")))
+            .child(row().child(Markdown::new("reply", "Some **bold** words")))
+            .child(
+                CodeBlock::new("code", "let a = 1;")
+                    .copy_button(false)
+                    .width(px(280.0)),
+            )
+            .into_any_element()
+    });
+    activate(cx);
+    assert_eq!(copied_from_menu(cx, (20.0, 10.0)), None, "nothing selected");
+    for (y, text) in [
+        (10.0, "Release notes"),
+        (50.0, "Faster lists"),
+        (90.0, "Some bold words"),
+        (140.0, "let a = 1;"),
+    ] {
+        drag(cx, (1.0, y), (270.0, y));
+        assert_eq!(selected(cx).trim(), text);
+        assert_eq!(copied_from_menu(cx, (30.0, y)).as_deref(), Some(text));
+    }
+}
+
+/// The menu's row is drawn the same whatever the style of the text it copies.
+#[gpui::test]
+fn the_menu_to_copy_takes_no_style_from_its_text(cx: &mut TestAppContext) {
+    let styled = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let styled = styled.clone();
+        move || {
+            let text = Text::new("Faster lists").selectable("body");
+            let text = if styled.get() {
+                text.role(gpui_asterism::TextRole::Code)
+                    .weight(gpui_asterism::TextWeight::Bold)
+                    .size(gpui_asterism::TextSize::Xl)
+                    .justify(gpui_asterism::TextJustify::Center)
+                    .strikethrough(true)
+                    .italic()
+            } else {
+                text
+            };
+            div()
+                .child(div().h(px(60.0)).w(px(280.0)).child(text))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let row = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        drag(cx, (1.0, 10.0), (279.0, 10.0));
+        right_click(cx, 30.0, 10.0);
+        let menu = menu_surface(cx).expect("the menu is open");
+        let glyphs = cx.update(|window, _| {
+            let scale = window.scale_factor();
+            let mut glyphs: Vec<_> = window
+                .rendered_scene()
+                .monochrome_sprites
+                .iter()
+                .map(|sprite| sprite.bounds.map(|v| v.0 / scale))
+                .filter(|glyph| glyph.origin.y >= menu.origin.y)
+                .map(|glyph| (glyph.origin.x.to_bits(), glyph.size.width.to_bits()))
+                .collect();
+            glyphs.sort_unstable();
+            glyphs
+        });
+        press_settled(cx, "escape");
+        wait(cx, 500);
+        settle(cx);
+        (menu, glyphs)
+    };
+    let plain = row(cx);
+    styled.set(true);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(row(cx), plain);
+}
+
+/// Around text of its own menu an app's `ContextMenu` opens, not Copy.
+#[gpui::test]
+fn an_apps_context_menu_is_ahead_of_the_one_to_copy(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        gpui_asterism::ContextMenu::new("message")
+            .item(gpui_asterism::ContextMenuItem::new("Reply"))
+            .w(px(280.0))
+            .child(Text::new("Faster lists").selectable("body"))
+            .into_any_element()
+    });
+    activate(cx);
+    cx.run_until_parked();
+    drag(cx, (1.0, 10.0), (200.0, 10.0));
+    assert_eq!(selected(cx), "Faster lists");
+    right_click(cx, 30.0, 10.0);
+    let rows = nodes_with_role(cx, "MenuItem");
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["label"], "Reply");
 }
 
 #[gpui::test]

@@ -23,8 +23,8 @@ gpui_asterism::i18n::set_translator(cx, |message, _| match message.key {
 ```
 
 The buttons of `TitleBar`, which Astryx does not have, and the menu a
-right-click on a field's text opens, which it leaves to the browser, are in
-English only. Their keys, for a translator to answer, are
+right-click on a field's or selected text opens, which it leaves to the
+browser, are in English only. Their keys, for a translator to answer, are
 `@asterism.titleBar.minimize`, `@asterism.titleBar.maximize`,
 `@asterism.titleBar.restore` and `@asterism.titleBar.close`;
 `@asterism.textMenu.cut`, `@asterism.textMenu.copy`,

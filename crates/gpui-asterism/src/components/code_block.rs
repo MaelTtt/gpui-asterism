@@ -24,6 +24,7 @@ use super::{
     copied::{Copied, announcement},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, disclosure_chevron, turned},
+    selection::copy_menu,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -740,6 +741,7 @@ impl RenderOnce for CodeBlock {
                     .when_some(self.max_height, ScrollableArea::max_height)
                     .child(content())
             }));
+        let viewport = copy_menu(child("viewport"), viewport, window, cx);
         let viewport = match &collapse {
             Some(collapse) => collapse.body(viewport),
             None => viewport,

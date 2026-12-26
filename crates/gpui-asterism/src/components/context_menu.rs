@@ -11,12 +11,12 @@ use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, Bounds, ElementId, InteractiveElement as _, IntoElement, KeyBinding,
-    MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Refineable as _, RenderOnce,
+    AnyElement, App, Bounds, ElementId, InteractiveElement, IntoElement, KeyBinding, MouseButton,
+    MouseDownEvent, ParentElement, Pixels, Point, Position, Refineable as _, RenderOnce,
     SharedString, StyleRefinement, Styled, Window, actions,
     base::{POPUP_PRIORITY, layer_priority},
     canvas, deferred, point,
-    prelude::FluentBuilder as _,
+    prelude::FluentBuilder,
     px,
 };
 
@@ -64,6 +64,7 @@ pub(crate) fn init(cx: &mut App) {
 }
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+type Condition = Box<dyn Fn(&mut Window, &mut App) -> bool>;
 type EntriesBuilder = Box<dyn FnOnce(&mut Window, &mut App) -> Vec<DropdownMenuEntry>>;
 
 /// Astryx's context menu: right-click its children to open a menu of rows
@@ -90,6 +91,7 @@ pub struct ContextMenu {
     children: Vec<AnyElement>,
     entries: Vec<DropdownMenuEntry>,
     entries_on_open: Option<EntriesBuilder>,
+    condition: Option<Condition>,
     menu_width: Option<Pixels>,
     size: ElementSize,
     label: Option<SharedString>,
@@ -105,6 +107,7 @@ impl ContextMenu {
             children: Vec::new(),
             entries: Vec::new(),
             entries_on_open: None,
+            condition: None,
             menu_width: None,
             size: ElementSize::Md,
             label: None,
@@ -128,6 +131,16 @@ impl ContextMenu {
         entries: impl IntoIterator<Item = E>,
     ) -> Self {
         self.entries.extend(entries.into_iter().map(Into::into));
+        self
+    }
+
+    /// Opens the menu only while `condition` holds, and leaves the click to a
+    /// menu of the app's around it if there is one.
+    pub(super) fn open_when(
+        mut self,
+        condition: impl Fn(&mut Window, &mut App) -> bool + 'static,
+    ) -> Self {
+        self.condition = Some(Box::new(condition));
         self
     }
 
@@ -250,8 +263,31 @@ fn open_at(
     window.refresh();
 }
 
+/// Where the button went down on a [`ContextMenu`] of the app's, for the
+/// menus the components have of their own ([`ContextMenu::when`]).
+#[derive(Default)]
+struct Claimed(Cell<Option<Point<Pixels>>>);
+
+impl gpui::Global for Claimed {}
+
 impl RenderOnce for ContextMenu {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let children = std::mem::take(&mut self.children);
+        let style = std::mem::take(&mut self.style);
+        self.on(div().children(children), window, cx)
+            .map(|mut this| {
+                this.style().refine(&style);
+                this
+            })
+    }
+}
+
+impl ContextMenu {
+    /// Opens the menu, which has no children of its own, on `area`.
+    pub(super) fn on<E>(self, area: E, window: &mut Window, cx: &mut App) -> E
+    where
+        E: InteractiveElement + ParentElement + Styled + FluentBuilder,
+    {
         let id = self.id;
         let state = window
             .use_keyed_state(
@@ -329,42 +365,56 @@ impl RenderOnce for ContextMenu {
             .size_full()
         };
         let enabled = !self.disabled;
-        div()
-            .relative()
-            .when(enabled, |this| {
-                let (pointer, keys) = (state.clone(), state.clone());
-                let (pointer_report, keys_report) = (report.clone(), report.clone());
-                this.key_context(CONTEXT)
-                    .on_mouse_down(
-                        MouseButton::Right,
-                        move |event: &MouseDownEvent, window, cx| {
-                            let origin = pointer.bounds.get().origin;
-                            let local = event.position - origin;
-                            open_at(
-                                &pointer,
-                                point(f32::from(local.x), f32::from(local.y)),
-                                pointer_report.as_ref(),
-                                window,
-                                cx,
-                            );
-                            // The innermost context menu takes the click.
-                            cx.stop_propagation();
-                        },
-                    )
-                    .on_action(move |_: &OpenContextMenu, window, cx| {
-                        let height = f32::from(keys.bounds.get().size.height);
-                        open_at(&keys, point(0.0, height), keys_report.as_ref(), window, cx);
-                    })
-            })
-            .children(self.children)
-            .child(measure)
-            // Popups of one priority stack as they nest: a layer deeper, the
-            // menu is over a popup its children have open.
-            .children(menu.map(|menu| deferred(menu).with_priority(layer_priority(POPUP_PRIORITY))))
-            .map(|mut this| {
-                this.style().refine(&self.style);
-                this
-            })
+        let condition = self.condition;
+        let claims = condition.is_none();
+        // One an app has placed is an anchor already.
+        area.map(|mut area| {
+            area.style().position.get_or_insert(Position::Relative);
+            area
+        })
+        .when(enabled && claims, |this| {
+            let keys = state.clone();
+            let keys_report = report.clone();
+            this.key_context(CONTEXT)
+                .capture_any_mouse_down(|event: &MouseDownEvent, _, cx| {
+                    if event.button == MouseButton::Right {
+                        cx.default_global::<Claimed>().0.set(Some(event.position));
+                    }
+                })
+                .on_action(move |_: &OpenContextMenu, window, cx| {
+                    let height = f32::from(keys.bounds.get().size.height);
+                    open_at(&keys, point(0.0, height), keys_report.as_ref(), window, cx);
+                })
+        })
+        .when(enabled, |this| {
+            let (pointer, pointer_report) = (state.clone(), report.clone());
+            this.on_mouse_down(
+                MouseButton::Right,
+                move |event: &MouseDownEvent, window, cx| {
+                    if let Some(condition) = &condition {
+                        let claimed = cx.default_global::<Claimed>().0.get();
+                        if claimed == Some(event.position) || !condition(window, cx) {
+                            return;
+                        }
+                    }
+                    let origin = pointer.bounds.get().origin;
+                    let local = event.position - origin;
+                    open_at(
+                        &pointer,
+                        point(f32::from(local.x), f32::from(local.y)),
+                        pointer_report.as_ref(),
+                        window,
+                        cx,
+                    );
+                    // The innermost context menu takes the click.
+                    cx.stop_propagation();
+                },
+            )
+        })
+        .child(measure)
+        // Popups of one priority stack as they nest: a layer deeper, the
+        // menu is over a popup its children have open.
+        .children(menu.map(|menu| deferred(menu).with_priority(layer_priority(POPUP_PRIORITY))))
     }
 }
 

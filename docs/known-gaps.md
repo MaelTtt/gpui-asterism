@@ -106,8 +106,10 @@ masks or slanting a font without italics.
   with a value presses End, as Tab selects it (a real Tab in Chrome too,
   though not the script focus the web side takes).
 - A right-click on a field's text opens a `ContextMenu` with Cut, Copy, Paste
-  and Select all, where Astryx leaves it to the browser's menu, which also
-  has Undo, spelling and the like.
+  and Select all, and one on other text while some is selected a Copy, where
+  Astryx leaves both to the browser's menu, which also has Undo, spelling and
+  the like. An app's own `ContextMenu` around text opens instead of Copy, but
+  not instead of a field's menu.
 - Text the components draw wraps and centers as Chrome's does. Right-to-left
   text in a left-to-right layout, and any text an app gives GPUI itself,
   wraps as GPUI does: a word
