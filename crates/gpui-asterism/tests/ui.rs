@@ -7947,6 +7947,82 @@ fn popover_opens_from_its_trigger_and_dismisses(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_popover_opens_on_a_whole_click(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let cx = mount(cx, popover(&painted, |popover| popover));
+    let on = point(px(10.0), px(10.0));
+    let off = point(px(290.0), px(290.0));
+    let none = Modifiers::default();
+    // Let go elsewhere, the press opens nothing.
+    cx.simulate_mouse_down(on, MouseButton::Left, none);
+    assert!(!popover_shown(cx, &painted));
+    cx.simulate_mouse_move(off, Some(MouseButton::Left), none);
+    cx.simulate_mouse_up(off, MouseButton::Left, none);
+    assert!(!popover_shown(cx, &painted));
+    cx.simulate_mouse_down(on, MouseButton::Left, none);
+    cx.simulate_mouse_up(on, MouseButton::Left, none);
+    assert!(popover_shown(cx, &painted));
+    // The press on the trigger dismisses it, and its click leaves it so,
+    // however long the press lasts.
+    cx.simulate_mouse_down(on, MouseButton::Left, none);
+    assert!(!popover_shown(cx, &painted));
+    cx.simulate_mouse_up(on, MouseButton::Left, none);
+    assert!(!popover_shown(cx, &painted));
+    click(cx, 10.0, 10.0);
+    assert!(popover_shown(cx, &painted));
+}
+
+#[gpui::test]
+fn what_opens_a_popup_says_it_can_be_clicked(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(DropdownMenu::new("menu").button(Button::new("menu-button", "Actions")))
+            .child(Popover::new("popover", Button::new("more", "More")))
+            .child(Popover::new(
+                "busy",
+                Button::new("busy-button", "Busy").loading(true),
+            ))
+            .child(Selector::new("fruit", "Fruit").options(["Apple"]))
+            .child(
+                Selector::new("off", "Off")
+                    .options(["Apple"])
+                    .disabled(true),
+            )
+            .child(Breadcrumbs::new("path").child(
+                BreadcrumbItem::new("projects", "Projects").menu([DropdownMenuItem::new("Alpha")]),
+            ))
+            .child(TopNav::new("nav").child(TopNavMenu::new("products", "Products")))
+            .into_any_element()
+    });
+    for (label, clickable) in [
+        ("Actions", true),
+        ("More", true),
+        ("Busy", false),
+        ("Fruit", true),
+        ("Off", false),
+        ("Projects", true),
+        ("Products", true),
+    ] {
+        let node = written_node(cx, label);
+        let says = node.supports_action(gpui::accesskit::Action::Click);
+        assert_eq!(says, clickable, "{label}");
+    }
+}
+
+#[gpui::test]
+fn a_popover_that_ignores_outside_clicks_closes_on_its_trigger(cx: &mut TestAppContext) {
+    let painted = Rc::new(Cell::new(false));
+    let cx = mount(
+        cx,
+        popover(&painted, |popover| popover.light_dismiss(false)),
+    );
+    for shown in [true, false, true] {
+        click(cx, 10.0, 10.0);
+        assert_eq!(popover_shown(cx, &painted), shown);
+    }
+}
+
+#[gpui::test]
 fn popover_without_light_dismiss_stays_open_on_outside_clicks(cx: &mut TestAppContext) {
     let painted = Rc::new(Cell::new(false));
     let cx = mount(

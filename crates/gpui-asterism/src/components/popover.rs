@@ -827,8 +827,33 @@ impl RenderOnce for Popover {
                 });
                 (Some(hover.read(cx).is_open()), Some(on_change))
             }
-            None => (self.open, self.on_open_change),
+            None => {
+                let kept = window.use_keyed_state((self.id.clone(), "shows"), cx, |_, _| false);
+                let open = self.open.unwrap_or(*kept.read(cx));
+                let user = self.on_open_change;
+                let on_change: OpenChange = Rc::new(move |open, window, cx| {
+                    kept.update(cx, |kept, _| *kept = *open);
+                    if let Some(user) = &user {
+                        user(open, window, cx);
+                    }
+                    window.refresh();
+                });
+                (Some(open), Some(on_change))
+            }
         };
+        // `gpui-base` opens on the press, as a menu does; Astryx's popover
+        // opens on the click, so letting go elsewhere opens nothing. Kept:
+        // whether the popover was open as the press began, since that press
+        // may have dismissed it already.
+        let pressed = window
+            .use_keyed_state((self.id.clone(), "pressed"), cx, |_, _| {
+                Rc::new(Cell::new(false))
+            })
+            .read(cx)
+            .clone();
+        let click = on_open_change
+            .clone()
+            .filter(|_| hover.is_none() && !self.trigger.refuses_press());
         // The trigger's width from the last frame. The popup shows its
         // content from the frame after it measures the trigger, so the
         // width is known by then.
@@ -899,8 +924,8 @@ impl RenderOnce for Popover {
                         .when(refuses, refuse_press)
                         .child(trigger.element(HasPopup::Dialog, open))
                         .child(placed.measure_trigger(open));
-                    match hover {
-                        Some(hover) => trigger
+                    match (hover, click) {
+                        (Some(hover), _) => trigger
                             .id("hover")
                             .on_hover(move |&over, window, cx| {
                                 hover.update(cx, |hover, cx| {
@@ -908,7 +933,26 @@ impl RenderOnce for Popover {
                                 });
                             })
                             .into_any_element(),
-                        None => trigger.into_any_element(),
+                        (None, Some(click)) => trigger
+                            .id("click")
+                            .on_mouse_down(MouseButton::Left, {
+                                let pressed = pressed.clone();
+                                move |_, _, cx| {
+                                    pressed.set(open);
+                                    cx.stop_propagation();
+                                }
+                            })
+                            .on_click(move |event, window, cx| {
+                                if event.is_keyboard() {
+                                    return;
+                                }
+                                let was_open = pressed.take();
+                                if open || !was_open {
+                                    click(&!open, window, cx);
+                                }
+                            })
+                            .into_any_element(),
+                        (None, None) => trigger.into_any_element(),
                     }
                 }
             })
