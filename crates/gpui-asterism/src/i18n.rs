@@ -124,6 +124,10 @@ fn english_pattern(key: &str) -> Option<&'static str> {
 /// The text of components Astryx has no counterpart of, in English only: an
 /// app in another language gives it with [`set_translator`]. Sorted by key.
 const OWN_MESSAGES: &[(&str, &str)] = &[
+    ("@asterism.textMenu.copy", "Copy"),
+    ("@asterism.textMenu.cut", "Cut"),
+    ("@asterism.textMenu.paste", "Paste"),
+    ("@asterism.textMenu.selectAll", "Select all"),
     ("@asterism.titleBar.close", "Close"),
     ("@asterism.titleBar.maximize", "Maximize"),
     ("@asterism.titleBar.minimize", "Minimize"),

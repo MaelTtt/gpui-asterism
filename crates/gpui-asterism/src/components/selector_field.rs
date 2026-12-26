@@ -860,7 +860,7 @@ pub(super) fn search_row(
                             .font_stack(cx.theme().body_font())
                             .type_style(&t.text.label)
                             .font_weight(FontWeight(t.font.weight.normal))
-                            .child(Input::new(&editor)),
+                            .child(slot.read(cx).with_menu(Input::new(&editor))),
                     )
                     .children(clear),
             ),

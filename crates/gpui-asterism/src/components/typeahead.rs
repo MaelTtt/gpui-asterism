@@ -501,7 +501,10 @@ impl RenderOnce for Typeahead {
         // is as wide with one as without (`tokenOverlay` in `Typeahead.tsx`).
         let text = match &shown {
             Some(_) => div().h(px(t.text.body.line_height())).into_any_element(),
-            None => Input::new(&editor).into_any_element(),
+            None => {
+                let input = Input::new(&editor);
+                slot.read(cx).with_menu(input).into_any_element()
+            }
         };
         let clearable = self.has_clear && !disabled;
         let token = shown.as_ref().map(|value| {

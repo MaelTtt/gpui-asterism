@@ -8297,6 +8297,199 @@ fn a_disabled_context_menu_leaves_right_clicks_alone(cx: &mut TestAppContext) {
     press_settled(cx, "shift-f10");
     assert!(opened.borrow().is_empty(), "nor does Shift-F10 open it");
 }
+
+fn clipboard(cx: &mut VisualTestContext) -> Option<String> {
+    cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
+}
+
+/// Each kind of field, by its label.
+fn fields_with_text(value: &Rc<RefCell<SharedString>>) -> Vec<(&'static str, AnyElement)> {
+    let people = || vec![SearchableItem::new("ada", "Ada")];
+    let text = value.borrow().clone();
+    let keep = || {
+        let value = value.clone();
+        move |next: &SharedString, _: &mut Window, _: &mut gpui_asterism::App| {
+            *value.borrow_mut() = next.clone();
+        }
+    };
+    vec![
+        (
+            "text",
+            TextInput::new("a", "Name")
+                .value(text.clone())
+                .on_change(keep())
+                .into_any_element(),
+        ),
+        ("number", NumberInput::new("b", "Count").into_any_element()),
+        (
+            "area",
+            TextArea::new("c", "Notes")
+                .value(text)
+                .on_change(keep())
+                .into_any_element(),
+        ),
+        ("date", DateInput::new("d", "Day").into_any_element()),
+        ("time", TimeInput::new("e", "Time").into_any_element()),
+        ("both", DateTimeInput::new("f", "Start").into_any_element()),
+        (
+            "composer",
+            gpui_asterism::ChatComposerInput::new("g").into_any_element(),
+        ),
+        (
+            "typeahead",
+            Typeahead::new("h", "Person", people()).into_any_element(),
+        ),
+        (
+            "tokenizer",
+            Tokenizer::new("i", "People", people()).into_any_element(),
+        ),
+    ]
+}
+
+#[gpui::test]
+fn every_field_has_a_menu_for_its_text(cx: &mut TestAppContext) {
+    let shown = Rc::new(Cell::new(0));
+    let value = Rc::new(RefCell::new(SharedString::default()));
+    let names = fields_with_text(&value).into_iter().map(|field| field.0);
+    let cx = mount_in_root(cx, {
+        let (shown, value) = (shown.clone(), value.clone());
+        move || {
+            div()
+                .w(px(280.0))
+                .child(fields_with_text(&value).swap_remove(shown.get()).1)
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    for (index, name) in names.enumerate() {
+        shown.set(index);
+        *value.borrow_mut() = SharedString::default();
+        cx.update(|window, cx| {
+            window.blur(cx);
+            cx.write_to_clipboard(ClipboardItem::new_string("before".into()));
+            window.refresh();
+        });
+        settle(cx);
+        press_settled(cx, "tab");
+        if focused_of(cx, Role::Button).is_some() {
+            // The calendar's button comes before the text.
+            press_settled(cx, "tab");
+        }
+        type_text(cx, "12");
+        press_settled(cx, "shift-f10");
+        wait(cx, 500);
+        settle(cx);
+        // With nothing selected, Cut and Copy are off.
+        let rows = nodes_with_role(cx, "MenuItem");
+        assert_eq!(rows.len(), 4, "{name}: {rows:?}");
+        press_settled(cx, "end");
+        press_settled(cx, "enter");
+        press_settled(cx, "shift-f10");
+        wait(cx, 500);
+        settle(cx);
+        press_settled(cx, "home");
+        press_settled(cx, "enter");
+        assert_eq!(clipboard(cx).as_deref(), Some("12"), "{name}: cut");
+        type_text(cx, "3");
+        press_settled(cx, "ctrl-a");
+        press_settled(cx, "ctrl-c");
+        assert_eq!(clipboard(cx).as_deref(), Some("3"), "{name}: focus is back");
+    }
+}
+
+#[gpui::test]
+fn the_menu_of_a_fields_text_is_no_blur(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let log = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(
+        cx,
+        number_input(&value, &reported, {
+            let log = log.clone();
+            move |input| {
+                let (focus, blur) = (log.clone(), log.clone());
+                input
+                    .on_focus(move |_, _, _| focus.borrow_mut().push("focus"))
+                    .on_blur(move |_, _, _| blur.borrow_mut().push("blur"))
+            }
+        }),
+    );
+    activate(cx);
+    press_settled(cx, "tab");
+    type_text(cx, "12");
+    right_click(cx, FIELD.0, FIELD.1);
+    assert_eq!(nodes_with_role(cx, "MenuItem").len(), 4);
+    press_settled(cx, "escape");
+    assert!(nodes_with_role(cx, "MenuItem").is_empty());
+    assert_eq!(*log.borrow(), ["focus"]);
+    assert!(reported.borrow().is_empty(), "the draft stays one");
+
+    right_click(cx, FIELD.0, FIELD.1);
+    cx.update(|window, cx| window.blur(cx));
+    settle(cx);
+    settle(cx);
+    assert_eq!(*log.borrow(), ["focus", "blur"], "leaving from the menu");
+    assert_eq!(*reported.borrow(), [Some(12.0)]);
+}
+
+/// Right-clicked while its calendar is open, a field shows the menu over the
+/// calendar, which stays.
+#[gpui::test]
+fn the_menu_of_a_fields_text_is_over_its_popup(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || DateInput::new("day", "Day").into_any_element());
+    activate(cx);
+    click(cx, 60.0, FIELD.1);
+    settle(cx);
+    wait(cx, 500);
+    settle(cx);
+    let days = |cx: &mut VisualTestContext| nodes_with_role(cx, "GridCell").len();
+    let shown = days(cx);
+    assert!(shown > 0, "a click opens the calendar");
+    right_click(cx, 60.0, FIELD.1);
+    let (x, y) = center_of_label(cx, "Paste");
+    hover(cx, x, y);
+    click(cx, x, y);
+    settle(cx);
+    wait(cx, 500);
+    settle(cx);
+    assert!(
+        nodes_with_role(cx, "MenuItem").is_empty(),
+        "the click chose the row, not the day under it"
+    );
+    assert_eq!(days(cx), shown, "the calendar stays");
+}
+
+#[gpui::test]
+fn a_masked_or_disabled_field_does_not_give_its_text_away(cx: &mut TestAppContext) {
+    let disabled = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let disabled = disabled.clone();
+        move || {
+            TextInput::new("secret", "Password")
+                .value("hunter2")
+                .masked(true)
+                .disabled(disabled.get())
+                .width(px(240.0))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press_settled(cx, "tab");
+    right_click(cx, FIELD.0, FIELD.1);
+    press_settled(cx, "home");
+    press_settled(cx, "enter");
+    let copied = clipboard(cx);
+    assert_ne!(copied.as_deref(), Some("hunter2"));
+    disabled.set(true);
+    cx.update(|window, cx| {
+        window.blur(cx);
+        window.refresh();
+    });
+    settle(cx);
+    wait(cx, 500);
+    right_click(cx, FIELD.0, FIELD.1);
+    assert!(menu_surface(cx).is_none(), "a disabled field has no menu");
+}
 /// A menu of Edit, Share (a sub-menu of Email and Link) and Delete, logging
 /// chosen rows into `log`, the menu's open requests into `opened` and the
 /// sub-menu's into `sub`.

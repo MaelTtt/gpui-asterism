@@ -840,7 +840,7 @@ impl RenderOnce for Tokenizer {
 
         let pressed = list.clone();
         let blank = list.query().is_empty();
-        let input = Input::new(&editor);
+        let input = slot.read(cx).with_menu(Input::new(&editor));
         let text = if truncated || bare || full {
             // Out of sight, it still takes the focus that opens the field.
             div()

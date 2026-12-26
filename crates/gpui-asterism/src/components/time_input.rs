@@ -25,7 +25,7 @@ use super::{
     icon::{Glyph, icon},
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, input_box, shows_focus, status_icon,
+        editor_style, input_box, status_icon,
     },
     time_entry::{TimeEntry, TimeRules},
     time_parse::{HourFormat, TimeInputEntryError, without_seconds},
@@ -590,7 +590,7 @@ impl RenderOnce for TimeInput {
         let editor = slot.read(cx).editor.clone();
 
         let status = f.status_type();
-        let focus_shown = shows_focus(&input, disabled, window);
+        let focus_shown = slot.read(cx).shows_focus(disabled, window, cx);
         let frame =
             FieldFrame::new(t, &themed, status, focus_shown, disabled).join(member, &themed, t, cx);
         let border_width = frame.border_width;
@@ -677,7 +677,7 @@ impl RenderOnce for TimeInput {
             .child(
                 input_box(t.text.body.size, window, cx)
                     .text_color(text_color.hsla())
-                    .child(Input::new(&editor)),
+                    .child(slot.read(cx).with_menu(Input::new(&editor))),
             )
             .when(self.loading, |this| {
                 this.child(

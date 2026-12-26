@@ -23,7 +23,7 @@ use super::{
     icon::{Glyph, icon},
     text_field::{
         ChangeHandler, EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync,
-        editor_style, field_setters, shows_focus, status_icon,
+        editor_style, field_setters, status_icon,
     },
     wrapped_text::wrapped_text,
 };
@@ -430,7 +430,7 @@ impl RenderOnce for TextArea {
             &t,
             &themed,
             status,
-            shows_focus(&focus, disabled, window),
+            slot.read(cx).shows_focus(disabled, window, cx),
             disabled,
         );
         let border_width = frame.border_width;
@@ -491,7 +491,7 @@ impl RenderOnce for TextArea {
                 div()
                     .h(px(text_height))
                     .mr(px(-overhang))
-                    .child(Textarea::new(&editor)),
+                    .child(slot.read(cx).with_menu(Textarea::new(&editor))),
             )
             // Overlays sit in the wrapper's padding box, at the text's
             // inline inset; the status icon is size `md`, 1.25rem.

@@ -128,6 +128,7 @@ mod text;
 mod text_area;
 mod text_field;
 mod text_input;
+mod text_menu;
 mod thumbnail;
 mod time_entry;
 mod time_input;

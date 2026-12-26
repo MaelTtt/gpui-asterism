@@ -19,7 +19,7 @@ use super::{
     icon::{Glyph, icon},
     text_field::{
         EditorSlot, EnterHandler, FieldFrame, FieldProps, Handlers, Sync, control_type,
-        editor_style, field_setters, input_box, shows_focus, start_icon,
+        editor_style, field_setters, input_box, start_icon,
     },
 };
 use crate::{
@@ -281,7 +281,7 @@ impl RenderOnce for TextInput {
             &t,
             &themed,
             status,
-            shows_focus(&focus, disabled, window),
+            slot.read(cx).shows_focus(disabled, window, cx),
             disabled,
         )
         .join(member, &themed, &t, cx);
@@ -343,7 +343,10 @@ impl RenderOnce for TextInput {
             .text_color(t.color.text_primary.hsla())
             .child(frame.render(&t, group))
             .children(start.map(|icon| start_icon(icon, disabled, &t, window)))
-            .child(input_box(t.text.body.size, window, cx).child(Input::new(&editor)))
+            .child(
+                input_box(t.text.body.size, window, cx)
+                    .child(slot.read(cx).with_menu(Input::new(&editor))),
+            )
             // Before the clear button, which keeps its place as the field
             // turns busy.
             .when(self.loading, |this| {

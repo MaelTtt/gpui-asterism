@@ -784,7 +784,7 @@ impl RenderOnce for DateInput {
                         let popup = popup.clone();
                         this.on_click(move |_, _, cx| popup.open(cx))
                     })
-                    .child(Input::new(&editor)),
+                    .child(slot.read(cx).with_menu(Input::new(&editor))),
             )
             .children(clear)
             .when(self.loading, |this| {

@@ -10,10 +10,10 @@ use std::{
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, Bounds, ElementId, Focusable as _, InteractiveElement as _, IntoElement,
-    KeyBinding, KeyDownEvent, MouseButton, ParentElement, Pixels, Refineable as _, RenderOnce,
-    Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Task, Window,
+    AnyElement, App, Bounds, ElementId, InteractiveElement as _, IntoElement, KeyBinding,
+    KeyDownEvent, MouseButton, ParentElement, Pixels, Refineable as _, RenderOnce, Role,
+    ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, Task,
+    Window,
     base::{
         TestSupportExt as _,
         actions::{SelectDown, SelectFirst, SelectLast, SelectUp},
@@ -867,7 +867,7 @@ impl RenderOnce for CommandPaletteInput {
             })
             .read(cx)
             .clone();
-        let focused = editor.read(cx).focus_handle(cx).is_focused(window);
+        let focused = slot.read(cx).has_focus(window, cx);
         ring.set(focused.then(|| ring.get().unwrap_or(window.last_input_was_keyboard())));
         let ringed = ring.get() == Some(true);
 
@@ -936,7 +936,7 @@ impl RenderOnce for CommandPaletteInput {
                     .relative()
                     .font_stack(cx.theme().body_font())
                     .type_style(&t.text.body)
-                    .child(Input::new(&editor))
+                    .child(slot.read(cx).with_menu(Input::new(&editor)))
                     .when(ringed, |this| {
                         this.child(outline(
                             &t,

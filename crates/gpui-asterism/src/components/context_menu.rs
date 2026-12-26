@@ -13,8 +13,11 @@ use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, Bounds, ElementId, InteractiveElement as _, IntoElement, KeyBinding,
     MouseButton, MouseDownEvent, ParentElement, Pixels, Point, Refineable as _, RenderOnce,
-    SharedString, StyleRefinement, Styled, Window, actions, canvas, point,
-    prelude::FluentBuilder as _, px,
+    SharedString, StyleRefinement, Styled, Window, actions,
+    base::{POPUP_PRIORITY, layer_priority},
+    canvas, deferred, point,
+    prelude::FluentBuilder as _,
+    px,
 };
 
 use crate::mirror::{div, is_rtl};
@@ -61,6 +64,7 @@ pub(crate) fn init(cx: &mut App) {
 }
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+type EntriesBuilder = Box<dyn FnOnce(&mut Window, &mut App) -> Vec<DropdownMenuEntry>>;
 
 /// Astryx's context menu: right-click its children to open a menu of rows
 /// below the pointer.
@@ -85,6 +89,7 @@ pub struct ContextMenu {
     id: ElementId,
     children: Vec<AnyElement>,
     entries: Vec<DropdownMenuEntry>,
+    entries_on_open: Option<EntriesBuilder>,
     menu_width: Option<Pixels>,
     size: ElementSize,
     label: Option<SharedString>,
@@ -99,6 +104,7 @@ impl ContextMenu {
             id: id.into(),
             children: Vec::new(),
             entries: Vec::new(),
+            entries_on_open: None,
             menu_width: None,
             size: ElementSize::Md,
             label: None,
@@ -122,6 +128,15 @@ impl ContextMenu {
         entries: impl IntoIterator<Item = E>,
     ) -> Self {
         self.entries.extend(entries.into_iter().map(Into::into));
+        self
+    }
+
+    /// The rows, built only once the menu has opened.
+    pub(super) fn items_on_open(
+        mut self,
+        build: impl FnOnce(&mut Window, &mut App) -> Vec<DropdownMenuEntry> + 'static,
+    ) -> Self {
+        self.entries_on_open = Some(Box::new(build));
         self
     }
 
@@ -249,6 +264,10 @@ impl RenderOnce for ContextMenu {
         let report = self.on_open_change;
         let opens = state.opens.get();
         let menu = (opens > 0).then(|| {
+            let mut entries = self.entries;
+            if let Some(build) = self.entries_on_open {
+                entries.extend(build(window, cx));
+            }
             let at = state.point.get();
             // The point counts from the trigger's left, as Astryx's `left`
             // does, and the anchor from where the trigger starts.
@@ -296,7 +315,7 @@ impl RenderOnce for ContextMenu {
             .menu_width(self.menu_width.unwrap_or(px(MENU_WIDTH)))
             .open(state.open.get())
             .on_open_change(close)
-            .children(self.entries)
+            .children(entries)
         });
         let measure = {
             let state = state.clone();
@@ -339,7 +358,9 @@ impl RenderOnce for ContextMenu {
             })
             .children(self.children)
             .child(measure)
-            .children(menu)
+            // Popups of one priority stack as they nest: a layer deeper, the
+            // menu is over a popup its children have open.
+            .children(menu.map(|menu| deferred(menu).with_priority(layer_priority(POPUP_PRIORITY))))
             .map(|mut this| {
                 this.style().refine(&self.style);
                 this

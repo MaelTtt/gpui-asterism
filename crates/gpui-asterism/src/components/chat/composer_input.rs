@@ -34,6 +34,7 @@ use crate::{
         text_field::{
             Engine as _, EnterKeyHint, TextEntryTraits, caret, editor_style, shown_placeholder,
         },
+        text_menu::TextMenu,
         tooltip::content_area_in,
     },
     container::current_scoped,
@@ -425,7 +426,8 @@ pub(super) struct ComposerState {
     dismissed: Option<Query>,
     props: Props,
     applied: Option<Config>,
-    _subscriptions: [Subscription; 2],
+    text_menu: TextMenu<TextareaState>,
+    _subscriptions: [Subscription; 3],
 }
 
 impl ComposerState {
@@ -437,10 +439,23 @@ impl ComposerState {
         let editor = cx.new(|cx| TextareaState::create(traits, window, cx));
         editor.update(cx, |editor, cx| editor.set_submit_on_enter(true, cx));
         let this = cx.weak_entity();
+        let text_menu = TextMenu::new(&editor, cx);
+        let (held, left) = (text_menu.clone(), text_menu.clone());
+        let left = window.on_focus_out(&text_menu.within().clone(), cx, {
+            let this = this.clone();
+            move |_, _, cx| {
+                if left.let_go() {
+                    this.update(cx, |this, cx| this.close_menu(cx)).ok();
+                }
+            }
+        });
         let events = window.subscribe(&editor, cx, move |_, event, window, cx| {
             let Some(this) = this.upgrade() else {
                 return;
             };
+            if held.holds(event, window, cx) {
+                return;
+            }
             match event {
                 InputEvent::Change => {
                     // An edit made by the input itself is reported by then,
@@ -466,6 +481,7 @@ impl ComposerState {
             }
         });
         Self {
+            text_menu,
             editor,
             tokens: DraftTokens::default(),
             history: History::default(),
@@ -475,7 +491,7 @@ impl ComposerState {
             dismissed: None,
             props: Props::default(),
             applied: None,
-            _subscriptions: [events, keys],
+            _subscriptions: [events, left, keys],
         }
     }
 
@@ -1114,6 +1130,7 @@ impl RenderOnce for ChatComposerInput {
             caret: caret(t.color.accent, cx),
             ..editor_style(&t)
         };
+        let text_menu = state.read(cx).text_menu.clone();
         let (editor, expanded, searching, option) = state.update(cx, |state, cx| {
             state.sync(props, config, value, window, cx);
             let menu = state.menu.as_ref().filter(|menu| menu.shown());
@@ -1175,8 +1192,12 @@ impl RenderOnce for ChatComposerInput {
             .min_h(px(LINE_HEIGHT))
             .child(
                 div().mr(px(-overhang)).child(
-                    Textarea::new(&editor)
-                        .token(move |context, window, cx| chip(&chips, context, fade, window, cx)),
+                    text_menu.around(
+                        Textarea::new(&editor).token(move |context, window, cx| {
+                            chip(&chips, context, fade, window, cx)
+                        }),
+                        disabled,
+                    ),
                 ),
             )
             .capture_action(move |_: &Paste, window, cx| {

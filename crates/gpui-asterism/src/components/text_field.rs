@@ -10,7 +10,10 @@ use gpui::{
     EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
     ParentElement as _, Pixels, SharedString, StatefulInteractiveElement as _, StyleRefinement,
     Styled as _, Subscription, TextAlign, TextInputAction, Window,
-    base::input::{InputAccessibility, InputEditorStyle, InputEvent, InputState, TextareaState},
+    base::input::{
+        InputAccessibility, InputContextMenuCapabilities, InputEditorStyle, InputEvent, InputState,
+        TextareaState,
+    },
     point,
     prelude::FluentBuilder as _,
     px,
@@ -28,6 +31,7 @@ use super::{
     focus::{self, is_focus_visible},
     icon::{Glyph, icon},
     text_input::InputStatusType,
+    text_menu::TextMenu,
 };
 use crate::{
     container::current_size,
@@ -580,6 +584,10 @@ pub(super) trait Engine: EventEmitter<InputEvent> + Focusable + Sized + 'static 
     /// Tab brought focus here. A browser selects the whole text of an
     /// `<input>` then, and leaves the caret of a `<textarea>` where it was.
     fn tabbed_into(&mut self, window: &mut Window, cx: &mut Context<'_, Self>);
+    /// What may be done with the text now.
+    fn capabilities(&self) -> InputContextMenuCapabilities;
+    /// Keeps the selected text marked while focus is inside `focus`.
+    fn mark_selection_for(&mut self, focus: &FocusHandle, cx: &mut Context<'_, Self>);
 }
 
 fn accessibility(config: &EngineConfig, role: gpui::Role) -> InputAccessibility {
@@ -680,6 +688,14 @@ impl Engine for InputState {
     fn tabbed_into(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.select_all(window, cx);
     }
+
+    fn capabilities(&self) -> InputContextMenuCapabilities {
+        self.context_menu_capabilities()
+    }
+
+    fn mark_selection_for(&mut self, focus: &FocusHandle, cx: &mut Context<'_, Self>) {
+        self.set_selection_focus(Some(focus.clone()), cx);
+    }
 }
 
 impl Engine for TextareaState {
@@ -715,6 +731,14 @@ impl Engine for TextareaState {
     }
 
     fn tabbed_into(&mut self, _: &mut Window, _: &mut Context<'_, Self>) {}
+
+    fn capabilities(&self) -> InputContextMenuCapabilities {
+        self.context_menu_capabilities()
+    }
+
+    fn mark_selection_for(&mut self, focus: &FocusHandle, cx: &mut Context<'_, Self>) {
+        self.set_selection_focus(Some(focus.clone()), cx);
+    }
 }
 
 /// The editing engine a field keeps across frames, in keyed state.
@@ -725,7 +749,8 @@ pub(super) struct EditorSlot<E: Engine> {
     traits: TextEntryTraits,
     /// Whether the field has asked for focus for `autofocus` yet.
     autofocused: bool,
-    _events: Subscription,
+    menu: TextMenu<E>,
+    _events: [Subscription; 2],
 }
 
 /// The current render's callbacks, which the engine's events reach.
@@ -755,9 +780,10 @@ impl<E: Engine> EditorSlot<E> {
         cx: &mut Context<'_, Self>,
     ) -> Self {
         let handlers: Rc<RefCell<Handlers>> = Rc::default();
-        let (editor, events) = Self::engine(traits, &handlers, window, cx);
+        let (editor, menu, events) = Self::engine(traits, &handlers, window, cx);
         Self {
             editor,
+            menu,
             handlers,
             applied: None,
             traits,
@@ -771,10 +797,21 @@ impl<E: Engine> EditorSlot<E> {
         handlers: &Rc<RefCell<Handlers>>,
         window: &mut Window,
         cx: &mut Context<'_, Self>,
-    ) -> (Entity<E>, Subscription) {
+    ) -> (Entity<E>, TextMenu<E>, [Subscription; 2]) {
         let editor = cx.new(|cx| E::create(traits, window, cx));
-        let current = handlers.clone();
+        let menu = TextMenu::new(&editor, cx);
+        let (current, left) = (handlers.clone(), menu.clone());
+        let left = window.on_focus_out(&menu.within().clone(), cx, move |_, window, cx| {
+            let handler = left.let_go().then(|| current.borrow().blur.clone());
+            if let Some(handler) = handler.flatten() {
+                handler(window, cx);
+            }
+        });
+        let (current, held) = (handlers.clone(), menu.clone());
         let events = window.subscribe(&editor, cx, move |editor, event, window, cx| {
+            if held.holds(event, window, cx) {
+                return;
+            }
             // Cloned out first: a handler may re-render and swap them.
             match event {
                 InputEvent::Change => {
@@ -806,7 +843,31 @@ impl<E: Engine> EditorSlot<E> {
                 }
             }
         });
-        (editor, events)
+        (editor, menu, [events, left])
+    }
+
+    /// Whether the text has focus, or the menu opened from it.
+    pub(super) fn has_focus(&self, window: &Window, cx: &App) -> bool {
+        self.editor.read(cx).focus_handle(cx).is_focused(window)
+            || self.menu.within().contains_focused(window, cx)
+    }
+
+    /// Whether the field draws its focus look. A disabled field keeps its
+    /// tab stop; its ring shows only for keyboard focus
+    /// (`inputDisabledFocus.ts`).
+    pub(super) fn shows_focus(&self, disabled: bool, window: &Window, cx: &App) -> bool {
+        if disabled {
+            is_focus_visible(&self.editor.read(cx).focus_handle(cx), window)
+        } else {
+            self.has_focus(window, cx)
+        }
+    }
+
+    /// `input`, the element that draws the editor, with the menu a
+    /// right-click opens.
+    pub(super) fn with_menu(&self, input: impl IntoElement) -> Div {
+        let disabled = self.applied.as_ref().is_some_and(|c| c.disabled);
+        self.menu.around(input, disabled)
     }
 
     pub(super) fn sync(&mut self, sync: Sync, window: &mut Window, cx: &mut Context<'_, Self>) {
@@ -815,7 +876,8 @@ impl<E: Engine> EditorSlot<E> {
             // gpui-base fixes the traits when it builds a state, so new ones
             // take a new engine; the value and the focus carry over.
             let focused = self.editor.read(cx).focus_handle(cx).is_focused(window);
-            let (editor, events) = Self::engine(sync.traits, &self.handlers, window, cx);
+            let (editor, menu, events) = Self::engine(sync.traits, &self.handlers, window, cx);
+            self.menu = menu;
             (self.editor, self._events) = (editor, events);
             (self.traits, self.applied) = (sync.traits, None);
             if focused {

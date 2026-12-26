@@ -1034,7 +1034,7 @@ impl DateTimeInput {
         let (state, times, locked) = (&control.state, &control.times, control.locked);
         let open = times.is_open(cx);
         let input = control.time_input.clone();
-        let focused = input.is_focused(window);
+        let focused = slot.read(cx).has_focus(window, cx);
         let (segment, scoped) = Segment {
             target: Component::DateTimeInputTimeSegment,
             size: self.field.size,
@@ -1227,7 +1227,7 @@ impl DateTimeInput {
         t: &Tokens,
         window: &mut Window,
         cx: &mut App,
-    ) -> Input {
+    ) -> Div {
         let sync = Sync {
             config: EngineConfig {
                 placeholder: text.placeholder,
@@ -1247,7 +1247,8 @@ impl DateTimeInput {
             autofocus: false,
         };
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
-        Input::new(&slot.read(cx).editor)
+        let slot = slot.read(cx);
+        slot.with_menu(Input::new(&slot.editor))
     }
 }
 

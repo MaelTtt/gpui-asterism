@@ -31,7 +31,7 @@ use super::{
     },
     text_field::{
         EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, input_box, shows_focus, status_icon,
+        editor_style, input_box, status_icon,
     },
     wrapped_text::wrapped_text,
 };
@@ -913,7 +913,7 @@ impl RenderOnce for NumberInput {
             t,
             &themed,
             status,
-            shows_focus(&focus, disabled, window),
+            slot.read(cx).shows_focus(disabled, window, cx),
             disabled,
         )
         .join(member, &themed, t, cx);
@@ -1076,7 +1076,7 @@ impl RenderOnce for NumberInput {
             .child(
                 input_box(t.text.body.size, window, cx)
                     .text_color(text_color.hsla())
-                    .child(Input::new(&editor)),
+                    .child(slot.read(cx).with_menu(Input::new(&editor))),
             )
             .when_some(self.units, |this, units| {
                 this.child(
