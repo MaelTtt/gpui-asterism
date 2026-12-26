@@ -5167,7 +5167,7 @@ fn transfer_list(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TransferListProps = parse(props)?;
-    let render = render_transfer_option(p.render_option, &id)?;
+    let render = render_option(p.render_option, &id, TransferListOption::label)?;
     Ok(TransferList::new(id, p.label)
         .label_hidden(p.is_label_hidden)
         .options(p.options.into_iter().map(TransferListOptionProps::option))
@@ -5192,12 +5192,12 @@ fn transfer_list(
 }
 
 /// Astryx's `renderOption`, written as the element it returns, with
-/// `{label}` for the option's label (the web harness does the same).
-fn render_transfer_option(
+/// `{label}` for the option's `label` (the web harness does the same).
+fn render_option<O: 'static>(
     template: Option<Value>,
     id: &ElementId,
-) -> Result<Option<impl Fn(&TransferListOption, &mut Window, &mut App) -> AnyElement + use<>>, String>
-{
+    label: fn(&O) -> &gpui::SharedString,
+) -> Result<Option<impl Fn(&O, &mut Window, &mut App) -> AnyElement + use<O>>, String> {
     let Some(template) = template else {
         return Ok(None);
     };
@@ -5209,11 +5209,9 @@ fn render_transfer_option(
             .build(&id, label)
     };
     render("label")?;
-    Ok(Some(
-        move |option: &TransferListOption, _: &mut Window, _: &mut App| {
-            render(option.label()).expect("the renderer built when the case was read")
-        },
-    ))
+    Ok(Some(move |option: &O, _: &mut Window, _: &mut App| {
+        render(label(option)).expect("the renderer built when the case was read")
+    }))
 }
 
 #[derive(Deserialize)]
@@ -5271,7 +5269,7 @@ fn transfer_list_selector(
     id: ElementId,
 ) -> Result<AnyElement, String> {
     let p: TransferListSelectorProps = parse(props)?;
-    let render = render_transfer_option(p.render_option, &id)?;
+    let render = render_option(p.render_option, &id, TransferListOption::label)?;
     Ok(TransferListSelector::new(id, p.label)
         .label_hidden(p.is_label_hidden)
         .when_some(p.description, TransferListSelector::description)
@@ -8129,6 +8127,9 @@ struct SelectorProps {
     disabled_message: Option<String>,
     #[serde(default)]
     indicator_position: Astryx<SelectorIndicatorPosition>,
+    /// Written as the element it returns, as `TransferList`'s.
+    render_option: Option<Value>,
+    render_value: Option<Value>,
     placement: Option<Astryx<PopoverPlacement>>,
     #[serde(default)]
     is_default_open: bool,
@@ -8145,7 +8146,11 @@ fn selector(
     let p: SelectorProps = parse(props)?;
     let _ = p.on_change;
     let entries = selector_entries(p.options, &id)?;
+    let drawn_option = render_option(p.render_option, &id, SelectorOption::label)?;
+    let drawn_value = render_option(p.render_value, &id, SelectorOption::label)?;
     Ok(Selector::new(id, p.label)
+        .when_some(drawn_option, Selector::render_option)
+        .when_some(drawn_value, Selector::render_value)
         .when_some(p.label_tooltip, Selector::label_tooltip)
         .options(entries)
         .when_some(p.value, Selector::value)
@@ -8221,6 +8226,8 @@ struct MultiSelectorProps {
     start_icon: Option<String>,
     disabled_message: Option<String>,
     indicator_position: Option<Astryx<SelectorIndicatorPosition>>,
+    /// Written as the element it returns, as `TransferList`'s.
+    render_option: Option<Value>,
     #[serde(default)]
     is_default_open: bool,
     width: Option<f32>,
@@ -8236,7 +8243,9 @@ fn multi_selector(
     let p: MultiSelectorProps = parse(props)?;
     let _ = p.on_change;
     let entries = selector_entries(p.options, &id)?;
+    let drawn_option = render_option(p.render_option, &id, SelectorOption::label)?;
     Ok(MultiSelector::new(id, p.label)
+        .when_some(drawn_option, MultiSelector::render_option)
         .options(entries)
         .value(p.value)
         .has_clear(p.has_clear)

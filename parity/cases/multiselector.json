@@ -67,6 +67,8 @@
     {"name": "open-keyboard", "overlay": true, "state": "focus", "keys": ["ArrowDown", "ArrowDown"], "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Sales"], "width": 220}},
     {"name": "open-create", "overlay": true, "state": "focus", "keys": ["Enter", "w", "e"], "props": {"label": "Teams", "options": ["Design", "Web", "Sales"], "value": ["Web"], "hasSearch": true, "hasCreate": true, "hasSelectAll": true, "width": 320}},
     {"name": "open-no-match", "overlay": true, "state": "focus", "keys": ["Enter", "w", "w"], "props": {"label": "Teams", "options": ["Design", "Web"], "value": [], "hasSearch": true, "width": 320}},
+    {"name": "render-option", "overlay": true, "props": {"label": "People", "options": ["Ada Lovelace", {"value": "grace", "label": "Grace Hopper", "description": "Not drawn", "disabled": true}], "value": ["Ada Lovelace"], "hasSelectAll": true, "renderOption": {"component": "HStack", "props": {"gap": 2, "vAlign": "center"}, "children": [{"component": "Avatar", "props": {"name": "{label}", "size": "xsm"}}, {"component": "Text", "props": {}, "children": "{label}"}]}, "isDefaultOpen": true, "width": 260}},
+    {"name": "render-option-indicator-end", "overlay": true, "props": {"label": "People", "options": ["Ada Lovelace", "Alan Turing"], "value": ["Alan Turing"], "indicatorPosition": "end", "renderOption": {"component": "Text", "props": {"weight": "bold"}, "children": "{label}"}, "isDefaultOpen": true, "width": 260}},
     {
       "name": "open-rich",
       "overlay": true,

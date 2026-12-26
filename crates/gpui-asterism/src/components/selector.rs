@@ -12,7 +12,10 @@ use gpui::{
     base::actions::Confirm, prelude::FluentBuilder as _, px,
 };
 
-use crate::mirror::{Div, div};
+use crate::{
+    aria::Aria,
+    mirror::{Div, div},
+};
 
 use super::{
     AstryxValue as _, ElementSize, InputStatus, PopoverAlignment, PopoverPlacement, astryx_values,
@@ -86,6 +89,7 @@ astryx_values!(SelectorOptionLayout {
 });
 
 type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+pub(super) type RenderOption = Rc<dyn Fn(&SelectorOption, &mut Window, &mut App) -> AnyElement>;
 
 /// One selectable option in a [`Selector`].
 pub struct SelectorOption {
@@ -422,6 +426,8 @@ pub struct Selector {
     start_glyph: Option<Glyph>,
     disabled_message: Option<SharedString>,
     indicator_position: SelectorIndicatorPosition,
+    render_option: Option<RenderOption>,
+    render_value: Option<RenderOption>,
     has_search: bool,
     search_placeholder: Option<SharedString>,
     empty_text: Option<SharedString>,
@@ -461,6 +467,8 @@ impl Selector {
             start_glyph: None,
             disabled_message: None,
             indicator_position: SelectorIndicatorPosition::default(),
+            render_option: None,
+            render_value: None,
             has_search: false,
             search_placeholder: None,
             empty_text: None,
@@ -636,6 +644,46 @@ impl Selector {
         self
     }
 
+    /// Draws each option's row, beside its check mark, in place of its icon,
+    /// label, description and end content. The option still brings the name
+    /// read out, searched and typed to.
+    ///
+    /// ```no_run
+    /// # use gpui_asterism::*;
+    /// Selector::new("assignee", "Assignee")
+    ///     .options(["Ada", "Grace"])
+    ///     .render_option(|option, _, _| {
+    ///         HStack::new()
+    ///             .gap(SpacingStep::S2)
+    ///             .child(Avatar::new(option.value().clone()).name(option.label().clone()))
+    ///             .child(Text::new(option.label().clone()))
+    ///     });
+    /// ```
+    #[must_use]
+    pub fn render_option<E: IntoElement>(
+        mut self,
+        render: impl Fn(&SelectorOption, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.render_option = Some(Rc::new(move |option, window, cx| {
+            render(option, window, cx).into_any_element()
+        }));
+        self
+    }
+
+    /// Draws the selected option in the trigger, in place of its icon and
+    /// label. The trigger grows with content taller than a line; the
+    /// placeholder stays as it is.
+    #[must_use]
+    pub fn render_value<E: IntoElement>(
+        mut self,
+        render: impl Fn(&SelectorOption, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.render_value = Some(Rc::new(move |option, window, cx| {
+            render(option, window, cx).into_any_element()
+        }));
+        self
+    }
+
     /// Show a search input at the top of the option list to filter options.
     #[must_use]
     pub fn has_search(mut self, has_search: bool) -> Self {
@@ -749,8 +797,21 @@ impl RenderOnce for Selector {
         let trigger_handle = trigger_focus.handle.clone();
         let show_clear = self.has_clear && has_value && can_open;
 
-        // Icon from selected option when closed and no explicit start_icon.
         let mut entries = self.entries;
+        let drawn_value = self.render_value.and_then(|render| {
+            let value = self.value.as_ref()?;
+            let option = entries
+                .iter()
+                .flat_map(|entry| match entry {
+                    SelectorEntry::Option(option) => std::slice::from_ref(option),
+                    SelectorEntry::Section(section) => &section.options,
+                    SelectorEntry::Divider => &[],
+                })
+                .find(|option| &option.value == value)?;
+            Some(render(option, window, cx))
+        });
+
+        // Icon from selected option when closed and no explicit start_icon.
         let start_icon = self.start_icon.or_else(|| {
             self.start_glyph
                 .map(|glyph| current_color_icon(glyph.of(icons), rem, 0.0).into_any_element())
@@ -766,7 +827,7 @@ impl RenderOnce for Selector {
                 opt.take_icon(icons, rem)
             }
         };
-        let selected_icon = if start_icon.is_none() {
+        let selected_icon = if start_icon.is_none() && drawn_value.is_none() {
             self.value.as_ref().and_then(|val| {
                 for entry in &mut entries {
                     match entry {
@@ -1026,7 +1087,16 @@ impl RenderOnce for Selector {
             open,
             required: self.required && !self.optional,
             leading: leading_icon,
-            content: Box::new(move |_, _| trigger_text(display_text)),
+            content: Box::new(move |fade, _| match drawn_value {
+                Some(value) => div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .when(fade.is_some(), |this| this.opacity(0.5))
+                    .child(value)
+                    .into_any_element(),
+                None => trigger_text(display_text),
+            }),
             clear: clear_button,
             trailing,
             themed: &themed,
@@ -1042,6 +1112,7 @@ impl RenderOnce for Selector {
         let selector_label = self.label.clone();
         let variant = self.variant;
         let indicator_position = self.indicator_position;
+        let render_option = self.render_option;
         let loading = self.loading;
         let search_placeholder = self
             .search_placeholder
@@ -1214,6 +1285,7 @@ impl RenderOnce for Selector {
                                 format!("opt-{idx}").into(),
                             ),
                             option: opt,
+                            render: render_option.clone(),
                             size,
                             indicator_position,
                             selected,
@@ -1388,6 +1460,8 @@ impl RenderOnce for Selector {
 struct OptionRow {
     id: ElementId,
     option: SelectorOption,
+    /// Draws the option in place of its own content.
+    render: Option<RenderOption>,
     size: ElementSize,
     indicator_position: SelectorIndicatorPosition,
     selected: bool,
@@ -1446,7 +1520,20 @@ impl RenderOnce for OptionRow {
         } else {
             t.font.weight.normal
         };
-        let content = self.option.content(weight, &t, icons, rem);
+        let label = self.option.label.clone();
+        let content = match self.render {
+            Some(render) => div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .gap(px(t.space.s2))
+                .type_style(&t.text.label)
+                .font_weight(FontWeight(weight))
+                .text_color(t.color.text_primary.hsla())
+                .child(render(&self.option, window, cx)),
+            None => self.option.content(weight, &t, icons, rem),
+        };
 
         let ring = self.keyboard_highlighted.then(|| {
             div()
@@ -1459,7 +1546,10 @@ impl RenderOnce for OptionRow {
 
         div()
             .id(self.id)
-            .role(Role::ListItem)
+            .role(Role::ListBoxOption)
+            .aria_label(label)
+            .aria_selected(self.selected)
+            .when(disabled, Aria::aria_disabled)
             .relative()
             .flex()
             .items_center()

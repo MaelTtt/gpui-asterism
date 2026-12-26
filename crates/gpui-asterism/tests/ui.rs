@@ -8505,6 +8505,73 @@ fn selector_opens_navigates_and_picks_by_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn selectors_draw_options_with_content_of_your_own(cx: &mut TestAppContext) {
+    let value: Rc<RefCell<SharedString>> = Rc::new(RefCell::new("apple".into()));
+    let width = |option: &SelectorOption| match option.value().as_ref() {
+        "apple" => 41.0,
+        _ => 42.0,
+    };
+    let cx = mount_in_root(cx, {
+        let value = value.clone();
+        move || {
+            let on_pick = value.clone();
+            let options = || {
+                [
+                    SelectorOption::new("apple", "Apple"),
+                    SelectorOption::new("pear", "Pear").disabled(true),
+                    SelectorOption::new("banana", "Banana"),
+                ]
+            };
+            div()
+                .child(
+                    Selector::new("fruit", "Fruit")
+                        .width(px(220.0))
+                        .value(value.borrow().clone())
+                        .options(options())
+                        .render_option(move |option, _, _| marker(width(option)))
+                        .render_value(move |option, _, _| marker(width(option) + 10.0))
+                        .on_change(move |next, _, _| *on_pick.borrow_mut() = next.clone()),
+                )
+                .child(
+                    MultiSelector::new("basket", "Basket")
+                        .width(px(220.0))
+                        .value(["apple"])
+                        .options(options())
+                        .render_option(move |option, _, _| marker(width(option) + 20.0)),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    assert!(shows_block(cx, 51.0), "the trigger draws the selected one");
+    assert!(!shows_block(cx, 41.0), "the list is closed");
+    press(cx, "tab");
+    press_settled(cx, "down");
+    settle(cx);
+    wait(cx, 500);
+    assert!(shows_block(cx, 41.0) && shows_block(cx, 42.0));
+    // Rows keep the option's name and state for screen readers and letters.
+    let row = |cx: &mut VisualTestContext, label: &str| {
+        let rows = nodes_with_role(cx, "ListBoxOption");
+        let row = rows.iter().find(|row| row["label"] == label).unwrap();
+        row["selected"].as_bool()
+    };
+    assert_eq!(row(cx, "Apple"), Some(true));
+    assert_eq!(row(cx, "Banana"), Some(false));
+    assert!(written_node(cx, "Pear").is_disabled());
+    press_settled(cx, "b");
+    press_settled(cx, "enter");
+    assert_eq!(value.borrow().as_ref(), "banana");
+    assert!(shows_block(cx, 52.0) && !shows_block(cx, 51.0));
+
+    press_settled(cx, "tab");
+    press_settled(cx, "down");
+    settle(cx);
+    wait(cx, 500);
+    assert!(shows_block(cx, 61.0) && shows_block(cx, 62.0));
+}
+
+#[gpui::test]
 fn selector_search_filters_and_disabled_or_readonly_stay_closed(cx: &mut TestAppContext) {
     let value: Rc<RefCell<Option<SharedString>>> = Rc::new(RefCell::new(None));
     let opened = Rc::new(RefCell::new(Vec::new()));

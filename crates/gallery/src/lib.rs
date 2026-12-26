@@ -212,6 +212,7 @@ pub struct Gallery {
     teams: Vec<SharedString>,
     team_options: Vec<SharedString>,
     sort_by: SharedString,
+    reviewer: SharedString,
     nav_selected: SharedString,
     /// The AppShell examples' page.
     shell_page: SharedString,
@@ -403,6 +404,7 @@ impl Gallery {
                 .map(SharedString::from)
                 .into(),
             sort_by: "Newest".into(),
+            reviewer: "Ada Lovelace".into(),
             nav_selected: "dashboard".into(),
             shell_page: SHELL_PAGES[0].into(),
             top_page: "Arrivals".into(),
@@ -4355,6 +4357,29 @@ impl Render for Gallery {
                                 })),
                         ),
                 )
+                .child({
+                    let person = |option: &SelectorOption, _: &mut Window, _: &mut App| {
+                        let name = option.label().clone();
+                        HStack::new()
+                            .gap(SpacingStep::S2)
+                            .v_align(StackAlign::Center)
+                            .child(
+                                Avatar::new(name.clone())
+                                    .name(name.clone())
+                                    .size(AvatarSize::Xsm),
+                            )
+                            .child(Text::new(name))
+                    };
+                    Selector::new("sel-reviewer", "Reviewer")
+                        .value(self.reviewer.clone())
+                        .options(["Ada Lovelace", "Alan Turing", "Grace Hopper"])
+                        .render_option(person)
+                        .render_value(person)
+                        .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                            this.reviewer = value.clone();
+                            cx.notify();
+                        }))
+                })
                 .child(
                     Selector::new("sel-status", "Workspace")
                         .size(ElementSize::Sm)

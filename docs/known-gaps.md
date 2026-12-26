@@ -523,7 +523,7 @@ masks or slanting a font without italics.
 - `MultiSelector` has no bottom-sheet presentation (`presentation`), no
   trigger of your own (`renderTrigger`, `handleRef`) and no row actions
   (an option's `action`, which turns the list into a grid). `changeAction`,
-  `renderOption`, `htmlName` and `InputGroup` integration are not ported.
+  `htmlName` and `InputGroup` integration are not ported.
   With `has_search`, Astryx's popup
   is never narrower than the browser's default text input; here it follows
   the trigger's width, so parity cases with a search use a trigger wide
@@ -622,13 +622,12 @@ masks or slanting a font without italics.
 - `SelectableCardGroup` takes no part in form submission (`htmlName`).
 - `Selector`'s popup defaults to below the trigger rather than overlaying
   the selected option over it, and has no bottom-sheet presentation
-  (`presentation`). `changeAction`, `renderOption`,
-  `renderValue`, `htmlName`, and `InputGroup` integration are not
-  ported, and `start_icon` and an
+  (`presentation`). `changeAction`, `htmlName` and `InputGroup`
+  integration are not ported, and `start_icon` and an
   option's `icon` take an element rather than a semantic icon name. An
   element can be drawn once, so while the list is open the selected
   option's icon shows in its row and not in the trigger, where Astryx
-  shows it in both.
+  shows it in both; `render_value` draws it in both.
 - A `SideNavSection` is not announced as a group: that takes an id, which
   it does not ask for. An item is named by its
   label alone, without its end content. A heading's menu opens on a press

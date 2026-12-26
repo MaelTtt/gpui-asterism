@@ -304,12 +304,17 @@ function TableWithPlugins({rawProps, rawChildren}) {
 // Astryx's option data has no layout or end content: a caller shows them
 // with `renderOption` and a `SelectorOption`, as a case does by setting
 // `layout` or `endContent` on an option.
-function selectorProps(raw) {
+function selectorProps({renderOption, renderValue, ...raw}) {
   const flat = (raw.options ?? []).flatMap(o => (o?.type === 'section' ? o.options : [o]));
   const custom = flat.some(o => o && typeof o === 'object' && ('layout' in o || 'endContent' in o));
-  if (!custom || raw.renderOption) return props(raw);
-  return {
+  const base = {
     ...props(raw),
+    ...(renderOption == null ? {} : {renderOption: optionTemplate(renderOption)}),
+    ...(renderValue == null ? {} : {renderValue: optionTemplate(renderValue)}),
+  };
+  if (!custom || renderOption != null) return base;
+  return {
+    ...base,
     renderOption: option =>
       h(Core.SelectorOption, {
         icon: option.icon,
@@ -331,7 +336,7 @@ function multiSelectorProps({formatValue, ...raw}) {
   return {
     ...selectorProps(raw),
     onChange: () => {},
-    ...(rich
+    ...(rich && raw.renderOption == null
       ? {
           renderOption: option =>
             h(Core.SelectorOption, {
@@ -370,17 +375,19 @@ function listProps(raw) {
 // `reorderable` as a List's, and `renderOption` as the element it returns,
 // whose `{label}` takes the option's label.
 function transferListProps({renderOption, ...raw}) {
-  const template = JSON.stringify(renderOption);
   return {
     ...listProps(raw),
     onChange: () => {},
-    ...(renderOption == null
-      ? {}
-      : {
-          renderOption: option =>
-            children(JSON.parse(template.replaceAll('{label}', option.label))),
-        }),
+    ...(renderOption == null ? {} : {renderOption: optionTemplate(renderOption)}),
   };
+}
+
+// An option's renderer from the element it returns, whose `{label}` takes
+// the option's label.
+function optionTemplate(element) {
+  const template = JSON.stringify(element);
+  return option =>
+    children(JSON.parse(template.replaceAll('{label}', option.label ?? option.value)));
 }
 
 // A ComplexSelector opens only when asked: `handleRef: "open"` asks through

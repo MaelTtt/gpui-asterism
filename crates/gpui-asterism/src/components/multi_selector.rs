@@ -28,6 +28,7 @@ use super::{
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     popover::{anchor, place},
+    selector::RenderOption,
     selector_field::{
         FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening, SelectorState,
         Targets, TriggerBox, TriggerContent, divider_row, empty_row, field, flatten_options,
@@ -145,6 +146,7 @@ pub struct MultiSelector {
     max_badges: usize,
     format_value: Option<FormatValue>,
     indicator_position: SelectorIndicatorPosition,
+    render_option: Option<RenderOption>,
     has_select_all: bool,
     select_all_label: Option<SharedString>,
     has_search: bool,
@@ -189,6 +191,7 @@ impl MultiSelector {
             max_badges: 3,
             format_value: None,
             indicator_position: SelectorIndicatorPosition::Start,
+            render_option: None,
             has_select_all: false,
             select_all_label: None,
             has_search: false,
@@ -388,6 +391,20 @@ impl MultiSelector {
     #[must_use]
     pub fn indicator_position(mut self, position: SelectorIndicatorPosition) -> Self {
         self.indicator_position = position;
+        self
+    }
+
+    /// Draws each option's row, beside its checkbox, in place of its label.
+    /// The option still brings the name read out, searched and typed to; the
+    /// select-all and create rows keep their own look.
+    #[must_use]
+    pub fn render_option<E: IntoElement>(
+        mut self,
+        render: impl Fn(&SelectorOption, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.render_option = Some(Rc::new(move |option, window, cx| {
+            render(option, window, cx).into_any_element()
+        }));
         self
     }
 
@@ -1013,6 +1030,7 @@ impl RenderOnce for MultiSelector {
             size,
             indicator_position: self.indicator_position,
             rich,
+            render: self.render_option,
             value,
             items: items.clone(),
             actions,
@@ -1298,6 +1316,7 @@ struct List {
     size: ElementSize,
     indicator_position: SelectorIndicatorPosition,
     rich: bool,
+    render: Option<RenderOption>,
     value: Rc<[SharedString]>,
     items: Rc<Vec<FlatOption>>,
     actions: Rc<[Action]>,
@@ -1321,7 +1340,11 @@ impl List {
         } else {
             CheckboxState::Unchecked
         };
-        self.row(index, Some(checked), false, self.rich.then_some(option))
+        let shows_option = self.rich || self.render.is_some();
+        Row {
+            render: self.render.clone(),
+            ..self.row(index, Some(checked), false, shows_option.then_some(option))
+        }
     }
 
     fn row(
@@ -1340,6 +1363,7 @@ impl List {
             checked,
             select_all,
             rich,
+            render: None,
             size: self.size,
             indicator_position: self.indicator_position,
             highlighted,
@@ -1362,6 +1386,8 @@ struct Row {
     select_all: bool,
     /// The option, when rows show more than its label.
     rich: Option<SelectorOption>,
+    /// Draws the option in place of its own content.
+    render: Option<RenderOption>,
     size: ElementSize,
     indicator_position: SelectorIndicatorPosition,
     highlighted: bool,
@@ -1438,9 +1464,15 @@ impl RenderOnce for Row {
         } else {
             self.label.clone()
         };
-        let content = match self.rich {
-            Some(option) => option.content(t.font.weight.medium, &t, icons, rem),
-            None => div()
+        let content = match (self.rich, self.render) {
+            (Some(option), Some(render)) => div()
+                .flex()
+                .flex_1()
+                .min_w_0()
+                .items_center()
+                .child(render(&option, window, cx)),
+            (Some(option), None) => option.content(t.font.weight.medium, &t, icons, rem),
+            (None, _) => div()
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
