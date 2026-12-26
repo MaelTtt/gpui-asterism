@@ -1154,15 +1154,21 @@ impl RenderOnce for Calendar {
             window.focus(&focus, cx);
         }
         if let Some(handle) = &self.handle {
-            let shared = shared.clone();
+            // Only what it takes: whoever keeps the handle is often what
+            // `on_change` holds, and the two would keep each other alive.
+            let controlled = shared.controlled;
+            let on_focus_date_change = shared.on_focus_date_change.clone().filter(|_| controlled);
+            let state = shared.state.downgrade();
             *handle.navigate.borrow_mut() = Some(Rc::new(move |date, window, cx| {
-                if shared.controlled {
-                    shared.show(*date, window, cx);
-                } else {
-                    shared.state.update(cx, |state, cx| {
-                        state.month = Some(date.first_of_month());
-                        cx.notify();
-                    });
+                if let Some(ask) = &on_focus_date_change {
+                    ask(date, window, cx);
+                } else if !controlled {
+                    state
+                        .update(cx, |state, cx| {
+                            state.month = Some(date.first_of_month());
+                            cx.notify();
+                        })
+                        .ok();
                 }
             }));
         }

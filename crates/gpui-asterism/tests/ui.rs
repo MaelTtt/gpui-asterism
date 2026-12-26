@@ -17584,6 +17584,39 @@ fn a_date_input_button_moves_focus_into_its_calendar(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_date_field_that_opened_its_calendar_is_let_go(cx: &mut TestAppContext) {
+    // What its handler holds shows whether anything still holds the handler.
+    for with_time in [false, true] {
+        let held = Rc::new(());
+        let shown = Rc::new(Cell::new(true));
+        let cx = mount_in_root(cx, {
+            let (held, shown) = (held.clone(), shown.clone());
+            move || {
+                let held = held.clone();
+                match (shown.get(), with_time) {
+                    (false, _) => div().into_any_element(),
+                    (true, false) => DateInput::new("due", "Due date")
+                        .on_change(move |_, _, _| drop(held.clone()))
+                        .into_any_element(),
+                    (true, true) => DateTimeInput::new("due", "Due date")
+                        .on_change(move |_, _, _| drop(held.clone()))
+                        .into_any_element(),
+                }
+            }
+        });
+        assert!(Rc::strong_count(&held) > 2, "the field holds it");
+        click_label(cx, "Open calendar");
+        assert!(date_calendar_shown(cx));
+        shown.set(false);
+        for _ in 0..3 {
+            cx.update(|window, _| window.refresh());
+            settle(cx);
+        }
+        assert_eq!(Rc::strong_count(&held), 2, "with a time: {with_time}");
+    }
+}
+
+#[gpui::test]
 fn tab_reaches_a_date_inputs_open_calendar_from_its_text(cx: &mut TestAppContext) {
     let (cx, _) = mount_date_input(cx, Some(january(6)), |input| input);
     click_date_text(cx);
