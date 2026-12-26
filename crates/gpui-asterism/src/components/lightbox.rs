@@ -77,7 +77,26 @@ enum Source {
     Content(Content),
 }
 
+/// Whether two frames show the same photo. A loading function built again
+/// each frame cannot be compared, so it counts as the same.
+fn same_photo(before: Option<&ImageSource>, now: Option<&ImageSource>) -> bool {
+    match (before, now) {
+        (Some(ImageSource::Resource(before)), Some(ImageSource::Resource(now))) => before == now,
+        (Some(ImageSource::Image(before)), Some(ImageSource::Image(now))) => before.id == now.id,
+        (Some(ImageSource::Render(before)), Some(ImageSource::Render(now))) => before.id == now.id,
+        (Some(ImageSource::Custom(_)), Some(ImageSource::Custom(_))) | (None, None) => true,
+        _ => false,
+    }
+}
+
 impl LightboxMedia {
+    fn photo(&self) -> Option<&ImageSource> {
+        match &self.source {
+            Source::Photo(photo) => Some(photo),
+            Source::Content(_) => None,
+        }
+    }
+
     /// A photo: a URL, an asset path, a file's path or an image in memory.
     /// `alt` says what it shows to assistive technology, and names the
     /// viewer.
@@ -234,8 +253,9 @@ struct Viewer {
     /// What had focus when the viewer opened, focused again as it closes.
     opener: Option<FocusHandle>,
     index: usize,
-    /// The item the rest is about.
+    /// The item the rest is about, and its photo.
     viewed: usize,
+    photo: Option<ImageSource>,
     caption_open: bool,
     /// Where the photo is, or goes to while it `settles`.
     transform: Transform,
@@ -257,6 +277,7 @@ impl Viewer {
             opener: None,
             index,
             viewed: index,
+            photo: None,
             caption_open: false,
             transform: Transform::FITTED,
             settles: false,
@@ -275,6 +296,13 @@ impl Viewer {
             index: self.index,
             ..Self::new(index)
         };
+    }
+
+    /// The same item shows another photo, which starts unzoomed.
+    fn replace_photo(&mut self) {
+        let caption_open = self.caption_open;
+        self.view(self.viewed);
+        self.caption_open = caption_open;
     }
 
     fn move_to(&mut self, transform: Transform, settles: bool, cx: &mut Context<'_, Self>) {
@@ -1010,9 +1038,13 @@ impl RenderOnce for Lightbox {
         let (was_open, turned) = state.update(cx, |viewer, _| {
             let was_open = std::mem::replace(&mut viewer.was_open, open);
             let turned = viewer.viewed != index;
+            let photo = self.media.get(index).and_then(LightboxMedia::photo);
             if turned || (open && !was_open) {
                 viewer.view(index);
+            } else if !same_photo(viewer.photo.as_ref(), photo) {
+                viewer.replace_photo();
             }
+            viewer.photo = photo.cloned();
             (was_open, turned)
         });
         if open && !was_open {

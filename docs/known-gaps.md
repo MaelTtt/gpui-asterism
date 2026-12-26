@@ -564,8 +564,10 @@ masks or slanting a font without italics.
   index in the scroll container (`OutlineItem::target`), whose
   `ScrollHandle` the app passes; there is no nearest scrollable ancestor to
   find. Astryx's `href` hash and its `linkComponent` have no GPUI
-  counterpart. Each link is one line, so the active bar is placed from its
-  index rather than anchored to the link (CSS anchor positioning).
+  counterpart. Following a link leaves keyboard focus on it: Astryx moves it
+  into the section, where a heading here is nothing that takes focus. Each
+  link is one line, so the active bar is placed from its index rather than
+  anchored to the link (CSS anchor positioning).
 - `Carousel` has no iOS paging (`hasSnap` with a `useSnapPaging()` value):
   with `has_snap` it rests on an item, as `hasSnap` alone does. GPUI has no
   masks, so its faded edges are painted over the items in what lies behind

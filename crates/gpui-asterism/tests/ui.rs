@@ -4344,6 +4344,12 @@ fn an_outline_follows_the_scroll_and_scrolls_to_a_clicked_heading(cx: &mut TestA
                 ("d", "Delta"),
             ];
             let (change, start, end) = (log.clone(), log.clone(), log.clone());
+            let mut items = sections
+                .iter()
+                .enumerate()
+                .map(|(ix, &(id, label))| OutlineItem::new(id, label, 2).target(ix))
+                .collect::<Vec<_>>();
+            items.insert(1, OutlineItem::new("e", "Missing", 2));
             div()
                 .flex()
                 .child(
@@ -4357,22 +4363,17 @@ fn an_outline_follows_the_scroll_and_scrolls_to_a_clicked_heading(cx: &mut TestA
                 )
                 .child(
                     div().w(px(150.0)).child(
-                        Outline::new(
-                            "toc",
-                            sections.iter().enumerate().map(|(ix, &(id, label))| {
-                                OutlineItem::new(id, label, 2).target(ix)
+                        Outline::new("toc", items)
+                            .scroll_handle(&page)
+                            .on_active_id_change(move |id, _, _| {
+                                change.borrow_mut().push(format!("active {id}"));
+                            })
+                            .on_navigate_start(move |id, _, _| {
+                                start.borrow_mut().push(format!("start {id}"));
+                            })
+                            .on_navigate_end(move |id, _, _| {
+                                end.borrow_mut().push(format!("end {id}"));
                             }),
-                        )
-                        .scroll_handle(&page)
-                        .on_active_id_change(move |id, _, _| {
-                            change.borrow_mut().push(format!("active {id}"));
-                        })
-                        .on_navigate_start(move |id, _, _| {
-                            start.borrow_mut().push(format!("start {id}"));
-                        })
-                        .on_navigate_end(move |id, _, _| {
-                            end.borrow_mut().push(format!("end {id}"));
-                        }),
                     ),
                 )
                 .into_any_element()
@@ -4438,6 +4439,11 @@ fn an_outline_follows_the_scroll_and_scrolls_to_a_clicked_heading(cx: &mut TestA
     settle(cx);
     assert_eq!(page.offset().y, px(0.0), "the wheel takes over");
     assert_eq!(take(&log), ["start d", "end d", "active a"]);
+
+    let (x, y) = center_of_label(cx, "Missing");
+    click(cx, x, y);
+    settle(cx);
+    assert!(take(&log).is_empty(), "no heading, nowhere to go");
 
     let (x, y) = center_of_label(cx, "Alpha");
     let (delta_x, delta_y) = center_of_label(cx, "Delta");
@@ -14489,7 +14495,14 @@ fn rows_steps_and_times_name_themselves(cx: &mut TestAppContext) {
             .child(
                 Stepper::new("steps", 1)
                     .step(Step::new("Cart"))
-                    .step(Step::new("Payment").description("Card details")),
+                    .step(Step::new("Payment").description("Card details"))
+                    .step(Step::new("Gift").optional(true)),
+            )
+            .child(
+                Stepper::new("buttons", 0)
+                    .step(Step::new("Address"))
+                    .step(Step::new("Delivery").description("Where to").optional(true))
+                    .on_step_click(|_, _, _| {}),
             )
             .child(
                 MetadataList::new("details")
@@ -14511,6 +14524,8 @@ fn rows_steps_and_times_name_themselves(cx: &mut TestAppContext) {
     assert_eq!(said("Photos"), "12 items");
     assert_eq!(said("Cart"), "completed");
     assert_eq!(said("Payment"), "Card details");
+    assert_eq!(said("Gift"), "Optional");
+    assert_eq!(said("Go to step 2: Delivery"), "Optional, Where to");
     assert_eq!(said("Show more"), "");
 }
 
@@ -22108,6 +22123,7 @@ mod lightbox {
         open: Rc<Cell<bool>>,
         zoom: bool,
         captions: &'static [&'static str],
+        width: Rc<Cell<u32>>,
         turned: Rc<RefCell<Vec<usize>>>,
     }
 
@@ -22117,12 +22133,16 @@ mod lightbox {
                 open: Rc::new(Cell::new(false)),
                 zoom,
                 captions,
+                width: Rc::new(Cell::new(400)),
                 turned: Rc::default(),
             }
         }
 
         fn build(&self) -> AnyElement {
-            let svg = "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='200'/>";
+            let svg = format!(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='{}' height='200'/>",
+                self.width.get()
+            );
             let image = std::sync::Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into()));
             let (open, close, turned) = (self.open.clone(), self.open.clone(), self.turned.clone());
             let media = self.captions.iter().enumerate();
@@ -22293,6 +22313,19 @@ mod lightbox {
         press(cx, "+");
         press_settled(cx, "right");
         assert_eq!(width(cx), 800.0, "an arrow pans rather than turn");
+    }
+
+    #[gpui::test]
+    fn another_photo_in_its_place_starts_unzoomed(cx: &mut TestAppContext) {
+        let shown = Shown::new(&["Dusk"], true);
+        let photo_width = shown.width.clone();
+        let cx = shown.open(cx);
+        press(cx, "+");
+        assert_eq!(width(cx), 800.0);
+        photo_width.set(300);
+        settle(cx);
+        cx.run_until_parked();
+        assert_eq!(width(cx), 300.0);
     }
 
     #[gpui::test]

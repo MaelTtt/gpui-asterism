@@ -909,6 +909,14 @@ fn render_step(
             )
         });
 
+    let button_description = {
+        let words: Vec<SharedString> = optional_text
+            .iter()
+            .chain(&step.description)
+            .cloned()
+            .collect();
+        (!words.is_empty()).then(|| words.join(", "))
+    };
     // A clickable step's button around `children`, or a plain box.
     let button_id = shared.named(format!("step-{index}"));
     let focus = shared
@@ -925,8 +933,8 @@ fn render_step(
                 mirror::Button::new(button_id.clone())
                     .track_focus(&focus.handle)
                     .accessibility_label(button_label.clone())
-                    .when_some(optional_text.clone(), |this, optional| {
-                        this.aria_description(optional)
+                    .when_some(button_description.clone(), |this, description| {
+                        this.aria_description(description)
                     })
                     .when(disabled, Aria::aria_disabled)
                     .relative()
@@ -1212,8 +1220,9 @@ fn render_step(
         .when_some(
             (!shared.buttons)
                 .then(|| {
-                    let words: Vec<SharedString> = status_text
+                    let words: Vec<SharedString> = optional_text
                         .into_iter()
+                        .chain(status_text)
                         .chain(unavailable)
                         .chain(step.description.clone())
                         .collect();

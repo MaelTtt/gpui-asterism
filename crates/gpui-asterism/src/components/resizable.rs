@@ -29,6 +29,7 @@ use super::{
     unfold::layout_transition,
 };
 use crate::{
+    aria::Aria,
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -923,6 +924,7 @@ impl RenderOnce for ResizeHandle {
             .track_focus(&focus.tab_stop(true))
             .role(Role::Splitter)
             .aria_label(label)
+            .when(disabled, Aria::aria_disabled)
             .aria_orientation(if horizontal {
                 Orientation::Vertical
             } else {

@@ -533,6 +533,7 @@ impl Control {
     fn pick_date(&self, date: Date, window: &mut Window, cx: &mut App) {
         // A calendar left open can outlive an enabled field.
         if self.locked {
+            self.popup.close(window, cx);
             return;
         }
         self.change_date(date, window, cx);

@@ -549,6 +549,13 @@ impl Navigation {
     /// item marks this one once it is there, not the ones on the way.
     fn go(&self, item: &OutlineItem, window: &mut Window, cx: &mut App) {
         let id = &item.id;
+        // As in Astryx, an item without its heading in the container goes
+        // nowhere.
+        let place = self.scroll_handle.as_ref();
+        let place = place.map(|handle| (handle, item.top(handle, self.headings.as_ref())));
+        if matches!(place, Some((_, None))) {
+            return;
+        }
         let before = self.state.update(cx, |state, _| state.travel.take());
         if let (Some(before), Some(handler)) = (before, &self.on_navigate_end) {
             handler(&before.id, window, cx);
@@ -562,9 +569,7 @@ impl Navigation {
             handler(id, window, cx);
         }
         window.refresh();
-        if let Some(handle) = &self.scroll_handle
-            && let Some(top) = item.top(handle, self.headings.as_ref())
-        {
+        if let Some((handle, Some(top))) = place {
             let from = f32::from(-handle.offset().y);
             let to = scroll_position(scrolled_to(handle, top, self.offset), window.scale_factor());
             if !cx.reduce_motion() && (to - from).abs() > EDGE_TOLERANCE {
