@@ -630,10 +630,11 @@ masks or slanting a font without italics.
   element can be drawn once, so while the list is open the selected
   option's icon shows in its row and not in the trigger, where Astryx
   shows it in both; `render_value` draws it in both.
-- A `SideNavSection` is not announced as a group: that takes an id, which
-  it does not ask for. An item is named by its
-  label alone, without its end content. A heading's menu opens on a press
-  or a key, not on hover.
+- A `SideNavItem` is named by its label alone, without its end content. A
+  `SideNavHeading`'s menu opens on a press or a key, not on hover. When the
+  nav collapses over the control with focus, focus goes to the collapse
+  button, or without one to the rail's first control, where Astryx looks for
+  the nearest row the rail keeps.
 - `Stepper` takes each `Step`'s index from its position (no `step`
   prop).
 - A disabled `Switch` leaves the tab order, where Astryx web keeps it

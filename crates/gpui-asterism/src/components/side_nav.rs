@@ -6,10 +6,10 @@ use std::{cell::RefCell, rc::Rc};
 use asterism_tokens::{Component, TypeStyle};
 use gpui::{
     Anchor, AnyElement, App, AppContext as _, Bounds, ClickEvent, CursorStyle, Element, ElementId,
-    Empty, EmptyView, Entity, GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _,
-    IntoElement, LayoutId, MouseButton, MouseDownEvent, ParentElement, Pixels, Refineable as _,
-    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled,
-    Window,
+    Empty, EmptyView, Entity, FocusHandle, GlobalElementId, Hsla, InspectorElementId,
+    InteractiveElement as _, IntoElement, LayoutId, MouseButton, MouseDownEvent, ParentElement,
+    Pixels, Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window,
     base::{Popover, TestSupportExt as _},
     prelude::FluentBuilder as _,
     px,
@@ -25,6 +25,7 @@ use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, Link, PopoverPlacement, TextColor,
     TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
+    focus_within::focus_within,
     icon::{Glyph, current_color_icon, icon as painted_icon, turned},
     mobile_nav::{MobileNav, ShellNav},
     scroll_chain::{ContainScroll as _, scroll_handle},
@@ -85,6 +86,8 @@ struct SideNavContext {
     is_collapsed: bool,
     is_collapsible: bool,
     toggle: Option<ToggleFn>,
+    /// The focus of the [`SideNavCollapseButton`] drawn in it.
+    toggle_focus: Rc<RefCell<Option<FocusHandle>>>,
 }
 
 #[derive(Default)]
@@ -98,6 +101,36 @@ fn current_side_nav(cx: &App) -> SideNavContext {
     cx.try_global::<SideNavScope>()
         .and_then(|scope| scope.stack.borrow().last().cloned())
         .unwrap_or_default()
+}
+
+/// Moves focus on when the nav `inside` collapses over the control that has
+/// it: to the button that opens it again, or without one to the rail's first
+/// control. A control the rail keeps keeps focus.
+fn keep_focus_in_rail(
+    inside: FocusHandle,
+    toggle: Rc<RefCell<Option<FocusHandle>>>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if !inside.contains_focused(window, cx) {
+        return;
+    }
+    let held = window.focused(cx);
+    // Once the rail is drawn, which tells what it keeps.
+    window.on_next_frame(move |window, cx| {
+        if window.focused(cx) != held || inside.contains_focused(window, cx) {
+            return;
+        }
+        if let Some(toggle) = toggle.borrow().as_ref() {
+            toggle.focus(window, cx);
+            return;
+        }
+        inside.focus(window, cx);
+        window.focus_next(cx);
+        if !inside.contains_focused(window, cx) {
+            inside.focus(window, cx);
+        }
+    });
 }
 
 fn publish_side_nav(ctx: SideNavContext, child: impl IntoElement) -> AnyElement {
@@ -257,6 +290,10 @@ type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
 struct SideNavState {
     collapsed: bool,
+    /// Whether it was collapsed as it last drew.
+    drawn_collapsed: bool,
+    /// Contains the focus inside the nav.
+    inside: FocusHandle,
     width: f32,
     /// Where a press on the resize handle was, and the width then.
     press: Option<(Pixels, f32)>,
@@ -555,14 +592,17 @@ impl RenderOnce for SideNav {
         let _themed = base.component(Component::SideNav, &[]);
 
         let id = self.id;
-        let state =
-            window.use_keyed_state(ElementId::Name(format!("{id}-state").into()), cx, |_, _| {
-                SideNavState {
-                    collapsed: self.default_collapsed,
-                    width: self.default_width.clamp(self.min_width, self.max_width),
-                    press: None,
-                }
-            });
+        let state = window.use_keyed_state(
+            ElementId::Name(format!("{id}-state").into()),
+            cx,
+            |_, cx| SideNavState {
+                collapsed: self.default_collapsed,
+                drawn_collapsed: false,
+                inside: cx.focus_handle().tab_stop(false),
+                width: self.default_width.clamp(self.min_width, self.max_width),
+                press: None,
+            },
+        );
 
         let is_collapsible = self.collapsible;
         let collapsed = if is_collapsible {
@@ -612,7 +652,15 @@ impl RenderOnce for SideNav {
             is_collapsed: collapsed,
             is_collapsible,
             toggle: is_collapsible.then(|| toggle.clone()),
+            toggle_focus: Rc::default(),
         };
+        let inside = state.read(cx).inside.clone();
+        if state.read(cx).drawn_collapsed != collapsed {
+            state.update(cx, |state, _| state.drawn_collapsed = collapsed);
+            if collapsed {
+                keep_focus_in_rail(inside.clone(), ctx.toggle_focus.clone(), window, cx);
+            }
+        }
 
         let background = current_scoped::<NavBackground>(cx).map(|background| background.0);
         let sticky_top = has_sticky_top.then(|| {
@@ -762,7 +810,7 @@ impl RenderOnce for SideNav {
         }
 
         nav.style().refine(&self.style);
-        scope(scoped, publish_side_nav(ctx, nav))
+        scope(scoped, publish_side_nav(ctx, focus_within(&inside, nav)))
     }
 }
 
@@ -2004,7 +2052,7 @@ impl RenderOnce for SideNavItem {
                         let expanded_ctx = SideNavContext {
                             is_collapsed: false,
                             is_collapsible: false,
-                            toggle: None,
+                            ..Default::default()
                         };
                         div()
                             .id("submenu")
@@ -2494,7 +2542,18 @@ impl RenderOnce for SideNavCollapseButton {
 
         let on_toggle = self.on_toggle;
         let ctx_toggle = nav_ctx.toggle;
+        let focus = window
+            .use_keyed_state((self.id.clone(), "toggle-focus"), cx, |_, cx| {
+                cx.focus_handle()
+            })
+            .read(cx)
+            .clone();
+        nav_ctx
+            .toggle_focus
+            .borrow_mut()
+            .get_or_insert_with(|| focus.clone());
         let mut button = Button::new(self.id, label)
+            .focus_handle(focus)
             .variant(ButtonVariant::Ghost)
             .size(resolved_size)
             .icon_only(true)

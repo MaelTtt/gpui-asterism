@@ -8953,6 +8953,75 @@ fn side_nav_collapse_toggles_between_expanded_and_rail(cx: &mut TestAppContext) 
     );
 }
 
+/// A collapsible nav, its rows with and without an icon, beside a field.
+fn nav_to_collapse(
+    collapsed: &Rc<Cell<bool>>,
+    has_button: bool,
+) -> impl Fn() -> AnyElement + 'static {
+    let collapsed = collapsed.clone();
+    move || {
+        div()
+            .flex()
+            .child(
+                SideNav::new("rail-nav")
+                    .h(px(260.0))
+                    .collapsible(true)
+                    .collapsed(collapsed.get())
+                    .has_collapse_button(has_button)
+                    .child(SideNavItem::new("search", "Search").icon_named("search"))
+                    .child(SideNavItem::new("plain", "Plain")),
+            )
+            .child(Button::new("beside", "Beside"))
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_nav_that_collapses_over_focus_hands_it_to_its_toggle(cx: &mut TestAppContext) {
+    let collapsed = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, nav_to_collapse(&collapsed, true));
+    let mut collapse_from = |label: &str| {
+        collapsed.set(false);
+        cx.update(|window, _| window.refresh());
+        settle(cx);
+        for _ in 0..8 {
+            if focused_label(cx).as_deref() == Some(label) {
+                break;
+            }
+            press(cx, "tab");
+        }
+        assert_eq!(focused_label(cx).as_deref(), Some(label));
+        collapsed.set(true);
+        cx.update(|window, _| window.refresh());
+        settle(cx);
+        cx.update(|window, cx| window.simulate_next_frame(cx));
+        settle(cx);
+        focused_label(cx)
+    };
+    assert_eq!(collapse_from("Plain").as_deref(), Some("Expand sidebar"));
+    assert_eq!(
+        collapse_from("Search").as_deref(),
+        Some("Search"),
+        "a row the rail keeps keeps focus"
+    );
+    assert_eq!(collapse_from("Beside").as_deref(), Some("Beside"));
+}
+
+#[gpui::test]
+fn a_nav_without_a_toggle_keeps_focus_in_its_rail(cx: &mut TestAppContext) {
+    let collapsed = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, nav_to_collapse(&collapsed, false));
+    press(cx, "tab");
+    press(cx, "tab");
+    assert_eq!(focused_label(cx).as_deref(), Some("Plain"));
+    collapsed.set(true);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    cx.update(|window, cx| window.simulate_next_frame(cx));
+    settle(cx);
+    assert_eq!(focused_label(cx).as_deref(), Some("Search"));
+}
+
 #[gpui::test]
 fn side_nav_nested_items_toggle_and_split_action_separates_clicks(cx: &mut TestAppContext) {
     let parent_clicks: Rc<Cell<usize>> = Rc::new(Cell::new(0));
