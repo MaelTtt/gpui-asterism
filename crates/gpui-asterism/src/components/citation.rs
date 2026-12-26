@@ -10,7 +10,10 @@ use gpui::{
 use crate::mirror::{self, div};
 
 use super::{
-    AstryxValue as _, astryx_values, focus::ControlFocus, truncate::truncated_line,
+    AstryxValue as _, astryx_values,
+    focus::ControlFocus,
+    href::{MiddleClick as _, is_safe_url, open_href},
+    truncate::truncated_line,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -104,36 +107,6 @@ impl Citation {
     }
 }
 
-/// Astryx's `isSafeUrl`: every URL but a blocked scheme, compared without
-/// control characters, in lowercase and without spaces after the colon.
-pub(crate) fn is_safe_url(url: &str) -> bool {
-    let normalized: String = url.chars().filter(|c| !c.is_ascii_control()).collect();
-    let lower = normalized.trim().to_lowercase();
-    let lower = match lower.split_once(':') {
-        Some((scheme, rest))
-            if !scheme.is_empty()
-                && scheme.starts_with(|c: char| c.is_ascii_alphabetic())
-                && scheme
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c)) =>
-        {
-            format!("{scheme}:{}", rest.trim_start_matches(' '))
-        }
-        _ => lower,
-    };
-    !(lower.starts_with("javascript:")
-        || lower.starts_with("vbscript:")
-        || lower.starts_with("data:text/html"))
-}
-
-/// Opens a component's `href`, unless its scheme is blocked, as Astryx's
-/// `useLinkComponent` drops such a destination.
-pub(crate) fn open_href(href: &str, cx: &App) {
-    if is_safe_url(href) {
-        cx.open_url(href);
-    }
-}
-
 impl RenderOnce for Citation {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base_tokens = cx.tokens();
@@ -172,7 +145,8 @@ impl RenderOnce for Citation {
             .accessibility_label(name)
             .when_some(href, |this, href| {
                 this.cursor(CursorStyle::PointingHand)
-                    .on_click(move |_, _, cx| cx.open_url(&href))
+                    .middle_click_opens(href.clone())
+                    .on_click(move |_, _, cx| open_href(&href, cx))
             });
         let element = match self.variant {
             CitationVariant::Number => shell
@@ -267,17 +241,5 @@ mod tests {
         assert_eq!(citation.title.as_deref(), Some("Annual report"));
         assert_eq!(citation.url.as_deref(), Some("https://example.com"));
         assert_eq!(citation.variant, CitationVariant::Number);
-    }
-
-    #[test]
-    fn blocked_schemes_are_not_safe() {
-        assert!(is_safe_url("https://example.com"));
-        assert!(is_safe_url("/relative/path"));
-        assert!(is_safe_url("mailto:someone@example.com"));
-        assert!(!is_safe_url("javascript:alert(1)"));
-        assert!(!is_safe_url(" JavaScript:alert(1)"));
-        assert!(!is_safe_url("java\tscript:alert(1)"));
-        assert!(!is_safe_url("data: text/html,<p>"));
-        assert!(!is_safe_url("vbscript:msgbox"));
     }
 }

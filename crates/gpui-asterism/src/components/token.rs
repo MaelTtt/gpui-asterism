@@ -14,8 +14,8 @@ use crate::mirror::{self, div};
 
 use super::{
     ElementSize, astryx_values,
-    citation::is_safe_url,
     focus::{ControlFocus, hover_group},
+    href::{MiddleClick as _, open_href},
     icon::{Glyph, current_color_icon},
     nested_press::NestedPress,
     truncate::truncated_line,
@@ -342,8 +342,8 @@ impl RenderOnce for Token {
                     if let Some(on_click) = &on_click {
                         on_click(event, window, cx);
                     }
-                    if let Some(href) = href.as_deref().filter(|href| is_safe_url(href)) {
-                        cx.open_url(href);
+                    if let Some(href) = &href {
+                        open_href(href, cx);
                     }
                 },
             ) as ClickHandler
@@ -367,7 +367,9 @@ impl RenderOnce for Token {
                 .when(!self.label_hidden, |this| this.child(label()))
                 .when(!enabled, Aria::aria_disabled)
                 .when_some(activate.clone(), |this, activate| {
-                    this.on_click(move |event, window, cx| activate(event, window, cx))
+                    // The token leaves it the presses on the label.
+                    this.middle_click_opens(self.href.clone())
+                        .on_click(move |event, window, cx| activate(event, window, cx))
                 })
         });
         let remove = self.on_remove.map(|on_remove| {
@@ -504,10 +506,9 @@ impl RenderOnce for Token {
                         }
                     })
                     .when_some(href, |this, href| {
-                        this.on_aux_click(move |event, _, cx| {
-                            if event.is_middle_click() && !aux.claimed(event) && is_safe_url(&href)
-                            {
-                                cx.open_url(&href);
+                        this.on_middle_click(move |event, _, cx| {
+                            if !aux.claimed(event) {
+                                open_href(&href, cx);
                             }
                         })
                     })

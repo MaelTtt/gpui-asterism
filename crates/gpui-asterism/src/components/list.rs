@@ -18,9 +18,9 @@ use gpui::accesskit::AriaCurrent;
 
 use super::{
     AstryxValue as _, Tooltip, astryx_values,
-    citation::open_href,
     focus::ControlFocus,
     glide::Glide,
+    href::{MiddleClick as _, open_href},
     list_reorder::{MOVING_OPACITY, Reorderable, RowReorder, Session},
     nested_press::NestedPress,
     paint_outside,
@@ -1137,6 +1137,14 @@ impl RenderOnce for ListItem {
                     .when(handle_pressed, |this| this.bg(hover))
             })
             .on_any_mouse_down(nested.watch())
+            .when_some(href.clone().filter(|_| !disabled), |this, href| {
+                let nested = nested.clone();
+                this.on_middle_click(move |event, _, cx| {
+                    if !nested.claimed(event) {
+                        open_href(&href, cx);
+                    }
+                })
+            })
             .on_click(move |event, window, cx| {
                 if !nested.is_on_surface(event, window, cx) {
                     return;

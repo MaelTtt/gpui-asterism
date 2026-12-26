@@ -14,9 +14,9 @@ use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, ElementSize, Text, TextRole,
-    citation::open_href,
     dropdown_menu::RowStop,
     focus::ControlFocus,
+    href::{MiddleClick as _, open_href},
     icon::IconSlot,
     top_nav_menu::{self, Look, item_name, kept_focus, walked_by_keys},
     type_to_select::TypeToSelect,
@@ -376,6 +376,7 @@ impl RenderOnce for Row {
                 }
                 this.cursor(CursorStyle::PointingHand)
                     .hover(move |s| s.bg(over))
+                    .middle_click_opens(href.clone())
                     .on_click(move |event, window, cx| {
                         if let Some(on_click) = &on_click {
                             on_click(event, window, cx);

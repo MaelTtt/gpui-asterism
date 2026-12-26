@@ -14,7 +14,7 @@ use gpui::{
     Hsla, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId, MouseButton,
     MouseDownEvent, Pixels, Point, Role, ShapedLine, SharedString, Size,
     StatefulInteractiveElement as _, Style, Styled as _, StyledText, Subscription, TextAlign,
-    TextLayout, TextRun, TextStyleRefinement, Window, point, px, size,
+    TextLayout, TextRun, TextStyleRefinement, Window, point, prelude::FluentBuilder as _, px, size,
 };
 
 use crate::mirror::{self, div};
@@ -27,6 +27,7 @@ use crate::{
         chrome_line::ChromeLine,
         decoration::{DecorationLine, ShownLine, Stroke},
         focus::ControlFocus,
+        href::MiddleClick as _,
         line_break::break_opportunities,
         selection::link_menu,
         truncate::{joined_index, joins_words, put_in_order, right_to_left, with_joined_words},
@@ -139,6 +140,8 @@ pub(super) struct FlowLink {
     pub name: SharedString,
     /// What its menu copies.
     pub address: SharedString,
+    /// Whether it leads out of the app, where a middle click goes too.
+    pub leaves_app: bool,
     pub on_click: Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>,
 }
 
@@ -1057,6 +1060,7 @@ impl Flow {
             }
             for (part, area) in areas.into_iter().enumerate() {
                 let on_click = link.on_click.clone();
+                let on_middle_click = link.leaves_app.then(|| on_click.clone());
                 let address = link.address.clone();
                 let mut button = if part == 0 {
                     let button = mirror::Button::new(id.clone())
@@ -1065,6 +1069,9 @@ impl Flow {
                         .accessibility_label(link.name.clone())
                         .size_full()
                         .cursor(CursorStyle::PointingHand)
+                        .when_some(on_middle_click, |this, open| {
+                            this.on_middle_click(move |event, window, cx| open(event, window, cx))
+                        })
                         .on_click(move |event, window, cx| on_click(event, window, cx));
                     link_menu(id.clone(), button, address, window, cx).into_any_element()
                 } else {
@@ -1073,6 +1080,9 @@ impl Flow {
                         .id(id.clone())
                         .size_full()
                         .cursor(CursorStyle::PointingHand)
+                        .when_some(on_middle_click, |this, open| {
+                            this.on_middle_click(move |event, window, cx| open(event, window, cx))
+                        })
                         .on_click(move |event, window, cx| on_click(event, window, cx));
                     link_menu(id, area, address, window, cx).into_any_element()
                 };

@@ -39,10 +39,9 @@ use crate::mirror::{self, Div, div};
 
 use super::{
     Button, ControlSize, Divider, ElementSize, PopoverAlignment, PopoverPlacement, Spinner,
-    SpinnerSize, checkbox,
-    citation::open_href,
-    drop_shadows,
+    SpinnerSize, checkbox, drop_shadows,
     focus::{ControlFocus, hover_group},
+    href::{MiddleClick as _, open_href},
     icon::{Glyph, IconSlot, current_color_icon},
     modal::WindowEscape,
     padding_box,
@@ -1791,6 +1790,7 @@ impl Build {
             DropdownMenuEntry::Item(item) => {
                 let destructive = item.variant == DropdownMenuItemVariant::Destructive;
                 let (on_click, href) = (item.on_click, item.href);
+                let link = href.clone();
                 let activate: ClickHandler = Rc::new(move |event, window, cx| {
                     if let Some(on_click) = &on_click {
                         on_click(event, window, cx);
@@ -1810,6 +1810,7 @@ impl Build {
                         destructive,
                     },
                     activate,
+                    link,
                     item.close_on_select,
                     window,
                     cx,
@@ -1833,6 +1834,7 @@ impl Build {
                         destructive: false,
                     },
                     activate,
+                    None,
                     item.close_on_select,
                     window,
                     cx,
@@ -1862,6 +1864,7 @@ impl Build {
                                 destructive: false,
                             },
                             activate,
+                            None,
                             group.close_on_select,
                             window,
                             cx,
@@ -1903,12 +1906,22 @@ impl Build {
         &mut self,
         content: RowContent,
         activate: ClickHandler,
+        link: Option<SharedString>,
         close: bool,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
         let id = self.row_id();
         let (focus, bounds) = self.focus(&id, &content.label, content.disabled, window, cx);
+        let on_middle_click = link.map(|href| {
+            let request = self.request.clone();
+            Rc::new(move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                open_href(&href, cx);
+                if close {
+                    request(&false, window, cx);
+                }
+            }) as ClickHandler
+        });
         let request = self.request.clone();
         MenuRow {
             id,
@@ -1922,6 +1935,7 @@ impl Build {
                     request(&false, window, cx);
                 }
             }),
+            on_middle_click,
             on_hover: None,
             on_open: None,
             menu: self.state.clone(),
@@ -2050,6 +2064,7 @@ impl Build {
                 destructive: false,
             },
             on_click,
+            on_middle_click: None,
             on_hover: Some(on_hover),
             on_open: Some(on_open),
             menu: state.clone(),
@@ -2828,6 +2843,8 @@ struct MenuRow {
     size: ElementSize,
     content: RowContent,
     on_click: ClickHandler,
+    /// A link's own middle click, which closes the menu as a click does.
+    on_middle_click: Option<ClickHandler>,
     /// A sub-menu row's hover intent.
     on_hover: Option<HoverHandler>,
     /// What Right does on a sub-menu row.
@@ -2868,6 +2885,7 @@ impl RenderOnce for MenuRow {
             size,
             content,
             on_click,
+            on_middle_click,
             on_hover,
             on_open,
             menu,
@@ -3059,6 +3077,14 @@ impl RenderOnce for MenuRow {
                             )
                         })
                 })
+                .when_some(
+                    on_middle_click.filter(|_| !disabled),
+                    |this, on_middle_click| {
+                        this.on_middle_click(move |event, window, cx| {
+                            on_middle_click(event, window, cx);
+                        })
+                    },
+                )
                 .on_click(move |event, window, cx| on_click(event, window, cx))
                 .children(marker)
                 .when_some(icon, |this, icon| {

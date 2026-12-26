@@ -29,9 +29,9 @@ use super::{
     Divider, ElementSize, Link, MobileNavToggle, NavIcon, PopoverAlignment, PopoverPlacement, Text,
     TextColor, TextSize, TextWeight, ThemedBox,
     app_shell::Builder,
-    citation::is_safe_url,
     drop_shadows,
     focus::{ControlFocus, INERT, stands_alone},
+    href::{MiddleClick as _, is_safe_url, open_href},
     icon::{Glyph, current_color_icon},
     menu_hover::MenuHover,
     mobile_nav::{MobileNav, ShellNav},
@@ -801,14 +801,15 @@ impl RenderOnce for TopNavItem {
                 .hover(move |s| s.bg(hover.hsla()))
                 .active(move |s| s.bg(pressed.hsla()))
                 .when(on_click.is_some() || href.is_some(), |this| {
-                    this.on_click(move |event, window, cx| {
-                        if let Some(on_click) = &on_click {
-                            on_click(event, window, cx);
-                        }
-                        if let Some(href) = &href {
-                            cx.open_url(href);
-                        }
-                    })
+                    this.middle_click_opens(href.clone())
+                        .on_click(move |event, window, cx| {
+                            if let Some(on_click) = &on_click {
+                                on_click(event, window, cx);
+                            }
+                            if let Some(href) = &href {
+                                open_href(href, cx);
+                            }
+                        })
                 })
                 .children(children)
                 .children(ring)
@@ -1173,13 +1174,12 @@ fn link_button(
         .relative()
         .justify_start()
         .cursor(CursorStyle::PointingHand)
+        .middle_click_opens(href.clone())
         .on_click(move |event, window, cx| {
             if let Some(on_click) = &on_click {
                 on_click(event, window, cx);
             }
-            if is_safe_url(&href) {
-                cx.open_url(&href);
-            }
+            open_href(&href, cx);
         })
 }
 

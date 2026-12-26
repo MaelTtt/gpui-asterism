@@ -18,8 +18,8 @@ use gpui::accesskit::{Action, AriaCurrent, HasPopup};
 use super::{
     DropdownMenu, DropdownMenuEntry, ElementSize, PopoverAlignment, PopoverPlacement, Text,
     TextColor, TextRole, TextWeight, astryx_values,
-    citation::open_href,
     focus::ControlFocus,
+    href::{MiddleClick as _, open_href},
     icon::{Glyph, current_color_icon},
     side_nav::close_drawer_after,
 };
@@ -327,6 +327,7 @@ impl RenderOnce for Breadcrumbs {
                 let on_click = close_drawer_after(item.on_click, href.is_some(), cx);
                 link_button(item.id, item.label, item.start_icon, window, cx)
                     .when(href.is_some(), |this| this.role(Role::Link))
+                    .middle_click_opens(href.clone())
                     .on_click(move |event, window, cx| {
                         if let Some(on_click) = &on_click {
                             on_click(event, window, cx);

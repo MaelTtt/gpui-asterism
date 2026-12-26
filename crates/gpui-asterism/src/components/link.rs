@@ -16,8 +16,8 @@ use crate::{
 
 use super::{
     AstryxValue as _, Text, TextColor, TextRole, TextSize, TextWeight, Tooltip,
-    citation::open_href,
     focus::ControlFocus,
+    href::{MiddleClick as _, open_href},
     icon::{Glyph, current_color_icon},
     selection::link_menu,
     tooltip::content_area,
@@ -291,8 +291,7 @@ impl RenderOnce for Link {
         } else {
             name
         };
-        let href = self.href.clone();
-        let on_click = self.on_click.clone();
+        let (href, on_click) = (self.href.clone(), self.on_click.clone());
         let underline = self.underline;
         // The link's own box, which the label's underline reads its hover
         // from (Astryx underlines the whole link on hover).
@@ -370,6 +369,7 @@ impl RenderOnce for Link {
                         this.hover(move |s| s.text_color(hover.hsla()))
                     })
                     .when(!self.inline, |this| this.active(move |s| s.bg(pressed)))
+                    .middle_click_opens(href.clone())
                     .on_click(move |event, window, cx| {
                         if let Some(on_click) = &on_click {
                             on_click(event, window, cx);

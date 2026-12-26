@@ -15,7 +15,10 @@ use crate::mirror::{self, div};
 use unicode_segmentation::UnicodeSegmentation as _;
 
 use super::{
-    Tooltip, citation::open_href, focus::ControlFocus, icon::current_color_icon,
+    Tooltip,
+    focus::ControlFocus,
+    href::{MiddleClick as _, open_href},
+    icon::current_color_icon,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -811,6 +814,7 @@ impl RenderOnce for Avatar {
                 .when_some(accessible_name, |this, name| this.accessibility_label(name))
                 .when_some(description, |this, text| this.aria_description(text))
                 .when(link.is_some(), |this| this.role(Role::Link))
+                .middle_click_opens(link.clone())
                 .on_click(move |event, window, cx| {
                     if let Some(on_click) = &on_click {
                         on_click(event, window, cx);

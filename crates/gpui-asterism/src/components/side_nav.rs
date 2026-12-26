@@ -23,9 +23,9 @@ use gpui::accesskit::{Action, AriaCurrent};
 use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, Icon, Link, NavIcon, PopoverAlignment,
     PopoverPlacement, SpacingStep, TextColor, TextSize, TextWeight, Tooltip,
-    citation::open_href,
     focus::ControlFocus,
     focus_within::focus_within,
+    href::{MiddleClick as _, open_href},
     icon::{Glyph, current_color_icon, icon as painted_icon, turned},
     menu_hover::MenuHover,
     mobile_nav::{MobileNav, ShellNav},
@@ -986,6 +986,7 @@ impl RenderOnce for SideNavHeading {
                     .active(|s| s.bg(t.color.overlay_pressed.hsla()))
                     .child(icon_box)
                     .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
+                    .middle_click_opens(href.clone())
                     .on_click(move |event, window, cx| {
                         if let Some(cb) = &on_click {
                             cb(event, window, cx);
@@ -1253,6 +1254,7 @@ impl RenderOnce for SideNavHeading {
                             .gap(px(t.space.s2))
                             .rounded(px(t.radius.element))
                             .cursor(CursorStyle::PointingHand)
+                            .middle_click_opens(href.clone())
                             .on_click(move |event, window, cx| {
                                 if let Some(cb) = &on_click {
                                     cb(event, window, cx);
@@ -1280,6 +1282,7 @@ impl RenderOnce for SideNavHeading {
                 .pr(px(t.space.s2))
                 .rounded(px(t.radius.element))
                 .cursor(CursorStyle::PointingHand)
+                .middle_click_opens(href.clone())
                 .on_click(move |event, window, cx| {
                     if let Some(cb) = &on_click {
                         cb(event, window, cx);
@@ -1855,6 +1858,7 @@ impl RenderOnce for SideNavItem {
                 })
                 .when(!disabled, |b| {
                     b.cursor(CursorStyle::PointingHand)
+                        .middle_click_opens(href.clone())
                         .on_click(move |event, window, cx| {
                             if let Some(cb) = &on_click {
                                 cb(event, window, cx);
@@ -1991,6 +1995,7 @@ impl RenderOnce for SideNavItem {
                 .text_color(text_color)
                 .when(!row_disabled, |b| {
                     b.cursor(CursorStyle::PointingHand)
+                        .middle_click_opens(href.clone().filter(|_| !row_toggles))
                         .on_click(move |event, window, cx| {
                             close_flyout(window, cx);
                             if row_toggles {
@@ -2113,6 +2118,7 @@ impl RenderOnce for SideNavItem {
                 })
                 .when(!row_disabled, |b| {
                     b.cursor(CursorStyle::PointingHand)
+                        .middle_click_opens(href.clone().filter(|_| !is_item_collapsible))
                         .on_click(move |event, window, cx| {
                             close_flyout(window, cx);
                             if is_item_collapsible {

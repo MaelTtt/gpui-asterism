@@ -36,7 +36,7 @@ use crate::{
 
 use super::{
     AstryxValue as _, astryx_values,
-    citation::is_safe_url,
+    href::{MiddleClick as _, open_href},
     icon::{disclosure_chevron, turned},
     nested_press::NestedPress,
     text::plain_text,
@@ -580,12 +580,6 @@ fn step_out(stops: &[Stop], window: &mut Window, cx: &mut App) {
     }
 }
 
-fn open(href: &str, cx: &App) {
-    if is_safe_url(href) {
-        cx.open_url(href);
-    }
-}
-
 /// What every row of a tree shares.
 struct RowStyle<'a> {
     base: Rc<Tokens>,
@@ -761,16 +755,10 @@ impl RowStyle<'_> {
                 let (aux, taken) = (href.clone(), taken.clone());
                 this.on_click(move |_, _, cx| {
                     taken.set(true);
-                    open(&href, cx);
+                    open_href(&href, cx);
                 })
                 // The row opens it itself where its surface is the link.
-                .when(surface_link.is_none(), |this| {
-                    this.on_aux_click(move |event, _, cx| {
-                        if event.is_middle_click() {
-                            open(&aux, cx);
-                        }
-                    })
-                })
+                .when(surface_link.is_none(), |this| this.middle_click_opens(aux))
             });
 
         let mut indent = level as f32 * t.space.s4;
@@ -846,7 +834,7 @@ impl RowStyle<'_> {
                         // as Astryx's `activateItem` does.
                         if matches!(event, ClickEvent::Keyboard(_)) {
                             match (&href, &on_click) {
-                                (Some(href), _) => open(href, cx),
+                                (Some(href), _) => open_href(href, cx),
                                 (None, Some(on_click)) => on_click(event, window, cx),
                                 (None, None) => toggle(window, cx),
                             }
@@ -857,14 +845,14 @@ impl RowStyle<'_> {
                         }
                         match (&on_click, &href) {
                             (Some(on_click), _) => on_click(event, window, cx),
-                            (None, Some(href)) if !has_children => open(href, cx),
+                            (None, Some(href)) if !has_children => open_href(href, cx),
                             _ => toggle(window, cx),
                         }
                     })
                     .when_some(surface_link, |this, href| {
-                        this.on_aux_click(move |event, _, cx| {
-                            if event.is_middle_click() && !aux.claimed(event) {
-                                open(&href, cx);
+                        this.on_middle_click(move |event, _, cx| {
+                            if !aux.claimed(event) {
+                                open_href(&href, cx);
                             }
                         })
                     })

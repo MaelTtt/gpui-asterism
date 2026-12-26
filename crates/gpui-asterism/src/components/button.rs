@@ -16,10 +16,9 @@ use gpui::accesskit::{Action, AriaCurrent, HasPopup};
 
 use super::{
     ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, RowLayer, Spinner, SpinnerShade,
-    SpinnerSize, ThemedBox, Tooltip,
-    citation::open_href,
-    drop_shadows,
+    SpinnerSize, ThemedBox, Tooltip, drop_shadows,
     focus::{ControlFocus, INERT},
+    href::{MiddleClick as _, open_href},
     padding_box, themed_padding_inline,
     truncate::truncated_line,
 };
@@ -732,6 +731,7 @@ impl RenderOnce for Button {
                 |this| {
                     let on_click = self.on_click;
                     let click_action = self.click_action;
+                    let this = this.middle_click_opens(link.clone());
                     this.on_click(move |event, window, cx| {
                         if let Some(on_click) = &on_click {
                             on_click(event, window, cx);

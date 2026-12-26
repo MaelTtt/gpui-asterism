@@ -26,11 +26,10 @@ use gpui::{
 use crate::mirror::{self, Div, div};
 
 use super::{
-    ElementSize, PopoverAlignment, PopoverPlacement, ThemedBox,
-    citation::is_safe_url,
-    drop_shadows,
+    ElementSize, PopoverAlignment, PopoverPlacement, ThemedBox, drop_shadows,
     dropdown_menu::{Motion, RowStop, step},
     focus::ControlFocus,
+    href::{MiddleClick as _, open_href},
     icon::{Glyph, current_color_icon, turned},
     menu_hover::MenuHover,
     padding_box,
@@ -132,13 +131,12 @@ fn activate(
     on_click: Option<ClickHandler>,
     href: Option<SharedString>,
 ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
-    let href = href.filter(|href| is_safe_url(href));
     move |event, window, cx| {
         if let Some(on_click) = &on_click {
             on_click(event, window, cx);
         }
         if let Some(href) = &href {
-            cx.open_url(href);
+            open_href(href, cx);
         }
     }
 }
@@ -704,6 +702,7 @@ impl DrawerItem {
             .accessibility_label(item_name(&self.title, self.description.as_ref()))
             .track_focus(&focus.handle)
             .tab_stop(acts)
+            .middle_click_opens(self.href.clone())
             .on_click(activate(on_click, self.href))
             .children(self.icon)
             .child(
@@ -1046,6 +1045,7 @@ fn menu(
             let focus = ControlFocus::with_handle(stops[i].focus.clone(), false, window);
             let closes = item.close_on_select;
             let hover = opened.hover.clone();
+            let href = item.href.clone();
             let run = activate(item.on_click, item.href);
             mirror::Button::new(ElementId::Name(format!("{}-item-{i}", opened.id).into()))
                 .role(Role::MenuItem)
@@ -1062,6 +1062,7 @@ fn menu(
                 .rounded(px(corner))
                 .cursor(CursorStyle::PointingHand)
                 .hover(move |s| s.bg(hover_fill))
+                .middle_click_opens(href)
                 .on_click(move |event, window, cx| {
                     run(event, window, cx);
                     if closes && pick_closes(window) {
@@ -1722,11 +1723,13 @@ impl RenderOnce for TopNavMegaMenuItem {
         }
         let focus = ControlFocus::new(&(self.id.clone(), "focus").into(), false, window, cx);
         let close = current_scoped::<ClosePanel>(cx).filter(|_| self.close_on_select);
+        let href = self.href.clone();
         let run = activate(self.on_click, self.href);
         let mut item = panel_row(&look, mirror::Button::new(self.id))
             .accessibility_label(name)
             .when(is_link, |this| this.role(Role::Link))
             .track_focus(&focus.handle)
+            .middle_click_opens(href)
             .on_click(move |event, window, cx| {
                 run(event, window, cx);
                 if let Some(ClosePanel(close)) = &close
@@ -1867,7 +1870,7 @@ impl RenderOnce for TopNavMegaMenuFeaturedCard {
             let id = ElementId::from((self.id.clone(), "link"));
             let focus = ControlFocus::new(&(id.clone(), "focus").into(), false, window, cx);
             let close = current_scoped::<ClosePanel>(cx);
-            let run = activate(None, Some(href));
+            let run = activate(None, Some(href.clone()));
             // Toward the end of the line, which GPUI cannot mirror.
             let arrow = if LayoutDirection::global(cx).is_rtl() {
                 "←"
@@ -1886,6 +1889,7 @@ impl RenderOnce for TopNavMegaMenuFeaturedCard {
                 })
                 .text_color(t.color.text_accent.hsla())
                 .cursor(CursorStyle::PointingHand)
+                .middle_click_opens(href)
                 .on_click(move |event, window, cx| {
                     run(event, window, cx);
                     if let Some(ClosePanel(close)) = &close

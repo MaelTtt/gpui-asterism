@@ -12,8 +12,11 @@ use gpui::{
 use crate::mirror::{self, div};
 
 use super::{
-    AstryxValue as _, Card, CardVariant, Elevation, SpacingStep, card::Pressable,
-    citation::is_safe_url, focus::ControlFocus, focus::hover_group, nested_press::NestedPress,
+    AstryxValue as _, Card, CardVariant, Elevation, SpacingStep,
+    card::Pressable,
+    focus::{ControlFocus, hover_group},
+    href::{MiddleClick as _, open_href},
+    nested_press::NestedPress,
 };
 use crate::{aria::Aria, theme::ActiveTheme as _};
 
@@ -150,8 +153,8 @@ impl RenderOnce for ClickableCard {
                 if let Some(on_click) = &on_click {
                     on_click(event, window, cx);
                 }
-                if let Some(href) = href.as_deref().filter(|href| is_safe_url(href)) {
-                    cx.open_url(href);
+                if let Some(href) = &href {
+                    open_href(href, cx);
                 }
             })
         };
@@ -205,12 +208,9 @@ impl RenderOnce for ClickableCard {
                         }
                     })
                     .when_some(href, |this, href| {
-                        this.on_aux_click(move |event, _, cx| {
-                            if event.is_middle_click()
-                                && !nested.claimed(event)
-                                && is_safe_url(&href)
-                            {
-                                cx.open_url(&href);
+                        this.on_middle_click(move |event, _, cx| {
+                            if !nested.claimed(event) {
+                                open_href(&href, cx);
                             }
                         })
                     })

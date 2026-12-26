@@ -24,11 +24,11 @@ use crate::{
     components::{
         Blockquote, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, CodeBlock,
         ControlSize, List, ListDensity, ListEdge, ListItem, ScrollAxis, ScrollableArea,
-        citation::open_href,
         decoration::DecorationLine,
         flow::{
             BoxAlign, BoxContent, BoxPiece, Fill, Flow, FlowFont, FlowLink, Piece, Shade, TextPiece,
         },
+        href::open_href,
         list::ListMarker,
     },
     i18n::translate,
@@ -339,6 +339,7 @@ impl<'a> Renderer<'a> {
         FlowLink {
             name: plain_text(content).into(),
             address: url.clone(),
+            leaves_app: has_scheme(&url),
             on_click: Rc::new(move |_, window, cx| {
                 let opens = on_link_click
                     .as_ref()
