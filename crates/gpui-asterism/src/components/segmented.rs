@@ -1,11 +1,11 @@
 //! Astryx's `SegmentedControl`: segments on a neutral track, one selected.
 
-use std::{rc::Rc, time::Instant};
+use std::{cell::Cell, rc::Rc, time::Instant};
 
 use asterism_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, Axis, Bounds, ElementId, Entity, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, Refineable as _, RenderOnce, SharedString,
+    MouseButton, ParentElement as _, Pixels, Refineable as _, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, canvas, fill, point,
     prelude::FluentBuilder as _, px, size,
 };
@@ -18,6 +18,7 @@ use super::{
     keyboard_hint::KeyboardHint,
     one_stop::OWN_ARROWS,
     padding_box, paint_outside,
+    radio_keys::horizontal_radio_keys,
     tooltip::Tooltip,
     truncate::truncated_line,
 };
@@ -361,6 +362,26 @@ impl RenderOnce for SegmentedControl {
             window,
             cx,
         );
+        let keys = {
+            let values: Vec<SharedString> = self.items.iter().map(|i| i.value.clone()).collect();
+            let handles = self.items.iter().zip(&focuses).map(|(item, focus)| {
+                let enabled = !self.disabled && !item.disabled;
+                enabled.then(|| focus.handle.clone())
+            });
+            let on_change = self.on_change.clone();
+            horizontal_radio_keys(handles.collect(), selected, move |index, window, cx| {
+                if let Some(on_change) = &on_change {
+                    on_change(&values[index], window, cx);
+                }
+            })
+        };
+        // The segment a press began on: the one it ends on is picked.
+        let press = window
+            .use_keyed_state((self.id.clone(), "press"), cx, |_, _| {
+                Rc::new(Cell::new(None::<usize>))
+            })
+            .read(cx)
+            .clone();
         let mut lens = None;
         let disabled_reason = self.disabled_message.clone().filter(|_| self.disabled);
         let segments: Vec<AnyElement> = self
@@ -469,8 +490,24 @@ impl RenderOnce for SegmentedControl {
                         this.hover(move |s| s.bg(hover.hsla()))
                             .active(move |s| s.bg(pressed.hsla()))
                     })
+                    .on_mouse_down(MouseButton::Left, {
+                        let press = press.clone();
+                        move |_, _, _| press.set(Some(i))
+                    })
                     .when_some(on_change, |this, on_change| {
+                        let (press, handle) = (press.clone(), focus.handle.clone());
+                        let (lifted, picked) = (on_change.clone(), value.clone());
                         this.on_change(move |_, _, window, cx| on_change(&value, window, cx))
+                            // A press that ends where it began is a click.
+                            .on_mouse_up(MouseButton::Left, move |_, window, cx| {
+                                let slid = press.take().is_some_and(|began| began != i);
+                                if slid && !disabled {
+                                    window.focus(&handle, cx);
+                                    if !is_selected {
+                                        lifted(&picked, window, cx);
+                                    }
+                                }
+                            })
                     })
                     .when_some(item.icon, |this, icon| {
                         this.child(
@@ -553,6 +590,12 @@ impl RenderOnce for SegmentedControl {
             })
             .key_context(OWN_ARROWS)
             .capture_key_down(hint.on_key_down())
+            .capture_key_down(keys)
+            .on_mouse_up(MouseButton::Left, {
+                let press = press.clone();
+                move |_, _, _| press.set(None)
+            })
+            .on_mouse_up_out(MouseButton::Left, move |_, _, _| press.set(None))
             .flex()
             .items_center()
             .pt(px(top))

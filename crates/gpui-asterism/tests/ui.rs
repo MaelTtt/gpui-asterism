@@ -5478,6 +5478,56 @@ fn segmented_control_reports_the_picked_value(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn home_and_end_pick_a_segment_and_vertical_arrows_do_not(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let passed = Rc::new(Cell::new(0));
+    let cx = mount(cx, {
+        let (control, passed) = (segmented(&value, &changes, false), passed.clone());
+        move || {
+            let passed = passed.clone();
+            div()
+                .on_key_down(move |_, _, _| passed.set(passed.get() + 1))
+                .child(control())
+                .into_any_element()
+        }
+    });
+    cx.update(|window, cx| window.focus_next(cx));
+    press(cx, "down");
+    press(cx, "up");
+    assert_eq!((changes.get(), passed.get()), (0, 2), "left to the parents");
+    press(cx, "home");
+    assert_eq!(&*value.borrow(), "day");
+    press(cx, "home");
+    assert_eq!(changes.get(), 1);
+    press(cx, "end");
+    assert_eq!(&*value.borrow(), "week", "the last one is disabled");
+    press(cx, "right");
+    assert_eq!(&*value.borrow(), "day", "focus moved along");
+    assert_eq!(passed.get(), 2);
+}
+
+#[gpui::test]
+fn a_press_picks_the_segment_it_ends_on(cx: &mut TestAppContext) {
+    let value = Rc::new(RefCell::new(SharedString::from("week")));
+    let changes = Rc::new(Cell::new(0));
+    let cx = mount(cx, segmented(&value, &changes, false));
+    let mut slide = |from: f32, to: (f32, f32)| {
+        let (from, to) = (point(px(from), px(16.0)), point(px(to.0), px(to.1)));
+        cx.simulate_mouse_move(from, None, Modifiers::default());
+        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+        cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+        (value.borrow().to_string(), changes.get())
+    };
+    assert_eq!(slide(150.0, (50.0, 16.0)), ("day".into(), 1));
+    assert_eq!(slide(50.0, (250.0, 16.0)), ("day".into(), 1), "disabled");
+    assert_eq!(slide(150.0, (150.0, 200.0)), ("day".into(), 1), "outside");
+    assert_eq!(slide(250.0, (150.0, 16.0)), ("week".into(), 2));
+    assert_eq!(slide(50.0, (50.0, 16.0)), ("day".into(), 3), "a click");
+}
+
+#[gpui::test]
 fn disabled_segmented_control_does_not_change(cx: &mut TestAppContext) {
     let value = Rc::new(RefCell::new(SharedString::from("week")));
     let changes = Rc::new(Cell::new(0));
@@ -15590,6 +15640,28 @@ fn pagination_dots_follow_the_arrow_keys(cx: &mut TestAppContext) {
     assert_eq!(*reported.borrow(), [3, 4, 1], "wraps past the last dot");
     press(cx, "left");
     assert_eq!(*reported.borrow(), [3, 4, 1, 4]);
+    press(cx, "home");
+    press(cx, "down");
+    press(cx, "end");
+    assert_eq!(*reported.borrow(), [3, 4, 1, 4, 1, 4]);
+}
+
+#[gpui::test]
+fn pagination_comes_back_from_a_page_past_the_end(cx: &mut TestAppContext) {
+    let page = Rc::new(Cell::new(10));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    // The page count wins over the items'.
+    let cx = mount(
+        cx,
+        pagination(&page, &reported, |p| {
+            p.total_pages(5)
+                .total_items(1000)
+                .variant(PaginationVariant::None)
+        }),
+    );
+    click(cx, PREVIOUS_X, PAGE_Y);
+    click(cx, 52.0, PAGE_Y);
+    assert_eq!(*reported.borrow(), [5], "and there is no next page");
 }
 
 #[gpui::test]

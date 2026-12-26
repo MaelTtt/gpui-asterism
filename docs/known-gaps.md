@@ -636,8 +636,12 @@ masks or slanting a font without italics.
 - A disabled `SegmentedControl` leaves the tab order, where Astryx web keeps
   its selected segment focusable with `aria-disabled`: GPUI Kit's radio
   takes a disabled radio out of the tab order itself. Its disabled message
-  therefore shows on hover only. The selection slides for pointer and
-  keyboard changes; touch drags and their spring are not ported.
+  therefore shows on hover only. For the same reason Tab enters an enabled
+  control whose selected segment is disabled on its first enabled segment.
+  The selection slides for pointer and keyboard changes. A press that slides
+  picks the segment it ends on, but not from outside the control, where
+  Astryx goes by the horizontal position alone; the lens does not follow the
+  drag, and touch drags and their spring are not ported.
 - `SelectableCard` tells a nested control's click from the surface's as
   `ClickableCard` does, and like it has no tint fade and no touch press.
 - `SelectableCardGroup` takes no part in form submission (`htmlName`).

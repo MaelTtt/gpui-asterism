@@ -19,6 +19,7 @@ use super::{
     copied::announcement,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
+    radio_keys::horizontal_radio_keys,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -191,15 +192,16 @@ impl Pagination {
         self
     }
 
-    /// The number of items; the page count is it over the page size. It
-    /// wins over [`total_pages`](Self::total_pages).
+    /// The number of items; the page count is it over the page size, unless
+    /// [`total_pages`](Self::total_pages) gives it.
     #[must_use]
     pub fn total_items(mut self, total: usize) -> Self {
         self.total_items = Some(total);
         self
     }
 
-    /// The number of pages, for data whose item count is unknown.
+    /// The number of pages, for data whose item count is unknown or whose
+    /// pages are capped.
     #[must_use]
     pub fn total_pages(mut self, total: usize) -> Self {
         self.total_pages = Some(total);
@@ -314,9 +316,8 @@ impl RenderOnce for Pagination {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let page_size = self.page_size.unwrap_or(10).max(1);
         let total = self
-            .total_items
-            .map(|items| items.div_ceil(page_size))
-            .or(self.total_pages);
+            .total_pages
+            .or_else(|| self.total_items.map(|items| items.div_ceil(page_size)));
         if self.total_items == Some(0) || total == Some(0) {
             return Empty.into_any_element();
         }
@@ -404,8 +405,9 @@ impl RenderOnce for Pagination {
         } else {
             tr("@astryx.pagination.next", &[])
         };
-        let previous_target = page.saturating_sub(step).max(1);
-        let next_target = total.map_or(page + step, |total| (page + step).min(total));
+        let last = total.unwrap_or(usize::MAX);
+        let previous_target = page.saturating_sub(step).max(1).min(last);
+        let next_target = (page + step).min(last);
 
         // `pagination-ellipsis`, `pagination-input-label` and
         // `pagination-input-total`: secondary text in the label type, or
@@ -498,6 +500,15 @@ impl RenderOnce for Pagination {
             }),
             PaginationVariant::Dots => total.map(|total| {
                 let dot = px(if is_sm { t.space.s1_5 } else { t.space.s2 });
+                let keys = {
+                    let handles = dot_focuses.iter().map(|focus| Some(focus.handle.clone()));
+                    let change = change.clone();
+                    horizontal_radio_keys(
+                        handles.collect(),
+                        page.checked_sub(1),
+                        move |index, window, cx| change(index + 1, window, cx),
+                    )
+                };
                 let radios = (1..=total).zip(dot_focuses).map(|(n, focus)| {
                     let id = named(format!("dot-{n}").into());
                     let active = n == page;
@@ -524,6 +535,7 @@ impl RenderOnce for Pagination {
                 mirror::RadioGroup::new(named("dots".into()))
                     .axis(Axis::Horizontal)
                     .aria_label(tr("@astryx.pagination.pageIndicators", &[]))
+                    .capture_key_down(keys)
                     .flex()
                     .items_center()
                     .gap(px(t.space.s1))

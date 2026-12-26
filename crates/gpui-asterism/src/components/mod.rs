@@ -96,6 +96,7 @@ mod popover;
 mod power_search;
 mod progress_bar;
 mod radio;
+mod radio_keys;
 mod resizable;
 mod scroll_bar;
 mod scroll_chain;
