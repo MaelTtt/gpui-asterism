@@ -21,6 +21,7 @@ use super::{
     citation::open_href,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
+    side_nav::close_drawer_after,
 };
 use crate::{
     i18n::translate,
@@ -314,7 +315,7 @@ impl RenderOnce for Breadcrumbs {
                     .into_any_element()
             } else if action {
                 let href = item.href.clone();
-                let on_click = item.on_click.clone();
+                let on_click = close_drawer_after(item.on_click, href.is_some(), cx);
                 link_button(item.id, item.label, item.start_icon, window, cx)
                     .when(href.is_some(), |this| this.role(Role::Link))
                     .on_click(move |event, window, cx| {

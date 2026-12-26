@@ -10803,6 +10803,30 @@ fn top_nav_menus_fold_in_a_narrow_shells_drawer(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_breadcrumb_in_a_shells_drawer_closes_it(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        AppShell::new("shell")
+            .side_nav(|_, _| {
+                SideNav::new("nav").child(
+                    Breadcrumbs::new("trail")
+                        .child(BreadcrumbItem::new("fleet", "Fleet").href("https://example.com"))
+                        .child(BreadcrumbItem::new("tugs", "Tugs").current(true)),
+                )
+            })
+            .into_any_element()
+    });
+    cx.simulate_resize(gpui_asterism::size(px(500.0), px(600.0)));
+    activate(cx);
+    click_label(cx, "Open navigation");
+    wait(cx, 1000);
+    assert!(is_shown(cx, "Fleet"));
+    click_label(cx, "Fleet");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com"));
+    wait(cx, 1000);
+    assert!(!is_shown(cx, "Fleet"));
+}
+
+#[gpui::test]
 fn a_narrow_shell_puts_both_navigations_in_one_drawer(cx: &mut TestAppContext) {
     let changes = Rc::new(RefCell::new(Vec::new()));
     let presses = Rc::new(Cell::new(0));
