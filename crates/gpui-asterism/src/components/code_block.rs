@@ -72,8 +72,9 @@ astryx_values!(CodeBlockContainer { Card => "card", Section => "section" });
 ///
 /// The [`language`](Self::language)s Astryx has a grammar for are drawn in
 /// the theme's syntax colors, by their names or usual file extensions: Bash,
-/// C, C++, CSS, Go, Hack, HTML, JavaScript, JSON, Kotlin, Markdown, PHP,
-/// Python, Rust, SQL, Swift, TypeScript and YAML. Another one only names the
+/// C, C++, CSS, Dockerfile, Go, GraphQL, Hack, HTML, Java, JavaScript, JSON,
+/// Kotlin, Lua, Markdown, Objective-C, PHP, PowerShell, Python, Ruby, Rust,
+/// SQL, Swift, Thrift, TOML, TypeScript and YAML. Another one only names the
 /// block.
 ///
 /// [`Text`]: crate::Text

@@ -293,15 +293,15 @@ masks or slanting a font without italics.
   `--duration-fast` fade, and it has no touch press (Astryx's press
   controller). It has no `target`, and Ctrl or Cmd-click is an ordinary
   click: GPUI opens every link in the system browser.
-- `CodeBlock` colors the languages Astryx has built in. The ones it ships as
-  separate modules (`CodeBlock/languages`: Dockerfile, GraphQL, Java, Lua,
-  Objective-C, PowerShell, Ruby, Thrift, TOML) are drawn in one color. A
-  collapsed block's code opens and closes by its height alone. Diffs
+- `CodeBlock` colors every language Astryx has a grammar for by its name. Some
+  are modules an app passes there (`CodeBlock/languages`, and Markdown's
+  `codeLanguages`): Dockerfile, GraphQL, Java, Lua, Objective-C, PowerShell,
+  Ruby, Thrift and TOML. They need nothing here. A collapsed block's code opens and closes by its height alone. Diffs
   (`isDiff`), custom tokenizers and per-block syntax themes are not ported,
   and a theme's own rules for the header, title or copy button (no bundled
   theme has any) are not read. A raw string is not read as one string when
-  it opens with more than four `#` in Rust or three in Swift, or with a
-  delimiter of its own in C++. A copy cannot fail in GPUI, so
+  it opens with more than four `#` in Rust or three in Swift, more than three
+  `=` in Lua, or with a delimiter of its own in C++. A copy cannot fail in GPUI, so
   there is no `onCopyError`. All of the code is laid out at once, so a very
   long file costs more than its visible part. Wrapped code breaks as
   described under `TextArea`, and its parity cases avoid that edge. GPUI

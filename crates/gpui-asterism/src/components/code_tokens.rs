@@ -76,6 +76,8 @@ const LINE_COMMENT: &str = r"//[^\n]*";
 const HASH_COMMENT: &str = r"#[^\n]*";
 const DOUBLE_QUOTED: &str = r#""(?:[^"\\]|\\.)*""#;
 const SINGLE_QUOTED: &str = r"'(?:[^'\\]|\\.)*'";
+const DOUBLE_QUOTED_LINE: &str = r#""(?:[^"\\\n]|\\.)*""#;
+const SINGLE_QUOTED_LINE: &str = r"'(?:[^'\\\n]|\\.)*'";
 const HEX: &str = r"\b0[xX][0-9a-fA-F_]+\b";
 const BINARY: &str = r"\b0[bB][01_]+\b";
 const OCTAL: &str = r"\b0[oO][0-7_]+\b";
@@ -302,14 +304,22 @@ fn sql() -> Vec<Rule> {
     ]
 }
 
+fn c_like(keywords: &'static str, extra: impl IntoIterator<Item = Rule>) -> Vec<Rule> {
+    c_like_with(&[BLOCK_COMMENT, LINE_COMMENT], keywords, extra)
+}
+
 /// Astryx's `cLike`: comments, the language's `extra` rules, strings,
 /// numbers, keywords, calls, type names, operators and punctuation.
-fn c_like(keywords: &'static str, extra: impl IntoIterator<Item = Rule>) -> Vec<Rule> {
-    let mut rules = vec![rule(Comment, BLOCK_COMMENT), rule(Comment, LINE_COMMENT)];
+fn c_like_with(
+    comments: &[&'static str],
+    keywords: &'static str,
+    extra: impl IntoIterator<Item = Rule>,
+) -> Vec<Rule> {
+    let mut rules: Vec<_> = comments.iter().map(|&c| rule(Comment, c)).collect();
     rules.extend(extra);
     rules.extend([
-        rule(TokenKind::String, r#""(?:[^"\\\n]|\\.)*""#),
-        rule(TokenKind::String, r"'(?:[^'\\\n]|\\.)*'"),
+        rule(TokenKind::String, DOUBLE_QUOTED_LINE),
+        rule(TokenKind::String, SINGLE_QUOTED_LINE),
         rule(Number, NUMBER),
         rule(Keyword, keywords),
         rule_before(Function, DOLLAR_NAME, CALL),
@@ -389,6 +399,115 @@ fn go() -> Vec<Rule> {
     )
 }
 
+fn dockerfile() -> Vec<Rule> {
+    vec![
+        rule(Comment, HASH_COMMENT),
+        rule(
+            Keyword,
+            r"(?m:^)[ \t]*(?i-u:FROM|RUN|CMD|LABEL|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL)\b",
+        ),
+        rule(Keyword, r"\bAS\b"),
+        rule(TokenKind::String, DOUBLE_QUOTED_LINE),
+        rule(TokenKind::String, SINGLE_QUOTED_LINE),
+        plain(r"\$\{?\w+\}?"),
+        rule(Number, NUMBER),
+        rule(Operator, r"[&|\\=]+"),
+    ]
+}
+
+fn graphql() -> Vec<Rule> {
+    c_like_with(
+        &[HASH_COMMENT],
+        r"\b(?:query|mutation|subscription|fragment|on|type|input|enum|interface|union|scalar|schema|extend|directive|implements|repeatable|true|false|null)\b",
+        [
+            plain(r"\$\w+"),
+            rule(Constant, r"@\w+"),
+            rule(TokenKind::String, r#""""(?s:.*?)""""#),
+        ],
+    )
+}
+
+fn java() -> Vec<Rule> {
+    c_like(
+        r"\b(?:abstract|assert|boolean|break|byte|case|catch|char|class|const|continue|default|do|double|else|enum|extends|final|finally|float|for|if|implements|import|instanceof|int|interface|long|native|new|package|private|protected|public|return|short|static|super|switch|synchronized|this|throw|throws|transient|try|var|void|volatile|while|record|sealed|permits|yield|true|false|null)\b",
+        [
+            rule(Constant, r"@\w+"),
+            rule(TokenKind::String, r#""""(?s:.*?)""""#),
+        ],
+    )
+}
+
+fn lua() -> Vec<Rule> {
+    c_like_with(
+        // Astryx closes a long bracket on as many `=` as opened it, as Rust's
+        // raw strings above.
+        &[
+            r"--\[\[(?s:.*?)\]\]|--\[=\[(?s:.*?)\]=\]|--\[==\[(?s:.*?)\]==\]|--\[===\[(?s:.*?)\]===\]",
+            r"--[^\n]*",
+        ],
+        r"\b(?:and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b",
+        [rule(
+            TokenKind::String,
+            r"\[\[(?s:.*?)\]\]|\[=\[(?s:.*?)\]=\]|\[==\[(?s:.*?)\]==\]|\[===\[(?s:.*?)\]===\]",
+        )],
+    )
+}
+
+fn objective_c() -> Vec<Rule> {
+    c_like(
+        r"\b(?:auto|break|case|char|const|continue|default|do|double|else|enum|extern|float|for|goto|if|inline|int|long|register|restrict|return|short|signed|sizeof|static|struct|switch|typedef|union|unsigned|void|volatile|while|bool|true|false|NULL|nullptr|alignas|alignof|catch|class|concept|constexpr|consteval|co_await|co_return|co_yield|decltype|delete|explicit|export|friend|mutable|namespace|new|noexcept|operator|override|private|protected|public|requires|static_assert|template|this|throw|try|typename|using|virtual|final|id|self|super|nil|Nil|YES|NO|SEL|BOOL|instancetype)\b",
+        [
+            rule(Keyword, DIRECTIVE),
+            rule(TokenKind::String, r#"@"(?:[^"\\\n]|\\.)*""#),
+            rule(Keyword, r"@\w+"),
+        ],
+    )
+}
+
+fn powershell() -> Vec<Rule> {
+    c_like_with(
+        &[HASH_COMMENT],
+        r"\b(?:begin|break|catch|class|continue|data|do|dynamicparam|else|elseif|end|exit|filter|finally|for|foreach|function|if|in|param|process|return|switch|throw|trap|try|until|using|while)\b",
+        [
+            rule(Comment, r"<#(?s:.*?)#>"),
+            plain(r"\$[\w:]+"),
+            rule(Function, r"\b[A-Z][a-z]+-[A-Z]\w*"),
+            rule(Operator, r"-[a-z]+\b"),
+        ],
+    )
+}
+
+fn ruby() -> Vec<Rule> {
+    c_like_with(
+        &[HASH_COMMENT],
+        r"\b(?:alias|and|begin|break|case|class|def|defined|do|else|elsif|end|ensure|false|for|if|in|module|next|nil|not|or|redo|rescue|retry|return|self|super|then|true|undef|unless|until|when|while|yield|require|attr_accessor)\b",
+        [rule(Constant, r":\w+"), plain(r"@{1,2}\w+|\$\w+")],
+    )
+}
+
+fn thrift() -> Vec<Rule> {
+    c_like_with(
+        &[BLOCK_COMMENT, LINE_COMMENT, HASH_COMMENT],
+        r"\b(?:namespace|include|cpp_include|typedef|enum|struct|union|exception|service|extends|oneway|void|throws|const|required|optional|bool|byte|i8|i16|i32|i64|double|string|binary|list|set|map|true|false)\b",
+        [],
+    )
+}
+
+fn toml() -> Vec<Rule> {
+    vec![
+        rule(Comment, HASH_COMMENT),
+        rule(Tag, r"(?m:^)[ \t]*\[\[?[^\]\n]+\]\]?"),
+        rule_before(Property, r#"(?m:^)[ \t]*[\w."'-]+"#, r"\s*="),
+        rule(TokenKind::String, r#""""(?s:.*?)"""|'''(?s:.*?)'''"#),
+        rule(TokenKind::String, DOUBLE_QUOTED_LINE),
+        rule(TokenKind::String, r"'[^'\n]*'"),
+        rule(Constant, r"\b(?:true|false)\b"),
+        rule(Number, r"[+-]?\b\d[\d_:.TZ+-]*\b"),
+        rule(Operator, r"="),
+        rule(Punctuation, r"[\[\]{},.]"),
+    ]
+}
+
 /// The grammar each language name reads with, compiled when first used.
 macro_rules! languages {
     ($($($name:literal)|+ => $rules:expr,)+) => {
@@ -425,6 +544,15 @@ languages! {
     "kotlin" | "kt" | "kts" => kotlin,
     "swift" => swift,
     "go" | "golang" => go,
+    "dockerfile" | "docker" => dockerfile,
+    "graphql" | "gql" => graphql,
+    "java" => java,
+    "lua" => lua,
+    "objective-c" | "objc" | "m" | "mm" => objective_c,
+    "powershell" | "ps1" | "pwsh" => powershell,
+    "ruby" | "rb" => ruby,
+    "thrift" => thrift,
+    "toml" => toml,
 }
 
 /// A language's rules as one pattern, which tries them in order at each
@@ -639,6 +767,23 @@ mod tests {
             assert_eq!(
                 read(&format!("{string};"), "rust")[0],
                 (string.as_str(), TokenKind::String),
+            );
+        }
+    }
+
+    #[test]
+    fn a_lua_bracket_ends_at_as_many_equals_as_it_started_with() {
+        for equals in ["", "=", "==", "==="] {
+            let other = if equals.is_empty() { "]=]" } else { "]]" };
+            let string = format!("[{equals}[a {other} b]{equals}]");
+            assert_eq!(
+                read(&format!("{string}, 1"), "lua")[0],
+                (string.as_str(), TokenKind::String),
+            );
+            let comment = format!("--{string}");
+            assert_eq!(
+                read(&format!("{comment} 1"), "lua"),
+                [(comment.as_str(), Comment), ("1", Number)],
             );
         }
     }

@@ -1,6 +1,15 @@
 // Bundled by run.mjs. Renders one component's parity cases under one Astryx
 // theme and mode, and exposes the paint extraction to the driver.
 import * as Core from '@astryxdesign/core';
+import {dockerfile} from '@astryxdesign/core/CodeBlock/languages/dockerfile';
+import {graphql} from '@astryxdesign/core/CodeBlock/languages/graphql';
+import {java} from '@astryxdesign/core/CodeBlock/languages/java';
+import {lua} from '@astryxdesign/core/CodeBlock/languages/lua';
+import {objectiveC} from '@astryxdesign/core/CodeBlock/languages/objective-c';
+import {powershell} from '@astryxdesign/core/CodeBlock/languages/powershell';
+import {ruby} from '@astryxdesign/core/CodeBlock/languages/ruby';
+import {thrift} from '@astryxdesign/core/CodeBlock/languages/thrift';
+import {toml} from '@astryxdesign/core/CodeBlock/languages/toml';
 import * as CoreTheme from '@astryxdesign/core/theme';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
@@ -573,6 +582,14 @@ function fileProps({value, ...rest}) {
   };
 }
 
+// The languages Astryx ships as modules, which a CodeBlock's `language` is
+// written by the name of.
+const LANGUAGES = [dockerfile, graphql, java, lua, objectiveC, powershell, ruby, thrift, toml];
+function codeBlockProps({language, ...rest}) {
+  const module = LANGUAGES.find(({identifiers}) => identifiers.includes(language));
+  return {...props(rest), ...(language == null ? {} : {language: module ?? language})};
+}
+
 const DATE_COMPONENTS = new Set(['Calendar', 'DateInput', 'DateRangeInput']);
 
 function caseProps(component, raw) {
@@ -585,6 +602,7 @@ function caseProps(component, raw) {
   if (component === 'ChatComposerInput') {
     return {...raw, triggers: raw.triggers?.map(triggerProps)};
   }
+  if (component === 'CodeBlock') return codeBlockProps(raw);
   if (component === 'PowerSearch') return powerSearchProps(raw);
   if (component === 'FileInput') return fileProps(raw);
   if (component === 'Citation') return citationProps(raw);
