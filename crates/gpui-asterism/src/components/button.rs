@@ -362,6 +362,12 @@ impl Button {
         self
     }
 
+    /// Whether the button takes no press: disabled, inert, or loading and not
+    /// interruptible.
+    pub(super) fn refuses_press(&self) -> bool {
+        self.disabled || self.inert || (self.loading && !self.interruptible)
+    }
+
     /// Announces the `popup` this button opens, and whether it is open.
     #[must_use]
     pub(crate) fn opens(mut self, popup: HasPopup, open: bool) -> Self {
@@ -887,6 +893,11 @@ pub struct IconButton {
 }
 
 impl IconButton {
+    /// See [`Button::refuses_press`].
+    pub(super) fn refuses_press(&self) -> bool {
+        self.button.refuses_press()
+    }
+
     pub fn new(
         id: impl Into<ElementId>,
         label: impl Into<SharedString>,

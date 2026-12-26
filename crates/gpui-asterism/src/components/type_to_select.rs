@@ -10,14 +10,24 @@ use std::{
 use gpui::KeyDownEvent;
 use icu_normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed};
 
-/// How long typed characters build one search.
-const RESET: Duration = Duration::from_millis(500);
+/// How long after a character the next one goes on with the same search.
+const RESET: Duration = Duration::from_millis(750);
 
-/// The search so far and when it was last typed.
-#[derive(Default)]
-pub(super) struct TypeToSelect(RefCell<(String, Option<Instant>)>);
+/// The search so far, when it was last typed, and how long it is kept.
+pub(super) struct TypeToSelect(RefCell<(String, Option<Instant>)>, Duration);
+
+impl Default for TypeToSelect {
+    fn default() -> Self {
+        Self::kept_for(RESET)
+    }
+}
 
 impl TypeToSelect {
+    /// A search that starts over `reset` after its last character.
+    pub(super) fn kept_for(reset: Duration) -> Self {
+        Self(RefCell::default(), reset)
+    }
+
     pub(super) fn clear(&self) {
         self.0.borrow_mut().0.clear();
     }
@@ -35,7 +45,7 @@ impl TypeToSelect {
     ) -> Option<usize> {
         let now = Instant::now();
         let mut search = self.0.borrow_mut();
-        if search.1.is_none_or(|at| now.duration_since(at) > RESET) {
+        if search.1.is_none_or(|at| now.duration_since(at) > self.1) {
             search.0.clear();
         }
         search.1 = Some(now);

@@ -4,10 +4,10 @@ use asterism_tokens::Component;
 use gpui::{
     Anchor, AnyElement, App, Bounds, Element, ElementId, Empty, Entity, FocusHandle,
     Focusable as _, GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement,
-    LayoutId, ParentElement as _, Pixels, Point, RenderOnce, SharedString, Size, Stateful,
-    StatefulInteractiveElement as _, Styled as _, Window,
+    LayoutId, MouseButton, ParentElement as _, Pixels, Point, RenderOnce, SharedString, Size,
+    Stateful, StatefulInteractiveElement as _, Styled as _, Window,
     accesskit::HasPopup,
-    base::{FocusTrapElement as _, LayoutDirection},
+    base::{FocusTrapElement as _, LayoutDirection, actions::Confirm},
     canvas, point,
     prelude::FluentBuilder as _,
     px, relative,
@@ -594,14 +594,26 @@ pub(super) fn capped(
 
 /// What opens a popup. A library button is told what it opens and whether
 /// that is open, to announce it; any other element is drawn as it is.
-pub(super) struct PopupTrigger(Box<dyn FnOnce(HasPopup, bool) -> AnyElement>);
+pub(super) struct PopupTrigger {
+    draw: Box<dyn FnOnce(HasPopup, bool) -> AnyElement>,
+    refuses: bool,
+}
 
 impl PopupTrigger {
     pub(super) fn new<E: IntoElement + 'static>(trigger: E) -> Self {
         fn take<T: 'static>(trigger: &mut dyn Any) -> Option<T> {
             trigger.downcast_mut::<Option<T>>().and_then(Option::take)
         }
-        Self(Box::new(move |popup, open| {
+        let any: &dyn Any = &trigger;
+        let refuses = any
+            .downcast_ref::<Button>()
+            .map(Button::refuses_press)
+            .or_else(|| {
+                any.downcast_ref::<IconButton>()
+                    .map(IconButton::refuses_press)
+            })
+            .unwrap_or(false);
+        let draw = Box::new(move |popup, open| {
             let mut trigger = Some(trigger);
             if let Some(button) = take::<Button>(&mut trigger) {
                 return button.opens(popup, open).into_any_element();
@@ -610,12 +622,26 @@ impl PopupTrigger {
                 return button.opens(popup, open).into_any_element();
             }
             trigger.map_or_else(|| Empty.into_any_element(), IntoElement::into_any_element)
-        }))
+        });
+        Self { draw, refuses }
+    }
+
+    /// Whether the trigger is a button that takes no press now, so it opens
+    /// nothing either.
+    pub(super) fn refuses_press(&self) -> bool {
+        self.refuses
     }
 
     pub(super) fn element(self, popup: HasPopup, open: bool) -> AnyElement {
-        (self.0)(popup, open)
+        (self.draw)(popup, open)
     }
+}
+
+/// Keeps a press, Enter and Space on `trigger` from the popup around it.
+pub(super) fn refuse_press(trigger: Div) -> Div {
+    trigger
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_action(|_: &Confirm, _, _| {})
 }
 
 /// Content that opens over the page next to its trigger, as Astryx's
@@ -808,6 +834,7 @@ impl RenderOnce for Popover {
         // width is known by then.
         let min_width = placed.trigger_width(cx);
         let trigger = self.trigger;
+        let refuses = trigger.refuses_press();
         let content = self.content;
         let (width, padding) = (self.width, self.padding);
         let (target, fills, max_height) = (self.target, self.fills, self.max_height);
@@ -869,6 +896,7 @@ impl RenderOnce for Popover {
                         .relative()
                         .flex()
                         .when(fills, |this| this.flex_col().w_full())
+                        .when(refuses, refuse_press)
                         .child(trigger.element(HasPopup::Dialog, open))
                         .child(placed.measure_trigger(open));
                     match hover {

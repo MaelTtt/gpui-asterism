@@ -177,6 +177,18 @@
       ]
     },
     {
+      "name": "focus-disabled",
+      "overlay": true,
+      "state": "focus",
+      "keys": ["ArrowDown", "ArrowDown"],
+      "props": {"button": {"label": "Actions"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}},
+        {"component": "DropdownMenuItem", "props": {"label": "Duplicate", "isDisabled": true}},
+        {"component": "DropdownMenuItem", "props": {"label": "Archive"}}
+      ]
+    },
+    {
       "name": "focus-checkbox",
       "overlay": true,
       "state": "focus",

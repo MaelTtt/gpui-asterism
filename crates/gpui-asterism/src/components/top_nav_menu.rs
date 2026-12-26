@@ -971,13 +971,15 @@ fn menu(
     let stops: Vec<RowStop> = items
         .iter()
         .enumerate()
-        .map(|(i, item)| RowStop {
-            focus: kept_focus(
-                ElementId::Name(format!("{}-item-{i}-focus", opened.id).into()),
-                window,
-                cx,
-            ),
-            label: item_name(&item.title, item.description.as_ref()),
+        .map(|(i, item)| {
+            RowStop::new(
+                kept_focus(
+                    ElementId::Name(format!("{}-item-{i}-focus", opened.id).into()),
+                    window,
+                    cx,
+                ),
+                item_name(&item.title, item.description.as_ref()),
+            )
         })
         .collect();
     if let Some(focused) = stops.iter().position(|stop| stop.focus.is_focused(window)) {
@@ -1550,10 +1552,7 @@ fn panel_stops(
         {
             break;
         }
-        stops.push(RowStop {
-            focus: stop,
-            label: SharedString::default(),
-        });
+        stops.push(RowStop::new(stop, SharedString::default()));
     }
     if let Some(focused) = focused {
         window.focus(&focused, cx);

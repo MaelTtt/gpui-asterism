@@ -26,7 +26,8 @@ use gpui::{
     base::{
         CheckboxState, DeferredPopover, FocusTrapElement as _, GlobalState, LayoutDirection, Popup,
         actions::{
-            Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectLeft, SelectRight, SelectUp,
+            Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectLeft, SelectPageDown,
+            SelectPageUp, SelectRight, SelectUp,
         },
     },
     canvas,
@@ -41,10 +42,11 @@ use super::{
     SpinnerSize, checkbox,
     citation::open_href,
     drop_shadows,
-    focus::{ControlFocus, hover_group, is_focus_visible},
+    focus::{ControlFocus, hover_group},
     icon::{Glyph, IconSlot, current_color_icon},
+    modal::WindowEscape,
     padding_box,
-    popover::{Placed, PopupTrigger, anchor, place, toward},
+    popover::{Placed, PopupTrigger, anchor, place, refuse_press, toward},
     radio,
     scroll_chain::{ContainScroll as _, scroll_handle},
     tooltip::entrance,
@@ -101,6 +103,8 @@ pub(crate) fn init(cx: &mut App) {
         KeyBinding::new("down", SelectDown, Some(CONTEXT)),
         KeyBinding::new("home", SelectFirst, Some(CONTEXT)),
         KeyBinding::new("end", SelectLast, Some(CONTEXT)),
+        KeyBinding::new("pageup", SelectPageUp, Some(CONTEXT)),
+        KeyBinding::new("pagedown", SelectPageDown, Some(CONTEXT)),
         KeyBinding::new("left", SelectLeft, Some(CONTEXT)),
         KeyBinding::new("right", SelectRight, Some(CONTEXT)),
         KeyBinding::new("tab", NoAction, Some("DropdownMenu && !regions")),
@@ -723,7 +727,7 @@ pub struct DropdownMenu {
     /// See [`gap`](Self::gap).
     gap: Option<f32>,
     /// See [`first_row_on_open`](Self::first_row_on_open).
-    first_row_on_open: bool,
+    opens_on: Option<Edge>,
     /// The theme target recoloring the menu's text, with its props.
     theme: (Component, &'static [(&'static str, &'static str)]),
 }
@@ -748,7 +752,7 @@ impl DropdownMenu {
             menu_label: None,
             anchor_style: None,
             gap: None,
-            first_row_on_open: false,
+            opens_on: None,
             theme: (Component::DropdownMenu, &[("presentation", "popover")]),
         }
     }
@@ -897,11 +901,12 @@ impl DropdownMenu {
         self
     }
 
-    /// Focuses the first row however the menu opens, where a pointer's open
-    /// otherwise leaves focus on the menu itself.
+    /// Whether a menu its owner opens lands on its first row or on the menu
+    /// itself, where the way it opened otherwise tells: a press on the
+    /// trigger leaves focus on the menu.
     #[must_use]
     pub(crate) fn first_row_on_open(mut self, first: bool) -> Self {
-        self.first_row_on_open = first;
+        self.opens_on = Some(if first { Edge::First } else { Edge::Menu });
         self
     }
 
@@ -917,11 +922,13 @@ impl DropdownMenu {
     }
 }
 
-/// Which row focus lands on as the menu opens.
+/// Where focus lands as the menu opens.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Edge {
     First,
     Last,
+    /// The menu itself, so no row looks chosen.
+    Menu,
 }
 
 /// Where focus lands as a drilled-in view shows: on its first row after
@@ -936,9 +943,23 @@ enum ViewFocus {
 struct MenuState {
     /// Whether the menu showed in the last frame, to catch it opening.
     shown: Cell<bool>,
-    /// Set by a key that opens the menu; a pointer clears it, leaving
-    /// focus on the menu itself.
+    /// Set by the key or the press that opens the menu; without either, an
+    /// app opened it.
     pending: Cell<Option<Edge>>,
+    drawn: Cell<bool>,
+    /// Whether the menu was already open when it was first drawn, which
+    /// moves no focus.
+    came_open: Cell<bool>,
+    /// The trigger Down went into the open menu from, which gets focus back:
+    /// `gpui-base` only knows what had it as the menu opened.
+    entered_from: RefCell<Option<FocusHandle>>,
+    /// Closes a menu that `came_open` while focus is still outside it.
+    escape: WindowEscape,
+    /// Set by a Tab that closes the menu: whether focus then goes back from
+    /// the trigger (Shift) or on.
+    leaving: Cell<Option<bool>>,
+    /// The shown rows and the menu's own focus, for Down on the trigger.
+    rows: RefCell<Option<(Rc<Vec<RowStop>>, FocusHandle)>>,
     typed: TypeToSelect,
     /// Whether the menu was open in the last render, to catch it closing.
     was_open: Cell<bool>,
@@ -1097,6 +1118,32 @@ pub(super) struct RowStop {
     pub(super) focus: FocusHandle,
     /// Its text, for typeahead.
     pub(super) label: SharedString,
+    /// The keys reach a disabled row, but no menu opens on it.
+    disabled: bool,
+    /// Where it was last drawn, for paging.
+    bounds: Rc<Cell<Bounds<Pixels>>>,
+}
+
+impl RowStop {
+    pub(super) fn new(focus: FocusHandle, label: SharedString) -> Self {
+        Self {
+            focus,
+            label,
+            disabled: false,
+            bounds: Rc::default(),
+        }
+    }
+}
+
+/// The row a menu opens on: its first enabled one, or its last.
+fn landing(stops: &[RowStop], edge: Edge) -> Option<FocusHandle> {
+    let mut enabled = stops.iter().filter(|stop| !stop.disabled);
+    match edge {
+        Edge::First => enabled.next(),
+        Edge::Last => enabled.next_back(),
+        Edge::Menu => None,
+    }
+    .map(|stop| stop.focus.clone())
 }
 
 impl RenderOnce for DropdownMenu {
@@ -1110,8 +1157,54 @@ impl RenderOnce for DropdownMenu {
             .read(cx)
             .clone();
         let was_open = state.was_open.replace(open);
-        if !open && was_open {
-            close_all(&state, window, cx);
+        let leaving = state.leaving.take();
+        if !open {
+            state.pending.set(None);
+            state.came_open.set(false);
+            state.escape.release();
+            let entered = state.entered_from.take();
+            let rows = state.rows.take();
+            // An Escape has already taken focus out of the menu, to nowhere.
+            let entered = entered.filter(|_| {
+                window.focused(cx).is_none()
+                    || rows.is_some_and(|(_, menu)| menu.contains_focused(window, cx))
+            });
+            if was_open {
+                close_all(&state, window, cx);
+            }
+            if entered.is_some() || (was_open && leaving.is_some()) {
+                // After `gpui-base` has given focus back, which it does once
+                // this frame is drawn.
+                window.defer(cx, move |window, cx| {
+                    window.defer(cx, move |window, cx| {
+                        if let Some(trigger) = entered {
+                            window.focus(&trigger, cx);
+                        }
+                        if let Some(back) = leaving {
+                            move_on(back, window, cx);
+                        }
+                    });
+                });
+            }
+        }
+        let stays_out = !state.drawn.replace(true) && open && self.opens_on.is_none();
+        let out = stays_out.then(|| keyed_focus(named("out"), window, cx));
+        if let Some(out) = &out {
+            state.came_open.set(true);
+            // `gpui-base` focuses what it opens once this frame is drawn.
+            let out = out.clone();
+            window.defer(cx, move |window, cx| {
+                let before = window.focused(cx);
+                window.defer(cx, move |window, cx| {
+                    if !out.is_focused(window) {
+                        return;
+                    }
+                    match before {
+                        Some(before) => window.focus(&before, cx),
+                        None => window.blur(cx),
+                    }
+                });
+            });
         }
         let user = self.on_open_change;
         let request: OpenChange = Rc::new(move |next: &bool, window, cx| {
@@ -1138,6 +1231,11 @@ impl RenderOnce for DropdownMenu {
             HasPopup::Dialog
         } else {
             HasPopup::Menu
+        };
+        let refuses = match (&self.trigger, &self.button) {
+            (Some(trigger), _) => trigger.refuses_press(),
+            (None, Some(button)) => button.refuses_press(),
+            (None, None) => false,
         };
         let trigger = match self.trigger {
             Some(trigger) => trigger.element(popup, open),
@@ -1193,6 +1291,17 @@ impl RenderOnce for DropdownMenu {
                         request(&true, window, cx);
                         cx.stop_propagation();
                     }
+                    // Open with focus still on the trigger: in to the rows.
+                    "down" => {
+                        let target = state.rows.borrow().as_ref().map(|(stops, menu)| {
+                            landing(stops, Edge::First).unwrap_or_else(|| menu.clone())
+                        });
+                        if let Some(target) = target {
+                            *state.entered_from.borrow_mut() = window.focused(cx);
+                            window.focus(&target, cx);
+                            cx.stop_propagation();
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -1209,7 +1318,7 @@ impl RenderOnce for DropdownMenu {
         let pointer = {
             let state = state.clone();
             move |event: &MouseDownEvent, _: &mut Window, _: &mut App| {
-                state.pending.set(None);
+                state.pending.set(Some(Edge::Menu));
                 state.clicked.set(event.button == MouseButton::Left);
             }
         };
@@ -1218,14 +1327,14 @@ impl RenderOnce for DropdownMenu {
         let (entries, header, footer) = (self.entries, self.header, self.footer);
         let on_click = self.on_click;
         let menu_id = id.clone();
-        let (first_row_on_open, theme, anchor_style) =
-            (self.first_row_on_open, self.theme, self.anchor_style);
+        let (opens_on, theme, anchor_style) = (self.opens_on, self.theme, self.anchor_style);
 
         gpui::base::Popover::new(id.clone())
             .anchor(anchor(self.placement, self.alignment))
             .offset(px(gap))
             .when_some(placed.boundary, gpui::base::Popover::boundary)
             .open(open)
+            .when_some(out, |popover, out| popover.track_focus(&out))
             .on_open_change({
                 let (request, state) = (request.clone(), state.clone());
                 move |next, window, cx| {
@@ -1246,9 +1355,14 @@ impl RenderOnce for DropdownMenu {
                 div()
                     .relative()
                     .flex()
-                    .capture_key_down(keys)
-                    .capture_action(confirm)
-                    .capture_any_mouse_down(pointer)
+                    .map(|this| {
+                        if refuses {
+                            return refuse_press(this);
+                        }
+                        this.capture_key_down(keys)
+                            .capture_action(confirm)
+                            .capture_any_mouse_down(pointer)
+                    })
                     .child(trigger)
                     .child(measure_trigger.measure_trigger(open))
                     .into_any_element()
@@ -1308,25 +1422,29 @@ impl RenderOnce for DropdownMenu {
                         .map(|entry| build.entry(entry, window, cx)),
                 );
                 let stops = Rc::new(build.stops);
+                *state.rows.borrow_mut() = Some((stops.clone(), menu_focus.clone()));
+                if state.came_open.get() {
+                    state.escape.update(Some(request.clone()), true);
+                    state.escape.take(&surface_focus, window, cx);
+                }
                 let target = if opening {
-                    Some(
-                        match state.pending.take() {
-                            Some(Edge::First) => stops.first().map(|stop| stop.focus.clone()),
-                            Some(Edge::Last) => stops.last().map(|stop| stop.focus.clone()),
-                            None if first_row_on_open => {
-                                stops.first().map(|stop| stop.focus.clone())
-                            }
-                            None => None,
-                        }
-                        .unwrap_or_else(|| menu_focus.clone()),
-                    )
+                    let pending = state.pending.take();
+                    let edge = pending
+                        .filter(|edge| *edge != Edge::Menu)
+                        .or(opens_on)
+                        .or(pending)
+                        .unwrap_or(Edge::First);
+                    (!state.came_open.get())
+                        .then(|| landing(&stops, edge).unwrap_or_else(|| menu_focus.clone()))
                 } else {
-                    state.view_focus.take().map(|focus| match focus {
-                        ViewFocus::First => stops
-                            .get(1)
-                            .or(stops.first())
-                            .map_or_else(|| menu_focus.clone(), |stop| stop.focus.clone()),
-                        ViewFocus::Menu => menu_focus.clone(),
+                    state.view_focus.take().map(|focus| {
+                        match focus {
+                            // Past the Back row.
+                            ViewFocus::First => landing(&stops[1.min(stops.len())..], Edge::First)
+                                .or_else(|| landing(&stops, Edge::First)),
+                            ViewFocus::Menu => None,
+                        }
+                        .unwrap_or_else(|| menu_focus.clone())
                     })
                 };
                 if let Some(target) = target {
@@ -1336,6 +1454,7 @@ impl RenderOnce for DropdownMenu {
                     let (stops, state, request) = (stops.clone(), state.clone(), request.clone());
                     move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
                         if is_tab(event) {
+                            state.leaving.set(Some(event.keystroke.modifiers.shift));
                             request(&false, window, cx);
                             cx.stop_propagation();
                             return;
@@ -1343,6 +1462,12 @@ impl RenderOnce for DropdownMenu {
                         search(&stops, &state, event, window, cx);
                     }
                 };
+                let scroll = scroll_handle(&named("rows"), window, cx);
+                let page = |down: bool| {
+                    let (stops, scroll) = (stops.clone(), scroll.clone());
+                    move |window: &mut Window, cx: &mut App| page(&stops, &scroll, down, window, cx)
+                };
+                let (page_up, page_down) = (page(false), page(true));
                 let step = |motion: Motion| {
                     let stops = stops.clone();
                     move |window: &mut Window, cx: &mut App| step(&stops, motion, window, cx)
@@ -1383,6 +1508,9 @@ impl RenderOnce for DropdownMenu {
                     .on_action(move |_: &SelectUp, window, cx| previous(window, cx))
                     .on_action(move |_: &SelectFirst, window, cx| first(window, cx))
                     .on_action(move |_: &SelectLast, window, cx| last(window, cx))
+                    .on_action(move |_: &SelectPageUp, window, cx| page_up(window, cx))
+                    .on_action(move |_: &SelectPageDown, window, cx| page_down(window, cx))
+                    .capture_key_down(drop_repeats)
                     .when(drilled_in, |this| {
                         this.on_action(move |_: &Cancel, window, cx| back(window, cx))
                             .map(|this| mirror::on_start_arrow(this, back_left))
@@ -1395,7 +1523,7 @@ impl RenderOnce for DropdownMenu {
                     .children(body);
                 let body = frame(
                     rows,
-                    &scroll_handle(&named("rows"), window, cx),
+                    &scroll,
                     header,
                     footer,
                     max_height,
@@ -1473,6 +1601,63 @@ pub(super) fn step(stops: &[RowStop], motion: Motion, window: &mut Window, cx: &
         Motion::Last => count - 1,
     };
     window.focus(&stops[target].focus, cx);
+}
+
+/// Moves focus by a page, as Astryx's `focusPage` (`useListFocus.ts`): to
+/// the last (or first) row fully in view, or from there one view further on.
+/// It never wraps around.
+fn page(stops: &[RowStop], scroll: &ScrollHandle, down: bool, window: &mut Window, cx: &mut App) {
+    let current = stops.iter().position(|stop| stop.focus.is_focused(window));
+    if current.is_none() && !down {
+        if let Some(first) = landing(stops, Edge::First) {
+            window.focus(&first, cx);
+        }
+        return;
+    }
+    let view = scroll.bounds();
+    // The rows in view once the content has moved up by `moved`.
+    let in_view = |moved: Pixels| {
+        let slack = px(1.0);
+        let mut rows = (0..stops.len()).filter(|&i| {
+            let row = stops[i].bounds.get();
+            row.top() - moved >= view.top() - slack && row.bottom() - moved <= view.bottom() + slack
+        });
+        let count = rows.clone().count();
+        let edge = if down { rows.next_back() } else { rows.next() };
+        (edge, count)
+    };
+    let ahead = |row: &usize| current.is_none_or(|at| if down { *row > at } else { *row < at });
+    let target = in_view(px(0.0)).0.filter(ahead).or_else(|| {
+        let before = scroll.offset();
+        let by = if down {
+            view.size.height
+        } else {
+            -view.size.height
+        };
+        let after = (before.y - by).clamp(-scroll.max_offset().y, px(0.0));
+        scroll.set_offset(gpui::point(before.x, after));
+        let (edge, count) = in_view(before.y - after);
+        edge.filter(ahead).or_else(|| {
+            let last = stops.len().checked_sub(1)?;
+            Some(match current {
+                None => count.clamp(1, last + 1) - 1,
+                Some(at) if down => (at + count.max(1)).min(last),
+                Some(at) => at.saturating_sub(count.max(1)),
+            })
+        })
+    });
+    if let Some(target) = target {
+        window.focus(&stops[target].focus, cx);
+        window.refresh();
+    }
+}
+
+/// Keeps a held Enter or Space from the rows: the press that opened the menu
+/// goes on repeating into it, and is no choice.
+fn drop_repeats(event: &KeyDownEvent, _: &mut Window, cx: &mut App) {
+    if event.is_held && matches!(event.keystroke.key.as_str(), "enter" | "space") {
+        cx.stop_propagation();
+    }
 }
 
 /// Moves focus to a row by a printable character typed in the menu, and
@@ -1574,8 +1759,8 @@ impl Build {
         id
     }
 
-    /// The row's focus, a stop for the arrow keys unless it is disabled. A
-    /// row that had focus before its level was replaced gets it back.
+    /// The row's focus, a stop for the keys. A row that had focus before its
+    /// level was replaced gets it back.
     fn focus(
         &mut self,
         id: &ElementId,
@@ -1583,21 +1768,22 @@ impl Build {
         disabled: bool,
         window: &mut Window,
         cx: &mut App,
-    ) -> ControlFocus {
-        let focus = ControlFocus::new(id, disabled, window, cx);
-        if !disabled {
-            self.stops.push(RowStop {
-                focus: focus.handle.clone(),
-                label: label.clone(),
-            });
-        }
+    ) -> (ControlFocus, Rc<Cell<Bounds<Pixels>>>) {
+        // A disabled row the keys are on shows its focus too.
+        let focus = ControlFocus::new(id, false, window, cx);
+        let stop = RowStop {
+            disabled,
+            ..RowStop::new(focus.handle.clone(), label.clone())
+        };
+        let bounds = stop.bounds.clone();
+        self.stops.push(stop);
         let returning = self.state.focus_row.borrow().as_ref() == Some(id);
         if returning {
             self.state.focus_row.take();
             let handle = focus.handle.clone();
             window.defer(cx, move |window, cx| window.focus(&handle, cx));
         }
-        focus
+        (focus, bounds)
     }
 
     fn entry(&mut self, entry: DropdownMenuEntry, window: &mut Window, cx: &mut App) -> AnyElement {
@@ -1722,11 +1908,12 @@ impl Build {
         cx: &mut App,
     ) -> AnyElement {
         let id = self.row_id();
-        let focus = self.focus(&id, &content.label, content.disabled, window, cx);
+        let (focus, bounds) = self.focus(&id, &content.label, content.disabled, window, cx);
         let request = self.request.clone();
         MenuRow {
             id,
             focus,
+            bounds,
             size: self.size,
             content,
             on_click: Rc::new(move |event, window, cx| {
@@ -1768,7 +1955,7 @@ impl Build {
         let ordinal = self.submenus;
         self.submenus += 1;
         let id = self.row_id();
-        let focus = self.focus(&id, &label, disabled, window, cx);
+        let (focus, bounds) = self.focus(&id, &label, disabled, window, cx);
         let depth = self.depth;
         // A drilled-in view takes the place of the menu's own rows; rows in a
         // flyout always fly out.
@@ -1851,6 +2038,7 @@ impl Build {
         let row = MenuRow {
             id: id.clone(),
             focus,
+            bounds,
             size: self.size,
             content: RowContent {
                 kind: RowKind::SubMenu(open),
@@ -2273,9 +2461,7 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
     }
     if state.focus_first.get() == Some(depth + 1) {
         state.focus_first.set(None);
-        let first = stops
-            .first()
-            .map_or_else(|| menu_focus.clone(), |stop| stop.focus.clone());
+        let first = landing(&stops, Edge::First).unwrap_or_else(|| menu_focus.clone());
         window.defer(cx, move |window, cx| window.focus(&first, cx));
     }
     let keys = {
@@ -2295,6 +2481,7 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
                         window.focus(&row, cx);
                     }
                 } else {
+                    state.leaving.set(Some(event.keystroke.modifiers.shift));
                     request(&false, window, cx);
                 }
                 cx.stop_propagation();
@@ -2317,6 +2504,12 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         step(Motion::First),
         step(Motion::Last),
     );
+    let scroll = scroll_handle(&named("rows"), window, cx);
+    let page = |down: bool| {
+        let (stops, scroll) = (stops.clone(), scroll.clone());
+        move |window: &mut Window, cx: &mut App| page(&stops, &scroll, down, window, cx)
+    };
+    let (page_up, page_down) = (page(false), page(true));
     let close = {
         let state = state.clone();
         move |window: &mut Window, cx: &mut App| {
@@ -2366,6 +2559,9 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         .on_action(move |_: &SelectUp, window, cx| previous(window, cx))
         .on_action(move |_: &SelectFirst, window, cx| first(window, cx))
         .on_action(move |_: &SelectLast, window, cx| last(window, cx))
+        .on_action(move |_: &SelectPageUp, window, cx| page_up(window, cx))
+        .on_action(move |_: &SelectPageDown, window, cx| page_down(window, cx))
+        .capture_key_down(drop_repeats)
         .map(|this| mirror::on_start_arrow(this, close_left))
         .on_key_down(keys)
         .flex()
@@ -2375,7 +2571,7 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         .children(rows);
     let body = frame(
         rows,
-        &scroll_handle(&named("rows"), window, cx),
+        &scroll,
         header,
         footer,
         max_height,
@@ -2464,15 +2660,20 @@ fn walk_regions(event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
     if !is_tab(event) {
         return;
     }
-    let name = if event.keystroke.modifiers.shift {
-        "root::TabPrev"
-    } else {
-        "root::Tab"
-    };
-    if let Ok(action) = cx.build_action(name, None) {
-        window.dispatch_action(action, cx);
+    if move_on(event.keystroke.modifiers.shift, window, cx) {
         cx.stop_propagation();
     }
+}
+
+/// Moves focus on, or `back`, as Tab does in the window's root; false where
+/// there is none.
+fn move_on(back: bool, window: &mut Window, cx: &mut App) -> bool {
+    let name = if back { "root::TabPrev" } else { "root::Tab" };
+    let Ok(action) = cx.build_action(name, None) else {
+        return false;
+    };
+    window.dispatch_action(action, cx);
+    true
 }
 
 /// Notes a surface's bounds as `index` of the shown surfaces.
@@ -2622,6 +2823,8 @@ struct RowContent {
 struct MenuRow {
     id: ElementId,
     focus: ControlFocus,
+    /// Notes where it is drawn, for paging.
+    bounds: Rc<Cell<Bounds<Pixels>>>,
     size: ElementSize,
     content: RowContent,
     on_click: ClickHandler,
@@ -2660,7 +2863,8 @@ impl RenderOnce for MenuRow {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let Self {
             id,
-            focus,
+            focus: ring,
+            bounds,
             size,
             content,
             on_click,
@@ -2715,12 +2919,8 @@ impl RenderOnce for MenuRow {
         } else {
             c.icon_secondary
         };
-        let handle = focus.handle;
-        let focused = !disabled && handle.is_focused(window);
-        let ring = ControlFocus {
-            visible: !disabled && is_focus_visible(&handle, window),
-            handle: handle.clone(),
-        };
+        let handle = ring.handle.clone();
+        let focused = handle.is_focused(window);
         let group = hover_group("dropdown-menu-row", &id);
         // Astryx fades a disabled row to half as a whole, and Item fades its
         // label and end content to half again inside it; the indicator fades
@@ -2728,6 +2928,7 @@ impl RenderOnce for MenuRow {
         // element on its own, so each part takes its combined opacity: the
         // indicator, whose fill would show through its faded border, paints
         // its faded look itself.
+        let whole = if disabled { 0.5 } else { 1.0 };
         let fade = disabled.then(|| Fade::new(0.25, cx));
         let indicator_size = if size == ElementSize::Sm {
             ControlSize::Sm
@@ -2824,7 +3025,7 @@ impl RenderOnce for MenuRow {
                 .text_color(primary.hsla())
                 // An open sub-menu's row stays lit while focus is in its flyout.
                 .when(focused || kind == RowKind::SubMenu(true), |this| {
-                    this.bg(c.overlay_hover.hsla())
+                    this.bg(c.overlay_hover.with_alpha_factor(whole).hsla())
                 })
                 .when_some(on_hover, |this, on_hover| {
                     this.on_hover(move |hovered, window, cx| on_hover(hovered, window, cx))
@@ -2895,7 +3096,16 @@ impl RenderOnce for MenuRow {
                         .ml_auto()
                         .child(end)))
                 })
-                .children(ring.inset_ring(&t, t.focus.outline_color, corner)),
+                .child(
+                    canvas(move |at, _, _| bounds.set(at), |_, (), _, _| {})
+                        .absolute()
+                        .inset_0(),
+                )
+                .children(ring.inset_ring(
+                    &t,
+                    t.focus.outline_color.with_alpha_factor(whole),
+                    corner,
+                )),
         )
     }
 }
@@ -3078,9 +3288,11 @@ mod tests {
         let cx = gpui::TestAppContext::single();
         labels
             .iter()
-            .map(|label| RowStop {
-                focus: cx.update(|cx| cx.focus_handle()),
-                label: SharedString::from(*label),
+            .map(|label| {
+                RowStop::new(
+                    cx.update(|cx| cx.focus_handle()),
+                    SharedString::from(*label),
+                )
             })
             .collect()
     }

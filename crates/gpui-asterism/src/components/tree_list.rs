@@ -10,6 +10,7 @@ use std::{
     cell::Cell,
     collections::{HashMap, HashSet},
     rc::Rc,
+    time::Duration,
 };
 
 use asterism_tokens::{Color, Component, Tokens};
@@ -52,6 +53,10 @@ use crate::{
 };
 
 const CONTEXT: &str = "TreeList";
+
+/// How long after a letter the next one goes on with the same search
+/// (`DEFAULT_TYPEAHEAD_RESET_MS` in `useTreeFocus.ts`), shorter than a menu's.
+const TYPED_FOR: Duration = Duration::from_millis(500);
 
 /// A disabled row's opacity (`styles.disabled` in `TreeListItem.tsx`).
 const DISABLED_OPACITY: f32 = 0.5;
@@ -890,7 +895,10 @@ impl RowStyle<'_> {
 
 impl RenderOnce for TreeList {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| TreeState::default());
+        let state = window.use_keyed_state(self.id.clone(), cx, |_, _| TreeState {
+            typed: Rc::new(TypeToSelect::kept_for(TYPED_FOR)),
+            ..TreeState::default()
+        });
         let focused = state
             .read(cx)
             .focus
