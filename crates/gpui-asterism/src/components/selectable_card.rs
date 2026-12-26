@@ -6,7 +6,7 @@ use std::{cell::Cell, rc::Rc};
 use asterism_tokens::{Component, Property};
 use gpui::{
     AccessibleAction, AnyElement, App, Axis, CursorStyle, ElementId, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
+    IntoElement, ParentElement, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
     px,
 };
@@ -18,7 +18,7 @@ use super::{
     card::Pressable,
     field::Field,
     focus::{ControlFocus, hover_group},
-    selection::selected_text,
+    nested_press::NestedPress,
 };
 use crate::{
     aria::Aria,
@@ -232,14 +232,7 @@ impl RenderOnce for SelectableCard {
         });
         // A disabled card keeps its tab stop and its outline.
         let focus = ControlFocus::new(&self.id, false, window, cx);
-        // Whether the press a click ends began on a focusable control inside
-        // the card (see `ClickableCard`).
-        let nested = window
-            .use_keyed_state((self.id.clone(), "nested-press"), cx, |_, _| {
-                Rc::new(Cell::new(false))
-            })
-            .read(cx)
-            .clone();
+        let nested = NestedPress::of(&self.id, window, cx);
         let hover = hover_group("selectable-card", &self.id);
         let enabled = !disabled;
         let change = request.filter(|_| enabled);
@@ -331,15 +324,12 @@ impl RenderOnce for SelectableCard {
             .flex_col()
             .when(enabled, |this| this.cursor(CursorStyle::PointingHand))
             .when_some(change, |this, change| {
-                let pressed = nested.clone();
-                this.on_mouse_down(MouseButton::Left, move |_, window, _| {
-                    pressed.set(window.default_prevented());
-                })
-                .on_click(move |event, window, cx| {
-                    if !nested.get() && !selected_text(event, window, cx) {
-                        change(window, cx);
-                    }
-                })
+                this.on_any_mouse_down(nested.watch())
+                    .on_click(move |event, window, cx| {
+                        if nested.is_on_surface(event, window, cx) {
+                            change(window, cx);
+                        }
+                    })
             })
             .when(disabled, |this| this.opacity(DISABLED_OPACITY))
             // First, so it is the card's tab stop ahead of any control inside.

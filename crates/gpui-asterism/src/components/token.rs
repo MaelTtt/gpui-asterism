@@ -17,6 +17,7 @@ use super::{
     citation::is_safe_url,
     focus::{ControlFocus, hover_group},
     icon::{Glyph, current_color_icon},
+    nested_press::NestedPress,
     truncate::truncated_line,
     wrapped_text::exact_line,
 };
@@ -420,15 +421,9 @@ impl RenderOnce for Token {
                         .children(focus.ring(&t, ring, remove_radius, 0.0)),
                 )
         });
-        // Whether the press a click ends began on a control inside the
-        // token (its action, its remove button, a control in its end
-        // content), which keeps that click (see `ClickableCard`).
-        let nested = window
-            .use_keyed_state((self.id.clone(), "nested-press"), cx, |_, _| {
-                Rc::new(Cell::new(false))
-            })
-            .read(cx)
-            .clone();
+        // Its action, its remove button and a control in its end content keep
+        // their clicks.
+        let nested = NestedPress::of(&self.id, window, cx);
         // Whether the left button is down on the token, wherever on it, as
         // CSS `:active` reaches the token from its action or remove button.
         // GPUI's own active state skips a press a focusable child claims.
@@ -482,11 +477,11 @@ impl RenderOnce for Token {
                 this.aria_description(description)
             })
             .when_some(activate, |this, activate| {
-                let pressed = nested.clone();
+                let aux = nested.clone();
                 let (down, up, up_out) = (pressing.clone(), pressing.clone(), pressing);
                 this.cursor(CursorStyle::PointingHand)
+                    .on_any_mouse_down(nested.watch())
                     .on_mouse_down(MouseButton::Left, move |_, window, _| {
-                        pressed.set(window.default_prevented());
                         down.set(true);
                         window.refresh();
                     })
@@ -499,13 +494,14 @@ impl RenderOnce for Token {
                         window.refresh();
                     })
                     .on_click(move |event, window, cx| {
-                        if !nested.get() {
+                        if !nested.claimed(event) {
                             activate(event, window, cx);
                         }
                     })
                     .when_some(href, |this, href| {
                         this.on_aux_click(move |event, _, cx| {
-                            if event.is_middle_click() && is_safe_url(&href) {
+                            if event.is_middle_click() && !aux.claimed(event) && is_safe_url(&href)
+                            {
                                 cx.open_url(&href);
                             }
                         })

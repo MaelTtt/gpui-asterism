@@ -1785,6 +1785,158 @@ fn a_clickable_card_runs_on_its_surface_but_not_on_a_nested_button(cx: &mut Test
     assert_eq!(card.get(), 2, "a disabled card ignores clicks");
 }
 
+/// Rows and headers around controls: a press on the control is its own.
+#[gpui::test]
+fn a_control_in_a_row_keeps_its_click(cx: &mut TestAppContext) {
+    let log = Rc::new(RefCell::new(Vec::<String>::new()));
+    let cx = mount_in_root(cx, {
+        let log = log.clone();
+        move || {
+            let says = |what: &str| {
+                let (log, what) = (log.clone(), what.to_owned());
+                move || log.borrow_mut().push(what.clone())
+            };
+            let button = |label: &'static str| {
+                let pressed = says(label);
+                Button::new(label, label).on_click(move |_, _, _| pressed())
+            };
+            let (picked, listed) = (says("radio"), says("item"));
+            let (toggled, sorted) = (says("row"), says("sort"));
+            div()
+                .w(px(400.0))
+                .child(
+                    RadioList::new("plan", "Plan")
+                        .item(RadioListItem::new("pro", "Pro").end_content(button("Radio help")))
+                        .on_change(move |_, _, _| picked()),
+                )
+                .child(
+                    List::new("files").item(
+                        ListItem::new("file", "File")
+                            .end_content(button("Item help"))
+                            .on_click(move |_, _, _| listed()),
+                    ),
+                )
+                .child(
+                    Table::new("people")
+                        .columns([TableColumn::with_header(
+                            "name",
+                            div()
+                                .flex()
+                                .child(Text::new("Full name"))
+                                .child(button("Header help")),
+                        )
+                        .sortable(true)])
+                        .on_sort_change(move |_, _, _| sorted())
+                        .expand_row_click(true)
+                        .on_toggle_expand(move |_, _, _| toggled())
+                        .rows([
+                            TableRow::new("ada").detail(Text::new("Detail")).cells([
+                                TableCell::new(
+                                    div()
+                                        .flex()
+                                        .child(Text::new("Ada"))
+                                        .child(button("Row help")),
+                                ),
+                            ]),
+                            TableRow::new("alan")
+                                .expandable(false)
+                                .cells([TableCell::text("Alan")]),
+                        ]),
+                )
+                .into_any_element()
+        }
+    });
+    settle(cx);
+    for (button, around) in [
+        ("Radio help", "radio"),
+        ("Item help", "item"),
+        ("Header help", "sort"),
+        ("Row help", "row"),
+    ] {
+        let bounds = cx.update(|window, _| window.find_by_label(button).bounds());
+        let (x, y) = (f32::from(bounds.left()), f32::from(bounds.center().y));
+        click(cx, x + 10.0, y);
+        assert_eq!(log.take(), [button]);
+        click(cx, x - 5.0, y);
+        assert_eq!(log.take(), [around]);
+    }
+    let bounds = cx.update(|window, _| window.find_by_label("Row help").bounds());
+    let below = f32::from(bounds.bottom()) + 24.0;
+    click(cx, bounds.left().into(), below);
+    assert!(log.take().is_empty(), "a row with nothing to expand");
+}
+
+#[gpui::test]
+fn a_middle_click_on_a_nested_control_does_not_open_the_card(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        ClickableCard::new("team", "Team")
+            .href("https://example.com/team")
+            .w(px(240.0))
+            .child(div().h(px(40.0)))
+            .child(div().flex().child(Button::new("invite", "Invite")))
+            .into_any_element()
+    });
+    cx.run_until_parked();
+    let middle_click = |cx: &mut VisualTestContext, x: f32, y: f32| {
+        let position = point(px(x), px(y));
+        cx.simulate_mouse_down(position, MouseButton::Middle, Modifiers::default());
+        cx.simulate_mouse_up(position, MouseButton::Middle, Modifiers::default());
+    };
+    middle_click(cx, 30.0, 68.0);
+    assert_eq!(cx.opened_url(), None);
+    middle_click(cx, 120.0, 24.0);
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/team"));
+}
+
+#[gpui::test]
+fn select_all_counts_the_rows_it_can_change(cx: &mut TestAppContext) {
+    let selected = Rc::new(Cell::new([true, true, false]));
+    let cx = mount(cx, {
+        let selected = selected.clone();
+        move || {
+            let rows = ["Ada", "Alan", "Grace"].into_iter().enumerate();
+            Table::new("people")
+                .columns([TableColumn::new("name", "Name")])
+                .on_select_all(|_, _, _| {})
+                .rows(rows.map(|(ix, name)| {
+                    TableRow::new(name)
+                        .selected(selected.get()[ix])
+                        .selection_disabled(ix == 2)
+                        .cells([TableCell::text(name)])
+                }))
+                .into_any_element()
+        }
+    });
+    let all = |cx: &mut VisualTestContext| {
+        let boxes = nodes_with_role(cx, "CheckBox");
+        let all = boxes.iter().find(|node| node["label"] == "Select all rows");
+        all.expect("a select-all checkbox")["toggled"].clone()
+    };
+    settle(cx);
+    assert_eq!(all(cx), "True", "the disabled row does not count");
+    let chosen = nodes_with_role(cx, "Row");
+    let chosen = chosen.iter().filter(|row| row["selected"] == true).count();
+    assert_eq!(chosen, 2, "selected rows say so");
+    selected.set([false, false, true]);
+    assert_eq!(all(cx), "False");
+    selected.set([true, false, false]);
+    assert_eq!(all(cx), "Mixed");
+}
+
+#[gpui::test]
+fn checkbox_list_items_tell_their_states(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        CheckboxList::new("topics", "Topics")
+            .value(Vec::<SharedString>::new())
+            .status(InputStatus::error("Pick one"))
+            .item(CheckboxListItem::new("news", "News").loading(true))
+            .into_any_element()
+    });
+    let node = written_node(cx, "News");
+    assert!(node.is_busy());
+    assert_eq!(node.invalid(), Some(gpui::accesskit::Invalid::True));
+}
+
 #[gpui::test]
 fn tab_scrolls_the_control_it_reaches_into_view(cx: &mut TestAppContext) {
     let buttons = || (0..12usize).map(|i| Button::new(("button", i), format!("Button {i}")));

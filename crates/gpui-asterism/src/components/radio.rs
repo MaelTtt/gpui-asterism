@@ -15,6 +15,7 @@ use super::{
     focus::{ControlFocus, hover_group},
     indicator::{IndicatorColors, with_press_overlay},
     list::{ItemAlign, strut},
+    nested_press::NestedPress,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -281,6 +282,7 @@ impl RenderOnce for RadioList {
                 let focus = ControlFocus::new(&id, disabled, window, cx);
                 let group = hover_group("radio", &id);
                 let on_change = self.on_change.clone();
+                let nested = NestedPress::of(&id, window, cx);
                 // Astryx's row is an `Item` carrying the radio's theme
                 // props, so a theme's item rules (a selected row's
                 // secondary text) reach it.
@@ -331,7 +333,13 @@ impl RenderOnce for RadioList {
                     .gap(px(t.space.s2))
                     .when(!disabled, |this| this.cursor_pointer())
                     .when_some(on_change, |this, on_change| {
-                        this.on_change(move |_, _, window, cx| on_change(&value, window, cx))
+                        this.on_any_mouse_down(nested.watch()).on_change(
+                            move |_, event, window, cx| {
+                                if !nested.claimed(event) {
+                                    on_change(&value, window, cx);
+                                }
+                            },
+                        )
                     })
                     // The radio and the start content share the start slot,
                     // without a gap.

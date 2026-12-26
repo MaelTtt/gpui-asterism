@@ -17,7 +17,10 @@ use super::{
     focus::{ControlFocus, hover_group},
     list::RowControl,
 };
-use crate::{aria::Aria, fade::Fade};
+use crate::{
+    aria::{Aria, ControlStates},
+    fade::Fade,
+};
 
 type ChangeHandler = Rc<dyn Fn(&Vec<SharedString>, &mut Window, &mut App)>;
 type CheckHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
@@ -370,6 +373,13 @@ impl RenderOnce for CheckboxList {
             let row_focus = ControlFocus::new(&checkbox_id, unfocusable, window, cx);
             let item_description =
                 described_by([item.description.as_ref(), disabled_reason.as_ref()]);
+            let states = ControlStates {
+                disabled: disabled && !unfocusable,
+                busy: item.loading,
+                read_only: self.read_only,
+                invalid: self.status.as_ref().is_some_and(InputStatus::is_error),
+                ..Default::default()
+            };
             let checkbox = mirror::Checkbox::new(checkbox_id)
                 .group(group.clone())
                 .state(state)
@@ -379,6 +389,7 @@ impl RenderOnce for CheckboxList {
                 .when_some(item_description, |this, description| {
                     this.aria_description(description)
                 })
+                .aria(move |node| states.write(node))
                 .flex()
                 .when_some(toggle.clone(), |this, toggle| {
                     this.on_change(move |_, _, window, cx| toggle(window, cx))

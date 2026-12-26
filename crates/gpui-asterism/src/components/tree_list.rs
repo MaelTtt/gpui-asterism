@@ -37,7 +37,7 @@ use super::{
     AstryxValue as _, astryx_values,
     citation::is_safe_url,
     icon::{disclosure_chevron, turned},
-    selection::selected_text,
+    nested_press::NestedPress,
     text::plain_text,
     type_to_select::{TypeToSelect, printable_char},
     unfold::{Unfold, layout_transition},
@@ -676,14 +676,7 @@ impl RowStyle<'_> {
                 focus.is_focused(window)
             };
 
-        // Whether the press a click ends began on a control in the row,
-        // which keeps that click (see `ClickableCard`).
-        let nested = window
-            .use_keyed_state((id.clone(), "nested-press"), cx, |_, _| {
-                Rc::new(Cell::new(false))
-            })
-            .read(cx)
-            .clone();
+        let nested = NestedPress::of(&id, window, cx);
         // Whether the chevron or the label's link took the click that is on
         // its way to the row.
         let taken = Rc::new(Cell::new(false));
@@ -838,13 +831,11 @@ impl RowStyle<'_> {
                 )
             })
             .when(interactive && !disabled, |this| {
-                let claimed = nested.clone();
+                let aux = nested.clone();
                 this.cursor_pointer()
                     .hover(move |s| s.bg(hover))
                     .active(move |s| s.bg(pressed))
-                    .on_mouse_down(MouseButton::Left, move |_, window, _| {
-                        claimed.set(window.default_prevented());
-                    })
+                    .on_any_mouse_down(nested.watch())
                     .on_click(move |event, window, cx| {
                         // Enter and Space run the row's link or button first,
                         // as Astryx's `activateItem` does.
@@ -856,7 +847,7 @@ impl RowStyle<'_> {
                             }
                             return;
                         }
-                        if taken.take() || nested.get() || selected_text(event, window, cx) {
+                        if taken.take() || !nested.is_on_surface(event, window, cx) {
                             return;
                         }
                         match (&on_click, &href) {
@@ -867,7 +858,7 @@ impl RowStyle<'_> {
                     })
                     .when_some(surface_link, |this, href| {
                         this.on_aux_click(move |event, _, cx| {
-                            if event.is_middle_click() {
+                            if event.is_middle_click() && !aux.claimed(event) {
                                 open(&href, cx);
                             }
                         })

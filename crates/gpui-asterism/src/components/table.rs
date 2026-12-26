@@ -25,8 +25,8 @@ use super::{
     chrome_line::ChromeLine,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, disclosure_chevron, icon, turned},
+    nested_press::NestedPress,
     scroll_chain::ContainScroll as _,
-    selection::selected_text,
     snap_border_width,
     table_filter::{
         FilterColumn, FilterHandler, TableFilter, TableFilterValue, TableFilterVariant,
@@ -1068,6 +1068,7 @@ pub struct Table {
     tree_column: Option<SharedString>,
     on_expand_all_tree_rows: Option<TreeExpandAllHandler>,
     tree_row_click: bool,
+    expand_row_click: bool,
     tree: Option<TreeState>,
     // Loading
     on_load_more: Option<LoadMoreHandler>,
@@ -1139,6 +1140,7 @@ impl Table {
             tree_column: None,
             on_expand_all_tree_rows: None,
             tree_row_click: false,
+            expand_row_click: false,
             tree: None,
             on_load_more: None,
             has_more: false,
@@ -1439,7 +1441,18 @@ impl Table {
         self
     }
 
-    /// Called when a row's expand chevron is toggled with `&(row_key, next_expanded)`.
+    /// Whether a click anywhere on an expandable row toggles its detail
+    /// panel, besides its chevron (`hasRowClickExpansion`). A click on a
+    /// control in the row, or one that selects text, does not.
+    #[must_use]
+    pub fn expand_row_click(mut self, enabled: bool) -> Self {
+        self.expand_row_click = enabled;
+        self
+    }
+
+    /// Called with `&(row_key, next_expanded)` when a row's expand chevron
+    /// is activated, or the row is clicked with
+    /// [`expand_row_click`](Self::expand_row_click).
     #[must_use]
     pub fn on_toggle_expand(
         mut self,
@@ -1825,6 +1838,7 @@ struct TablePaintCtx {
     tree_indent_step: f32,
     on_toggle_tree_row: Option<RowToggleHandler>,
     tree_row_click: bool,
+    expand_row_click: bool,
     /// The pinned runs (`useTableStickyColumns`).
     sticky: Option<Sticky>,
     under_rows: UnderRows,
@@ -3042,8 +3056,8 @@ fn render_header_cell(
         });
         // Astryx's Sort button: a ghost `sm` IconButton in a 1.25rem box
         // (`tableHeaderControl.stylex.ts`), kept the ring's reach from the
-        // label. A press on the label row sorts as the button does, so the
-        // row takes the pointer's click and the button only the keyboard's.
+        // label. A press on the label row sorts as the button does, except on
+        // a control inside it.
         let side = rem * 1.25;
         let button = Button::new(btn_id, button_label)
             .description(description)
@@ -3060,9 +3074,7 @@ fn render_header_cell(
             .h(px(side))
             .when_some(sort_press.clone(), |this, press| {
                 this.on_click(move |event: &ClickEvent, window, cx| {
-                    if event.is_keyboard() {
-                        press(event.modifiers().shift, window, cx);
-                    }
+                    press(event.modifiers().shift, window, cx);
                 })
             });
         let button = div()
@@ -3077,6 +3089,7 @@ fn render_header_cell(
             })
             .child(button);
 
+        let nested = NestedPress::of(&row_id, window, cx);
         div()
             .id(row_id)
             .flex()
@@ -3095,11 +3108,13 @@ fn render_header_cell(
                 TableColumnAlign::End => this.justify_end(),
             })
             .when_some(sort_press, |this, press| {
-                this.on_click(move |event: &ClickEvent, window, cx| {
-                    if !event.is_keyboard() {
-                        press(event.modifiers().shift, window, cx);
-                    }
-                })
+                this.on_any_mouse_down(nested.watch()).on_click(
+                    move |event: &ClickEvent, window, cx| {
+                        if !event.is_keyboard() && nested.is_on_surface(event, window, cx) {
+                            press(event.modifiers().shift, window, cx);
+                        }
+                    },
+                )
             })
             .child(label_el)
             .child(button)
@@ -3446,20 +3461,9 @@ fn render_group_header(
         .hover(|s| s.text_color(t.color.icon_primary.hsla()))
         .on_click({
             let on_click = on_click.clone();
-            move |event: &ClickEvent, window, cx| {
+            move |_, window, cx| {
                 cx.stop_propagation();
-                if !event.is_keyboard() {
-                    on_click(window, cx);
-                }
-            }
-        })
-        .on_key_down({
-            let on_click = on_click.clone();
-            move |event: &KeyDownEvent, window, cx| {
-                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                    cx.stop_propagation();
-                    on_click(window, cx);
-                }
+                on_click(window, cx);
             }
         })
         .child(disclosure_chevron(icons, GROUP_CHEVRON_SIZE, degrees))
@@ -4052,6 +4056,13 @@ fn render_row(
 
     let mut rendered_cells: Vec<AnyElement> = Vec::with_capacity(total_cols);
     let mut col_cursor = 0;
+    let tree_toggles = !is_header
+        && ctx.tree_row_click
+        && ctx.on_toggle_tree_row.is_some()
+        && row.tree.is_some_and(|meta| meta.has_children);
+    let detail_toggles =
+        !is_header && ctx.expand_row_click && on_toggle_expand.is_some() && row.expandable;
+    let row_clicks = tree_toggles || detail_toggles;
 
     if !is_header && has_selection_col {
         let cb_id: ElementId = (row_id.clone(), SharedString::from("select")).into();
@@ -4076,11 +4087,8 @@ fn render_row(
                     handler(&(row_key.clone(), *next), window, cx)
                 });
             }
-            // A click on the checkbox selects the row and does not also
-            // toggle a row that expands on click.
-            let row_clicks = row
-                .tree
-                .is_some_and(|meta| ctx.tree_row_click && meta.has_children);
+            // A click on the checkbox, even a disabled one, does not toggle
+            // a row that expands on click.
             Some(if row_clicks {
                 div()
                     .id((row_id.clone(), SharedString::from("select-guard")))
@@ -4128,9 +4136,6 @@ fn render_row(
             );
             let row_key = row.key.clone();
             let next_expanded = !row.expanded;
-            let click_h = on_toggle_expand.cloned();
-            let key_h = on_toggle_expand.cloned();
-            let row_key_kb = row_key.clone();
             let a11y_label = match (row.expanded, &row.selection_label) {
                 (true, Some(l)) => i18n::translate(
                     cx,
@@ -4175,20 +4180,10 @@ fn render_row(
                     s.bg(t.color.overlay_hover.hsla())
                         .text_color(t.color.icon_primary.hsla())
                 })
-                .when_some(click_h, |this, handler| {
-                    this.on_click(move |event, window, cx| {
+                .when_some(on_toggle_expand.cloned(), |this, handler| {
+                    this.on_click(move |_, window, cx| {
                         cx.stop_propagation();
-                        if !event.is_keyboard() {
-                            handler(&(row_key.clone(), next_expanded), window, cx)
-                        }
-                    })
-                })
-                .when_some(key_h, |this, handler| {
-                    this.on_key_down(move |event: &KeyDownEvent, window, cx| {
-                        if matches!(event.keystroke.key.as_str(), "enter" | "space") {
-                            cx.stop_propagation();
-                            handler(&(row_key_kb.clone(), next_expanded), window, cx);
-                        }
+                        handler(&(row_key.clone(), next_expanded), window, cx);
                     })
                 })
                 .child(disclosure_chevron(icons, ICON_XSM_SIZE, degrees))
@@ -4313,20 +4308,28 @@ fn render_row(
 
     let hover_bg = ctx.hover_bg;
     let apply_hover = ctx.hover && !is_header;
-    let row_click = row
-        .tree
-        .filter(|meta| ctx.tree_row_click && meta.has_children && !is_header)
-        .and_then(|meta| {
-            let toggle = ctx.on_toggle_tree_row.clone()?;
-            let next = (row.key.clone(), !meta.expanded);
-            Some(
-                move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
-                    if !selected_text(event, window, cx) {
-                        toggle(&next, window, cx);
-                    }
-                },
-            )
-        });
+    let row_click = row_clicks.then(|| {
+        let tree = tree_toggles
+            .then(|| ctx.on_toggle_tree_row.clone())
+            .flatten()
+            .zip(row.tree)
+            .map(|(toggle, meta)| (toggle, (row.key.clone(), !meta.expanded)));
+        let detail = detail_toggles
+            .then(|| on_toggle_expand.cloned())
+            .flatten()
+            .map(|toggle| (toggle, (row.key.clone(), !row.expanded)));
+        let nested = NestedPress::of(&row_id, window, cx);
+        let pressed = nested.clone();
+        let on_click = move |event: &ClickEvent, window: &mut Window, cx: &mut App| {
+            if event.is_keyboard() || !pressed.is_on_surface(event, window, cx) {
+                return;
+            }
+            for (toggle, next) in tree.iter().chain(&detail) {
+                toggle(next, window, cx);
+            }
+        };
+        (nested, on_click)
+    });
     let row_style = row.style;
     let own_background = row_style.background.is_some();
     let row_bg = row_bg.filter(|_| !own_background);
@@ -4354,8 +4357,13 @@ fn render_row(
                 }
             })
         })
-        .when_some(row_click, |this, on_click| {
-            this.cursor_pointer().on_click(on_click)
+        .when_some(row_click, |this, (nested, on_click)| {
+            this.cursor_pointer()
+                .on_any_mouse_down(nested.watch())
+                .on_click(on_click)
+        })
+        .when(has_selection_col && row.selected && !is_header, |this| {
+            this.aria_selected(true)
         })
         .map(|this| {
             if ctx.sticky.is_none() && row_bg.is_none() && !apply_hover {
@@ -4813,6 +4821,7 @@ impl RenderOnce for Table {
             tree_indent_step: self.tree_indent.step(&t),
             on_toggle_tree_row: self.on_toggle_tree_row.clone(),
             tree_row_click: self.tree_row_click,
+            expand_row_click: self.expand_row_click,
             sticky,
             under_rows: UnderRows::default(),
         });
@@ -5013,8 +5022,13 @@ impl RenderOnce for Table {
                 let mut col_cursor = 0;
 
                 if has_selection_col {
-                    let selectable_rows: Vec<&TableRow> =
-                        self.rows.iter().filter(|r| r.selectable).collect();
+                    // Rows whose checkbox is disabled keep their state
+                    // whatever the header's does.
+                    let selectable_rows: Vec<&TableRow> = self
+                        .rows
+                        .iter()
+                        .filter(|r| r.selectable && !r.selection_disabled)
+                        .collect();
                     let selected_count = selectable_rows.iter().filter(|r| r.selected).count();
                     let all_selected = self.all_selected.unwrap_or(
                         !selectable_rows.is_empty() && selected_count == selectable_rows.len(),

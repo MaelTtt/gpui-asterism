@@ -1,20 +1,19 @@
 //! Astryx's `ClickableCard`: a card that is one navigation or action target.
 
-use std::{cell::Cell, rc::Rc};
+use std::rc::Rc;
 
 use asterism_tokens::{Component, Property};
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, InteractiveElement as _, IntoElement,
-    MouseButton, ParentElement, Refineable as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
-    px,
+    ParentElement, Refineable as _, RenderOnce, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window, prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, Card, CardVariant, Elevation, SpacingStep, card::Pressable,
-    citation::is_safe_url, focus::ControlFocus, focus::hover_group, selection::selected_text,
+    citation::is_safe_url, focus::ControlFocus, focus::hover_group, nested_press::NestedPress,
 };
 use crate::{aria::Aria, theme::ActiveTheme as _};
 
@@ -142,16 +141,7 @@ impl RenderOnce for ClickableCard {
             .unwrap_or([t.radius.container; 4]);
         // A disabled card keeps its tab stop and its outline.
         let focus = ControlFocus::new(&self.id, false, window, cx);
-        // Whether the press that a click ends began on a control inside the
-        // card: GPUI's focusable elements claim a press (`prevent_default`)
-        // before the card's own listener sees it, as Astryx's
-        // `hasInteractiveAncestor` finds the control the target sits in.
-        let nested = window
-            .use_keyed_state((self.id.clone(), "nested-press"), cx, |_, _| {
-                Rc::new(Cell::new(false))
-            })
-            .read(cx)
-            .clone();
+        let nested = NestedPress::of(&self.id, window, cx);
         let group = hover_group("clickable-card", &self.id);
         let enabled = !self.disabled;
         let activate: ClickHandler = {
@@ -208,17 +198,18 @@ impl RenderOnce for ClickableCard {
             .when(enabled, |this| {
                 let pressed = nested.clone();
                 this.cursor(CursorStyle::PointingHand)
-                    .on_mouse_down(MouseButton::Left, move |_, window, _| {
-                        pressed.set(window.default_prevented());
-                    })
+                    .on_any_mouse_down(nested.watch())
                     .on_click(move |event, window, cx| {
-                        if !nested.get() && !selected_text(event, window, cx) {
+                        if pressed.is_on_surface(event, window, cx) {
                             activate(event, window, cx);
                         }
                     })
                     .when_some(href, |this, href| {
                         this.on_aux_click(move |event, _, cx| {
-                            if event.is_middle_click() && is_safe_url(&href) {
+                            if event.is_middle_click()
+                                && !nested.claimed(event)
+                                && is_safe_url(&href)
+                            {
                                 cx.open_url(&href);
                             }
                         })

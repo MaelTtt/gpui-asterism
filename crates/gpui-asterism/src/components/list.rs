@@ -21,8 +21,8 @@ use super::{
     focus::ControlFocus,
     glide::Glide,
     list_reorder::{MOVING_OPACITY, Reorderable, RowReorder, Session},
+    nested_press::NestedPress,
     paint_outside,
-    selection::selected_text,
     text::plain_text,
     themed_padding_inline,
     truncate::truncated_line,
@@ -1013,14 +1013,7 @@ impl RenderOnce for ListItem {
                     cx,
                 )
             });
-            // Whether the press a click ends began on a control in the row,
-            // which keeps that click (see `ClickableCard`).
-            let nested = window
-                .use_keyed_state((self.id.clone(), "nested-press"), cx, |_, _| {
-                    Rc::new(Cell::new(false))
-                })
-                .read(cx)
-                .clone();
+            let nested = NestedPress::of(&self.id, window, cx);
             let ring = control
                 .focus
                 .ring(&t, t.focus.outline_color, corners[0], 0.0)
@@ -1038,18 +1031,15 @@ impl RenderOnce for ListItem {
                 .group(control.group)
                 .role(Role::ListItem)
                 .when(!disabled, |this| {
-                    let claimed = nested.clone();
                     this.cursor_pointer()
                         .when(overlay, |this| {
                             this.hover(move |s| s.bg(hover))
                                 .active(move |s| s.bg(pressed))
                         })
-                        .on_mouse_down(gpui::MouseButton::Left, move |_, window, _| {
-                            claimed.set(window.default_prevented());
-                        })
+                        .on_any_mouse_down(nested.watch())
                         .when_some(control.on_press, |this, on_press| {
                             this.on_click(move |event, window, cx| {
-                                if !nested.get() && !selected_text(event, window, cx) {
+                                if nested.is_on_surface(event, window, cx) {
                                     on_press(event, window, cx);
                                 }
                             })
@@ -1073,6 +1063,7 @@ impl RenderOnce for ListItem {
         }
 
         let focus = ControlFocus::new(&self.id, disabled, window, cx);
+        let nested = NestedPress::of(&self.id, window, cx);
         let fill = layout.fill.unwrap_or(Color::rgba(0));
         // A row with a fill keeps it under the hover and pressed overlays.
         let hover = c.overlay_hover.over(fill).hsla();
@@ -1120,8 +1111,9 @@ impl RenderOnce for ListItem {
                     .active(move |s| s.bg(active))
                     .when(handle_pressed, |this| this.bg(hover))
             })
+            .on_any_mouse_down(nested.watch())
             .on_click(move |event, window, cx| {
-                if selected_text(event, window, cx) {
+                if !nested.is_on_surface(event, window, cx) {
                     return;
                 }
                 if let Some(href) = &href {
