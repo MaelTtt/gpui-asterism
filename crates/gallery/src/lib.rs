@@ -26,6 +26,27 @@ Docs: 45
 
 Text goes on after it.";
 
+/// The time and the level that start each line of a log.
+fn log_tokens(code: &str) -> Vec<(std::ops::Range<usize>, CodeTokenKind)> {
+    let mut tokens = Vec::new();
+    let mut start = 0;
+    for line in code.split('\n') {
+        let mut at = start;
+        for (ix, word) in line.split(' ').take(2).enumerate() {
+            let kind = match word {
+                _ if ix == 0 => CodeTokenKind::Comment,
+                "ERROR" => CodeTokenKind::Keyword,
+                "WARN" => CodeTokenKind::Number,
+                _ => CodeTokenKind::String,
+            };
+            tokens.push((at..at + word.len(), kind));
+            at += word.len() + 1;
+        }
+        start += line.len() + 1;
+    }
+    tokens
+}
+
 const OUTLINE_DOCUMENT: &str = "\
 ## Introduction
 
@@ -963,6 +984,16 @@ impl Render for Gallery {
                     .diff(true),
                 )
                 .child(CodeBlock::new("code-plain", "cargo run -- --theme matcha"))
+                .child(
+                    CodeBlock::new(
+                        "code-own",
+                        "12:04:07 INFO  listening on port 8080\n\
+                         12:04:09 WARN  no certificate, using HTTP\n\
+                         12:05:31 ERROR connection reset by peer",
+                    )
+                    .title("A language of the app's own")
+                    .language(CodeLanguage::new("log", log_tokens)),
+                )
         });
 
         let markdown = shown.has("Markdown").then(|| {

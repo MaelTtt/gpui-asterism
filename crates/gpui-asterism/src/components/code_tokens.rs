@@ -6,9 +6,10 @@ use std::{ops::Range, sync::LazyLock};
 use asterism_tokens::{Color, Tokens};
 use regex::Regex;
 
-/// What a token is, which picks its `--color-syntax-*` color.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum TokenKind {
+/// What a piece of code is, which picks its color among the theme's syntax
+/// colors (`--color-syntax-*`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TokenKind {
     Attribute,
     Comment,
     Constant,

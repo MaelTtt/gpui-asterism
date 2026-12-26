@@ -26,6 +26,7 @@ mod citation;
 mod clickable_card;
 mod code;
 mod code_block;
+mod code_language;
 mod code_lines;
 mod code_text;
 mod code_tokens;
@@ -188,6 +189,8 @@ pub use citation::{Citation, CitationVariant};
 pub use clickable_card::ClickableCard;
 pub use code::{Code, CodeColor, CodeSize};
 pub use code_block::{CodeBlock, CodeBlockContainer, CodeBlockSize};
+pub use code_language::CodeLanguage;
+pub use code_tokens::TokenKind as CodeTokenKind;
 pub use collapsible::{
     Collapsible, CollapsibleChevronPosition, CollapsibleDensity, CollapsibleGroup,
     CollapsibleGroupType,

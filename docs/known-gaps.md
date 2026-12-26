@@ -311,7 +311,7 @@ masks or slanting a font without italics.
   are modules an app passes there (`CodeBlock/languages`, and Markdown's
   `codeLanguages`): Dockerfile, GraphQL, Java, Lua, Objective-C, PowerShell,
   Ruby, Thrift and TOML. They need nothing here. A collapsed block's code opens and closes by its height alone.
-  Custom tokenizers and per-block syntax themes are not ported, and a theme's own rules for the header, title or copy button (no bundled
+  An app's own is a `CodeLanguage`. Per-block syntax themes are not ported, and a theme's own rules for the header, title or copy button (no bundled
   theme has any) are not read. A raw string is not read as one string when
   it opens with more than four `#` in Rust or three in Swift, more than three
   `=` in Lua, or with a delimiter of its own in C++. A copy cannot fail in GPUI, so
@@ -508,8 +508,7 @@ masks or slanting a font without italics.
   A cut label keeps the spaces and punctuation before its ellipsis, as
   Chrome does; GPUI's own truncation drops them, so List and
   SegmentedControl draw their own.
-- `Markdown` has no plugins (`plugins`, `inlinePlugins`) and no languages of
-  your own for its code (`codeLanguages`). Of Astryx's `components` it takes
+- `Markdown` has no plugins (`plugins`, `inlinePlugins`). Of Astryx's `components` it takes
   elements of your own for code (`render_code`, which may leave some to it),
   math (`render_math`) and images (`render_image`), and none for its text:
   links, headings, paragraphs, quotes, rules, citations. Such an element keeps

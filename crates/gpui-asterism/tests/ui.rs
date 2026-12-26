@@ -17101,6 +17101,43 @@ fn a_view_listens_to_every_kind_of_handler(cx: &mut TestAppContext) {
     assert_eq!(heard, ["top", "focus", "enter Some(5.0)", "blur"]);
 }
 
+/// A language of the app's, written where the view draws, reads each code
+/// once, and a Markdown's fence picks the last listed that answers to it.
+#[gpui::test]
+fn an_apps_language_reads_code_once_until_it_changes(cx: &mut TestAppContext) {
+    let read = Rc::new(RefCell::new(Vec::new()));
+    let code = Rc::new(Cell::new("a=1"));
+    let cx = mount_in_root(cx, {
+        let (read, code) = (read.clone(), code.clone());
+        move || {
+            let language = |name: &'static str| {
+                let read = read.clone();
+                gpui_asterism::CodeLanguage::new(name, move |code| {
+                    read.borrow_mut().push(format!("{name}: {code}"));
+                    [(0..1, gpui_asterism::CodeTokenKind::Property)]
+                })
+            };
+            div()
+                .child(CodeBlock::new("config", code.get()).language(language("ini")))
+                .child(
+                    Markdown::new("doc", "```rust\nfn\n```\n\n```cfg\nb=2\n```").code_languages([
+                        language("first").identifiers(["cfg"]),
+                        language("last").identifiers(["cfg"]),
+                    ]),
+                )
+                .into_any_element()
+        }
+    });
+    settle(cx);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(*read.borrow(), ["ini: a=1", "last: b=2"]);
+    code.set("a=2");
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(read.borrow()[2..], ["ini: a=2"]);
+}
+
 #[gpui::test]
 fn a_code_block_copies_its_code_and_shows_it_was_copied(cx: &mut TestAppContext) {
     let copies = Rc::new(Cell::new(0));

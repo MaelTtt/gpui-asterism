@@ -38,7 +38,7 @@ pub use self::{
     custom::{MarkdownCode, MarkdownImage, MarkdownMath},
     headings::MarkdownHeadings,
 };
-use super::{CitationVariant, astryx_values, selection::copy_menu};
+use super::{CitationVariant, CodeLanguage, astryx_values, selection::copy_menu};
 use crate::theme::{ActiveTheme as _, ColorExt as _};
 
 type LinkHandler = Rc<dyn Fn(&str, &mut Window, &mut App) -> bool>;
@@ -113,6 +113,7 @@ struct Settings {
     heading_level_start: u8,
     on_link_click: Option<LinkHandler>,
     headings: Option<MarkdownHeadings>,
+    code_languages: Vec<CodeLanguage>,
     render_code: Option<Render<MarkdownCode>>,
     render_math: Option<Render<MarkdownMath>>,
     render_image: Option<Render<MarkdownImage>>,
@@ -153,6 +154,7 @@ impl Markdown {
                 heading_level_start: 1,
                 on_link_click: None,
                 headings: None,
+                code_languages: Vec::new(),
                 render_code: None,
                 render_math: None,
                 render_image: None,
@@ -216,6 +218,15 @@ impl Markdown {
     #[must_use]
     pub fn headings(mut self, headings: &MarkdownHeadings) -> Self {
         self.settings.headings = Some(headings.clone());
+        self
+    }
+
+    /// Languages of your own for its code, which a fence names by their name
+    /// or one of their identifiers. One that answers to a bundled language's
+    /// name stands in for it.
+    #[must_use]
+    pub fn code_languages(mut self, languages: impl IntoIterator<Item = CodeLanguage>) -> Self {
+        self.settings.code_languages = languages.into_iter().collect();
         self
     }
 

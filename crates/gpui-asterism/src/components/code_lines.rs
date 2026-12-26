@@ -6,7 +6,7 @@ use std::ops::Range;
 
 use gpui::SharedString;
 
-use super::code_tokens::{TokenKind, tokenize};
+use super::{CodeLanguage, code_tokens::TokenKind};
 
 /// The columns between tab stops (Astryx's `tabSize`).
 const TAB_SIZE: usize = 2;
@@ -35,7 +35,7 @@ pub(crate) struct CodeLines {
 }
 
 impl CodeLines {
-    pub(crate) fn read(source: &SharedString, language: &str, is_diff: bool) -> Self {
+    pub(crate) fn read(source: &SharedString, language: &CodeLanguage, is_diff: bool) -> Self {
         let lines = shown(source);
         let (text, diff) = if is_diff {
             let (text, diff) = split_diff(lines);
@@ -49,7 +49,7 @@ impl CodeLines {
         let tokens = if is_diff {
             diff_tokens(&text, &diff, language)
         } else {
-            tokenize(&text, language)
+            language.tokens(&text)
         };
         let breaks = text.match_indices('\n').map(|(at, _)| at + 1);
         Self {
@@ -158,7 +158,11 @@ fn split_diff(code: &str) -> (String, Vec<DiffLine>) {
 
 /// The tokens of a diff's `text`: `language`'s, which reads a header as an
 /// empty line, and the headers themselves, whole.
-fn diff_tokens(text: &str, diff: &[DiffLine], language: &str) -> Vec<(Range<usize>, TokenKind)> {
+fn diff_tokens(
+    text: &str,
+    diff: &[DiffLine],
+    language: &CodeLanguage,
+) -> Vec<(Range<usize>, TokenKind)> {
     let mut code = String::with_capacity(text.len());
     // Where each line starts in `code`, and in `text`.
     let mut starts = Vec::with_capacity(diff.len());
@@ -176,7 +180,7 @@ fn diff_tokens(text: &str, diff: &[DiffLine], language: &str) -> Vec<(Range<usiz
         }
         at += line.len() + 1;
     }
-    let mut tokens = tokenize(&code, language);
+    let mut tokens = language.tokens(&code);
     for (range, _) in &mut tokens {
         let line = starts.partition_point(|(start, _)| *start <= range.start) - 1;
         let (from, to) = starts[line];
@@ -192,11 +196,11 @@ mod tests {
     use super::{DiffLine::*, *};
 
     fn plain(source: &'static str) -> SharedString {
-        CodeLines::read(&source.into(), "plaintext", false).text
+        CodeLines::read(&source.into(), &"plaintext".into(), false).text
     }
 
     fn diff(source: &'static str) -> (SharedString, Vec<DiffLine>) {
-        let lines = CodeLines::read(&source.into(), "plaintext", true);
+        let lines = CodeLines::read(&source.into(), &"plaintext".into(), true);
         (lines.text, lines.diff)
     }
 
@@ -238,7 +242,11 @@ mod tests {
     /// A tab after the first column starts at the code's own edge.
     #[test]
     fn a_diffs_tabs_and_tokens_are_the_codes() {
-        let lines = CodeLines::read(&"@@ let @@\n+\tlet a\n-let b\n".into(), "rust", true);
+        let lines = CodeLines::read(
+            &"@@ let @@\n+\tlet a\n-let b\n".into(),
+            &"rust".into(),
+            true,
+        );
         assert_eq!(lines.text, "@@ let @@\n  let a\nlet b");
         let read: Vec<_> = lines
             .tokens
@@ -258,7 +266,7 @@ mod tests {
 
     #[test]
     fn a_header_is_an_empty_line_to_its_language() {
-        let lines = CodeLines::read(&" a\n@@ x @@\n 1".into(), "rust", true);
+        let lines = CodeLines::read(&" a\n@@ x @@\n 1".into(), &"rust".into(), true);
         assert_eq!(
             lines.tokens,
             [(2..9, TokenKind::Punctuation), (10..11, TokenKind::Number),]

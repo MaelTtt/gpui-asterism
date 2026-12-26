@@ -17,8 +17,8 @@ use gpui::{
 use crate::mirror::{self, Div, div, is_rtl, left_to_right};
 
 use super::{
-    AstryxValue as _, ButtonVariant, ElementSize, IconButton, ScrollAxis, ScrollableArea,
-    astryx_values,
+    AstryxValue as _, ButtonVariant, CodeLanguage, ElementSize, IconButton, ScrollAxis,
+    ScrollableArea, astryx_values,
     code_lines::{CodeLines, DiffLine, shown},
     code_text::CodeText,
     copied::{Copied, announcement},
@@ -75,8 +75,8 @@ astryx_values!(CodeBlockContainer { Card => "card", Section => "section" });
 /// the theme's syntax colors, by their names or usual file extensions: Bash,
 /// C, C++, CSS, Dockerfile, Go, GraphQL, Hack, HTML, Java, JavaScript, JSON,
 /// Kotlin, Lua, Markdown, Objective-C, PHP, PowerShell, Python, Ruby, Rust,
-/// SQL, Swift, Thrift, TOML, TypeScript and YAML. Another one only names the
-/// block.
+/// SQL, Swift, Thrift, TOML, TypeScript and YAML. Another name only names the
+/// block; a [`CodeLanguage`] colors it by a parser of your own.
 ///
 /// ```no_run
 /// # use gpui_asterism::*;
@@ -92,7 +92,7 @@ astryx_values!(CodeBlockContainer { Card => "card", Section => "section" });
 pub struct CodeBlock {
     id: ElementId,
     code: SharedString,
-    language: SharedString,
+    language: CodeLanguage,
     is_diff: bool,
     title: Option<SharedString>,
     language_label: bool,
@@ -139,9 +139,9 @@ impl CodeBlock {
     }
 
     /// The code's language by Astryx's name, such as `"json"`, which the
-    /// header shows.
+    /// header shows, or a [`CodeLanguage`] of your own.
     #[must_use]
-    pub fn language(mut self, language: impl Into<SharedString>) -> Self {
+    pub fn language(mut self, language: impl Into<CodeLanguage>) -> Self {
         self.language = language.into();
         self
     }
@@ -280,18 +280,18 @@ impl CodeBlock {
     /// Whether the header names the language: not plain text, unless as a
     /// diff.
     fn names_language(&self) -> bool {
-        self.language_label && (self.is_diff || self.language != PLAIN)
+        self.language_label && (self.is_diff || self.language.name() != PLAIN)
     }
 
     /// What the header calls the language.
     fn named_language(&self, cx: &App) -> Option<SharedString> {
         self.names_language().then(|| {
             if !self.is_diff {
-                self.language.clone()
-            } else if self.language == PLAIN {
+                self.language.name().clone()
+            } else if self.language.name() == PLAIN {
                 "diff".into()
             } else {
-                let language = MessageArg::from(self.language.clone());
+                let language = MessageArg::from(self.language.name().clone());
                 translate(cx, "@astryx.codeBlock.diffLabel", &[("language", language)])
             }
         })
@@ -361,7 +361,7 @@ impl Collapse {
 #[derive(Default)]
 struct LastRead {
     code: SharedString,
-    language: SharedString,
+    language: CodeLanguage,
     is_diff: bool,
     lines: Option<Rc<CodeLines>>,
 }
@@ -370,7 +370,7 @@ impl LastRead {
     fn lines(
         &mut self,
         code: &SharedString,
-        language: &SharedString,
+        language: &CodeLanguage,
         is_diff: bool,
     ) -> Rc<CodeLines> {
         if self.code != *code || self.language != *language || self.is_diff != is_diff {
@@ -576,7 +576,7 @@ impl RenderOnce for CodeBlock {
             Component::CodeBlock,
             &[
                 ("size", self.size.astryx_name()),
-                ("language", &self.language),
+                ("language", self.language.name()),
                 ("container", self.container.astryx_name()),
             ],
             cx,

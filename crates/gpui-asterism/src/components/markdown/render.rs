@@ -612,7 +612,12 @@ impl<'a> Renderer<'a> {
         let block = CodeBlock::new(self.id("code"), text.to_owned())
             .diff(is_diff)
             .when_some(language, |this, language| {
-                this.language(language.to_owned())
+                // As in Astryx, the last one listed wins.
+                let mut own = self.settings.code_languages.iter().rev();
+                match own.find(|own| own.answers_to(language)) {
+                    Some(own) => this.language(own.clone()),
+                    None => this.language(language.to_owned()),
+                }
             })
             .collapsible(true)
             .wrapped(true);
