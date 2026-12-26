@@ -5,12 +5,15 @@
 //! absolutely positioned around the control, outside layout, drawn only while
 //! the control has keyboard-visible focus, like CSS `:focus-visible`.
 
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use asterism_tokens::{Color, Tokens};
 use gpui::{
-    App, Bounds, Context, ElementId, FocusHandle, IntoElement, Pixels, SharedString, Styled as _,
-    Subscription, WeakFocusHandle, Window, canvas, prelude::FluentBuilder as _, px,
+    App, Bounds, Context, ElementId, FocusHandle, IntoElement, Keystroke, Pixels, SharedString,
+    Styled as _, Subscription, WeakFocusHandle, Window, canvas, prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{Div, div};
@@ -207,6 +210,25 @@ pub(crate) fn on_inert(window: &Window) -> bool {
 /// Whether GPUI would apply `focus_visible` styles to the control.
 pub(crate) fn is_focus_visible(handle: &FocusHandle, window: &Window) -> bool {
     handle.is_focused(window) && window.last_input_was_keyboard()
+}
+
+thread_local! {
+    /// Whether the last key pressed was Tab or Shift+Tab.
+    static TABBED: Cell<bool> = const { Cell::new(false) };
+}
+
+pub(super) fn init(cx: &mut App) {
+    cx.observe_keystrokes(|event, _, _| {
+        let Keystroke { key, modifiers, .. } = &event.keystroke;
+        let other = modifiers.control || modifiers.alt || modifiers.platform;
+        TABBED.set(key == "tab" && !other);
+    })
+    .detach();
+}
+
+/// Whether a control that has just taken focus took it from a Tab press.
+pub(super) fn tabbed(window: &Window) -> bool {
+    window.last_input_was_keyboard() && TABBED.get()
 }
 
 /// An outline `focus.outline_offset` outside a box with corner `radius` and a

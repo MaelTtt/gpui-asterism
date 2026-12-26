@@ -353,11 +353,8 @@ masks or slanting a font without italics.
   Gregorian. Astryx hands text its own rules cannot read to the browser's
   `Date` as a last resort; here that text is an invalid date. The rules
   themselves are tested against Astryx's parser in all of its locales. It
-  posts no form value (`htmlName`), takes no `changeAction`, and does not
-  hand its description, disabled message or states to screen
-  readers, for the reason given for `TextInput`; nor is its text announced
-  as opening a dialog. Tab into the text does not select it, as a browser
-  does. Without a width the field is as wide as its container gives it,
+  posts no form value (`htmlName`) and takes no `changeAction`, and its text
+  is not announced as opening a dialog. Without a width the field is as wide as its container gives it,
   at least 180px, where Chrome makes room for 20 characters.
 - `DateRangeInput` has the calendar popover only: the bottom sheet of
   scrolling months, which Astryx shows on touch screens, is not ported, nor
@@ -761,9 +758,7 @@ masks or slanting a font without italics.
   wheels and the browser's own time field, which Astryx shows on touch
   screens or for some `presentation`s, are not ported. Its rules for typed
   times are tested against Astryx's parser in all of its locales. It takes
-  no `changeAction` and whole minutes for `increment`. As with `DateInput`,
-  its description, disabled message and states are not handed to screen
-  readers, Tab into the text does not select it, and
+  no `changeAction` and whole minutes for `increment`, and
   without a width the field is as wide as its container gives it, at least
   120px, where Chrome makes room for 20 characters.
 - `Timer` writes its compact units as `Intl` does for Astryx's locales
@@ -785,8 +780,8 @@ masks or slanting a font without italics.
   Astryx's focus ring rather than Chrome's default outline. Its card case
   puts the copy button on the row with the widest label, since the
   comparator credits GPUI's text rounding per row, not per grid column.
-- `Toast` has no swipe to dismiss (Astryx's pointer and touch drag), and
-  its viewport draws above everything, dialogs included, rather than moving
+- `Toast` has no swipe to dismiss (Astryx's is for a finger or a pen, not
+  a mouse), and its viewport draws above everything, dialogs included, rather than moving
   into the topmost modal outlet. A `Toast` drawn on its own sits at rest:
   only toasts shown through `show_toast` in a `ToastViewport` fade and
   slide in and out, where Astryx animates any card's first render. Those

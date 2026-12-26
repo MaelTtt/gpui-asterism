@@ -25,7 +25,7 @@ use super::{
     AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, Tooltip,
     astryx_values,
     field::{Field, FieldStatusVariant, Optionality, described_by},
-    focus::is_focus_visible,
+    focus::{self, is_focus_visible},
     icon::{Glyph, icon},
     text_input::InputStatusType,
 };
@@ -577,6 +577,9 @@ pub(super) trait Engine: EventEmitter<InputEvent> + Focusable + Sized + 'static 
     /// Settings that do not notify, so they can be set on every render.
     fn present(&mut self, style: InputEditorStyle, paddings: Edges<Pixels>);
     fn replace(&mut self, value: SharedString, window: &mut Window, cx: &mut Context<'_, Self>);
+    /// Tab brought focus here. A browser selects the whole text of an
+    /// `<input>` then, and leaves the caret of a `<textarea>` where it was.
+    fn tabbed_into(&mut self, window: &mut Window, cx: &mut Context<'_, Self>);
 }
 
 fn accessibility(config: &EngineConfig, role: gpui::Role) -> InputAccessibility {
@@ -659,7 +662,23 @@ impl Engine for InputState {
     }
 
     fn replace(&mut self, value: SharedString, window: &mut Window, cx: &mut Context<'_, Self>) {
+        // A field that shows another form of its value while it has focus
+        // swaps the text just after Tab selected it.
+        let end = self.value().len();
+        let all_selected = end > 0
+            && self.focus_handle(cx).is_focused(window)
+            && self
+                .selections()
+                .iter()
+                .any(|(range, _)| *range == (0..end));
         self.set_value(value, window, cx);
+        if all_selected {
+            self.select_all(window, cx);
+        }
+    }
+
+    fn tabbed_into(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        self.select_all(window, cx);
     }
 }
 
@@ -694,6 +713,8 @@ impl Engine for TextareaState {
     fn replace(&mut self, value: SharedString, window: &mut Window, cx: &mut Context<'_, Self>) {
         self.set_value(value, window, cx);
     }
+
+    fn tabbed_into(&mut self, _: &mut Window, _: &mut Context<'_, Self>) {}
 }
 
 /// The editing engine a field keeps across frames, in keyed state.
@@ -772,6 +793,9 @@ impl<E: Engine> EditorSlot<E> {
                 }
                 InputEvent::Focus | InputEvent::Blur => {
                     let handler = if matches!(event, InputEvent::Focus) {
+                        if focus::tabbed(window) {
+                            editor.update(cx, |editor, cx| editor.tabbed_into(window, cx));
+                        }
                         current.borrow().focus.clone()
                     } else {
                         current.borrow().blur.clone()

@@ -5799,6 +5799,71 @@ fn text_input_reports_typed_text(cx: &mut TestAppContext) {
     assert_eq!(*reported.borrow(), ["Ada", "Ad"]);
 }
 
+/// As in a browser, where the next letter replaces what was there; a text
+/// area keeps its caret.
+#[gpui::test]
+fn tab_selects_the_text_of_the_field_it_enters(cx: &mut TestAppContext) {
+    let values = Rc::new(RefCell::new([
+        SharedString::from("Ada"),
+        "Grace".into(),
+        "Notes".into(),
+    ]));
+    let cx = mount_in_root(cx, {
+        let values = values.clone();
+        move || {
+            let keep = |index: usize| {
+                let values = values.clone();
+                move |text: &SharedString, window: &mut Window, _: &mut gpui_asterism::App| {
+                    values.borrow_mut()[index] = text.clone();
+                    window.refresh();
+                }
+            };
+            let [first, last, notes] = values.borrow().clone();
+            gpui_asterism::VStack::new()
+                .child(
+                    TextInput::new("first", "First")
+                        .value(first)
+                        .on_change(keep(0)),
+                )
+                .child(
+                    TextInput::new("last", "Last")
+                        .value(last)
+                        .on_change(keep(1)),
+                )
+                .child(
+                    TextArea::new("notes", "Notes")
+                        .value(notes)
+                        .on_change(keep(2)),
+                )
+                .into_any_element()
+        }
+    });
+    let value = |index: usize| values.borrow()[index].to_string();
+    activate(cx);
+    press_settled(cx, "tab");
+    type_text(cx, "Eve");
+    assert_eq!(value(0), "Eve");
+    press_settled(cx, "tab");
+    type_text(cx, "H");
+    assert_eq!(value(1), "H");
+    press_settled(cx, "tab");
+    type_text(cx, "!");
+    assert!(value(2).contains("Notes"), "{}", value(2));
+
+    // Back with Shift+Tab, too; a click only places the caret.
+    press_settled(cx, "shift-tab");
+    type_text(cx, "Hopper");
+    assert_eq!(value(1), "Hopper");
+    let at = cx.update(|window, _| {
+        let fields = window.find_all_by_role(Role::TextInput);
+        fields[0].bounds().center()
+    });
+    click(cx, f32::from(at.x), f32::from(at.y));
+    settle(cx);
+    type_text(cx, "!");
+    assert_eq!(value(0), "Eve!");
+}
+
 #[gpui::test]
 fn text_input_is_controlled(cx: &mut TestAppContext) {
     // The owner keeps "Ad": each edit is reported, then undone on the next
@@ -6181,6 +6246,26 @@ fn a_number_input_shows_its_format_at_rest(cx: &mut TestAppContext) {
     press(cx, "enter");
     assert_eq!(*reported.borrow(), [Some(50.0)]);
 }
+
+/// The plain number takes the format's place as Tab enters, still selected.
+#[gpui::test]
+fn tab_selects_the_plain_number_of_a_formatted_field(cx: &mut TestAppContext) {
+    let value = Rc::new(Cell::new(Some(5.0)));
+    let reported = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(
+        cx,
+        number_input(&value, &reported, |input| {
+            input.format_value(|v| format!("{v} items").into())
+        }),
+    );
+    activate(cx);
+    press_settled(cx, "tab");
+    cx.simulate_input("7");
+    draw(cx);
+    press(cx, "enter");
+    assert_eq!(*reported.borrow(), [Some(7.0)]);
+}
+
 /// Moves the caret to the end of a multi-line field.
 const TO_END: &str = if cfg!(target_os = "macos") {
     "cmd-down"

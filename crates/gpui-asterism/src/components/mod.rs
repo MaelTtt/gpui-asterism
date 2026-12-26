@@ -344,6 +344,7 @@ pub(crate) fn init(cx: &mut gpui::App) {
     menu_bar::init(cx);
     one_stop::init(cx);
     power_search::init(cx);
+    focus::init(cx);
     selection::init(cx);
     selector_field::init(cx);
     tabs::init(cx);
