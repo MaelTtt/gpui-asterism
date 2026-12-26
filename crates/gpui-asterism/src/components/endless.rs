@@ -65,7 +65,7 @@ impl Endless {
     /// Redraws its view with the first frame after `due`, unless it does so
     /// sooner.
     fn wake_at(&self, due: Instant, window: &mut Window, cx: &mut App) {
-        if matches!(&self.0.read(cx).wake, Some((at, _)) if *at <= due) {
+        if cx.has_global::<Held>() || matches!(&self.0.read(cx).wake, Some((at, _)) if *at <= due) {
             return;
         }
         self.0.update(cx, |state, cx| {
@@ -115,6 +115,19 @@ fn in_view(f: impl FnOnce(&mut Window, &mut App) + 'static) -> impl IntoElement 
     .absolute()
     .inset_0()
 }
+
+/// Has the timed animations stay as they are until something else redraws
+/// them, for a benchmark: a timer would run out in more of the frames it
+/// counts on a slower machine.
+#[doc(hidden)]
+pub fn hold_timed_animations(cx: &mut App) {
+    cx.set_global(Held);
+}
+
+/// Set by [`hold_timed_animations`].
+struct Held;
+
+impl Global for Held {}
 
 /// Where the shared ticks are counted from.
 struct Clock(Instant);

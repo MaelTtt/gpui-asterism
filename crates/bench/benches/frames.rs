@@ -27,6 +27,7 @@ use gpui_asterism::{
     ChatMessageBubble, ChatMessageList, ChatMessageSender, Checkbox, CodeBlock, ContainScroll as _,
     FormLayout, List, ListItem, Markdown, Spinner, Table, TableColumn, TableRow, TextArea,
     TextInput, Theme,
+    components::hold_timed_animations,
     tokens::{Mode, themes},
 };
 use gpui_kit::base::{ReduceMotionPreference, Root, set_reduce_motion_preference};
@@ -101,6 +102,9 @@ fn frames<'a, 'm>(
     window: &mut BenchWindowContext<'a, 'm>,
     step: impl FnMut(&mut BenchWindowContext<'a, 'm>),
 ) {
+    if counted_pass().is_some() {
+        window.update(|_, cx| hold_timed_animations(cx));
+    }
     frames_settled(window, |window| window.run_until_idle(), step);
 }
 

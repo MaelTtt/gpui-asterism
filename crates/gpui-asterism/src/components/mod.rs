@@ -218,6 +218,8 @@ pub use dropdown_menu::{
     DropdownMenuRadioItem, DropdownMenuSubMenu, DropdownMenuSubMenuPresentation,
 };
 pub use empty_state::EmptyState;
+#[doc(hidden)]
+pub use endless::hold_timed_animations;
 pub use field::FieldStatusVariant;
 pub use field_status::{FieldStatus, FieldStatusPlacement};
 pub use file_input::{FileInput, FileInputMode};
