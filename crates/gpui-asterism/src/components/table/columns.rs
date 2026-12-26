@@ -23,6 +23,15 @@ const DEFAULT_MIN_COLUMN_WIDTH: f32 = 120.0;
 /// Compact readability floor (px) for flexible columns with no width (`Table/columnUtils.ts`).
 const DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH: f32 = 60.0;
 
+/// Fixed pixel width for the synthetic selection checkbox column (`useTableSelection.tsx`).
+pub(super) const SELECTION_COLUMN_WIDTH: f32 = 36.0;
+
+/// Fixed pixel width for the synthetic expansion chevron column (`useTableRowExpansion.tsx`).
+pub(super) const EXPANSION_COLUMN_WIDTH: f32 = 40.0;
+
+/// Fixed pixel width for the synthetic row-status column (`useTableRowStatus.tsx`).
+const STATUS_COLUMN_WIDTH: f32 = 28.0;
+
 /// One column a column picker lists (`ColumnSettingsOption` in
 /// `useTableColumnSettings.tsx`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -356,6 +365,81 @@ pub(super) enum TrackWidth {
     /// table) give way when they overflow. Every column of a children-mode
     /// table is a share, as `table-layout: auto` widens them in proportion.
     Share(f32),
+}
+
+/// The columns a table adds before its own.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct UtilityColumns {
+    pub(super) selection: bool,
+    pub(super) expansion: bool,
+    pub(super) status: bool,
+}
+
+impl UtilityColumns {
+    pub(super) fn count(self) -> usize {
+        usize::from(self.selection) + usize::from(self.expansion) + usize::from(self.status)
+    }
+
+    /// Their widths, the first less the `clip_left` that the container's
+    /// border takes of it.
+    pub(super) fn widths(self, clip_left: f32, pad_inline: f32) -> Vec<ColumnWidth> {
+        [
+            self.selection.then_some(SELECTION_COLUMN_WIDTH),
+            self.expansion.then_some(EXPANSION_COLUMN_WIDTH),
+            self.status
+                .then_some(STATUS_COLUMN_WIDTH.max(pad_inline * 2.0)),
+        ]
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(i, width)| {
+            let trim = if i == 0 { clip_left } else { 0.0 };
+            ColumnWidth::pixel((width - trim).max(0.0))
+        })
+        .collect()
+    }
+}
+
+/// The tracks of columns that ask for `widths`, of which a resize `set`
+/// some, and the table's least width.
+pub(super) fn column_tracks(widths: &[ColumnWidth], set: &[Option<f32>]) -> (Vec<TrackWidth>, f32) {
+    let any_set = set.iter().any(Option::is_some);
+    let total_proportion: f32 = widths
+        .iter()
+        .map(|width| match width {
+            ColumnWidth::Proportional { value, .. } => value.max(0.0),
+            ColumnWidth::Pixel(_) => 0.0,
+        })
+        .sum();
+    let tracks: Vec<TrackWidth> = widths
+        .iter()
+        .zip(set)
+        .map(|(&width, &set)| match (set, width) {
+            (Some(width), _) => TrackWidth::Fixed(width.max(0.0)),
+            (None, ColumnWidth::Pixel(width)) if any_set => TrackWidth::Fixed(width.max(0.0)),
+            (None, ColumnWidth::Pixel(width)) => TrackWidth::Pixel(width.max(0.0)),
+            (None, ColumnWidth::Proportional { value, .. }) if any_set => {
+                TrackWidth::Share(if total_proportion > 0.0 {
+                    value.max(0.0) / total_proportion
+                } else {
+                    0.0
+                })
+            }
+            (None, ColumnWidth::Proportional { value, .. }) => TrackWidth::Flex {
+                weight: value.max(0.0),
+            },
+        })
+        .collect();
+    // Set widths that overflow the table widen it.
+    let fixed: f32 = tracks
+        .iter()
+        .map(|track| match *track {
+            TrackWidth::Fixed(width) => width,
+            _ => 0.0,
+        })
+        .sum();
+    let min_width = plan_column_space(widths).table_min_width.max(fixed);
+    (tracks, min_width)
 }
 
 /// Shapes one line of text in the given type style to estimate its natural CSS

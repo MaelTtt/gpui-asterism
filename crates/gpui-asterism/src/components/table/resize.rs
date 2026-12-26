@@ -18,7 +18,7 @@ use crate::{
     theme::ColorExt as _,
 };
 
-use super::{ColumnResizeHandler, body::TablePaintCtx};
+use super::{ColumnResizeHandler, ColumnWidth, Table, body::TablePaintCtx};
 
 /// How long after a table last scrolled sideways its resize hints stay
 /// hidden (`useTableColumnResize.tsx`: `SCROLL_SETTLE_MS`).
@@ -35,8 +35,8 @@ const RESIZE_KEY_LARGE_STEP: f32 = 50.0;
 
 /// One resizable column as a resize starts (`ColumnSnapshot`).
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct ResizeSnapshot {
-    pub(super) key: SharedString,
+struct ResizeSnapshot {
+    key: SharedString,
     initial: f32,
     min: f32,
     max: f32,
@@ -44,8 +44,8 @@ pub(super) struct ResizeSnapshot {
 
 /// The columns a resize moves (`DragState`).
 #[derive(Clone, Debug)]
-pub(super) struct ResizeGesture {
-    pub(super) snapshots: Vec<ResizeSnapshot>,
+struct ResizeGesture {
+    snapshots: Vec<ResizeSnapshot>,
     resize: usize,
     /// The column a proportional column hands its resize to.
     neighbor: Option<usize>,
@@ -108,16 +108,22 @@ impl ResizeGesture {
 }
 
 /// A drag in flight.
-pub(super) struct ResizeDrag {
+struct ResizeDrag {
     key: SharedString,
     /// The pointer's x when it pressed.
     start: f32,
-    pub(super) gesture: ResizeGesture,
+    gesture: ResizeGesture,
     /// The widths the drag last reached, which the columns take meanwhile.
-    pub(super) widths: Vec<f32>,
+    widths: Vec<f32>,
 }
 
 impl ResizeDrag {
+    /// The width the drag gave `key`'s column.
+    fn width(&self, key: &SharedString) -> Option<f32> {
+        let at = self.gesture.snapshots.iter().position(|s| s.key == *key)?;
+        self.widths.get(at).copied()
+    }
+
     /// The columns' widths with the pointer at `x`.
     fn widths_at(&self, x: Pixels) -> Vec<f32> {
         self.gesture
@@ -137,21 +143,21 @@ fn inline_sign() -> f32 {
 /// drag moves (a non-resizable column or a utility column) under its
 /// track index, refilled each frame.
 #[derive(Default)]
-pub(super) struct ResizeLayout {
+struct ResizeLayout {
     table_width: f32,
     widths: HashMap<SharedString, f32>,
     fixed_widths: HashMap<usize, f32>,
 }
 
 #[derive(Default)]
-pub(super) struct ColumnResizeState {
-    pub(super) drag: Option<ResizeDrag>,
+struct ColumnResizeState {
+    drag: Option<ResizeDrag>,
     /// Whether the pointer is on the header row, which reveals every
     /// boundary (`--resize-hint`).
-    pub(super) header_hovered: bool,
+    header_hovered: bool,
     /// The column whose handle strip the pointer is on.
     hovered: Option<SharedString>,
-    pub(super) layout: Rc<RefCell<ResizeLayout>>,
+    layout: Rc<RefCell<ResizeLayout>>,
     /// How far the table was scrolled sideways when last drawn.
     scrolled: Option<Pixels>,
     /// Runs while the table scrolls and until it settles. The columns then
@@ -177,24 +183,111 @@ impl ColumnResizeState {
 }
 
 /// A resizable column (`resizable` not `false`).
-pub(super) struct ResizeColumn {
-    pub(super) key: SharedString,
-    pub(super) min: f32,
-    pub(super) proportional: bool,
+struct ResizeColumn {
+    key: SharedString,
+    min: f32,
+    proportional: bool,
 }
 
 /// What every handle of one table shares.
 pub(super) struct ResizePlan {
-    pub(super) table_id: ElementId,
-    pub(super) columns: Vec<ResizeColumn>,
-    pub(super) max: f32,
-    pub(super) requested: Vec<(SharedString, f32)>,
-    pub(super) layout: Rc<RefCell<ResizeLayout>>,
-    pub(super) state: Entity<ColumnResizeState>,
-    pub(super) on_end: ColumnResizeHandler,
+    table_id: ElementId,
+    columns: Vec<ResizeColumn>,
+    max: f32,
+    requested: Vec<(SharedString, f32)>,
+    layout: Rc<RefCell<ResizeLayout>>,
+    state: Entity<ColumnResizeState>,
+    on_end: ColumnResizeHandler,
+}
+
+impl Table {
+    /// The last resizable column when it is proportional: it fills what the
+    /// others leave, so it has no handle and keeps its width.
+    pub(super) fn flexing_column(&self) -> Option<usize> {
+        let last = self.columns.iter().rposition(|c| c.resizable)?;
+        matches!(
+            self.columns[last].effective_width(),
+            ColumnWidth::Proportional { .. }
+        )
+        .then_some(last)
+    }
+
+    /// What the resize handles share, if the columns can be resized.
+    pub(super) fn resize_plan(&self, window: &mut Window, cx: &mut App) -> Option<Rc<ResizePlan>> {
+        let on_end = self.on_column_resize_end.clone()?;
+        let columns: Vec<ResizeColumn> = self
+            .columns
+            .iter()
+            .filter(|column| column.resizable)
+            .map(|column| {
+                let (own_min, proportional) = match column.effective_width() {
+                    ColumnWidth::Proportional { min_width, .. } => (min_width, true),
+                    ColumnWidth::Pixel(width) => (width, false),
+                };
+                ResizeColumn {
+                    key: column.key.clone(),
+                    min: self.resize_min_width.unwrap_or(own_min),
+                    proportional,
+                }
+            })
+            .collect();
+        if columns.is_empty() {
+            return None;
+        }
+        let state = window.use_keyed_state(
+            (self.id.clone(), SharedString::from("column-resize")),
+            cx,
+            |_, _| ColumnResizeState::default(),
+        );
+        let layout = state.read(cx).layout.clone();
+        Some(Rc::new(ResizePlan {
+            table_id: self.id.clone(),
+            columns,
+            max: self.resize_max_width.unwrap_or(f32::INFINITY),
+            requested: self.column_widths.clone(),
+            layout,
+            state,
+            on_end,
+        }))
+    }
+
+    /// The width set for each column, if any. While a drag is in flight
+    /// every resizable column takes the width it reached; otherwise a
+    /// resizable column takes the width asked for.
+    pub(super) fn set_widths(&self, plan: Option<&ResizePlan>, cx: &App) -> Vec<Option<f32>> {
+        let drag = plan.and_then(|plan| plan.state.read(cx).drag.as_ref());
+        let flexing = self.flexing_column();
+        self.columns
+            .iter()
+            .enumerate()
+            .map(|(i, column)| {
+                drag.and_then(|drag| drag.width(&column.key)).or_else(|| {
+                    self.column_widths
+                        .iter()
+                        .find(|(key, _)| {
+                            column.resizable && flexing != Some(i) && *key == column.key
+                        })
+                        .map(|&(_, width)| width)
+                })
+            })
+            .collect()
+    }
 }
 
 impl ResizePlan {
+    /// Follows the pointer onto the header row and off it.
+    pub(super) fn header_hover(&self) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+        let state = self.state.clone();
+        move |hovered, _, cx| {
+            state.update(cx, |state, cx| {
+                if state.header_hovered != *hovered {
+                    state.header_hovered = *hovered;
+                    cx.notify();
+                }
+            });
+        }
+    }
+
     fn requested(&self, key: &SharedString) -> Option<f32> {
         self.requested
             .iter()

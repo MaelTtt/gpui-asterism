@@ -27,14 +27,14 @@ use crate::{
 };
 
 use super::{
-    BuildRow, EXPANSION_COLUMN_WIDTH, GroupHeaderRenderer, GroupToggleHandler, RowToggleHandler,
-    SELECTION_COLUMN_WIDTH,
+    BuildRow, GroupHeaderRenderer, GroupToggleHandler, RowToggleHandler,
     cells::{
         HeaderSlots, ICON_XSM_SIZE, render_data_cell, render_group_header, render_header_cell,
         render_row_status, render_utility_cell,
     },
-    columns::TrackWidth,
+    columns::{EXPANSION_COLUMN_WIDTH, SELECTION_COLUMN_WIDTH, TrackWidth, UtilityColumns},
     options::{TableColumnAlign, TableDividers, TableTextOverflow, TableVerticalAlign},
+    render::part,
     rows::TableRow,
     sticky::{RowCells, Sticky},
     tree::{render_tree_cell, strut_metrics},
@@ -66,8 +66,13 @@ pub(super) struct TablePaintCtx {
     pub(super) edge_inline_end: f32,
     pub(super) clip_top: f32,
     pub(super) clip_bottom: f32,
+    /// The container corners a bleeding table takes.
+    pub(super) corners: [f32; 4],
     pub(super) tracks: Vec<TrackWidth>,
     pub(super) col_aligns: Vec<TableColumnAlign>,
+    pub(super) utility: UtilityColumns,
+    pub(super) on_select_row: Option<RowToggleHandler>,
+    pub(super) on_toggle_expand: Option<RowToggleHandler>,
     pub(super) on_toggle_group: Option<GroupToggleHandler>,
     pub(super) group_header: Option<GroupHeaderRenderer>,
     pub(super) compact: bool,
@@ -100,6 +105,32 @@ pub(super) fn paint_under_rows(fills: UnderRows) -> impl IntoElement {
 }
 
 impl TablePaintCtx {
+    /// Whether a divider runs under `row`, or under its open detail, for the
+    /// row that comes next.
+    fn has_border_below(&self, row: &TableRow, is_last: bool) -> bool {
+        row.is_header_row
+            || row.group_header.is_some()
+            || (self.dividers.has_rows() && (!is_last || (row.expanded && row.detail.is_some())))
+    }
+
+    /// The corners a row takes there.
+    fn corners_at(&self, place: &RowPlace) -> [f32; 4] {
+        let [top_left, top_right, bottom_right, bottom_left] = self.corners;
+        let at = |edge: bool, corner: f32| if edge { corner } else { 0.0 };
+        [
+            at(place.is_top, top_left),
+            at(place.is_top, top_right),
+            at(place.is_bottom, bottom_right),
+            at(place.is_bottom, bottom_left),
+        ]
+    }
+
+    /// How far the selection column's checkbox sits past its cell's middle,
+    /// centered as the table's wider outer padding has it.
+    pub(super) fn selection_shift(&self) -> f32 {
+        ((self.edge_inline_start - self.pad_inline) * 0.5).max(0.0)
+    }
+
     pub(super) fn cell_pad_inline(
         &self,
         col_start: usize,
@@ -317,18 +348,28 @@ pub(super) struct BodyRows {
     pub(super) has_header: bool,
     /// The first row's ARIA index.
     pub(super) first_aria: usize,
-    /// The container corners a bleeding table takes.
-    pub(super) corners: [f32; 4],
-    pub(super) has_selection_col: bool,
-    pub(super) has_expansion_col: bool,
-    pub(super) has_status_col: bool,
-    pub(super) on_select_row: Option<RowToggleHandler>,
-    pub(super) on_toggle_expand: Option<RowToggleHandler>,
     pub(super) ctx: Rc<TablePaintCtx>,
 }
 
 impl BodyRows {
-    pub(super) fn render(
+    /// Draws `rows`, which are all of them.
+    pub(super) fn render_all(
+        &self,
+        rows: Vec<TableRow>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        let mut out = Vec::with_capacity(rows.len());
+        let mut above_has_border = self.has_header;
+        for (index, row) in rows.into_iter().enumerate() {
+            let has_border = self.ctx.has_border_below(&row, index + 1 == self.count);
+            out.extend(self.render(index, row, above_has_border, window, cx));
+            above_has_border = has_border;
+        }
+        out
+    }
+
+    fn render(
         &self,
         index: usize,
         row: TableRow,
@@ -337,34 +378,15 @@ impl BodyRows {
         cx: &mut App,
     ) -> Vec<AnyElement> {
         let is_last = index + 1 == self.count;
-        let is_top = !self.has_header && index == 0;
-        let [tl, tr, br, bl] = self.corners;
-        let corner = |at_edge: bool, corner: f32| if at_edge { corner } else { 0.0 };
-        render_row(
-            row,
+        let place = RowPlace {
             index,
-            self.first_aria + index,
+            aria_index: self.first_aria + index,
             above_has_border,
-            is_top,
+            is_top: !self.has_header && index == 0,
+            is_bottom: is_last,
             is_last,
-            is_last,
-            !is_last,
-            [
-                corner(is_top, tl),
-                corner(is_top, tr),
-                corner(is_last, br),
-                corner(is_last, bl),
-            ],
-            self.has_selection_col,
-            self.has_expansion_col,
-            self.has_status_col,
-            self.on_select_row.as_ref(),
-            self.on_toggle_expand.as_ref(),
-            &self.ctx,
-            &cx.tokens(),
-            window,
-            cx,
-        )
+        };
+        render_row(row, &place, &self.ctx, &cx.tokens(), window, cx)
     }
 
     /// Whether a divider runs above row `index` when every row is flat.
@@ -427,30 +449,283 @@ impl BodyRows {
     }
 }
 
-/// Renders one row (header, body, or footer) plus its optional expanded detail panel.
-pub(super) fn render_row(
-    mut row: TableRow,
-    display_index: usize,
-    aria_row_index: usize,
+/// Draws the rows of a table given as sections, one section after another.
+pub(super) struct SectionRows<'a> {
+    ctx: &'a TablePaintCtx,
+    next_aria: usize,
     above_has_border: bool,
-    is_top_row: bool,
-    is_bottom_row: bool,
-    is_last_in_section: bool,
-    below_has_row: bool,
-    row_corners: [f32; 4],
-    has_selection_col: bool,
-    has_expansion_col: bool,
-    has_status_col: bool,
-    on_select_row: Option<&RowToggleHandler>,
-    on_toggle_expand: Option<&RowToggleHandler>,
+}
+
+impl<'a> SectionRows<'a> {
+    /// `first_aria` is the first row's ARIA index.
+    pub(super) fn new(first_aria: usize, ctx: &'a TablePaintCtx) -> Self {
+        Self {
+            ctx,
+            next_aria: first_aria,
+            above_has_border: false,
+        }
+    }
+
+    /// Draws the next section, told whether others have rows above and
+    /// below it.
+    pub(super) fn render(
+        &mut self,
+        rows: Vec<TableRow>,
+        has_rows_above: bool,
+        has_rows_below: bool,
+        t: &Tokens,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<AnyElement> {
+        let count = rows.len();
+        let mut out = Vec::with_capacity(count);
+        for (index, row) in rows.into_iter().enumerate() {
+            let is_last = index + 1 == count;
+            let has_border = self.ctx.has_border_below(&row, is_last);
+            let place = RowPlace {
+                index,
+                aria_index: self.next_aria,
+                above_has_border: self.above_has_border,
+                is_top: !has_rows_above && index == 0,
+                is_bottom: is_last && !has_rows_below,
+                is_last,
+            };
+            out.extend(render_row(row, &place, self.ctx, t, window, cx));
+            self.above_has_border = has_border;
+            self.next_aria += 1;
+        }
+        out
+    }
+
+    /// The ARIA index of the last row drawn.
+    pub(super) fn last_aria(&self) -> usize {
+        self.next_aria.saturating_sub(1)
+    }
+}
+
+/// Where a row stands in its table.
+struct RowPlace {
+    /// Its position in its section.
+    index: usize,
+    aria_index: usize,
+    above_has_border: bool,
+    /// Whether it is the table's first row, and its last.
+    is_top: bool,
+    is_bottom: bool,
+    /// Whether it is its section's last row.
+    is_last: bool,
+}
+
+/// The checkbox that selects a row. A click on it, even a disabled one, does
+/// not toggle a row that does so on click (`row_clicks`).
+fn selection_box(
+    row: &TableRow,
+    row_id: &ElementId,
+    row_clicks: bool,
+    ctx: &TablePaintCtx,
+    cx: &App,
+) -> AnyElement {
+    let label = match &row.selection_label {
+        Some(label) => i18n::translate(
+            cx,
+            "@astryx.table.selection.selectRowNamed",
+            &[("label", label.clone().into())],
+        ),
+        None => i18n::translate(cx, "@astryx.table.selection.selectRow", &[]),
+    };
+    let row_key = row.key.clone();
+    let checkbox = Checkbox::new(part(row_id, "select"), label)
+        .size(ControlSize::Sm)
+        .label_hidden(true)
+        .checked(row.selected)
+        .disabled(row.selection_disabled)
+        .when_some(ctx.on_select_row.clone(), |this, handler| {
+            this.on_change(move |next, window, cx| handler(&(row_key.clone(), *next), window, cx))
+        });
+    if !row_clicks {
+        return checkbox.into_any_element();
+    }
+    div()
+        .id(part(row_id, "select-guard"))
+        .flex()
+        .on_click(|_, _, cx| cx.stop_propagation())
+        .child(checkbox)
+        .into_any_element()
+}
+
+/// The chevron that opens or closes a row's detail.
+fn expand_button(
+    row: &TableRow,
+    row_id: &ElementId,
+    ctx: &TablePaintCtx,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let id = part(row_id, "expand");
+    let focus = ControlFocus::new(&id, false, window, cx);
+    let icons = cx.theme().astryx().icons;
+    let size = t.space.s6.min(EXPANSION_COLUMN_WIDTH);
+    let degrees = turned(
+        part(row_id, "expand-chevron"),
+        if row.expanded { 90.0 } else { 0.0 },
+        window,
+        cx,
+    );
+    let row_key = row.key.clone();
+    let next_expanded = !row.expanded;
+    let label = match (row.expanded, &row.selection_label) {
+        (true, Some(label)) => i18n::translate(
+            cx,
+            "@astryx.tableRowExpansion.collapseRowNamed",
+            &[("label", label.clone().into())],
+        ),
+        (false, Some(label)) => i18n::translate(
+            cx,
+            "@astryx.tableRowExpansion.expandRowNamed",
+            &[("label", label.clone().into())],
+        ),
+        (true, None) => i18n::translate(cx, "@astryx.tableRowExpansion.collapseRow", &[]),
+        (false, None) => i18n::translate(cx, "@astryx.tableRowExpansion.expandRow", &[]),
+    };
+    // Astryx `useTableRowExpansion.tsx`: the chevron `<button>` is
+    // `inline-flex` aligned on its 12px `glyphBox` bottom baseline
+    // inside the body line box. When the body font's descent + half-
+    // leading extends further below the baseline than `(size - 12)/2`,
+    // the line box extends below the button by that overhang.
+    let (_, strut_below) = strut_metrics(&ctx.body_type, window);
+    let baseline_overhang = (strut_below - (size - ICON_XSM_SIZE) * 0.5).max(0.0);
+
+    div()
+        .id(id)
+        .relative()
+        .track_focus(&focus.handle.clone().tab_stop(true))
+        .role(Role::Button)
+        .aria_label(label)
+        .aria_expanded(row.expanded)
+        .size(px(size))
+        .when(baseline_overhang > 0.0, |this| {
+            this.mb(px(baseline_overhang))
+        })
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(t.radius.inner))
+        .cursor_pointer()
+        .text_color(t.color.icon_secondary.hsla())
+        .hover(|s| {
+            s.bg(t.color.overlay_hover.hsla())
+                .text_color(t.color.icon_primary.hsla())
+        })
+        .when_some(ctx.on_toggle_expand.clone(), |this, handler| {
+            this.on_click(move |_, window, cx| {
+                cx.stop_propagation();
+                handler(&(row_key.clone(), next_expanded), window, cx);
+            })
+        })
+        .child(disclosure_chevron(icons, ICON_XSM_SIZE, degrees))
+        .children(focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0))
+        .into_any_element()
+}
+
+/// The icon of a row's status, which its label names.
+fn status_mark(row: &TableRow, row_id: &ElementId, t: &Tokens, cx: &App) -> Option<AnyElement> {
+    let icon = render_row_status(row.status?, t, cx);
+    let Some(label) = row.status_label.clone() else {
+        return Some(icon);
+    };
+    let icon = div()
+        .id(part(row_id, "status"))
+        .role(Role::Image)
+        .aria_label(label.clone())
+        .child(icon);
+    Some(
+        Tooltip::new(part(row_id, "status-tooltip"), icon)
+            .content(label)
+            .into_any_element(),
+    )
+}
+
+/// The panel under an expanded row, `shown` from 0 (folded) to 1.
+fn detail_panel(
+    detail: AnyElement,
+    row_id: &ElementId,
+    shown: f32,
+    place: &RowPlace,
+    ctx: &TablePaintCtx,
+    t: &Tokens,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let id = part(row_id, "detail");
+    let width = |has_column: bool, width: f32| if has_column { width } else { 0.0 };
+    let indent = width(ctx.utility.selection, SELECTION_COLUMN_WIDTH)
+        + width(ctx.utility.expansion, EXPANSION_COLUMN_WIDTH);
+    // Astryx `useTableRowExpansion.tsx`: `expandedCell` uses `spacing-4`
+    // block padding and `spacing-5` inline-end padding.
+    let [pad_top, pad_bottom] = ctx.trimmed_pad(t.space.s4, false, place.is_bottom);
+    let panel = div()
+        .id(id.clone())
+        .w_full()
+        .pt(px(pad_top))
+        .pb(px(pad_bottom))
+        .pl(px(if indent > 0.0 {
+            indent + ctx.pad_inline
+        } else {
+            ctx.edge_inline_start
+        }))
+        .pr(px(t.space.s5))
+        .type_style(&ctx.body_type)
+        .text_color(ctx.text_primary.hsla())
+        .child(wrapped_content(detail));
+    let panel = if ctx.animated_layout {
+        Unfold::faded(&id, shown, panel, window, cx)
+            .spills_open()
+            .into_any_element()
+    } else {
+        panel.into_any_element()
+    };
+    // The row under a folded panel is trimmed, one over a panel is not:
+    // the panel takes the difference back as it folds.
+    let [untrimmed, trimmed] =
+        [false, place.is_bottom].map(|trim| ctx.cell_pad_block(false, trim)[1]);
+    let folded = (untrimmed - trimmed) * (1.0 - shown);
+    let [_, _, bottom_right, bottom_left] = ctx.corners_at(place);
+    // The divider stays out of the fold, which would clip it.
+    div()
+        .w_full()
+        .when(bottom_right > 0.0, |this| this.rounded_br(px(bottom_right)))
+        .when(bottom_left > 0.0, |this| this.rounded_bl(px(bottom_left)))
+        .when(folded > 0.0, |this| this.mb(px(-folded)))
+        .when(ctx.dividers.has_rows() && !place.is_last, |this| {
+            this.border_b(px(ctx.border_width))
+                .border_color(ctx.border_color.hsla())
+        })
+        .child(panel)
+        .into_any_element()
+}
+
+/// Renders one row (header, body, or footer) plus its optional expanded detail panel.
+fn render_row(
+    mut row: TableRow,
+    place: &RowPlace,
     ctx: &TablePaintCtx,
     t: &Tokens,
     window: &mut Window,
     cx: &mut App,
 ) -> Vec<AnyElement> {
+    let &RowPlace {
+        index,
+        aria_index: aria_row_index,
+        above_has_border,
+        is_top: is_top_row,
+        is_bottom: is_bottom_row,
+        is_last: is_last_in_section,
+    } = place;
+    let row_corners = ctx.corners_at(place);
     let total_cols = ctx.tracks.len();
     let is_header = row.is_header_row;
-    let is_even = display_index % 2 == 1;
+    let is_even = index % 2 == 1;
     let row_id: ElementId = (
         ctx.table_id.clone(),
         SharedString::from(format!("row-{aria_row_index}-{}", row.key)),
@@ -504,11 +779,6 @@ pub(super) fn render_row(
 
     let trim_top = is_top_row && ctx.clip_top > 0.0;
     let trim_bottom = !has_detail && is_bottom_row && ctx.clip_bottom > 0.0;
-    let sel_inline_shift = if ctx.edge_inline_start > ctx.pad_inline {
-        (ctx.edge_inline_start - ctx.pad_inline) * 0.5
-    } else {
-        0.0
-    };
 
     let mut rendered_cells: Vec<AnyElement> = Vec::with_capacity(total_cols);
     let mut col_cursor = 0;
@@ -517,180 +787,42 @@ pub(super) fn render_row(
         && ctx.on_toggle_tree_row.is_some()
         && row.tree.is_some_and(|meta| meta.has_children);
     let detail_toggles =
-        !is_header && ctx.expand_row_click && on_toggle_expand.is_some() && row.expandable;
+        !is_header && ctx.expand_row_click && ctx.on_toggle_expand.is_some() && row.expandable;
     let row_clicks = tree_toggles || detail_toggles;
 
-    if !is_header && has_selection_col {
-        let cb_id: ElementId = (row_id.clone(), SharedString::from("select")).into();
-        let cb_el = if row.selectable {
-            let label = match &row.selection_label {
-                Some(label) => i18n::translate(
-                    cx,
-                    "@astryx.table.selection.selectRowNamed",
-                    &[("label", label.clone().into())],
-                ),
-                None => i18n::translate(cx, "@astryx.table.selection.selectRow", &[]),
-            };
-            let row_key = row.key.clone();
-            let handler = on_select_row.cloned();
-            let mut cb = Checkbox::new(cb_id, label)
-                .size(ControlSize::Sm)
-                .label_hidden(true)
-                .checked(row.selected)
-                .disabled(row.selection_disabled);
-            if let Some(handler) = handler {
-                cb = cb.on_change(move |next, window, cx| {
-                    handler(&(row_key.clone(), *next), window, cx)
-                });
-            }
-            // A click on the checkbox, even a disabled one, does not toggle
-            // a row that expands on click.
-            Some(if row_clicks {
-                div()
-                    .id((row_id.clone(), SharedString::from("select-guard")))
-                    .flex()
-                    .on_click(|_, _, cx| cx.stop_propagation())
-                    .child(cb)
-                    .into_any_element()
-            } else {
-                cb.into_any_element()
-            })
-        } else {
-            None
-        };
-        let cell_id: ElementId = (row_id.clone(), SharedString::from("sel-cell")).into();
+    let utility = if is_header {
+        UtilityColumns::default()
+    } else {
+        ctx.utility
+    };
+    let utility_cells = [
+        utility.selection.then(|| {
+            let select = row
+                .selectable
+                .then(|| selection_box(&row, &row_id, row_clicks, ctx, cx));
+            ("sel-cell", ctx.selection_shift(), select)
+        }),
+        utility.expansion.then(|| {
+            let expands =
+                row.expandable && (row.detail.is_some() || ctx.on_toggle_expand.is_some());
+            let expand = expands.then(|| expand_button(&row, &row_id, ctx, t, window, cx));
+            ("exp-cell", 0.0, expand)
+        }),
+        utility
+            .status
+            .then(|| ("status-cell", 0.0, status_mark(&row, &row_id, t, cx))),
+    ];
+    for (name, shift, content) in utility_cells.into_iter().flatten() {
         rendered_cells.push(render_utility_cell(
-            cell_id,
+            part(&row_id, name),
             col_cursor,
             total_cols,
             false,
             row_bottom_border,
             trim_top,
             trim_bottom,
-            if col_cursor == 0 {
-                sel_inline_shift
-            } else {
-                0.0
-            },
-            cb_el,
-            ctx,
-        ));
-        col_cursor += 1;
-    }
-
-    if !is_header && has_expansion_col {
-        let exp_id: ElementId = (row_id.clone(), SharedString::from("expand")).into();
-        let exp_el = if row.expandable && (row.detail.is_some() || on_toggle_expand.is_some()) {
-            let focus = ControlFocus::new(&exp_id, false, window, cx);
-            let icons = cx.theme().astryx().icons;
-            let btn_size = t.space.s6.min(EXPANSION_COLUMN_WIDTH);
-            let degrees = turned(
-                (row_id.clone(), SharedString::from("expand-chevron")),
-                if row.expanded { 90.0 } else { 0.0 },
-                window,
-                cx,
-            );
-            let row_key = row.key.clone();
-            let next_expanded = !row.expanded;
-            let a11y_label = match (row.expanded, &row.selection_label) {
-                (true, Some(l)) => i18n::translate(
-                    cx,
-                    "@astryx.tableRowExpansion.collapseRowNamed",
-                    &[("label", l.clone().into())],
-                ),
-                (false, Some(l)) => i18n::translate(
-                    cx,
-                    "@astryx.tableRowExpansion.expandRowNamed",
-                    &[("label", l.clone().into())],
-                ),
-                (true, None) => i18n::translate(cx, "@astryx.tableRowExpansion.collapseRow", &[]),
-                (false, None) => i18n::translate(cx, "@astryx.tableRowExpansion.expandRow", &[]),
-            };
-            // Astryx `useTableRowExpansion.tsx`: the chevron `<button>` is
-            // `inline-flex` aligned on its 12px `glyphBox` bottom baseline
-            // inside the body line box. When the body font's descent + half-
-            // leading extends further below the baseline than `(btn_size - 12)/2`,
-            // the line box extends below the button by that overhang.
-            let (_, strut_below) = strut_metrics(&ctx.body_type, window);
-            let btn_below = (btn_size - ICON_XSM_SIZE) * 0.5;
-            let baseline_overhang = (strut_below - btn_below).max(0.0);
-
-            let btn = div()
-                .id(exp_id)
-                .relative()
-                .track_focus(&focus.handle.clone().tab_stop(true))
-                .role(Role::Button)
-                .aria_label(a11y_label)
-                .aria_expanded(row.expanded)
-                .size(px(btn_size))
-                .when(baseline_overhang > 0.0, |this| {
-                    this.mb(px(baseline_overhang))
-                })
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(t.radius.inner))
-                .cursor_pointer()
-                .text_color(t.color.icon_secondary.hsla())
-                .hover(|s| {
-                    s.bg(t.color.overlay_hover.hsla())
-                        .text_color(t.color.icon_primary.hsla())
-                })
-                .when_some(on_toggle_expand.cloned(), |this, handler| {
-                    this.on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        handler(&(row_key.clone(), next_expanded), window, cx);
-                    })
-                })
-                .child(disclosure_chevron(icons, ICON_XSM_SIZE, degrees))
-                .children(focus.ring(t, t.focus.outline_color, t.radius.inner, 0.0));
-            Some(btn.into_any_element())
-        } else {
-            None
-        };
-        let cell_id: ElementId = (row_id.clone(), SharedString::from("exp-cell")).into();
-        rendered_cells.push(render_utility_cell(
-            cell_id,
-            col_cursor,
-            total_cols,
-            false,
-            row_bottom_border,
-            trim_top,
-            trim_bottom,
-            0.0,
-            exp_el,
-            ctx,
-        ));
-        col_cursor += 1;
-    }
-
-    if !is_header && has_status_col {
-        let status = row.status.map(|s| render_row_status(s, t, cx));
-        let st_el = status.map(|icon| match row.status_label {
-            Some(label) => {
-                let id = |part: &'static str| ElementId::from((row_id.clone(), part));
-                let icon = div()
-                    .id(id("status"))
-                    .role(Role::Image)
-                    .aria_label(label.clone())
-                    .child(icon);
-                Tooltip::new(id("status-tooltip"), icon)
-                    .content(label)
-                    .into_any_element()
-            }
-            None => icon,
-        });
-        let cell_id: ElementId = (row_id.clone(), SharedString::from("status-cell")).into();
-        rendered_cells.push(render_utility_cell(
-            cell_id,
-            col_cursor,
-            total_cols,
-            false,
-            row_bottom_border,
-            trim_top,
-            trim_bottom,
-            0.0,
-            st_el,
+            shift,
+            content,
             ctx,
         ));
         col_cursor += 1;
@@ -734,7 +866,7 @@ pub(super) fn render_row(
                 true,
                 false,
                 above_has_border,
-                below_has_row,
+                !is_bottom_row,
                 Some(&cell.style),
                 None,
                 HeaderSlots::default(),
@@ -771,7 +903,7 @@ pub(super) fn render_row(
             .zip(row.tree)
             .map(|(toggle, meta)| (toggle, (row.key.clone(), !meta.expanded)));
         let detail = detail_toggles
-            .then(|| on_toggle_expand.cloned())
+            .then(|| ctx.on_toggle_expand.clone())
             .flatten()
             .map(|toggle| (toggle, (row.key.clone(), !row.expanded)));
         let nested = NestedPress::of(&row_id, window, cx);
@@ -818,7 +950,7 @@ pub(super) fn render_row(
                 .on_any_mouse_down(nested.watch())
                 .on_click(on_click)
         })
-        .when(has_selection_col && row.selected && !is_header, |this| {
+        .when(utility.selection && row.selected, |this| {
             this.aria_selected(true)
         })
         .map(|this| {
@@ -842,59 +974,16 @@ pub(super) fn render_row(
     let mut out = vec![row_el];
 
     if let Some(detail) = row.detail.filter(|_| has_detail) {
-        let detail_border = ctx.dividers.has_rows() && !is_last_in_section;
-        let detail_id: ElementId = (row_id, SharedString::from("detail")).into();
-        let indent = if has_selection_col {
-            SELECTION_COLUMN_WIDTH
-        } else {
-            0.0
-        } + if has_expansion_col {
-            EXPANSION_COLUMN_WIDTH
-        } else {
-            0.0
-        };
-        // Astryx `useTableRowExpansion.tsx`: `expandedCell` uses `spacing-4`
-        // block padding and `spacing-5` inline-end padding.
-        let [detail_pt, detail_pb] = ctx.trimmed_pad(t.space.s4, false, is_bottom_row);
-        let panel = div()
-            .id(detail_id.clone())
-            .w_full()
-            .pt(px(detail_pt))
-            .pb(px(detail_pb))
-            .pl(px(if indent > 0.0 {
-                indent + ctx.pad_inline
-            } else {
-                ctx.edge_inline_start
-            }))
-            .pr(px(t.space.s5))
-            .type_style(&ctx.body_type)
-            .text_color(ctx.text_primary.hsla())
-            .child(wrapped_content(detail));
-        let panel = if ctx.animated_layout {
-            Unfold::faded(&detail_id, panel_shown, panel, window, cx)
-                .spills_open()
-                .into_any_element()
-        } else {
-            panel.into_any_element()
-        };
-        // The row under a folded panel is trimmed, one over a panel is not:
-        // the panel takes the difference back as it folds.
-        let [untrimmed, trimmed] =
-            [false, is_bottom_row].map(|trim| ctx.cell_pad_block(false, trim)[1]);
-        let folded = (untrimmed - trimmed) * (1.0 - panel_shown);
-        // The divider stays out of the fold, which would clip it.
-        let detail_el = div()
-            .w_full()
-            .when(c_br > 0.0, |this| this.rounded_br(px(c_br)))
-            .when(c_bl > 0.0, |this| this.rounded_bl(px(c_bl)))
-            .when(folded > 0.0, |this| this.mb(px(-folded)))
-            .when(detail_border, |this| {
-                this.border_b(px(ctx.border_width))
-                    .border_color(ctx.border_color.hsla())
-            })
-            .child(panel)
-            .into_any_element();
-        out.push(detail_el);
+        out.push(detail_panel(
+            detail,
+            &row_id,
+            panel_shown,
+            place,
+            ctx,
+            t,
+            window,
+            cx,
+        ));
     }
 
     out
