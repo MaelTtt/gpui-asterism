@@ -554,9 +554,7 @@ masks or slanting a font without italics.
   own are (`headings`), and for others each item names its heading's child
   index in the scroll container (`OutlineItem::target`), whose
   `ScrollHandle` the app passes; there is no nearest scrollable ancestor to
-  find. A link lands on its heading at once, as Astryx does
-  under reduced motion, so its navigate end follows its start in the same
-  frame. Astryx's `href` hash and its `linkComponent` have no GPUI
+  find. Astryx's `href` hash and its `linkComponent` have no GPUI
   counterpart. Each link is one line, so the active bar is placed from its
   index rather than anchored to the link (CSS anchor positioning).
 - `Carousel` has no iOS paging (`hasSnap` with a `useSnapPaging()` value):

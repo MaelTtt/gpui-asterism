@@ -48,7 +48,9 @@ impl MarkdownHeadings {
         let Some(top) = self.top(id) else {
             return false;
         };
-        scroll_to(&self.scroll, top, 0.0);
+        let scrolled = scrolled_to(&self.scroll, top, 0.0);
+        self.scroll
+            .set_offset(Point::new(self.scroll.offset().x, px(-scrolled)));
         window.refresh();
         true
     }
@@ -75,12 +77,11 @@ impl MarkdownHeadings {
     }
 }
 
-/// Scrolls what is at `top` with nothing scrolled to `offset` below the top
-/// of `handle`'s container, as far as the scroll goes.
-pub(crate) fn scroll_to(handle: &ScrollHandle, top: Pixels, offset: f32) {
-    let max = f32::from(handle.max_offset().y);
-    let y = (f32::from(handle.bounds().top() - top) + offset).clamp(-max, 0.0);
-    handle.set_offset(Point::new(handle.offset().x, px(y)));
+/// How far `handle`'s container scrolls to show what is at `top` with nothing
+/// scrolled `offset` below its own top, or as near as the scroll goes.
+pub(crate) fn scrolled_to(handle: &ScrollHandle, top: Pixels, offset: f32) -> f32 {
+    let max = f32::from(handle.max_offset().y).max(0.0);
+    (f32::from(top - handle.bounds().top()) - offset).clamp(0.0, max)
 }
 
 impl OutlineItem {

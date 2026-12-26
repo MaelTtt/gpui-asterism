@@ -20,7 +20,10 @@ use crate::{
 use gpui::accesskit::AriaCurrent;
 
 use super::{
-    MarkdownHeadings, astryx_values, focus::ControlFocus, markdown::headings::scroll_to,
+    MarkdownHeadings, astryx_values,
+    focus::ControlFocus,
+    markdown::headings::scrolled_to,
+    smooth_scroll::{EDGE_TOLERANCE, SmoothScroll, scroll_position},
     truncate::truncated_line,
 };
 use crate::{
@@ -121,6 +124,17 @@ struct OutlineState {
     /// Whether a frame was asked for to resolve once the scroll container
     /// has been laid out.
     waited: bool,
+    /// The scroll to the heading of a link that was activated.
+    travel: Option<Travel>,
+}
+
+/// A smooth scroll to a heading.
+#[derive(Clone)]
+struct Travel {
+    id: SharedString,
+    scroll: SmoothScroll,
+    /// How far it last scrolled the container.
+    shown: f32,
 }
 
 /// A page's table of contents, as Astryx's `Outline`: each heading a link
@@ -136,7 +150,8 @@ struct OutlineState {
 /// index](OutlineItem::target)), it follows the scroll and marks the last
 /// heading whose top has reached the container's top (plus
 /// [`offset`](Self::offset)), or the last item once the container is
-/// scrolled to the end. Activating a link scrolls its heading there.
+/// scrolled to the end. Activating a link scrolls its heading there,
+/// smoothly unless motion is reduced, and marks it once it is there.
 ///
 /// ```no_run
 /// # use gpui_asterism::*;
@@ -329,9 +344,27 @@ impl RenderOnce for Outline {
             active: first,
             seen: None,
             waited: false,
+            travel: None,
+        });
+        let shared = Rc::new(Navigation {
+            controlled,
+            state: state.clone(),
+            on_active_id_change: self.on_active_id_change.clone(),
+            on_navigate_start: self.on_navigate_start.clone(),
+            on_navigate_end: self.on_navigate_end.clone(),
+            offset: self.offset,
+            scroll_handle: self
+                .scroll_on_click
+                .then(|| self.scroll_handle.clone())
+                .flatten(),
+            headings: self.headings.clone(),
         });
 
-        if !controlled && let Some(handle) = &self.scroll_handle {
+        let travels = shared.advance(window, cx);
+        if !controlled
+            && !travels
+            && let Some(handle) = &self.scroll_handle
+        {
             let laid_out = handle.children_count() > 0;
             let now = Scroll::of(handle);
             let snapshot = state.read(cx);
@@ -399,20 +432,6 @@ impl RenderOnce for Outline {
         let radius = t.radius.element;
         let indents = [t.space.s3, t.space.s7, t.space.s11, t.space.s12];
         let pad_end = t.space.s2;
-
-        let shared = Rc::new(Navigation {
-            controlled,
-            state: state.clone(),
-            on_active_id_change: self.on_active_id_change.clone(),
-            on_navigate_start: self.on_navigate_start.clone(),
-            on_navigate_end: self.on_navigate_end.clone(),
-            offset: self.offset,
-            scroll_handle: self
-                .scroll_on_click
-                .then(|| self.scroll_handle.clone())
-                .flatten(),
-            headings: self.headings.clone(),
-        });
 
         let links = self.items.iter().enumerate().map(|(ix, item)| {
             let is_active = active_index == Some(ix);
@@ -512,6 +531,7 @@ impl RenderOnce for Outline {
 }
 
 /// What activating a link needs, shared by every link of one render.
+#[derive(Clone)]
 struct Navigation {
     controlled: bool,
     state: gpui::Entity<OutlineState>,
@@ -524,35 +544,109 @@ struct Navigation {
 }
 
 impl Navigation {
-    /// Astryx's `scrollTo`: report the start, scroll the heading into place,
-    /// mark it active and report the end. GPUI scrolls at once, as Astryx
-    /// does under reduced motion, so the navigation lands right away.
+    /// Astryx's `scrollTo`: reports the start and scrolls to the heading,
+    /// smoothly unless motion is reduced. The outline that keeps its active
+    /// item marks this one once it is there, not the ones on the way.
     fn go(&self, item: &OutlineItem, window: &mut Window, cx: &mut App) {
         let id = &item.id;
+        let before = self.state.update(cx, |state, _| state.travel.take());
+        if let (Some(before), Some(handler)) = (before, &self.on_navigate_end) {
+            handler(&before.id, window, cx);
+        }
         if let Some(handler) = &self.on_navigate_start {
             handler(id, window, cx);
         }
+        if self.controlled
+            && let Some(handler) = &self.on_active_id_change
+        {
+            handler(id, window, cx);
+        }
+        window.refresh();
         if let Some(handle) = &self.scroll_handle
             && let Some(top) = item.top(handle, self.headings.as_ref())
         {
-            scroll_to(handle, top, self.offset);
+            let from = f32::from(-handle.offset().y);
+            let to = scroll_position(scrolled_to(handle, top, self.offset), window.scale_factor());
+            if !cx.reduce_motion() && (to - from).abs() > EDGE_TOLERANCE {
+                let travel = Travel {
+                    id: id.clone(),
+                    scroll: SmoothScroll::new(from, to, cx.background_executor().now()),
+                    shown: from,
+                };
+                self.state
+                    .update(cx, |state, _| state.travel = Some(travel));
+                return;
+            }
+            handle.set_offset(Point::new(handle.offset().x, px(-to)));
         }
-        if !self.controlled {
-            let seen = self.scroll_handle.as_ref().map(Scroll::of);
-            self.state.update(cx, |state, _| {
-                state.active = Some(id.clone());
-                if seen.is_some() {
-                    state.seen = seen;
-                }
-            });
+        self.arrive(id, window, cx);
+    }
+
+    /// Moves the scroll to a heading on, if there is one. Returns whether it
+    /// goes on after this frame.
+    fn advance(&self, window: &mut Window, cx: &mut App) -> bool {
+        let Some(mut travel) = self.state.read(cx).travel.clone() else {
+            return false;
+        };
+        let offset = self.scroll_handle.as_ref().map(ScrollHandle::offset);
+        // Anything else that moves the container ends it.
+        if offset.is_none_or(|offset| (f32::from(offset.y) + travel.shown).abs() > 0.01) {
+            self.state.update(cx, |state, _| state.travel = None);
+            if let Some(handler) = self.on_navigate_end.clone() {
+                window.defer(cx, move |window, cx| handler(&travel.id, window, cx));
+            }
+            return false;
         }
-        if let Some(handler) = &self.on_active_id_change {
+        let (at, arrived) = if cx.reduce_motion() {
+            (travel.scroll.to(), true)
+        } else {
+            travel.scroll.at(cx.background_executor().now())
+        };
+        if let Some(handle) = &self.scroll_handle {
+            handle.set_offset(Point::new(handle.offset().x, px(-at)));
+        }
+        if arrived {
+            self.state.update(cx, |state, _| state.travel = None);
+            self.mark(&travel.id, cx);
+            let this = self.clone();
+            window.defer(cx, move |window, cx| this.report(&travel.id, window, cx));
+        } else {
+            travel.shown = at;
+            self.state
+                .update(cx, |state, _| state.travel = Some(travel));
+            window.request_animation_frame();
+        }
+        !arrived
+    }
+
+    fn arrive(&self, id: &SharedString, window: &mut Window, cx: &mut App) {
+        self.mark(id, cx);
+        self.report(id, window, cx);
+    }
+
+    /// Marks `id` active until the container scrolls again.
+    fn mark(&self, id: &SharedString, cx: &mut App) {
+        if self.controlled {
+            return;
+        }
+        let seen = self.scroll_handle.as_ref().map(Scroll::of);
+        self.state.update(cx, |state, _| {
+            state.active = Some(id.clone());
+            if seen.is_some() {
+                state.seen = seen;
+            }
+        });
+    }
+
+    fn report(&self, id: &SharedString, window: &mut Window, cx: &mut App) {
+        if !self.controlled
+            && let Some(handler) = &self.on_active_id_change
+        {
             handler(id, window, cx);
         }
         if let Some(handler) = &self.on_navigate_end {
             handler(id, window, cx);
         }
-        window.refresh();
     }
 }
 

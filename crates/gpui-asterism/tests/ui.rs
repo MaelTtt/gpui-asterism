@@ -4186,13 +4186,20 @@ fn an_outline_follows_the_scroll_and_scrolls_to_a_clicked_heading(cx: &mut TestA
 
     let (x, y) = center_of_label(cx, "Beta");
     click(cx, x, y);
-    cx.run_until_parked();
+    settle(cx);
+    wait(cx, 60);
+    settle(cx);
+    let midway = f32::from(page.offset().y);
+    assert!((-119.0..-61.0).contains(&midway), "on its way: {midway}");
+    assert_eq!(take(&log), ["start b"], "nothing is marked on the way");
+    wait(cx, 500);
+    settle(cx);
     assert_eq!(
         f32::from(page.offset().y),
         -60.0,
         "Beta's heading lands at the top"
     );
-    assert_eq!(take(&log), ["start b", "active b", "end b"]);
+    assert_eq!(take(&log), ["active b", "end b"]);
     cx.update(|window, cx| window.draw(cx).clear(cx));
     cx.run_until_parked();
     assert!(
@@ -4202,13 +4209,37 @@ fn an_outline_follows_the_scroll_and_scrolls_to_a_clicked_heading(cx: &mut TestA
 
     let (x, y) = center_of_label(cx, "Delta");
     click(cx, x, y);
-    cx.run_until_parked();
+    settle(cx);
+    wait(cx, 60);
+    settle(cx);
+    wheel(cx, 200.0);
+    settle(cx);
+    assert_eq!(page.offset().y, px(0.0), "the wheel takes over");
+    assert_eq!(take(&log), ["start d", "end d", "active a"]);
+
+    let (x, y) = center_of_label(cx, "Alpha");
+    let (delta_x, delta_y) = center_of_label(cx, "Delta");
+    page.set_offset(point(px(0.0), px(-60.0)));
+    settle(cx);
+    take(&log);
+    click(cx, x, y);
+    settle(cx);
+    click(cx, delta_x, delta_y);
+    settle(cx);
+    assert_eq!(take(&log), ["start a", "end a", "start d"]);
+    wait(cx, 500);
+    settle(cx);
     assert_eq!(
         f32::from(page.offset().y),
         -120.0,
         "a heading near the end scrolls as far as the scroll goes"
     );
-    assert_eq!(take(&log), ["start d", "active d", "end d"]);
+    assert_eq!(take(&log), ["active d", "end d"]);
+
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    click(cx, x, y);
+    assert_eq!(page.offset().y, px(0.0), "at once with reduced motion");
+    assert_eq!(take(&log), ["start a", "active a", "end a"]);
 }
 
 /// An outline read from a Markdown source follows the document's headings,
@@ -4257,6 +4288,8 @@ fn an_outline_follows_the_headings_of_a_markdown(cx: &mut TestAppContext) {
 
     let (x, y) = center_of_label(cx, "Beta");
     click(cx, x, y);
+    settle(cx);
+    wait(cx, 1000);
     settle(cx);
     assert_eq!(*active.borrow(), "beta");
     let beta = f32::from(scroll.offset().y);
