@@ -7957,6 +7957,163 @@ fn a_dialog_traps_focus_and_gives_it_back(cx: &mut TestAppContext) {
     assert!(open.get(), "focus went back to the opener");
 }
 
+/// A dialog that the page removes to close it, holding a popover and a
+/// button that goes away when pressed.
+fn removable_dialog(open: &Rc<Cell<bool>>) -> impl Fn() -> AnyElement + 'static {
+    let open = open.clone();
+    let has_button = Rc::new(Cell::new(true));
+    move || {
+        let (opens, closes) = (open.clone(), open.clone());
+        let goes = has_button.clone();
+        div()
+            .size_full()
+            .child(Button::new("opener", "Open").on_click(move |_, _, _| opens.set(true)))
+            .when(open.get(), |this| {
+                this.child(
+                    Dialog::new("dialog")
+                        .open(true)
+                        .width(px(200.0))
+                        .on_open_change(move |open, _, _| closes.set(*open))
+                        .child(
+                            Popover::new("popover", Button::new("more", "More"))
+                                .content(Button::new("details", "Details")),
+                        )
+                        .when(has_button.get(), |this| {
+                            this.child(Button::new("once", "Once").on_click(move |_, _, _| {
+                                goes.set(false);
+                            }))
+                        }),
+                )
+            })
+            .child(ToastViewport::new())
+            .into_any_element()
+    }
+}
+
+#[gpui::test]
+fn a_backdrop_press_begins_and_ends_there_and_closes_one_layer(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(true));
+    let cx = mount_in_root(cx, removable_dialog(&open));
+    activate(cx);
+    settle(cx);
+    let (outside, inside) = (point(px(4.0), px(290.0)), center_of_label(cx, "Once"));
+    let inside = point(px(inside.0), px(inside.1 + 24.0));
+    for (from, to) in [(inside, outside), (outside, inside)] {
+        cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::default());
+        cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
+        settle(cx);
+        assert!(open.get(), "a press from {from:?} to {to:?}");
+    }
+    let (x, y) = center_of_label(cx, "More");
+    click(cx, x, y);
+    settle(cx);
+    let popovers = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.find_all_by_label("Details").len())
+    };
+    assert_eq!(popovers(cx), 1);
+    click(cx, 4.0, 290.0);
+    settle(cx);
+    assert_eq!(popovers(cx), 0, "the first press closes the popover");
+    assert!(open.get(), "and leaves the dialog");
+    click(cx, 4.0, 290.0);
+    assert!(!open.get(), "the next one closes it");
+}
+
+#[gpui::test]
+fn a_dialog_takes_escape_and_returns_focus_wherever_it_went(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, removable_dialog(&open));
+    activate(cx);
+    press(cx, "tab");
+    for tabs in 0..3 {
+        press(cx, "enter");
+        settle(cx);
+        assert!(open.get());
+        for _ in 0..tabs {
+            press(cx, "tab");
+        }
+        press(cx, "escape");
+        settle(cx);
+        assert!(!open.get());
+        let focused = focused_button(cx);
+        assert_eq!(focused.as_deref(), Some("Open"), "after {tabs} tabs");
+    }
+
+    press(cx, "enter");
+    settle(cx);
+    let (x, y) = center_of_label(cx, "Once");
+    click(cx, x, y);
+    settle(cx);
+    assert_eq!(focused_button(cx), None, "the focused button is gone");
+    press(cx, "escape");
+    assert!(!open.get(), "Escape still closes the dialog");
+    settle(cx);
+    assert_eq!(focused_button(cx).as_deref(), Some("Open"));
+
+    press(cx, "enter");
+    settle(cx);
+    let error = ToastOptions::new("Offline").kind(ToastType::Error);
+    cx.update(|_, cx| show_toast(error, cx));
+    settle_toasts(cx);
+    press(cx, "f6");
+    let dismiss = Some("Dismiss notification");
+    assert_eq!(focused_button(cx).as_deref(), dismiss);
+    press(cx, "escape");
+    assert!(!open.get(), "from a toast too");
+}
+
+#[gpui::test]
+fn dismissing_toasts_hands_focus_on_and_then_back(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .size_full()
+            .child(Button::new("page", "Page"))
+            .child(ToastViewport::new())
+            .into_any_element()
+    });
+    activate(cx);
+    press(cx, "tab");
+    for name in ["One", "Two", "Three"] {
+        let toast = ToastOptions::new(name).kind(ToastType::Error);
+        cx.update(|_, cx| show_toast(toast, cx));
+        settle_toasts(cx);
+    }
+    assert_eq!(focused_button(cx).as_deref(), Some("Page"));
+    // A click rather than F6 moves focus in.
+    let closes = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            let mut closes: Vec<_> = window
+                .find_all_by_label("Dismiss notification")
+                .iter()
+                .map(|close| (f32::from(close.bounds().center().y), close.focused()))
+                .collect();
+            closes.sort_by(|a, b| a.0.total_cmp(&b.0));
+            closes
+        })
+    };
+    let x = cx.update(|window, _| {
+        let close = window.find_all_by_label("Dismiss notification")[0].bounds();
+        f32::from(close.center().x)
+    });
+    let y = closes(cx)[1].0;
+    click(cx, x, y);
+    settle_toasts(cx);
+    let focused = |cx: &mut VisualTestContext| {
+        let closes = closes(cx).into_iter();
+        closes
+            .map(|(_, focused)| focused == Some(true))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(focused(cx), [false, true], "the newer neighbor");
+    press(cx, "enter");
+    settle_toasts(cx);
+    assert_eq!(focused(cx), [true], "the older one, with no newer left");
+    press(cx, "enter");
+    settle_toasts(cx);
+    assert_eq!(shown_toasts(cx), 0);
+    assert_eq!(focused_button(cx).as_deref(), Some("Page"));
+}
+
 /// An alert dialog whose open state is `open`, reporting each request to
 /// close it into `requests` and counting its actions in `actions`, after a
 /// button that opens it.
@@ -11721,6 +11878,21 @@ fn a_hover_card_waits_longer_stays_for_the_pointer_and_survives_a_press(cx: &mut
     );
     wait(cx, 100);
     assert!(tooltip_shown(cx, &shown).is_none(), "then it hides");
+
+    // Escape while the pointer is on the card, which then hears nothing of
+    // the pointer leaving it.
+    hover(cx, 10.0, 10.0);
+    wait(cx, 350);
+    let (x, y) = tooltip_shown(cx, &shown).expect("shown again");
+    hover(cx, x, y);
+    press(cx, "escape");
+    assert!(tooltip_shown(cx, &shown).is_none(), "Escape hides it");
+    hover(cx, 10.0, 10.0);
+    wait(cx, 350);
+    assert!(tooltip_shown(cx, &shown).is_some());
+    hover(cx, 290.0, 290.0);
+    wait(cx, 250);
+    assert!(tooltip_shown(cx, &shown).is_none(), "and it hides again");
 }
 
 #[gpui::test]

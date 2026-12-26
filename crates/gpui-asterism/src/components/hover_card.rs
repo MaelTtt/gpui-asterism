@@ -107,9 +107,8 @@ impl HoverCard {
         self
     }
 
-    /// Shows the card while `open`, whatever the user does. Focus that would
-    /// show a closed one, and Escape on an open one, are reported with
-    /// [`on_open_change`](Self::on_open_change).
+    /// Shows the card while `open`, whatever the user does. Escape on an open
+    /// one is reported with [`on_open_change`](Self::on_open_change).
     #[must_use]
     pub fn open(mut self, open: bool) -> Self {
         self.inner = self.inner.open(open);

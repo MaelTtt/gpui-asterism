@@ -397,6 +397,8 @@ masks or slanting a font without italics.
   or any CSS length. The dialog does not see the title of a
   `DialogHeader` it holds inside a `Layout` (Astryx links them through
   `aria-labelledby`, and GPUI has no relations), so `aria_label` names it.
+  Focus goes to the dialog itself as it opens, where Astryx's goes to its
+  title or, without one, to the first control: Tab reaches that control.
 - `BottomSheet` follows Astryx's mouse and pen drags. Its touch drags
   (UIKit's rubber band and release), the room it makes for an on-screen
   keyboard, haptics, a device's safe area and `BottomSheetSwitcher` with
@@ -409,8 +411,8 @@ masks or slanting a font without italics.
   heights and `padding` are in pixels or a share of the window, where
   Astryx also takes any CSS length and a spacing step.
 - `Drawer` is not a native `<dialog>`: without a scrim it is a panel drawn
-  over the page that leaves the page usable, and Escape closes it while
-  focus is on the page unless another modal layer holds focus, where
+  over the page that leaves the page usable. Escape closes the panel that
+  has focus or, with focus outside them all, the one opened last, where
   Astryx keeps one stack of open layers so only the topmost closes. A
   narrow window is one 640 pixels wide or less, as Astryx's mobile
   breakpoint, but the drawer keeps no room for a device's safe area at

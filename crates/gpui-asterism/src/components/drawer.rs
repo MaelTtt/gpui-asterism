@@ -10,11 +10,11 @@ use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, InteractiveElement as _, IntoElement, KeyBinding,
     ParentElement, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Subscription, Window, anchored,
+    Styled as _, Window, anchored,
     base::{
         AlertDialog as BaseAlertDialog, LayoutDirection,
         actions::Cancel,
-        active_focus_trap, layer_priority,
+        layer_priority,
         motion::{self, Transition},
     },
     deferred, point,
@@ -27,7 +27,9 @@ use crate::mirror::{div, layered};
 use super::{
     DialogHeader, DialogPurpose, EdgeCompensation, SpacingStep, astryx_values,
     dialog::dialog_layer,
-    drop_shadows, padding_box,
+    drop_shadows,
+    modal::{Backdrop, WindowEscape, track_focus},
+    padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
@@ -240,9 +242,11 @@ impl RenderOnce for Drawer {
         if open && !was_open {
             let opener = window.focused(cx);
             *state.opener.borrow_mut() = opener;
-        } else if !open && was_open {
+        }
+        let opener = state.opener.borrow().clone().filter(|_| open);
+        let inside = track_focus(&self.id, &focus, opener, window, cx);
+        if !open && was_open {
             let opener = state.opener.borrow_mut().take();
-            let inside = window.focused(cx).is_none() || focus.contains_focused(window, cx);
             if let Some(opener) = opener.filter(|_| inside) {
                 window.defer(cx, move |window, cx| window.focus(&opener, cx));
             }
@@ -261,7 +265,7 @@ impl RenderOnce for Drawer {
         state
             .escape
             .update(self.on_open_change.clone(), allow_escape);
-        if open && !modal {
+        if open {
             state.escape.take(&focus, window, cx);
         } else {
             state.escape.release();
@@ -427,6 +431,13 @@ impl RenderOnce for Drawer {
         };
         if open && modal {
             let panel = layered(scope(scoped, panel));
+            let scrim = if self.purpose == DialogPurpose::Info {
+                let dismiss = report.clone();
+                Backdrop::new(scrim, move |window, cx| dismiss(false, window, cx))
+                    .into_any_element()
+            } else {
+                scrim.into_any_element()
+            };
             macro_rules! modal {
                 ($host:expr) => {
                     $host
@@ -449,9 +460,9 @@ impl RenderOnce for Drawer {
                 DialogPurpose::Required => {
                     modal!(BaseAlertDialog::new(cx).accessibility_label(self.label))
                 }
-                purpose => modal!(
+                _ => modal!(
                     gpui::base::Dialog::new(cx)
-                        .close_on_backdrop_press(purpose == DialogPurpose::Info)
+                        .close_on_backdrop_press(false)
                         .accessibility_label(self.label)
                 ),
             };
@@ -484,56 +495,6 @@ impl RenderOnce for Drawer {
         )
         .with_priority(layer_priority(DRAWER_PRIORITY))
         .into_any_element()
-    }
-}
-
-/// The window-wide Escape of an edge panel without a scrim.
-#[derive(Default)]
-pub(super) struct WindowEscape {
-    /// The latest close handler and whether Escape may close.
-    latest: Rc<RefCell<Option<(OpenChange, bool)>>>,
-    /// Held while such a panel is open.
-    intercept: RefCell<Option<Subscription>>,
-}
-
-impl WindowEscape {
-    pub(super) fn update(&self, handler: Option<OpenChange>, allowed: bool) {
-        *self.latest.borrow_mut() = handler.map(|handler| (handler, allowed));
-    }
-
-    /// Takes Escape, in this window, while focus is outside the panel and
-    /// no modal layer holds it: Astryx's panel is then the top-most layer
-    /// the press closes. Focus inside the panel leaves Escape to its own
-    /// key context, so a layer opened inside it closes first.
-    pub(super) fn take(&self, focus: &FocusHandle, window: &Window, cx: &mut App) {
-        if self.intercept.borrow().is_some() {
-            return;
-        }
-        let latest = self.latest.clone();
-        let focus = focus.clone();
-        let window_id = window.window_handle().window_id();
-        let subscription = cx.intercept_keystrokes(move |event, window, cx| {
-            if window.window_handle().window_id() != window_id
-                || event.keystroke.key != "escape"
-                || event.keystroke.modifiers.modified()
-                || focus.contains_focused(window, cx)
-                || active_focus_trap(window, cx).is_some()
-            {
-                return;
-            }
-            let Some((handler, allowed)) = latest.borrow().clone() else {
-                return;
-            };
-            cx.stop_propagation();
-            if allowed {
-                handler(&false, window, cx);
-            }
-        });
-        *self.intercept.borrow_mut() = Some(subscription);
-    }
-
-    pub(super) fn release(&self) {
-        self.intercept.borrow_mut().take();
     }
 }
 

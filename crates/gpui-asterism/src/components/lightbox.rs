@@ -24,6 +24,7 @@ use super::{
     dialog::dialog_layer,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, icon},
+    modal::{WindowEscape, track_focus},
     scroll_chain::{ContainScroll as _, scroll_handle},
     wrapped_text::{clamped_lines, wrapped_text, wrapping},
     zoom_stage::{Geometry, Transform},
@@ -1051,16 +1052,27 @@ impl RenderOnce for Lightbox {
             state.update(cx, |viewer, _| viewer.opener = focused);
             let close_focus = close_focus.clone();
             window.defer(cx, move |window, cx| window.focus(&close_focus, cx));
-        } else if !open && was_open {
+        }
+        let opener = state.read(cx).opener.clone().filter(|_| open);
+        let inside = track_focus(&self.id, &focus, opener, window, cx);
+        if !open && was_open {
             let opener = state.update(cx, |viewer, _| viewer.opener.take());
-            let inside = window.focused(cx).is_none() || focus.contains_focused(window, cx);
             if let Some(opener) = opener.filter(|_| inside) {
                 window.defer(cx, move |window, cx| window.focus(&opener, cx));
             }
         }
+        let escape = window
+            .use_keyed_state((self.id.clone(), "escape"), cx, |_, _| {
+                Rc::new(WindowEscape::default())
+            })
+            .read(cx)
+            .clone();
+        escape.update(self.on_open_change.clone(), true);
         if !open {
+            escape.release();
             return div().into_any_element();
         }
+        escape.take(&focus, window, cx);
 
         let current = &self.media[index];
         let count = self.media.len();

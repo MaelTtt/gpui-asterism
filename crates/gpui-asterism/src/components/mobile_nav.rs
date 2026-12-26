@@ -26,6 +26,7 @@ use super::{
     AstryxValue as _, Button, ButtonVariant, Heading, astryx_values,
     dialog::dialog_layer,
     icon::{Glyph, current_color_icon},
+    modal::{Backdrop, WindowEscape, track_focus},
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
@@ -268,6 +269,7 @@ struct NavState {
     opener: RefCell<Option<FocusHandle>>,
     /// Whether it rests on the start edge, which it also slides back out to.
     at_start: Cell<bool>,
+    escape: WindowEscape,
 }
 
 /// Whether `side` is the start edge, for navigation that a control at
@@ -320,9 +322,12 @@ impl RenderOnce for MobileNav {
             *state.opener.borrow_mut() = window.focused(cx);
             let focus = focus.clone();
             window.defer(cx, move |window, cx| window.focus(&focus, cx));
-        } else if !open && was_open {
+        }
+        let opener = state.opener.borrow().clone().filter(|_| open);
+        let inside = track_focus(&self.id, &focus, opener, window, cx);
+        if !open && was_open {
+            state.escape.release();
             let opener = state.opener.borrow_mut().take();
-            let inside = window.focused(cx).is_none() || focus.contains_focused(window, cx);
             if let Some(opener) = opener.filter(|_| inside) {
                 window.defer(cx, move |window, cx| window.focus(&opener, cx));
             }
@@ -477,8 +482,18 @@ impl RenderOnce for MobileNav {
             .when(progress < 1.0, |this| this.opacity(progress));
 
         if open {
+            let closes = report.clone();
+            state.escape.update(
+                Some(Rc::new(move |open: &bool, window, cx| {
+                    closes(*open, window, cx);
+                })),
+                true,
+            );
+            state.escape.take(&focus, window, cx);
+            let dismiss = report.clone();
+            let scrim = Backdrop::new(scrim, move |window, cx| dismiss(false, window, cx));
             return gpui::base::Dialog::new(cx)
-                .close_on_backdrop_press(true)
+                .close_on_backdrop_press(false)
                 .accessibility_label(label)
                 .layer(dialog_layer(), true)
                 .focus_handle(focus)

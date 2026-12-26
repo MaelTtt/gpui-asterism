@@ -1,0 +1,194 @@
+//! What dialogs, drawers and sheets share: the press on their backdrop, the
+//! Escape that reaches them from anywhere, and the focus they give back.
+
+use std::{
+    cell::{Cell, RefCell},
+    rc::{Rc, Weak},
+};
+
+use gpui::{
+    AnyElement, App, ElementId, FocusHandle, Global, InteractiveElement as _, IntoElement,
+    ParentElement as _, RenderOnce, StatefulInteractiveElement as _, Styled as _, Subscription,
+    WeakFocusHandle, Window, WindowId,
+    base::{GlobalState, active_focus_trap},
+};
+
+use crate::mirror::div;
+
+type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// A modal's backdrop, which dismisses it when a press both begins and ends
+/// on it. A press that closes a popup open above the modal is the popup's:
+/// the next one dismisses the modal (Astryx's `useBackdropPress`).
+#[derive(IntoElement)]
+pub(super) struct Backdrop {
+    painted: AnyElement,
+    dismiss: Rc<dyn Fn(&mut Window, &mut App)>,
+}
+
+impl Backdrop {
+    pub(super) fn new(
+        painted: impl IntoElement,
+        dismiss: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            painted: painted.into_any_element(),
+            dismiss: Rc::new(dismiss),
+        }
+    }
+}
+
+impl RenderOnce for Backdrop {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let popup_was_open = window
+            .use_keyed_state("popup-was-open", cx, |_, _| Rc::new(Cell::new(false)))
+            .read(cx)
+            .clone();
+        let pressed = popup_was_open.clone();
+        div()
+            .id("backdrop")
+            .absolute()
+            .inset_0()
+            // Before the popups hear of the press and close.
+            .capture_any_mouse_down(move |_, _, cx| {
+                pressed.set(GlobalState::is_in_deferred_context(cx));
+            })
+            .on_click(move |_, window, cx| {
+                let closed_a_popup =
+                    popup_was_open.take() && !GlobalState::is_in_deferred_context(cx);
+                if !closed_a_popup {
+                    (self.dismiss)(window, cx);
+                }
+            })
+            .child(self.painted)
+    }
+}
+
+/// The panels that take Escape from anywhere in their window, in the order
+/// they opened.
+#[derive(Default)]
+struct EscapeLayers(Vec<(WindowId, Weak<()>)>);
+
+impl Global for EscapeLayers {}
+
+impl EscapeLayers {
+    fn open(window: WindowId, cx: &mut App) -> Rc<()> {
+        let layer = Rc::new(());
+        let layers = &mut cx.default_global::<Self>().0;
+        layers.retain(|(_, layer)| layer.strong_count() > 0);
+        layers.push((window, Rc::downgrade(&layer)));
+        layer
+    }
+
+    fn is_topmost(layer: &Weak<()>, window: WindowId, cx: &App) -> bool {
+        let mut open = cx.global::<Self>().0.iter().rev();
+        open.find(|(id, layer)| *id == window && layer.strong_count() > 0)
+            .is_some_and(|(_, topmost)| topmost.ptr_eq(layer))
+    }
+}
+
+/// The Escape that closes a panel while focus is outside it.
+#[derive(Default)]
+pub(super) struct WindowEscape {
+    /// The latest close handler and whether Escape may close.
+    latest: Rc<RefCell<Option<(OpenChange, bool)>>>,
+    /// Held while the panel is open.
+    held: RefCell<Option<(Subscription, Rc<()>)>>,
+}
+
+impl WindowEscape {
+    pub(super) fn update(&self, handler: Option<OpenChange>, allowed: bool) {
+        *self.latest.borrow_mut() = handler.map(|handler| (handler, allowed));
+    }
+
+    /// Takes Escape, in this window, while focus is outside the panel (on
+    /// the page, on a toast, or nowhere since the control that had it went)
+    /// and no other modal holds it: the panel opened last is then the
+    /// top-most layer the press closes. Focus inside the panel leaves Escape
+    /// to its own key context, so a layer opened inside it closes first.
+    pub(super) fn take(&self, focus: &FocusHandle, window: &Window, cx: &mut App) {
+        if self.held.borrow().is_some() {
+            return;
+        }
+        let latest = self.latest.clone();
+        let focus = focus.clone();
+        let window_id = window.window_handle().window_id();
+        let open = EscapeLayers::open(window_id, cx);
+        let layer = Rc::downgrade(&open);
+        let subscription = cx.intercept_keystrokes(move |event, window, cx| {
+            if window.window_handle().window_id() != window_id
+                || event.keystroke.key != "escape"
+                || event.keystroke.modifiers.modified()
+                || focus.contains_focused(window, cx)
+                || active_focus_trap(window, cx).is_some()
+                || !EscapeLayers::is_topmost(&layer, window_id, cx)
+            {
+                return;
+            }
+            let Some((handler, allowed)) = latest.borrow().clone() else {
+                return;
+            };
+            cx.stop_propagation();
+            if allowed {
+                handler(&false, window, cx);
+            }
+        });
+        *self.held.borrow_mut() = Some((subscription, open));
+    }
+
+    pub(super) fn release(&self) {
+        self.held.borrow_mut().take();
+    }
+}
+
+/// Follows the focus of a modal, called on every render: whether focus is
+/// its to give back, inside it or nowhere since the control that had it
+/// went. A modal removed while open rather than closed first gives focus
+/// back to `opener`, which is `None` while it is closed.
+pub(super) fn track_focus(
+    id: &ElementId,
+    focus: &FocusHandle,
+    opener: Option<FocusHandle>,
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let state = window
+        .use_keyed_state((id.clone(), "return-focus"), cx, |window, cx| {
+            cx.on_release_in(window, |state: &mut Rc<ReturnFocus>, window, cx| {
+                let Some(opener) = state.opener.take() else {
+                    return;
+                };
+                let held = state.held.take();
+                window.defer(cx, move |window, cx| {
+                    let focused = window.focused(cx);
+                    if focused.is_none_or(|focused| held.is_some_and(|held| held == focused)) {
+                        window.focus(&opener, cx);
+                    }
+                });
+            })
+            .detach();
+            Rc::new(ReturnFocus::default())
+        })
+        .read(cx)
+        .clone();
+    *state.opener.borrow_mut() = opener;
+    let Some(focused) = window.focused(cx) else {
+        return true;
+    };
+    let mut held = state.held.borrow_mut();
+    if focus.contains_focused(window, cx) {
+        *held = Some(focused.downgrade());
+    } else if held.as_ref().is_some_and(|held| *held != focused) {
+        *held = None;
+    }
+    held.is_some()
+}
+
+#[derive(Default)]
+struct ReturnFocus {
+    opener: RefCell<Option<FocusHandle>>,
+    /// What had focus inside the modal when it was last drawn. GPUI can go on
+    /// calling it focused once it is gone, alone or with the modal. Every
+    /// focus change draws.
+    held: RefCell<Option<WeakFocusHandle>>,
+}

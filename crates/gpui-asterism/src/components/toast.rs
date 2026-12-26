@@ -875,7 +875,7 @@ fn window_with_toasts(from: Option<WindowId>, cx: &App) -> Option<AnyWindowHandl
     let draws_toasts = |id: WindowId| {
         cx.try_global::<ToastFocus>()
             .and_then(|focus| focus.windows.get(&id))
-            .is_some_and(|toasts| !toasts.all.is_empty())
+            .is_some()
     };
     cx.windows().into_iter().max_by_key(|window| {
         let id = window.window_id();
@@ -904,47 +904,90 @@ struct ToastFocus {
 
 #[derive(Default)]
 struct WindowToasts {
-    newest: Option<FocusHandle>,
-    all: Vec<FocusHandle>,
-    /// What had focus before F6 moved it in, where it returns once the
-    /// last toast has gone.
+    /// Oldest first.
+    cards: Vec<ToastCard>,
+    /// What had focus before it moved in, by F6, Tab or a press, where it
+    /// returns once the last toast has gone.
     previous: Option<FocusHandle>,
+}
+
+struct ToastCard {
+    id: u64,
+    focus: FocusHandle,
+    exiting: bool,
+}
+
+/// Focuses the first control in a toast, else its card.
+fn focus_card(card: &FocusHandle, window: &mut Window, cx: &mut App) {
+    window.focus(card, cx);
+    window.focus_next(cx);
+    if !card.contains_focused(window, cx) {
+        window.focus(card, cx);
+    }
 }
 
 impl Global for ToastFocus {}
 
 impl ToastFocus {
-    fn update(
-        window: &mut Window,
-        cx: &mut App,
-        newest: Option<FocusHandle>,
-        all: Vec<FocusHandle>,
-    ) {
+    fn update(window: &mut Window, cx: &mut App, mut cards: Vec<ToastCard>) {
         let handle = window.window_handle().window_id();
-        if newest.is_none() && !cx.has_global::<ToastFocus>() {
+        if cards.is_empty() && !cx.has_global::<ToastFocus>() {
             return;
         }
         if cx.default_global::<ToastFocus>()._intercept.is_none() {
             let intercept = cx.intercept_keystrokes(Self::on_keystroke);
             cx.global_mut::<ToastFocus>()._intercept = Some(intercept);
         }
-        let focus = cx.global_mut::<ToastFocus>();
-        let toasts = focus.windows.entry(handle).or_default();
-        let previous = if newest.is_none() {
-            toasts.previous.take()
-        } else {
-            None
-        };
-        toasts.newest = newest;
-        toasts.all = all;
-        // Focus left with the last toast: back to where F6 found it.
-        if let Some(previous) = previous {
-            window.defer(cx, move |window, cx| {
-                if window.focused(cx).is_none() {
-                    window.focus(&previous, cx);
-                }
-            });
+        cards.sort_by_key(|card| card.id);
+        let before = cx
+            .global_mut::<ToastFocus>()
+            .windows
+            .remove(&handle)
+            .unwrap_or_default();
+        let mut previous = before.previous;
+        let holder = before
+            .cards
+            .iter()
+            .find(|card| card.focus.contains_focused(window, cx));
+        match holder {
+            None => {
+                let outside = window.focused(cx).filter(|_| {
+                    !cards
+                        .iter()
+                        .any(|card| card.focus.contains_focused(window, cx))
+                });
+                previous = outside.or(previous);
+            }
+            // Focus leaves with its toast: to the nearest one after it, then
+            // before it, else back to where it came from.
+            Some(gone) if cards.iter().all(|card| card.id != gone.id) => {
+                let stays = |card: &&ToastCard| !card.exiting;
+                let next = cards
+                    .iter()
+                    .filter(stays)
+                    .find(|card| card.id > gone.id)
+                    .or_else(|| cards.iter().rev().filter(stays).find(|c| c.id < gone.id))
+                    .map(|card| card.focus.clone());
+                let back = previous.clone();
+                window.defer(cx, move |window, cx| {
+                    if window.focused(cx).is_some() {
+                        return;
+                    }
+                    if let Some(next) = next {
+                        focus_card(&next, window, cx);
+                    } else if let Some(back) = back {
+                        window.focus(&back, cx);
+                    }
+                });
+            }
+            Some(_) => {}
         }
+        if cards.is_empty() {
+            return;
+        }
+        let toasts = WindowToasts { cards, previous };
+        let windows = &mut cx.global_mut::<ToastFocus>().windows;
+        windows.insert(handle, toasts);
     }
 
     fn on_keystroke(event: &KeystrokeEvent, window: &mut Window, cx: &mut App) {
@@ -956,27 +999,17 @@ impl ToastFocus {
         let Some(toasts) = cx.global::<ToastFocus>().windows.get(&handle) else {
             return;
         };
-        let Some(newest) = toasts.newest.clone() else {
+        let cards = &toasts.cards;
+        let Some(newest) = cards.last().map(|card| card.focus.clone()) else {
             return;
         };
-        if toasts
-            .all
+        if cards
             .iter()
-            .any(|focus| focus.contains_focused(window, cx))
+            .any(|card| card.focus.contains_focused(window, cx))
         {
             return;
         }
-        let previous = window.focused(cx);
-        if let Some(toasts) = cx.global_mut::<ToastFocus>().windows.get_mut(&handle) {
-            toasts.previous = previous;
-        }
-        // Onto the card, then its first control, as Astryx focuses the
-        // first focusable element in the newest toast.
-        window.focus(&newest, cx);
-        window.focus_next(cx);
-        if !newest.contains_focused(window, cx) {
-            window.focus(&newest, cx);
-        }
+        focus_card(&newest, window, cx);
         cx.stop_propagation();
     }
 }
@@ -1058,7 +1091,7 @@ impl RenderOnce for ToastViewport {
             .map(|entry| (entry.id, entry.row, entry.options.clone(), entry.exiting))
             .collect();
         if shown.is_empty() {
-            ToastFocus::update(window, cx, None, Vec::new());
+            ToastFocus::update(window, cx, Vec::new());
             return div().into_any_element();
         }
 
@@ -1068,7 +1101,7 @@ impl RenderOnce for ToastViewport {
             ToastPosition::TopEnd | ToastPosition::TopStart
         );
         let (fast, ease) = (t.motion.duration.fast, t.motion.ease.standard);
-        let mut focuses = Vec::new();
+        let mut cards = Vec::new();
         let mut rows = Vec::new();
         let count = shown.len();
         // Nearest the edge last: the newest at the bottom of a bottom
@@ -1091,7 +1124,11 @@ impl RenderOnce for ToastViewport {
                 .use_keyed_state(child_id(&row_id, "focus"), cx, |_, cx| cx.focus_handle())
                 .read(cx)
                 .clone();
-            focuses.push((id, focus.clone()));
+            cards.push(ToastCard {
+                id,
+                focus: focus.clone(),
+                exiting,
+            });
             let height = window
                 .use_keyed_state(child_id(&row_id, "height"), cx, |_, _| {
                     Rc::new(Cell::new(None::<Pixels>))
@@ -1187,13 +1224,7 @@ impl RenderOnce for ToastViewport {
             .flex_col()
             .w(width)
             .children(rows);
-        // The newest toast's card, where F6 moves focus.
-        let newest = focuses
-            .iter()
-            .max_by_key(|(id, _)| *id)
-            .map(|(_, focus)| focus.clone());
-        let all: Vec<FocusHandle> = focuses.into_iter().map(|(_, focus)| focus).collect();
-        ToastFocus::update(window, cx, newest, all);
+        ToastFocus::update(window, cx, cards);
         div()
             .absolute()
             .size_0()

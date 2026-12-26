@@ -81,6 +81,7 @@ mod menu_bar;
 mod menu_hover;
 mod metadata_list;
 mod mobile_nav;
+mod modal;
 mod more_menu;
 mod multi_selector;
 mod nav_icon;

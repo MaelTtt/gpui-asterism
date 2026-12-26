@@ -382,6 +382,8 @@ impl TooltipState {
         }
         if !shown {
             self.leave_card(window, cx);
+            // Gone from under the pointer, it does not hear it leave.
+            self.hovering_surface = false;
         }
         self.shown = shown;
         cx.notify();
@@ -412,8 +414,8 @@ impl TooltipState {
             return;
         }
         match self.controlled {
-            Some(false) => self.report(true, window, cx),
-            Some(true) => {}
+            Some(false) if self.kind == LayerKind::Tooltip => self.report(true, window, cx),
+            Some(_) => {}
             None => self.set_shown(true, window, cx),
         }
     }

@@ -23,6 +23,7 @@ use super::{
     Button, ButtonVariant, Heading, LayoutHeader, SpacingStep, Text, TextColor, drop_shadows,
     focus,
     icon::{Glyph, current_color_icon},
+    modal::{Backdrop, WindowEscape, track_focus},
     padding_box,
 };
 use crate::{
@@ -275,6 +276,7 @@ struct DialogState {
     opener: RefCell<Option<FocusHandle>>,
     /// Where the dialog enters from, relative to where it settles.
     from: Cell<Point<Pixels>>,
+    escape: WindowEscape,
 }
 
 /// Astryx's `getDialogDirection`: the way from the opener's center toward
@@ -347,12 +349,23 @@ impl RenderOnce for Dialog {
                 .map_or(&focus, |alert| &alert.initial_focus)
                 .clone();
             window.defer(cx, move |window, cx| window.focus(&focus, cx));
-        } else if !modal && was_open {
+        }
+        let opener = state.opener.borrow().clone().filter(|_| modal);
+        let inside = track_focus(&self.id, &focus, opener, window, cx);
+        if !modal && was_open {
             let opener = state.opener.borrow_mut().take();
-            let inside = window.focused(cx).is_none() || focus.contains_focused(window, cx);
             if let Some(opener) = opener.filter(|_| inside) {
                 window.defer(cx, move |window, cx| window.focus(&opener, cx));
             }
+        }
+        let allow_escape = self.purpose != DialogPurpose::Required;
+        state
+            .escape
+            .update(self.on_open_change.clone(), allow_escape);
+        if modal {
+            state.escape.take(&focus, window, cx);
+        } else {
+            state.escape.release();
         }
         let progress = if inline {
             1.0
@@ -522,8 +535,13 @@ impl RenderOnce for Dialog {
                 handler(&open, window, cx);
             }
         };
-        let allow_escape = self.purpose != DialogPurpose::Required;
         let backdrop = div().size_full().bg(t.color.overlay.hsla());
+        let backdrop = if self.purpose == DialogPurpose::Info {
+            let dismiss = report.clone();
+            Backdrop::new(backdrop, move |window, cx| dismiss(false, window, cx)).into_any_element()
+        } else {
+            backdrop.into_any_element()
+        };
         // Escape stays bound for a required dialog, which takes the press
         // without closing, as Astryx's blocking layer does. Enter never
         // closes an Astryx dialog: it goes on to the focused control, as a
@@ -556,9 +574,9 @@ impl RenderOnce for Dialog {
             (DialogPurpose::Required, None) => modal!(
                 BaseAlertDialog::new(cx).when_some(label, BaseAlertDialog::accessibility_label)
             ),
-            (purpose, None) => modal!(
+            (_, None) => modal!(
                 gpui::base::Dialog::new(cx)
-                    .close_on_backdrop_press(purpose == DialogPurpose::Info)
+                    .close_on_backdrop_press(false)
                     .when_some(label, gpui::base::Dialog::accessibility_label)
             ),
         }

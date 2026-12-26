@@ -31,9 +31,9 @@ use super::{
     app_shell::scroll_by_key,
     astryx_values,
     dialog::dialog_layer,
-    drawer::{self, WindowEscape},
-    drop_shadows,
+    drawer, drop_shadows,
     focus::ControlFocus,
+    modal::{Backdrop, WindowEscape, track_focus},
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
     sheet_drag::{Detents, OVERSCROLL_MAX, Release, Velocity},
@@ -388,11 +388,13 @@ fn enter(state: &Rc<SheetState>, window: &Window) {
     SHEETS.with(|sheets| sheets.borrow_mut().push((id, Rc::downgrade(state))));
 }
 
-/// Moves focus into a sheet that opens and back out of one that closes.
+/// Moves focus into a sheet that opens and back out of one that closes with
+/// focus `inside`.
 fn move_focus(
     state: &Rc<SheetState>,
     open: bool,
     modal: bool,
+    inside: bool,
     final_focus: Option<FocusHandle>,
     window: &mut Window,
     cx: &mut App,
@@ -431,7 +433,6 @@ fn move_focus(
             replaced = true;
         }
     }
-    let inside = window.focused(cx).is_none() || state.focus.contains_focused(window, cx);
     if let Some(opener) = opener.filter(|_| inside && !replaced) {
         window.defer(cx, move |window, cx| window.focus(&opener, cx));
     }
@@ -452,6 +453,8 @@ impl RenderOnce for BottomSheet {
             .clone();
 
         let was_open = state.open.replace(open);
+        let opener = state.opener.borrow().clone().filter(|_| open && was_open);
+        let inside = track_focus(&self.id, &state.focus, opener, window, cx);
         if open != was_open {
             if open {
                 let shown = sheets(window)
@@ -462,7 +465,7 @@ impl RenderOnce for BottomSheet {
                 state.stop.set(0);
                 state.settling.set(state.left_at.take().is_some());
             }
-            move_focus(&state, open, modal, self.final_focus, window, cx);
+            move_focus(&state, open, modal, inside, self.final_focus, window, cx);
             if open && modal {
                 enter(&state, window);
                 // A sheet under this one is already drawn for this frame.
@@ -485,7 +488,7 @@ impl RenderOnce for BottomSheet {
         state
             .escape
             .update(self.on_open_change.clone(), allow_escape);
-        if open && !modal {
+        if open {
             state.escape.take(&state.focus, window, cx);
         } else {
             state.escape.release();
@@ -837,6 +840,13 @@ impl RenderOnce for BottomSheet {
         if open && modal {
             let panel = layered(scope(scoped, panel));
             let top_most = covered == 0;
+            let scrim = if self.purpose == DialogPurpose::Info && top_most {
+                let dismiss = report.clone();
+                Backdrop::new(scrim, move |window, cx| dismiss(false, window, cx))
+                    .into_any_element()
+            } else {
+                scrim.into_any_element()
+            };
             macro_rules! modal {
                 ($host:expr) => {
                     $host
@@ -860,9 +870,9 @@ impl RenderOnce for BottomSheet {
                 DialogPurpose::Required => {
                     modal!(BaseAlertDialog::new(cx).accessibility_label(self.label))
                 }
-                purpose => modal!(
+                _ => modal!(
                     gpui::base::Dialog::new(cx)
-                        .close_on_backdrop_press(purpose == DialogPurpose::Info)
+                        .close_on_backdrop_press(false)
                         .accessibility_label(self.label)
                 ),
             };
