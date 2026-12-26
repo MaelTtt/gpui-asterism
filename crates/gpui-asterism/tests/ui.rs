@@ -9886,6 +9886,13 @@ fn side_nav_nested_items_toggle_and_split_action_separates_clicks(cx: &mut TestA
         !child_painted.get(),
         "second chevron click collapses nested child"
     );
+
+    // The primary area is as tall as the row, not as its text.
+    for y in [bounds.top() + px(2.0), bounds.bottom() - px(2.0)] {
+        let before = parent_clicks.get();
+        click(cx, f32::from(bounds.left()) + 24.0, f32::from(y));
+        assert_eq!(parent_clicks.get(), before + 1, "a press at {y:?}");
+    }
 }
 
 #[gpui::test]

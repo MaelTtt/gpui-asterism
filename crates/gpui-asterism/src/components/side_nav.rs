@@ -2268,7 +2268,8 @@ impl RenderOnce for SideNavItem {
                 .gap(px(t.space.s2))
                 .flex_1()
                 .min_w_0()
-                .h_full()
+                // The row's least height is no height to take a share of.
+                .self_stretch()
                 .pl(px(indent))
                 .type_style(&label_style)
                 .text_color(text_color)
