@@ -23,7 +23,7 @@ use super::{
     Tooltip,
     calendar_popup::CalendarPopup,
     date_grid::DateConstraints,
-    field::{FieldStatusVariant, clear_button, described_by},
+    field::{FieldStatusVariant, LabelPress, clear_button, described_by},
     focus::{ControlFocus, INERT, hover_group},
     popover::capped,
     selector_field::trigger_text,
@@ -739,6 +739,10 @@ impl RenderOnce for DateRangeInput {
             cx,
         );
 
+        let label_press = LabelPress::focus(trigger.clone()).opens(open, {
+            let popup = popup.clone();
+            move |window, cx| popup.toggle(window, cx)
+        });
         let last = move |window: &Window| !(has_clear && trigger.is_focused(window));
         let element = popup.field(&id, CONTEXT, last, cx).child(anchored);
         let element = match self.disabled_message.clone().filter(|_| disabled) {
@@ -748,7 +752,8 @@ impl RenderOnce for DateRangeInput {
                 .into_any_element(),
             None => element.into_any_element(),
         };
-        self.field.wrap(element, self.status_variant, t, window, cx)
+        self.field
+            .wrap(element, label_press, self.status_variant, t, window, cx)
     }
 }
 

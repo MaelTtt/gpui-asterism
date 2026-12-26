@@ -27,7 +27,7 @@ use crate::{
 use super::{
     AstryxValue as _, ElementSize, GroupMember, InputStatus, RowLayer, RowLayers, Tooltip,
     astryx_values,
-    field::{Field, FieldStatusVariant, Optionality, described_by},
+    field::{Field, FieldStatusVariant, LabelPress, Optionality, described_by},
     focus::{self, is_focus_visible},
     icon::{Glyph, icon},
     text_input::InputStatusType,
@@ -260,6 +260,7 @@ impl FieldProps {
     pub(super) fn wrap(
         self,
         control: impl IntoElement,
+        label_press: LabelPress,
         variant: FieldStatusVariant,
         t: &Tokens,
         window: &mut Window,
@@ -287,6 +288,7 @@ impl FieldProps {
             }),
             width: self.width.map(Into::into),
             sizes_column: true,
+            label_press: Some(label_press),
             ..Field::new(self.label)
         }
         .render(&self.id, control, window, cx)

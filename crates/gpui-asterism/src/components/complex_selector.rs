@@ -15,7 +15,7 @@ use crate::mirror::div;
 use super::{
     ElementSize, InputStatus, Popover, PopoverAlignment, PopoverPlacement, SelectorVariant,
     SpacingStep,
-    field::{Field, FieldStatusVariant, Optionality, described_by},
+    field::{Field, FieldStatusVariant, LabelPress, Optionality, described_by},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     selector_field::{
@@ -376,6 +376,10 @@ impl RenderOnce for ComplexSelector {
         // A press beside the trigger's text acts as one on it, so focus comes
         // back to it from the popup.
         let press_focus = focus.handle.clone();
+        let label_press = LabelPress::focus(focus.handle.clone()).opens(open, {
+            let request = request.clone();
+            move |window, cx| request(&true, window, cx)
+        });
         let open_on_down = {
             let request = request.clone();
             move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
@@ -429,6 +433,7 @@ impl RenderOnce for ComplexSelector {
             optionality: Optionality::new(self.optional, self.required),
             width: self.width.map(Into::into),
             sizes_column: true,
+            label_press: Some(label_press),
             ..Field::new(self.label)
         };
         let wrapped = field(

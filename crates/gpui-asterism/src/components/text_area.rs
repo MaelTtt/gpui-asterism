@@ -18,7 +18,7 @@ use unicode_segmentation::UnicodeSegmentation as _;
 use super::{
     ElementSize, InputStatus, Spinner, SpinnerSize, Tooltip,
     copied::announcement_as,
-    field::FieldStatusVariant,
+    field::{FieldStatusVariant, LabelPress},
     focus::hover_group,
     icon::{Glyph, icon},
     text_field::{
@@ -435,6 +435,7 @@ impl RenderOnce for TextArea {
         let editor = slot.read(cx).editor.clone();
 
         let focus = editor.read(cx).focus_handle(cx);
+        let label_press = LabelPress::focus(focus.clone());
         let disabled = f.disabled;
         let frame = FieldFrame::new(
             &t,
@@ -671,7 +672,7 @@ impl RenderOnce for TextArea {
             cx,
         );
         self.field
-            .wrap(control, self.status_variant, &t, window, cx)
+            .wrap(control, label_press, self.status_variant, &t, window, cx)
     }
 }
 

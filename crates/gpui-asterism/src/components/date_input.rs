@@ -25,7 +25,7 @@ use super::{
     date_entry::{Commit, DateEntry, EntryRules},
     date_grid::DateConstraints,
     date_parse::DateInputEntryError,
-    field::{FieldStatusVariant, clear_button},
+    field::{FieldStatusVariant, LabelPress, clear_button},
     focus::hover_group,
     form_layout::current_form,
     text_field::{
@@ -835,6 +835,10 @@ impl RenderOnce for DateInput {
             )
             .when(member.is_some(), |this| this.h_full());
 
+        let label_press = LabelPress::focus(input.clone()).opens(open, {
+            let popup = popup.clone();
+            move |_, cx| popup.open(cx)
+        });
         let last = {
             let input = input.clone();
             move |window: &Window| !(has_clear && input.is_focused(window))
@@ -851,7 +855,7 @@ impl RenderOnce for DateInput {
             return element;
         }
         self.field
-            .wrap(element, self.status_variant, t, window, cx)
+            .wrap(element, label_press, self.status_variant, t, window, cx)
             .into_any_element()
     }
 }

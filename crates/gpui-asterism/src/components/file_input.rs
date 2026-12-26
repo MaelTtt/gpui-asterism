@@ -21,7 +21,7 @@ use super::{
     AstryxValue as _, InputStatus, InputStatusType, Spinner, SpinnerSize, astryx_values,
     copied::announcement,
     dashed::dashed_border,
-    field::{Field, FieldStatusVariant, Optionality, clear_button, described_by},
+    field::{Field, FieldStatusVariant, LabelPress, Optionality, clear_button, described_by},
     file_types::Accept,
     focus::hover_group,
     icon::{Glyph, icon},
@@ -766,6 +766,11 @@ impl RenderOnce for FileInput {
                     .on_click(move |_, window, cx| browse(&state, window, cx))
             });
 
+        let label_press = LabelPress::focus(focus).opens(false, {
+            let state = state.clone();
+            move |window, cx| browse(&state, window, cx)
+        });
+
         let element = t.size.element_md;
         let border_width = t.size.border_width;
         let line = t.text.body.line_height();
@@ -806,6 +811,7 @@ impl RenderOnce for FileInput {
         wrap(
             self.field,
             control,
+            label_press,
             status_variant,
             element / 2.0,
             window,
@@ -869,6 +875,7 @@ fn drop_target(state: &Entity<FileInputState>) -> impl IntoElement {
 fn wrap(
     field: FieldProps,
     control: AnyElement,
+    label_press: LabelPress,
     variant: FieldStatusVariant,
     overlap: f32,
     window: &mut Window,
@@ -893,6 +900,7 @@ fn wrap(
             FieldStatusVariant::Tooltip => None,
         }),
         width: field.width.map(Into::into),
+        label_press: Some(label_press),
         ..Field::new(field.label)
     }
     .render(&field.id, control, window, cx)

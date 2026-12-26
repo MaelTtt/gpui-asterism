@@ -30,7 +30,7 @@ use super::{
     date_grid::DateConstraints,
     date_input::{rejection_message, text_field},
     date_parse::DateInputEntryError,
-    field::{FieldStatusVariant, clear_button},
+    field::{FieldStatusVariant, LabelPress, clear_button},
     focus::hover_group,
     form_layout::current_form,
     icon::Glyph,
@@ -838,12 +838,24 @@ impl RenderOnce for DateTimeInput {
             .child(date)
             .child(time);
         let element = scope(scoped, element);
+        // Astryx's label points at the date.
+        let label_press =
+            LabelPress::focus(control.date_input.clone()).opens(control.popup.is_open(cx), {
+                let popup = control.popup.clone();
+                move |_, cx| popup.open(cx)
+            });
         let reason = self.disabled_message.take();
         let element = self
             .field
             .explain_editor(element, reason, None, self.loading, window, cx);
-        self.field
-            .wrap(element, FieldStatusVariant::Detached, &t, window, cx)
+        self.field.wrap(
+            element,
+            label_press,
+            FieldStatusVariant::Detached,
+            &t,
+            window,
+            cx,
+        )
     }
 }
 

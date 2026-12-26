@@ -22,7 +22,7 @@ use crate::mirror::div;
 use super::{
     ElementSize, InputStatus, InputStatusType, Tooltip, astryx_values,
     copied::announcement_as,
-    field::{FieldStatusVariant, clear_button},
+    field::{FieldStatusVariant, LabelPress, clear_button},
     focus::hover_group,
     icon::{Glyph, IconSlot, current_color_icon, icon},
     number_parse::{
@@ -918,6 +918,7 @@ impl RenderOnce for NumberInput {
             draft.update(cx, |draft, _| draft.unmasked = Some(editor.entity_id()));
         }
         let focus = editor.read(cx).focus_handle(cx);
+        let label_press = LabelPress::focus(focus.clone());
 
         let status = f.status_type();
         let frame = FieldFrame::new(
@@ -1176,7 +1177,7 @@ impl RenderOnce for NumberInput {
         }
         self.field.label_icon = self.label_icon.take().map(|icon| icon.resolve(window, cx));
         self.field
-            .wrap(element, self.status_variant, t, window, cx)
+            .wrap(element, label_press, self.status_variant, t, window, cx)
             .into_any_element()
     }
 }

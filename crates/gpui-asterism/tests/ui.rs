@@ -15609,6 +15609,192 @@ fn label_tooltip_comes_before_the_control(cx: &mut TestAppContext) {
     }
 }
 
+/// Lets a popup that opened or closed show its content or go away.
+fn settle_layers(cx: &mut VisualTestContext) {
+    for _ in 0..3 {
+        settle(cx);
+        wait(cx, 300);
+    }
+    settle(cx);
+}
+
+/// How many lists and dialogs are open.
+fn open_layers(cx: &mut VisualTestContext) -> usize {
+    ["ListBox", "Dialog"]
+        .iter()
+        .map(|role| nodes_with_role(cx, role).len())
+        .sum()
+}
+
+/// Where a field's label and the description under it are, at the window's
+/// top-left corner.
+const LABEL_AND_DESCRIPTION: [(f32, f32); 2] = [(10.0, 10.0), (10.0, 30.0)];
+
+#[gpui::test]
+fn pressing_a_label_or_description_focuses_the_text_field(cx: &mut TestAppContext) {
+    let fields: [fn() -> AnyElement; 5] = [
+        || {
+            TextArea::new("notes", "Notes")
+                .description("Help")
+                .into_any_element()
+        },
+        || {
+            NumberInput::new("seats", "Seats")
+                .description("Help")
+                .into_any_element()
+        },
+        || {
+            TimeInput::new("at", "At")
+                .description("Help")
+                .into_any_element()
+        },
+        || {
+            let people = [SearchableItem::new("ada", "Ada")];
+            Typeahead::new("lead", "Lead", people)
+                .description("Help")
+                .into_any_element()
+        },
+        || {
+            let people = [SearchableItem::new("ada", "Ada")];
+            Tokenizer::new("team", "Team", people)
+                .description("Help")
+                .into_any_element()
+        },
+    ];
+    for (index, field) in fields.into_iter().enumerate() {
+        for (x, y) in LABEL_AND_DESCRIPTION {
+            let cx = mount_in_root(cx, field);
+            activate(cx);
+            click(cx, x, y);
+            assert!(
+                cx.update(|window, cx| window.focused(cx).is_some()),
+                "field {index} at {y}"
+            );
+        }
+    }
+
+    for (x, y) in LABEL_AND_DESCRIPTION {
+        let value = Rc::new(RefCell::new(SharedString::default()));
+        let reported = Rc::new(RefCell::new(Vec::new()));
+        let input = text_input(&value, &reported, true, |input| input.description("Help"));
+        let cx = mount_in_root(cx, input);
+        activate(cx);
+        click(cx, x, y);
+        cx.simulate_input("a");
+        assert_eq!(*reported.borrow(), ["a"], "at {y}");
+    }
+}
+
+#[gpui::test]
+fn pressing_a_label_opens_what_its_control_opens(cx: &mut TestAppContext) {
+    let fields: [(&str, fn() -> AnyElement); 6] = [
+        ("selector", || {
+            Selector::new("fruit", "Fruit")
+                .options(["Apple", "Pear"])
+                .description("Help")
+                .into_any_element()
+        }),
+        ("multi selector", || {
+            MultiSelector::new("teams", "Teams")
+                .options(["Web", "Sales"])
+                .description("Help")
+                .into_any_element()
+        }),
+        ("complex selector", || {
+            gpui_asterism::ComplexSelector::new("berth", "Berth")
+                .content(|_, _, _| Button::new("take", "Take").into_any_element())
+                .description("Help")
+                .into_any_element()
+        }),
+        ("date", || {
+            DateInput::new("due", "Due")
+                .description("Help")
+                .into_any_element()
+        }),
+        ("date range", || {
+            DateRangeInput::new("stay", "Stay")
+                .description("Help")
+                .into_any_element()
+        }),
+        ("date and time", || {
+            DateTimeInput::new("start", "Start")
+                .description("Help")
+                .into_any_element()
+        }),
+    ];
+    for (name, field) in fields {
+        for (x, y) in LABEL_AND_DESCRIPTION {
+            let cx = mount_in_root(cx, field);
+            activate(cx);
+            assert_eq!(open_layers(cx), 0, "{name}");
+            click(cx, x, y);
+            settle_layers(cx);
+            assert_ne!(open_layers(cx), 0, "{name}: a press at {y} opens it");
+            click(cx, x, y);
+            settle_layers(cx);
+            assert_eq!(open_layers(cx), 0, "{name}: another at {y} closes it");
+            assert!(
+                cx.update(|window, cx| window.focused(cx).is_some()),
+                "{name}: it keeps the focus"
+            );
+            click(cx, x, y);
+            settle_layers(cx);
+            assert_ne!(open_layers(cx), 0, "{name}: a third at {y} opens it");
+        }
+    }
+}
+
+#[gpui::test]
+fn pressing_a_file_inputs_label_opens_the_dialog(cx: &mut TestAppContext) {
+    let cx = mount(cx, || FileInput::new("cv", "Resume").into_any_element());
+    click(cx, 10.0, 10.0);
+    assert!(cx.did_prompt_for_paths());
+}
+
+#[gpui::test]
+fn pressing_the_label_of_a_disabled_field_or_a_group_does_nothing(cx: &mut TestAppContext) {
+    let fields: [(&str, fn() -> AnyElement); 4] = [
+        ("disabled input", || {
+            TextInput::new("name", "Name")
+                .disabled(true)
+                .description("Help")
+                .into_any_element()
+        }),
+        ("disabled selector", || {
+            Selector::new("fruit", "Fruit")
+                .options(["Apple", "Pear"])
+                .disabled(true)
+                .description("Help")
+                .into_any_element()
+        }),
+        ("slider", || {
+            Slider::new("volume", "Volume")
+                .value(20.0)
+                .description("Help")
+                .into_any_element()
+        }),
+        ("group", || {
+            InputGroup::new("price", "Price")
+                .child(TextInput::new("amount", "Amount"))
+                .description("Help")
+                .into_any_element()
+        }),
+    ];
+    for (name, field) in fields {
+        for (x, y) in LABEL_AND_DESCRIPTION {
+            let cx = mount_in_root(cx, field);
+            activate(cx);
+            click(cx, x, y);
+            settle_layers(cx);
+            assert_eq!(open_layers(cx), 0, "{name}");
+            assert!(
+                cx.update(|window, cx| window.focused(cx).is_none()),
+                "{name} at {y}"
+            );
+        }
+    }
+}
+
 /// The tooltip's surface once its entrance has played: it fades in from
 /// nothing, which paints no quad.
 fn settled_tooltip(cx: &mut VisualTestContext) -> Option<(f32, f32)> {

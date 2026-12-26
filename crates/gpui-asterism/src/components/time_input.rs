@@ -19,7 +19,7 @@ use jiff::civil::Time;
 use super::{
     ElementSize, EntryErrorBehavior, InputStatus, InputStatusType, Spinner, SpinnerSize, Tooltip,
     copied::{announcement, announcement_as},
-    field::{FieldStatusVariant, clear_button},
+    field::{FieldStatusVariant, LabelPress, clear_button},
     focus::hover_group,
     form_layout::current_form,
     icon::{Glyph, icon},
@@ -481,6 +481,7 @@ impl RenderOnce for TimeInput {
             EditorSlot::<InputState>::new(traits, window, cx)
         });
         let input = slot.read(cx).editor.read(cx).focus_handle(cx);
+        let label_press = LabelPress::focus(input.clone());
         let hears_errors = self.on_entry_error_change.is_some();
         let (error, reported) = state.update(cx, |state, _| {
             state.on_error = self.on_entry_error_change.take();
@@ -711,7 +712,7 @@ impl RenderOnce for TimeInput {
             return element;
         }
         self.field
-            .wrap(element, self.status_variant, t, window, cx)
+            .wrap(element, label_press, self.status_variant, t, window, cx)
             .into_any_element()
     }
 }

@@ -30,7 +30,7 @@ use super::{
     PopoverPlacement, Spinner, SpinnerSize, Token, astryx_values,
     chrome_line::ChromeLine,
     copied::announcement,
-    field::clear_button,
+    field::{LabelPress, clear_button},
     focus::{FocusChangeHandler, hover_group, is_focus_visible, watch_focus},
     icon::{Glyph, icon},
     overflow_list::fit_line,
@@ -689,6 +689,7 @@ impl RenderOnce for Tokenizer {
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
         let editor = state.editor.clone();
         let focus = editor.read(cx).focus_handle(cx);
+        let label_press = LabelPress::focus(focus.clone());
         let has_text_focus = focus.is_focused(window);
         let focused = if disabled {
             is_focus_visible(&focus, window)
@@ -1199,7 +1200,7 @@ impl RenderOnce for Tokenizer {
             Some(_) => control,
             None => self
                 .field
-                .wrap(control, self.status_variant, &base, window, cx)
+                .wrap(control, label_press, self.status_variant, &base, window, cx)
                 .into_any_element(),
         }
     }

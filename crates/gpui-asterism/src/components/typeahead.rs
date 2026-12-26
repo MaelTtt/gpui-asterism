@@ -23,7 +23,7 @@ use super::{
     EnterKeyHint, FieldStatusVariant, PopoverAlignment, PopoverPlacement, Spinner, SpinnerSize,
     Token,
     copied::announcement,
-    field::{clear_button, described_by},
+    field::{LabelPress, clear_button, described_by},
     focus::{hover_group, is_focus_visible},
     icon::{Glyph, icon},
     input_group::GroupMember,
@@ -613,6 +613,15 @@ impl RenderOnce for Typeahead {
 
         let edits = state.clone();
         let showing = shown.is_some();
+        let mut label_press = LabelPress::focus(focus.clone());
+        if showing {
+            let state = state.clone();
+            label_press = label_press.opens(false, move |window, cx| {
+                if !state.editing.get() {
+                    state.edit(window, cx);
+                }
+            });
+        }
         let control = div()
             .id(f.id.clone())
             .track_focus(&state.within)
@@ -694,7 +703,7 @@ impl RenderOnce for Typeahead {
             Some(_) => control,
             None => self
                 .field
-                .wrap(control, self.status_variant, &base, window, cx)
+                .wrap(control, label_press, self.status_variant, &base, window, cx)
                 .into_any_element(),
         }
     }

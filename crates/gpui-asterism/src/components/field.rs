@@ -1,11 +1,11 @@
-use std::time::Duration;
+use std::{cell::Cell, rc::Rc, time::Duration};
 
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::base::motion::{self, Transition};
 use gpui::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, Length,
-    MouseButton, ParentElement as _, SharedString, Styled as _, Window,
-    prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, FocusHandle, FontWeight, InteractiveElement as _, IntoElement,
+    Length, MouseButton, ParentElement as _, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled, Window, prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{Div, div};
@@ -196,6 +196,51 @@ pub(crate) struct Field {
     /// Whether the control's least width is a browser's too, so that a
     /// horizontal-labels layout can narrow its labels for it.
     pub sizes_column: bool,
+    /// What a press on the label or description does; nothing where the
+    /// label names a group of controls (Astryx's `isGroupLabel`).
+    pub label_press: Option<LabelPress>,
+}
+
+/// What a press on a field's label or description does to its control, as a
+/// browser's `<label>`: focuses it and, where a press on the control opens
+/// something, opens that.
+pub(crate) struct LabelPress {
+    focus: FocusHandle,
+    opens: Option<(bool, OpenControl)>,
+}
+
+type OpenControl = Rc<dyn Fn(&mut Window, &mut App)>;
+
+impl LabelPress {
+    pub(crate) fn focus(focus: FocusHandle) -> Self {
+        Self { focus, opens: None }
+    }
+
+    /// `open` is whether it is open now. The press then closes it, as one
+    /// outside it, and must not open it again.
+    pub(crate) fn opens(
+        mut self,
+        open: bool,
+        run: impl Fn(&mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.opens = Some((open, Rc::new(run)));
+        self
+    }
+
+    /// Has `part`, the label or the description, take the press.
+    fn on(&self, part: Stateful<Div>, was_open: &Rc<Cell<bool>>) -> Stateful<Div> {
+        let is_open = self.opens.as_ref().is_some_and(|(open, _)| *open);
+        let open = self.opens.as_ref().map(|(_, open)| open.clone());
+        let (focus, pressed, was_open) = (self.focus.clone(), was_open.clone(), was_open.clone());
+        part.cursor_pointer()
+            .on_mouse_down(MouseButton::Left, move |_, _, _| pressed.set(is_open))
+            .on_click(move |_, window, cx| {
+                focus.focus(window, cx);
+                if let Some(open) = open.as_ref().filter(|_| !was_open.get()) {
+                    open(window, cx);
+                }
+            })
+    }
 }
 
 impl Field {
@@ -212,6 +257,7 @@ impl Field {
             label_icon: None,
             width: None,
             sizes_column: false,
+            label_press: None,
         }
     }
 
@@ -263,6 +309,29 @@ impl Field {
         } else {
             (None, info_tip)
         };
+        let press = self
+            .label_press
+            .filter(|_| !(self.label_hidden || self.disabled))
+            .map(|press| {
+                let was_open = window
+                    .use_keyed_state((id.clone(), "label-press"), cx, |_, _| {
+                        Rc::<Cell<bool>>::default()
+                    })
+                    .read(cx)
+                    .clone();
+                (press, was_open)
+            });
+        let pressable = |part: Div, name: &'static str| {
+            let part = part.id((id.clone(), name));
+            match &press {
+                Some((press, was_open)) => press.on(part, was_open),
+                None => part,
+            }
+        };
+        let description = self
+            .description
+            .filter(|_| !self.label_hidden)
+            .map(|description| pressable(supporting_text(description, &t, cx), "description"));
         let label = (!self.label_hidden).then(|| {
             let text: fn(SharedString) -> WrappedText =
                 if beside { exact_text } else { wrapped_text };
@@ -273,7 +342,10 @@ impl Field {
                 self.label_icon,
                 text,
                 cx,
-            );
+            )
+            // A group's too, as Astryx's `FieldLabel`.
+            .when(!self.disabled, |this| this.cursor_pointer());
+            let label = pressable(label, "label");
             match info_tip {
                 Some(info_tip) => div()
                     .flex()
@@ -290,13 +362,12 @@ impl Field {
             return horizontal_labels(
                 placement,
                 label.or(info_tip.map(IntoElement::into_any_element)),
-                self.description.filter(|_| !self.label_hidden),
+                description,
                 control,
                 self.sizes_column,
                 detached,
                 self.said,
                 &t,
-                cx,
             );
         }
         div()
@@ -306,15 +377,8 @@ impl Field {
             .when_some(self.width, |this, width| this.w(width))
             .children(info_tip)
             .when_some(label, |this, label| {
-                this.gap(px(t.space.s1)).child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(label)
-                        .when_some(self.description, |this, description| {
-                            this.child(supporting_text(description, &t, cx))
-                        }),
-                )
+                this.gap(px(t.space.s1))
+                    .child(div().flex().flex_col().child(label).children(description))
             })
             .child(control)
             .children(detached)
@@ -331,18 +395,16 @@ impl Field {
 fn horizontal_labels(
     placement: LabelPlacement,
     label: Option<AnyElement>,
-    description: Option<SharedString>,
+    description: Option<Stateful<Div>>,
     control: AnyElement,
     sizes_column: bool,
     detached: Option<Div>,
     said: Option<AnyElement>,
     t: &Tokens,
-    cx: &App,
 ) -> Div {
     let label_cell = div()
         .pt(px(t.size.border_width + t.space.s1))
         .children(label);
-    let description = description.map(|description| supporting_text(description, t, cx));
     let input_cell = div().flex().flex_col().children(said);
     match placement {
         // The labels leave the controls their least width, which in a
@@ -377,7 +439,7 @@ fn horizontal_labels(
 }
 
 /// `this` as wide as its parent, whose width it has no part in.
-fn fill_only(this: Div) -> Div {
+fn fill_only<S: Styled>(this: S) -> S {
     this.w_0().min_w_full()
 }
 

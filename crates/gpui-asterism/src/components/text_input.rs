@@ -14,7 +14,7 @@ use crate::mirror::div;
 use super::{
     Spinner, SpinnerSize, astryx_values,
     copied::announcement_as,
-    field::{AttachedStatus, FieldStatusBox, FieldStatusVariant, clear_button},
+    field::{AttachedStatus, FieldStatusBox, FieldStatusVariant, LabelPress, clear_button},
     focus::hover_group,
     icon::{Glyph, icon},
     text_field::{
@@ -340,6 +340,7 @@ impl RenderOnce for TextInput {
             })
         });
         let trailing_status = f.trailing_status(self.status_variant, member, &t, icons);
+        let label_press = LabelPress::focus(focus.clone());
 
         let control = div()
             .id(f.id.clone())
@@ -409,7 +410,7 @@ impl RenderOnce for TextInput {
             Some(_) => control,
             None => self
                 .field
-                .wrap(control, self.status_variant, &t, window, cx)
+                .wrap(control, label_press, self.status_variant, &t, window, cx)
                 .into_any_element(),
         }
     }

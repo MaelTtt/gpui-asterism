@@ -24,7 +24,7 @@ use super::{
     AstryxValue as _, Badge, ControlSize, ElementSize, InputStatus, PopoverAlignment,
     PopoverPlacement, SelectorEntry, SelectorIndicatorPosition, SelectorOption, SelectorVariant,
     astryx_values, checkbox,
-    field::{Field, FieldStatusVariant, Optionality, clear_button, described_by},
+    field::{Field, FieldStatusVariant, LabelPress, Optionality, clear_button, described_by},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     popover::{anchor, place},
@@ -986,6 +986,13 @@ impl RenderOnce for MultiSelector {
                 }
             }
         };
+        let label_press = LabelPress::focus(trigger_handle.clone()).opens(open, {
+            let (state, request) = (state.clone(), request.clone());
+            move |window, cx| {
+                state.open_mode.set(Some(OpenMode::Pointer));
+                request(&true, window, cx);
+            }
+        });
         let trigger_pointer = {
             let state = state.clone();
             move |_: &gpui::MouseDownEvent, _: &mut Window, _: &mut App| {
@@ -1304,6 +1311,7 @@ impl RenderOnce for MultiSelector {
             optionality: Optionality::new(self.optional, self.required),
             width: self.width.map(Into::into),
             sizes_column: true,
+            label_press: Some(label_press),
             ..Field::new(self.label)
         };
         let wrapped = field(
