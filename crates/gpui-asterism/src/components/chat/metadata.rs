@@ -14,6 +14,7 @@ use crate::{
     AsterismStyled as _,
     components::{
         astryx_values,
+        endless::{Endless, FADE_STEP},
         icon::{Glyph, current_color_icon},
         wrapped_text::{exact_line, read_content, wrapped_text},
     },
@@ -155,15 +156,10 @@ impl RenderOnce for ChatMessageMetadata {
                 &[("status", label.to_lowercase().into())],
             );
             let pulses = status == ChatMessageStatus::Sending && !cx.reduce_motion();
-            let opacity = pulses.then(|| {
-                let now = cx.background_executor().now();
-                let started = window.use_keyed_state(
-                    ElementId::from((self.id.clone(), "pulse")),
-                    cx,
-                    |_, _| now,
-                );
-                window.request_animation_frame();
-                pulse_at(now.saturating_duration_since(*started.read(cx)))
+            let pulse = pulses.then(|| {
+                let pulse = Endless::new((self.id.clone(), "pulse"), window, cx);
+                let elapsed = pulse.elapsed(cx);
+                (pulse_at(elapsed), pulse.next_at(elapsed + FADE_STEP))
             });
             div()
                 .id(ElementId::from((self.id.clone(), "status")))
@@ -175,7 +171,9 @@ impl RenderOnce for ChatMessageMetadata {
                 .when(status == ChatMessageStatus::Error, |this| {
                     this.text_color(t.color.text_error.hsla())
                 })
-                .when_some(opacity, Styled::opacity)
+                .when_some(pulse, |this, (opacity, next)| {
+                    this.opacity(opacity).child(next)
+                })
                 .child(current_color_icon(
                     status.glyph().of(cx.theme().astryx().icons),
                     ICON_SIZE,

@@ -4,14 +4,17 @@ use std::time::Duration;
 
 use asterism_tokens::{Component, CubicBezier, Property};
 use gpui::{
-    Animation, AnimationExt as _, AnyElement, App, ElementId, InteractiveElement as _, IntoElement,
-    ParentElement as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    Styled as _, Window, prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::div;
 
-use super::{AstryxValue as _, Tooltip, astryx_values};
+use super::{
+    AstryxValue as _, Tooltip, astryx_values,
+    endless::{Endless, FADE_STEP},
+};
 use crate::theme::{ActiveTheme as _, ColorExt as _};
 
 /// The dot's side, which an icon fills too (`DOT_SIZE` in Astryx's
@@ -27,6 +30,18 @@ const EASE_IN_OUT: CubicBezier = CubicBezier {
     x2: 0.58,
     y2: 1.0,
 };
+
+/// The dot's opacity `elapsed` into its pulse: down to the floor and back,
+/// each half eased.
+fn pulse_at(elapsed: Duration) -> f32 {
+    let at = (elapsed.as_secs_f32() / PULSE.as_secs_f32()).fract() * 2.0;
+    let dip = if at < 1.0 {
+        EASE_IN_OUT.ease(at)
+    } else {
+        1.0 - EASE_IN_OUT.ease(at - 1.0)
+    };
+    1.0 - (1.0 - PULSE_FLOOR) * dip
+}
 
 /// What a [`StatusDot`] reports, each in its color.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -104,7 +119,7 @@ impl StatusDot {
 }
 
 impl RenderOnce for StatusDot {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let c = &t.color;
         // The plate is the status icon role, a mark on the page; the ink is
@@ -147,23 +162,14 @@ impl RenderOnce for StatusDot {
                 )
             });
         let dot = if pulsing {
-            dot.with_animation(
-                (self.id.clone(), "pulse"),
-                Animation::new(PULSE).repeat(),
-                |this, delta| {
-                    // Down to the floor and back, each half eased.
-                    let dip = if delta < 0.5 {
-                        EASE_IN_OUT.ease(delta * 2.0)
-                    } else {
-                        1.0 - EASE_IN_OUT.ease(delta * 2.0 - 1.0)
-                    };
-                    this.opacity(1.0 - (1.0 - PULSE_FLOOR) * dip)
-                },
-            )
-            .into_any_element()
+            let pulse = Endless::new((self.id.clone(), "pulse"), window, cx);
+            let elapsed = pulse.elapsed(cx);
+            dot.opacity(pulse_at(elapsed))
+                .child(pulse.next_at(elapsed + FADE_STEP))
         } else {
-            dot.into_any_element()
+            dot
         };
+        let dot = dot.into_any_element();
         match self.tooltip {
             Some(text) => Tooltip::new((self.id, "tooltip"), dot)
                 .content(text)

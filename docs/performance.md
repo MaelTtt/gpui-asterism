@@ -40,11 +40,13 @@ cost as much as scrolling, and `List` and `Table` build every row, on screen
 or not. Give a long `List` its rows through `virtual_items` instead, a long
 `Table` through `virtual_rows` and a long `ChatMessageList` through
 `virtual_messages`: they build only those in view, so their length hardly
-matters. Two animations are cheaper: the window turns a `Spinner` in
+matters. Some animations are cheaper: the window turns a `Spinner` in
 the scene it already has, without rebuilding the view (except under reduced
-motion, where GPUI would hold it still and Astryx only slows it down), and a
+motion, where GPUI would hold it still and Astryx only slows it down), a
 `Skeleton` rebuilds its view only when its opacity steps, at most 60 times a
-second however many there are. Put what seldom changes in a view of its own and
+second however many there are, and a pulsing `StatusDot` or a message being
+sent 30 times. These and an indeterminate `ProgressBar` rebuild nothing while
+they are scrolled out of view. Put what seldom changes in a view of its own and
 embed it with `Entity::cached`, as the gallery does its sidebar; but not while
 `Window::is_a11y_active`, since GPUI leaves a cached view out of what it tells
 a screen reader. `cargo run` is a debug build; its dependencies are optimized,

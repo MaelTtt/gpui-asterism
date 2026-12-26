@@ -2,9 +2,9 @@ use asterism_tokens::{Color, Component, Property};
 use std::{rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
-    Animation, AnimationExt as _, App, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
+    App, ElementId, FontWeight, InteractiveElement as _, IntoElement, ParentElement as _,
+    Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
+    StyleRefinement, Styled, Window,
     base::motion::{self, Transition},
     ease_in_out,
     prelude::FluentBuilder as _,
@@ -16,7 +16,11 @@ use crate::mirror::div;
 use super::wrapped_text::wrapped_text;
 use crate::{
     AsterismStyled as _,
-    components::{AstryxValue as _, Tooltip, astryx_values, focus::ControlFocus},
+    components::{
+        AstryxValue as _, Tooltip, astryx_values,
+        endless::{Endless, FADE_STEP},
+        focus::ControlFocus,
+    },
     fade::{Fade, shown},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -314,6 +318,10 @@ impl RenderOnce for ProgressBar {
             )
         });
         let reduce_motion = cx.reduce_motion();
+        let busy = self.indeterminate.then(|| {
+            let busy = Endless::new((self.id.clone(), "busy"), window, cx);
+            (busy.elapsed(cx), busy)
+        });
         let body = cx.theme().body_font();
         let style = self.style;
 
@@ -322,47 +330,27 @@ impl RenderOnce for ProgressBar {
         let fill = shown(fade, fill, track);
         let track = shown(fade, track, Color::rgba(0));
         let fill_bar = div().h_full().rounded(px(t.radius.full)).bg(fill.hsla());
-        let fill_bar = if self.indeterminate {
+        let fill_bar = if let Some((elapsed, _)) = &busy {
+            let part = |of: Duration| (elapsed.as_secs_f32() / of.as_secs_f32()).fract();
             if reduce_motion {
-                fill_bar
-                    .w_full()
-                    .with_animation(
-                        self.id.clone(),
-                        Animation::new(PULSE).repeat().with_easing(|delta| {
-                            // There and back: one pass each way.
-                            let there = if delta < 0.5 {
-                                delta * 2.0
-                            } else {
-                                2.0 - delta * 2.0
-                            };
-                            ease_in_out(there)
-                        }),
-                        |this, delta| this.opacity(1.0 - (1.0 - PULSE_FLOOR) * delta),
-                    )
-                    .into_any_element()
+                // There and back: one pass each way.
+                let part = part(PULSE * 2) * 2.0;
+                let there = if part < 1.0 { part } else { 2.0 - part };
+                let there = t.motion.ease.r#move.ease(there);
+                fill_bar.w_full().opacity(1.0 - (1.0 - PULSE_FLOOR) * there)
             } else {
                 // Slides from one fill width before the track to one and a
                 // half after it, as Astryx's `translateX(-100%)` to
                 // `translateX(250%)`.
+                let slid = ease_in_out(part(INDETERMINATE_LOOP));
                 fill_bar
                     .absolute()
                     .top_0()
                     .w(relative(INDETERMINATE_WIDTH))
-                    .with_animation(
-                        self.id.clone(),
-                        Animation::new(INDETERMINATE_LOOP)
-                            .repeat()
-                            .with_easing(ease_in_out),
-                        |this, delta| {
-                            this.left(relative(INDETERMINATE_WIDTH * (3.5 * delta - 1.0)))
-                        },
-                    )
-                    .into_any_element()
+                    .left(relative(INDETERMINATE_WIDTH * (3.5 * slid - 1.0)))
             }
         } else {
-            fill_bar
-                .w(relative(sliding.unwrap_or(share)))
-                .into_any_element()
+            fill_bar.w(relative(sliding.unwrap_or(share)))
         };
 
         scope(
@@ -428,6 +416,13 @@ impl RenderOnce for ProgressBar {
                                 .bg(track.hsla())
                                 .when(self.indeterminate || share > 0.0, |this| {
                                     this.child(fill_bar)
+                                })
+                                .when_some(busy, |this, (elapsed, busy)| {
+                                    if reduce_motion {
+                                        this.child(busy.next_at(elapsed + FADE_STEP))
+                                    } else {
+                                        this.child(Endless::next_frame())
+                                    }
                                 }),
                         )
                         .children(marks),

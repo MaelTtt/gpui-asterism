@@ -6522,7 +6522,23 @@ fn indeterminate_progress_bar_animates_and_respects_reduced_motion(cx: &mut Test
             .all(|w| w[0].size.width == w[1].size.width),
         "under reduced motion the fill spans the track: {reduced:?}"
     );
+    // The fill is over the track; its opacity goes down for two seconds, to
+    // 84%, and back up for two.
+    let fill = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            window.draw(cx).clear(cx);
+            let quads = &window.rendered_scene().quads;
+            quads.last().unwrap().background.as_solid().unwrap().a
+        })
+    };
+    cx.executor().advance_clock(Duration::from_millis(3600));
+    let full = fill(cx);
+    cx.executor().advance_clock(Duration::from_millis(2000));
+    assert!((fill(cx) / full - 0.84).abs() < 1e-3);
+    cx.executor().advance_clock(Duration::from_millis(2000));
+    assert!((fill(cx) - full).abs() < 1e-3);
 }
+
 #[gpui::test]
 fn status_dot_pulses_unless_motion_is_reduced_and_explains_itself_on_hover(
     cx: &mut TestAppContext,
@@ -6646,6 +6662,66 @@ fn skeletons_redraw_their_view_only_when_they_step(cx: &mut TestAppContext) {
     cx.update(|_, cx| cx.set_reduce_motion(true));
     run(cx, 1);
     assert_eq!(run(cx, 1000), 0, "reduced motion holds them still");
+}
+
+/// An endless animation redraws its view while it shows, and not while it is
+/// scrolled out of view.
+#[gpui::test]
+fn an_animation_out_of_view_redraws_nothing(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatMessageMetadata, ChatMessageStatus};
+    let busy: [(&str, fn() -> AnyElement); 4] = [
+        ("dot", || {
+            StatusDot::new("dot", StatusDotVariant::Success, "Live")
+                .pulsing(true)
+                .into_any_element()
+        }),
+        ("bar", || {
+            ProgressBar::new("bar", "Loading")
+                .indeterminate(true)
+                .into_any_element()
+        }),
+        ("skeleton", || {
+            Skeleton::new("line").height(px(10.0)).into_any_element()
+        }),
+        ("message", || {
+            ChatMessageMetadata::new("message")
+                .status(ChatMessageStatus::Sending)
+                .into_any_element()
+        }),
+    ];
+    let (renders, which) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let handle = ScrollHandle::new();
+    let cx = mount(cx, {
+        let (renders, which, handle) = (renders.clone(), which.clone(), handle.clone());
+        move || {
+            renders.set(renders.get() + 1);
+            let rows = div()
+                .child(div().h(px(40.0)).child(busy[which.get()].1()))
+                .child(div().h(px(900.0)));
+            scrolled(&handle, rows)
+        }
+    });
+    let redraws = |cx: &mut VisualTestContext, scroll: f32| {
+        handle.set_offset(point(px(0.0), px(-scroll)));
+        cx.update(|window, _| window.refresh());
+        let mut before = 0;
+        for frame in 0..200 {
+            if frame == 100 {
+                before = renders.get();
+            }
+            cx.executor().advance_clock(Duration::from_millis(16));
+            cx.update(|window, cx| window.simulate_next_frame(cx));
+            cx.run_until_parked();
+        }
+        renders.get() - before
+    };
+    for (index, (name, _)) in busy.iter().enumerate() {
+        which.set(index);
+        let seen = redraws(cx, 0.0);
+        assert!(seen >= 20, "{name} moves in view: {seen}");
+        assert_eq!(redraws(cx, 300.0), 0, "{name} is out of view");
+        assert!(redraws(cx, 0.0) >= 20, "{name} goes on once back");
+    }
 }
 
 #[gpui::test]

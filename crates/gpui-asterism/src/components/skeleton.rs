@@ -1,16 +1,19 @@
 //! Astryx's `Skeleton`: a pulsing placeholder for content still loading.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
-    App, ElementId, Entity, Global, IntoElement, Length, Pixels, RenderOnce, Styled as _, Task,
+    App, ElementId, IntoElement, Length, ParentElement as _, Pixels, RenderOnce, Styled as _,
     Window, px, relative,
 };
 
 use crate::mirror::div;
 
-use super::astryx_values;
+use super::{
+    astryx_values,
+    endless::{Endless, nanos},
+};
 use crate::theme::{ActiveTheme as _, ColorExt as _};
 
 /// The wait before the pulse starts, so content that loads quickly never
@@ -23,8 +26,6 @@ const STAGGER: Duration = Duration::from_millis(100);
 const REST: f32 = 0.25;
 const STEP: f32 = 0.075;
 const STEPS: u32 = 10;
-/// The least time between the redraws of a view's skeletons.
-const TICK: Duration = Duration::from_nanos(1_000_000_000 / 60);
 
 /// The corner radius of a [`Skeleton`], on Astryx's radius scale.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -142,25 +143,15 @@ impl RenderOnce for Skeleton {
             .color(Property::BackgroundColor, fill)
             .unwrap_or(fill);
         let period = t.motion.duration.medium_max;
-        let pulse = window.use_keyed_state(self.id.clone(), cx, |_, cx| Pulse {
-            shown: cx.background_executor().now(),
-            wake: None,
-        });
-        let opacity = if cx.reduce_motion() || period.is_zero() {
-            if pulse.read(cx).wake.is_some() {
-                pulse.update(cx, |pulse, _| pulse.wake = None);
-            }
-            REST
+        let pulse = Endless::new(self.id, window, cx);
+        // It redraws the view only when its opacity steps.
+        let (opacity, next) = if cx.reduce_motion() || period.is_zero() {
+            pulse.hold(cx);
+            (REST, None)
         } else {
-            let now = cx.background_executor().now();
-            let shown = pulse.read(cx).shown;
-            let (opacity, next) = pulse_at(
-                now.saturating_duration_since(shown),
-                DELAY + STAGGER * self.index,
-                period,
-            );
-            wake_at(&pulse, on_shared_tick(shown + next, cx), now, cx);
-            opacity
+            let delay = DELAY + STAGGER * self.index;
+            let (opacity, next) = pulse_at(pulse.elapsed(cx), delay, period);
+            (opacity, Some(pulse.next_at(next)))
         };
         div()
             .w(self.width)
@@ -168,59 +159,8 @@ impl RenderOnce for Skeleton {
             .rounded(radius)
             .bg(fill.hsla())
             .opacity(opacity)
+            .children(next)
     }
-}
-
-/// A skeleton's pulse, which redraws the view only when its opacity steps.
-struct Pulse {
-    shown: Instant,
-    /// The next redraw, and when it is due.
-    wake: Option<(Instant, Task<()>)>,
-}
-
-/// Redraws `pulse`'s view at `due`, in place of any other time.
-fn wake_at(pulse: &Entity<Pulse>, due: Instant, now: Instant, cx: &mut App) {
-    if matches!(&pulse.read(cx).wake, Some((at, _)) if *at == due) {
-        return;
-    }
-    pulse.update(cx, |pulse, cx| {
-        let timer = cx
-            .background_executor()
-            .timer(due.saturating_duration_since(now));
-        let task = cx.spawn(async move |pulse, cx| {
-            timer.await;
-            let _ = pulse.update(cx, |pulse, cx| {
-                pulse.wake = None;
-                cx.notify();
-            });
-        });
-        pulse.wake = Some((due, task));
-    });
-}
-
-/// Where the ticks skeletons redraw on are counted from.
-struct PulseClock(Instant);
-
-impl Global for PulseClock {}
-
-/// `at`, or the first tick after it. Skeletons shown at different times or
-/// staggered step at different moments: sharing ticks, they redraw a view
-/// together, [`TICK`] apart at most often, whatever the display's rate.
-fn on_shared_tick(at: Instant, cx: &mut App) -> Instant {
-    if !cx.has_global::<PulseClock>() {
-        let now = cx.background_executor().now();
-        cx.set_global(PulseClock(now));
-    }
-    let origin = cx.global::<PulseClock>().0;
-    let ticks = at
-        .saturating_duration_since(origin)
-        .as_nanos()
-        .div_ceil(TICK.as_nanos());
-    origin + nanos(ticks * TICK.as_nanos())
-}
-
-fn nanos(nanos: u128) -> Duration {
-    Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
 }
 
 /// The opacity `elapsed` after the skeleton first showed, and how long after
