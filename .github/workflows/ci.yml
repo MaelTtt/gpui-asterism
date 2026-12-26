@@ -159,7 +159,11 @@ jobs:
             target/parity/*/*/*.png
 
   frames:
-    name: Work per frame
+    name: Work per frame (${{ matrix.shard }}/2)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -172,7 +176,7 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache-save-if: ${{ github.ref == 'refs/heads/main' }}
-      - run: cargo xtask bench --check
+      - run: cargo xtask bench --check --shard ${{ matrix.shard }}/2
 
   deny:
     name: Dependencies (cargo-deny)
@@ -181,8 +185,28 @@ jobs:
       - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
 
+  # Lints and docs read the same code on every platform (only a few
+  # cfg(target_os) lines differ), so they run once, on Linux.
+  lint:
+    name: Lint and docs
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/linux-packages
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- --deny warnings
+      - name: Check on GPUI Fast
+        run: cargo check --package gpui-asterism --features gpui-fast --locked
+      - name: Docs
+        run: cargo doc --workspace --no-deps --locked
+        env:
+          RUSTDOCFLAGS: --deny warnings
+
   test:
-    name: Lint and test (${{ matrix.os }})
+    name: Test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -215,18 +239,19 @@ jobs:
           cargo rustc --package xtask --bin xtask --verbose -- --cfg stack_check > rustc.log 2>&1 || { cat rustc.log; exit 1; }
           grep -q 'link-arg=/STACK:8000000' rustc.log || {
             echo "link-arg=/STACK:8000000 does not reach rustc (RUSTFLAGS='${RUSTFLAGS-}')"; exit 1; }
-      # Lints and docs read the same code on every platform (only a few
-      # cfg(target_os) lines differ), so they run once, on Linux.
-      - name: Clippy
-        if: runner.os == 'Linux'
-        run: cargo clippy --workspace --all-targets --locked -- --deny warnings
-      - name: Check on GPUI Fast
-        if: runner.os == 'Linux'
-        run: cargo check --package gpui-asterism --features gpui-fast --locked
-      - name: Docs
-        if: runner.os == 'Linux'
-        run: cargo doc --workspace --no-deps --locked
-        env:
-          RUSTDOCFLAGS: --deny warnings
       - name: Test (unit, headless UI, doc)
-        run: cargo test --workspace --locked
+        if: runner.os == 'Linux'
+        run: cargo test --workspace --locked --config .github/test-profile.toml
+      # The parity check runs on Linux only, so elsewhere it just has to
+      # compile. The features are those it turns on: without them, leaving it
+      # out would compile the crates it uses again.
+      - name: Compile (all) and test (all but the parity check)
+        if: runner.os != 'Linux'
+        run: |
+          options=(
+            --workspace --locked --config .github/test-profile.toml
+            --config profile.dev.package.asterism-parity.opt-level=0
+          )
+          cargo test "${options[@]}" --no-run
+          cargo test "${options[@]}" --exclude asterism-parity \
+            --features asterism-tokens/audit,gpui-asterism/test-support

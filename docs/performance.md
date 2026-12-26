@@ -9,7 +9,7 @@ it measures the work in a frame, not when the frame reaches the screen.
 ```sh
 cargo xtask bench                    # every scenario
 cargo xtask bench overview_swipe     # only these scenarios
-cargo xtask bench --check            # fail if frames do over 10% more work
+cargo xtask bench --check            # fail if frames do over 10% more work; --shard 1/2 checks half
 cargo xtask bench --save             # record that work after a change meant to alter it
 ```
 

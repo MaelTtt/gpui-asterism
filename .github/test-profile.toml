@@ -1,0 +1,7 @@
+# Passed to Cargo as `--config` by CI's tests. Nobody watches their frames, so
+# compiling our crates unoptimized saves more time than running them takes.
+[profile.dev.package.gpui-asterism]
+opt-level = 0
+
+[profile.dev.package.gallery]
+opt-level = 0

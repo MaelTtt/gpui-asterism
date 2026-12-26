@@ -13,9 +13,10 @@
 //!   `parity/README.md`).
 //! - `shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]`: screenshots of
 //!   the gallery in each theme and mode, rendered headless.
-//! - `bench [name...] [--check | --save]`: how long the gallery's frames take;
-//!   `--check` fails when a frame makes over 10% more heap allocations than
-//!   `crates/bench/allocations.json` records, which `--save` rewrites.
+//! - `bench [name...] [--check [--shard 1/2] | --save]`: how long the
+//!   gallery's frames take; `--check` fails when a frame makes over 10% more
+//!   heap allocations than `crates/bench/allocations.json` records, which
+//!   `--save` rewrites.
 //! - `check [--full]`: format, then run what CI runs, side by side.
 //! - `refresh`: make the generated Rust, the coverage page and the list of
 //!   theme rules read again, after porting a component.
@@ -49,7 +50,7 @@ const USAGE: &str = "usage: cargo xtask <command>
                                    an app's own defineTheme file -> Rust
   parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl]
   shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]
-  bench [name...] [--check | --save]
+  bench [name...] [--check [--shard 1/2] | --save]
   check [--full]                   what CI runs, before a commit
   refresh                          the files that follow from the ported components
   astryx [Component]";

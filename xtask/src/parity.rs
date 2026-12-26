@@ -60,11 +60,9 @@ impl Args {
     }
 }
 
-/// One of the parts `all` is divided into, to run each on its own machine.
-/// A component's name alone decides its part, so porting another one moves
-/// none of them away from the web captures its part has cached.
+/// One of the parts a job is divided into, to run each on its own machine.
 #[derive(Clone, Copy)]
-struct Shard {
+pub(crate) struct Shard {
     /// From 0.
     index: u64,
     count: u64,
@@ -72,7 +70,7 @@ struct Shard {
 
 impl Shard {
     /// `1/4` is the first of four.
-    fn parse(text: &str) -> Result<Self> {
+    pub(crate) fn parse(text: &str) -> Result<Self> {
         text.split_once('/')
             .and_then(|(number, count)| {
                 let (number, count) = (number.parse::<u64>().ok()?, count.parse::<u64>().ok()?);
@@ -84,6 +82,15 @@ impl Shard {
             .ok_or_else(|| format!("--shard {text}: expected a part such as 1/4").into())
     }
 
+    /// Whether this part takes the item at `place` in a list, dealt out in
+    /// turn.
+    pub(crate) fn takes(self, place: usize) -> bool {
+        place as u64 % self.count == self.index
+    }
+
+    /// Whether this part has the component `name`. The name alone decides, so
+    /// porting another component moves none of them away from the web
+    /// captures its part has cached.
     fn has(self, name: &str) -> bool {
         let mut hash = Hash::new();
         hash.feed(name.as_bytes());
@@ -512,6 +519,10 @@ mod tests {
         for name in ["alertdialog", "button", "carousel", "table", "treelist"] {
             let holding = shards.iter().filter(|shard| shard.has(name)).count();
             assert_eq!(holding, 1, "{name}");
+        }
+        for place in 0..9 {
+            let taking = shards.iter().filter(|shard| shard.takes(place)).count();
+            assert_eq!(taking, 1, "{place}");
         }
     }
 

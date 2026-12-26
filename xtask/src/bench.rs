@@ -13,7 +13,10 @@ use std::{
 use lexopt::{Arg, Parser, ValueExt as _};
 use serde_json::{Value, json};
 
-use crate::util::{self, Result, read_json, repo_root};
+use crate::{
+    parity::Shard,
+    util::{self, Result, read_json, repo_root},
+};
 
 /// The recorded heap allocations per frame, by scenario.
 const RECORDED: &str = "crates/bench/allocations.json";
@@ -26,10 +29,11 @@ const TOLERANCE: f64 = 0.10;
 /// frame than a desktop GPU's, however little the frame draws.
 const RENDERER_ALLOWANCE: f64 = 100.0;
 
-/// `bench [name...] [--check | --save]`
+/// `bench [name...] [--check [--shard 1/2] | --save]`
 pub(crate) struct Args {
     names: Vec<String>,
     mode: Mode,
+    shard: Option<Shard>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -43,10 +47,15 @@ impl Args {
     pub(crate) fn parse(parser: &mut Parser) -> Result<Self> {
         let mut names = Vec::new();
         let mut mode = Mode::Time;
+        let mut shard = None;
         while let Some(arg) = parser.next()? {
             let chosen = match arg {
                 Arg::Long("check") => Mode::Check,
                 Arg::Long("save") => Mode::Save,
+                Arg::Long("shard") => {
+                    shard = Some(Shard::parse(&parser.value()?.string()?)?);
+                    continue;
+                }
                 Arg::Value(name) => {
                     names.push(name.string()?);
                     continue;
@@ -58,11 +67,14 @@ impl Args {
             }
             mode = chosen;
         }
-        Ok(Self { names, mode })
+        if shard.is_some() && mode != Mode::Check {
+            return Err("--shard divides --check only".into());
+        }
+        Ok(Self { names, mode, shard })
     }
 }
 
-/// `cargo xtask bench [name...] [--check | --save]`
+/// `cargo xtask bench [name...] [--check [--shard 1/2] | --save]`
 ///
 /// Times each scenario's frames in a release build. `--check` instead counts
 /// the heap allocations in a frame and fails when a scenario makes over 10%
@@ -105,8 +117,22 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             .args(["--warm-up-time", "0.000001"])
             .args(["--measurement-time", "0.000001"]);
     }
+    let mut listed = Vec::new();
     if args.mode != Mode::Time {
-        count_side_by_side(&command, &args.names)?;
+        listed = list(&args.names)?;
+        // Every part looks for these, so that none is missed.
+        let gone = recorded.keys().find(|name| !listed.contains(*name));
+        if args.mode == Mode::Check
+            && args.names.is_empty()
+            && let Some(name) = gone
+        {
+            return Err(format!("{name} is in {RECORDED} but is no scenario").into());
+        }
+        if let Some(shard) = args.shard {
+            let mut place = 0..;
+            listed.retain(|_| place.next().is_some_and(|place| shard.takes(place)));
+        }
+        count_side_by_side(&command, &listed)?;
     } else {
         if !args.names.is_empty() {
             command.arg(filter(&args.names));
@@ -137,7 +163,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             }
             Ok(())
         }
-        Mode::Check => check(&args.names, &recorded, &measured),
+        Mode::Check => check(&listed, &recorded, &measured),
         Mode::Save => save(&root, recorded, &measured, args.names.is_empty()),
     }
 }
@@ -168,9 +194,8 @@ fn filter(names: &[String]) -> String {
 /// and those that come late have more to do, so allocate more.
 const CORES: usize = 4;
 
-/// Counts each scenario's allocations in a process of its own, as many side
-/// by side as there are [`CORES`] for.
-fn count_side_by_side(command: &Command, names: &[String]) -> Result<()> {
+/// The scenarios among `names`, or all of them when it is empty.
+fn list(names: &[String]) -> Result<Vec<String>> {
     let mut list = Command::new(env!("CARGO"));
     list.args(["bench", "--package", "asterism-bench", "--bench", "frames"])
         .args(["--profile", "dev", "--", "--list"])
@@ -183,17 +208,22 @@ fn count_side_by_side(command: &Command, names: &[String]) -> Result<()> {
     if !output.status.success() {
         return Err("could not list the scenarios".into());
     }
-    let listed = String::from_utf8(output.stdout)?;
-    let scenarios = Mutex::new(
-        listed
-            .lines()
-            .filter_map(|line| line.strip_suffix(": benchmark")),
-    );
+    Ok(String::from_utf8(output.stdout)?
+        .lines()
+        .filter_map(|line| line.strip_suffix(": benchmark"))
+        .map(str::to_owned)
+        .collect())
+}
+
+/// Counts each scenario's allocations in a process of its own, as many side
+/// by side as there are [`CORES`] for.
+fn count_side_by_side(command: &Command, scenarios: &[String]) -> Result<()> {
+    let scenarios = Mutex::new(scenarios.iter());
     let next = || scenarios.lock().ok()?.next();
-    let count = |name: &str| -> std::result::Result<(), String> {
+    let count = |name: &String| -> std::result::Result<(), String> {
         let output = Command::new(command.get_program())
             .args(command.get_args())
-            .arg(filter(&[name.to_owned()]))
+            .arg(filter(std::slice::from_ref(name)))
             .envs(command.get_envs().filter_map(|(k, v)| Some((k, v?))))
             .current_dir(repo_root())
             .output()
@@ -240,7 +270,7 @@ fn estimates(results: &Path, estimate: &str, started: SystemTime) -> Result<BTre
 }
 
 fn check(
-    names: &[String],
+    listed: &[String],
     recorded: &BTreeMap<String, f64>,
     measured: &BTreeMap<String, f64>,
 ) -> Result<()> {
@@ -263,10 +293,8 @@ fn check(
             failures.push(format!("{name} allocates {:.0}% more", change * 100.0));
         }
     }
-    if names.is_empty() {
-        for name in recorded.keys().filter(|n| !measured.contains_key(*n)) {
-            failures.push(format!("{name} is in {RECORDED} but did not run"));
-        }
+    for name in listed.iter().filter(|n| !measured.contains_key(*n)) {
+        failures.push(format!("{name} did not run"));
     }
     if failures.is_empty() {
         return Ok(());
