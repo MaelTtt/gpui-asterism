@@ -32,7 +32,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
-    aria::read_id,
+    aria::{Aria as _, ControlStates, read_id},
     fade::{Fade, shown},
     i18n::{self, translate},
     scope::{scope, scoped_tokens},
@@ -749,6 +749,15 @@ impl RenderOnce for FileInput {
             .accessibility_label(label)
             .when_some(description, |this, description| {
                 this.aria_description(description)
+            })
+            .aria({
+                let states = ControlStates {
+                    disabled: locked,
+                    busy: loading,
+                    invalid: f.status.as_ref().is_some_and(InputStatus::is_error),
+                    ..ControlStates::default()
+                };
+                move |node| states.write(node)
             })
             .absolute()
             .inset_0()

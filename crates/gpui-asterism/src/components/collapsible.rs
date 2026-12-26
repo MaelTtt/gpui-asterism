@@ -248,7 +248,7 @@ impl RenderOnce for Collapsible {
             })
             .read(cx)
             .clone();
-        if !is_open && !self.disabled && inside.contains_focused(window, cx) {
+        if !is_open && inside.contains_focused(window, cx) {
             focus.handle.focus(window, cx);
         }
         // The chevron turns on Astryx's `--duration-fast` and

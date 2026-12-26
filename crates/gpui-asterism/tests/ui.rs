@@ -2623,6 +2623,39 @@ fn a_thumbnail_keeps_its_remove_click_apart_from_opening(cx: &mut TestAppContext
         (2, 2),
         "the remove button keeps its click"
     );
+    press(cx, "shift-tab");
+    press(cx, "enter");
+    assert_eq!(opens.get(), 3, "the keyboard opens it after that press");
+}
+
+#[gpui::test]
+fn a_thumbnail_keeps_its_presses_from_a_clickable_parent(cx: &mut TestAppContext) {
+    let (outer, removes) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
+    let cx = mount_in_root(cx, {
+        let (outer, removes) = (outer.clone(), removes.clone());
+        move || {
+            let (outer, removes) = (outer.clone(), removes.clone());
+            div()
+                .id("row")
+                .size_full()
+                .flex()
+                .items_start()
+                .on_click(move |_, _, _| outer.set(outer.get() + 1))
+                .child(
+                    Thumbnail::new("photo")
+                        .show_remove_on(ThumbnailShowRemoveOn::Always)
+                        .loading(true)
+                        .on_click(|_, _, _| panic!("it is loading"))
+                        .on_remove(move |_, _, _| removes.set(removes.get() + 1)),
+                )
+                .into_any_element()
+        }
+    });
+    click(cx, 32.0, 44.0);
+    click(cx, 50.0, 14.0);
+    assert_eq!((outer.get(), removes.get()), (0, 1));
+    click(cx, 250.0, 250.0);
+    assert_eq!(outer.get(), 1);
 }
 
 #[gpui::test]
@@ -4806,10 +4839,15 @@ fn banner_opens_its_content_itself_unless_controlled(cx: &mut TestAppContext) {
         }
     });
     let card = cx.update(|_, cx| cx.tokens().color.background_card.hsla());
+    let expanded = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| window.find_by_label(label).expanded())
+    };
     assert!(!paints(cx, card), "it starts closed");
+    assert_eq!(expanded(cx, "Expand"), Some(false));
     press(cx, "tab");
     press(cx, "enter");
     assert!(paints(cx, card), "the toggle opens it");
+    assert_eq!(expanded(cx, "Collapse"), Some(true));
     press(cx, "enter");
     assert!(!paints(cx, card));
     assert_eq!(*reports.borrow(), [true, false]);
@@ -7074,6 +7112,28 @@ fn closing_a_collapsible_brings_focus_back_from_its_content(cx: &mut TestAppCont
     press_settled(cx, "tab");
     press_settled(cx, "tab");
     assert_eq!(set(cx, false).as_deref(), Some("After"));
+}
+
+#[gpui::test]
+fn a_disabled_collapsible_brings_focus_back_too(cx: &mut TestAppContext) {
+    let open = Rc::new(Cell::new(true));
+    let cx = mount_in_root(cx, {
+        let open = open.clone();
+        move || {
+            Collapsible::new("shipping", "Shipping")
+                .disabled(true)
+                .open(open.get())
+                .child(Button::new("track", "Track"))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    press_settled(cx, "tab");
+    assert_eq!(focused_label(cx).as_deref(), Some("Track"));
+    open.set(false);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(focused_label(cx).as_deref(), Some("Shipping"));
 }
 
 #[gpui::test]
@@ -20917,6 +20977,20 @@ fn a_file_input_describes_itself(cx: &mut TestAppContext) {
     for part in ["PNG only", "Add a photo"] {
         assert!(description.contains(part), "{description}");
     }
+    let nodes = written_nodes(cx);
+    assert!(nodes.iter().any(|node| node.invalid().is_some()));
+    assert!(!nodes.iter().any(|node| node.is_disabled()));
+}
+
+#[gpui::test]
+fn a_loading_file_input_tells_it_is_busy_and_disabled(cx: &mut TestAppContext) {
+    let (cx, _) = mount_file_input(cx, |input| input.loading(true));
+    let nodes = written_nodes(cx);
+    assert!(
+        nodes
+            .iter()
+            .any(|node| node.is_disabled() && node.is_busy())
+    );
 }
 
 mod animated_layout {

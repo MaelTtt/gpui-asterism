@@ -467,6 +467,7 @@ impl RenderOnce for Banner {
             .variant(ButtonVariant::Ghost)
             .size(ElementSize::Sm)
             .icon_only(true)
+            .expanded(is_open)
             .text_primary(on_fill)
             .child(current_color_icon(
                 Glyph::ChevronDown.of(icons),

@@ -311,10 +311,15 @@ impl RenderOnce for Thumbnail {
                 .when(!interactive, Aria::aria_disabled)
                 .when_some(on_click, |this, on_click| {
                     this.on_click(move |event, window, cx| {
-                        if !remove_pressed.get() {
+                        if event.is_keyboard() || !remove_pressed.get() {
                             on_click(event, window, cx);
                         }
                     })
+                })
+                // While it loads, a press does nothing, for a clickable
+                // parent either.
+                .when(enabled && !interactive, |this| {
+                    this.on_click(|_, _, cx| cx.stop_propagation())
                 })
                 .child(image)
                 .into_any_element()
@@ -350,7 +355,10 @@ impl RenderOnce for Thumbnail {
                         .radius((radius - t.space.s1).max(0.0))
                         .focus_handle(remove_focus.handle.clone())
                         .inert(!enabled)
-                        .on_click(move |event, window, cx| on_remove(event, window, cx))
+                        .on_click(move |event, window, cx| {
+                            cx.stop_propagation();
+                            on_remove(event, window, cx);
+                        })
                         .w(px(REMOVE_SIDE))
                         .h(px(REMOVE_SIDE)),
                 )
