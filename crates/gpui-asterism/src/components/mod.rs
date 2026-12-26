@@ -35,6 +35,7 @@ mod comment_pin;
 mod complex_selector;
 mod context_menu;
 mod copied;
+mod cut_text;
 mod dashed;
 mod date_entry;
 mod date_grid;

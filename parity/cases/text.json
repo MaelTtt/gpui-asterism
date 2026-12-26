@@ -42,6 +42,9 @@
     {"name": "links-of-other-types", "props": {"display": "block", "style": {"width": 220}}, "children": ["Read the ", {"component": "Link", "props": {"href": "#", "type": "large", "hasUnderline": true}, "children": "guide"}, " or the ", {"component": "Link", "props": {"href": "#", "type": "supporting", "color": "secondary"}, "children": "changelog"}, " before you update the app."]},
     {"name": "tabular-numbers", "props": {"hasTabularNumbers": true}, "children": "1,111.11 / 8,808.10"},
     {"name": "max-lines-1", "props": {"maxLines": 1, "style": {"width": 120}}, "children": "Quarterly revenue report"},
-    {"name": "max-lines-2", "props": {"maxLines": 2, "style": {"width": 160}}, "children": "One two three four five six seven eight nine ten eleven twelve"}
+    {"name": "max-lines-2", "props": {"maxLines": 2, "style": {"width": 160}}, "children": "One two three four five six seven eight nine ten eleven twelve"},
+    {"name": "truncate-tooltip", "state": "hover", "overlay": true, "at": [120, 100], "props": {"maxLines": 1, "weight": "bold", "style": {"width": 120}}, "children": "Quarterly revenue report"},
+    {"name": "truncate-tooltip-below", "state": "hover", "overlay": true, "at": [200, 100], "props": {"maxLines": 2, "hasTruncateTooltip": "below", "style": {"width": 160}}, "children": "One two three four five six seven eight nine ten eleven twelve thirteen fourteen"},
+    {"name": "truncate-tooltip-off", "state": "hover", "props": {"maxLines": 1, "hasTruncateTooltip": false, "style": {"width": 120}}, "children": "Quarterly revenue report"}
   ]
 }

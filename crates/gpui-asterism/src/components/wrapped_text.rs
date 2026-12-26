@@ -10,6 +10,8 @@ use gpui::{
 use icu_segmenter::LineSegmenter;
 
 use super::{
+    PopoverPlacement,
+    cut_text::{CutText, FullText},
     decoration::{Decoration, DecorationLine, ShownLine, aligned, paint_decoration},
     truncate::{
         CutLine, ELLIPSIS, cut, exact_width, joined_index, joins_words, letters_around,
@@ -44,6 +46,7 @@ pub(crate) fn wrapped_text(text: impl Into<SharedString>) -> WrappedText {
         fit: Fit::Rounded,
         own_direction: false,
         decoration: None,
+        full_text: FullText::default(),
     }
 }
 
@@ -161,6 +164,7 @@ pub(crate) struct WrappedText {
     fit: Fit,
     own_direction: bool,
     decoration: Option<Decoration>,
+    full_text: FullText,
 }
 
 impl WrappedText {
@@ -181,6 +185,13 @@ impl WrappedText {
 
     pub(crate) fn decoration(mut self, decoration: Option<Decoration>) -> Self {
         self.decoration = decoration;
+        self
+    }
+
+    /// Shows the full text in a tooltip on this side where `max_lines` cuts
+    /// it.
+    pub(crate) fn full_text(mut self, side: Option<PopoverPlacement>) -> Self {
+        self.full_text = FullText::on(side);
         self
     }
 }
@@ -789,7 +800,7 @@ pub(crate) enum WrappedLayout {
 
 impl Element for WrappedText {
     type RequestLayoutState = WrappedLayout;
-    type PrepaintState = ();
+    type PrepaintState = Option<CutText>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -806,6 +817,7 @@ impl Element for WrappedText {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
+        self.full_text.request_layout(&self.text, window, cx);
         let style = window.text_style();
         let truncated = style.text_overflow.is_some() || style.line_clamp.is_some();
         if truncated || (!mirror::is_rtl() && runs_right_to_left(&self.text)) {
@@ -879,11 +891,17 @@ impl Element for WrappedText {
         state: &mut Self::RequestLayoutState,
         window: &mut Window,
         cx: &mut App,
-    ) {
+    ) -> Option<CutText> {
         if let WrappedLayout::Gpui(layout) = state {
             self.text
                 .prepaint(id, inspector_id, bounds, layout, window, cx);
         }
+        let is_cut = |window: &mut Window| match state {
+            WrappedLayout::Lines(lines) => lines.rows_in(bounds.size, window).cut,
+            WrappedLayout::Gpui(layout) => layout.text() != *self.text,
+        };
+        self.full_text
+            .prepaint(&self.text, is_cut, bounds, window, cx)
     }
 
     fn paint(
@@ -892,10 +910,13 @@ impl Element for WrappedText {
         inspector_id: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         state: &mut Self::RequestLayoutState,
-        prepaint: &mut (),
+        cut: &mut Option<CutText>,
         window: &mut Window,
         cx: &mut App,
     ) {
+        if let Some(cut) = cut {
+            cut.paint(window);
+        }
         let decoration = self
             .decoration
             .as_ref()
@@ -920,7 +941,7 @@ impl Element for WrappedText {
             WrappedLayout::Lines(lines) => lines.paint(bounds, window, cx),
             WrappedLayout::Gpui(layout) => {
                 self.text
-                    .paint(id, inspector_id, bounds, layout, prepaint, window, cx);
+                    .paint(id, inspector_id, bounds, layout, &mut (), window, cx);
             }
         }
         decorate(DecorationLine::LineThrough, window, cx);

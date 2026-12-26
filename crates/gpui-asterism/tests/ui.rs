@@ -9391,6 +9391,61 @@ fn wait(cx: &mut VisualTestContext, ms: u64) {
     cx.run_until_parked();
 }
 
+/// Two texts with the same words, 40px apart, and one that fits.
+#[gpui::test]
+fn a_cut_text_shows_all_of_it_in_a_tooltip(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        let cut = || {
+            let text = Text::new("Quarterly revenue report").max_lines(1);
+            div().h(px(40.0)).child(text)
+        };
+        div()
+            .pt(px(60.0))
+            .w(px(100.0))
+            .child(cut())
+            .child(cut())
+            .child(Text::new("Fits").max_lines(1))
+            .into_any_element()
+    });
+    activate(cx);
+    // The top of the highest one.
+    let shown = |cx: &mut VisualTestContext| tooltip_surface(cx).map(|(_, top)| top);
+    hover(cx, 20.0, 70.0);
+    wait(cx, 150);
+    assert_eq!(shown(cx), None, "after 200 ms");
+    wait(cx, 100);
+    let first = shown(cx).expect("the text is cut");
+    assert!(first < 60.0, "above it: {first}");
+
+    hover(cx, 20.0, 110.0);
+    assert_eq!(shown(cx), None);
+    wait(cx, 250);
+    let second = shown(cx).expect("the other text is cut");
+    assert!(
+        (second - first - 40.0).abs() < 1.0,
+        "on the hovered one alone: {second}"
+    );
+    press(cx, "escape");
+    assert_eq!(shown(cx), None, "Escape hides it");
+    hover(cx, 22.0, 110.0);
+    wait(cx, 250);
+    assert_eq!(shown(cx), None, "until the pointer comes again");
+    hover(cx, 20.0, 145.0);
+    wait(cx, 250);
+    assert_eq!(shown(cx), None, "all of this one shows");
+
+    hover(cx, 20.0, 110.0);
+    wait(cx, 250);
+    let (x, y) = (20.0, shown(cx).unwrap() + 4.0);
+    hover(cx, x, y);
+    wait(cx, 250);
+    assert!(shown(cx).is_some(), "the pointer is over the tooltip");
+    hover(cx, 200.0, 200.0);
+    assert!(shown(cx).is_some());
+    wait(cx, 150);
+    assert_eq!(shown(cx), None, "the pointer left");
+}
+
 #[gpui::test]
 fn a_tooltip_can_ignore_focus(cx: &mut TestAppContext) {
     let cx = mount_in_root(cx, || {

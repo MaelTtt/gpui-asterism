@@ -2379,11 +2379,29 @@ struct TextProps {
     weight: Option<Astryx<TextWeight>>,
     justify: Option<Astryx<TextJustify>>,
     max_lines: Option<usize>,
+    has_truncate_tooltip: Option<TruncateTooltipProp>,
     #[serde(default)]
     has_strikethrough: bool,
     #[serde(default)]
     has_tabular_numbers: bool,
     style: Option<WidthStyle>,
+}
+
+/// `hasTruncateTooltip`: whether a cut text has a tooltip, or its side.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(untagged)]
+enum TruncateTooltipProp {
+    Shown(bool),
+    On(Astryx<PopoverPlacement>),
+}
+
+impl TruncateTooltipProp {
+    fn side(self) -> Option<PopoverPlacement> {
+        match self {
+            Self::Shown(shown) => shown.then_some(PopoverPlacement::Above),
+            Self::On(side) => Some(side.0),
+        }
+    }
 }
 
 /// Words and links, as a list of children holds them.
@@ -2435,6 +2453,9 @@ fn text(
         .when_some(p.weight, |text, weight| text.weight(weight.0))
         .when_some(p.justify, |text, justify| text.justify(justify.0))
         .when_some(p.max_lines, Text::max_lines)
+        .when_some(p.has_truncate_tooltip, |text, shown| {
+            text.truncate_tooltip(shown.side())
+        })
         .strikethrough(p.has_strikethrough)
         .tabular_numbers(p.has_tabular_numbers)
         .when_some(p.style, |text, style| text.w(px(style.width)))
@@ -3130,6 +3151,7 @@ struct HeadingProps {
     weight: Option<Astryx<TextWeight>>,
     justify: Option<Astryx<TextJustify>>,
     max_lines: Option<usize>,
+    has_truncate_tooltip: Option<TruncateTooltipProp>,
     #[serde(default)]
     has_strikethrough: bool,
     style: Option<WidthStyle>,
@@ -3151,6 +3173,9 @@ fn heading(
         .when_some(p.weight, |heading, weight| heading.weight(weight.0))
         .when_some(p.justify, |heading, justify| heading.justify(justify.0))
         .when_some(p.max_lines, Heading::max_lines)
+        .when_some(p.has_truncate_tooltip, |heading, shown| {
+            heading.truncate_tooltip(shown.side())
+        })
         .strikethrough(p.has_strikethrough)
         .when_some(p.style, |heading, style| heading.w(px(style.width)))
         .into_any_element())

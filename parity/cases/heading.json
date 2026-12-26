@@ -17,6 +17,7 @@
     {"name": "justify-end", "props": {"level": 4, "justify": "end", "style": {"width": 280}}, "children": "At the end"},
     {"name": "strikethrough", "props": {"level": 3, "hasStrikethrough": true}, "children": "Retired plan"},
     {"name": "max-lines-1", "props": {"level": 2, "maxLines": 1, "style": {"width": 160}}, "children": "Quarterly revenue report"},
-    {"name": "max-lines-2", "props": {"level": 4, "maxLines": 2, "style": {"width": 200}}, "children": "One two three four five six seven eight nine ten eleven twelve"}
+    {"name": "max-lines-2", "props": {"level": 4, "maxLines": 2, "style": {"width": 200}}, "children": "One two three four five six seven eight nine ten eleven twelve"},
+    {"name": "truncate-tooltip", "state": "hover", "overlay": true, "at": [220, 100], "props": {"level": 2, "maxLines": 1, "hasTruncateTooltip": "end", "style": {"width": 160}}, "children": "Quarterly revenue report"}
   ]
 }

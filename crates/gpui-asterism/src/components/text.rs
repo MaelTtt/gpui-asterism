@@ -11,7 +11,7 @@ use crate::{
     AsterismStyled as _,
     aria::read_as,
     components::{
-        AstryxValue as _, Link, astryx_values,
+        AstryxValue as _, Link, PopoverPlacement, astryx_values,
         decoration::{Decoration, DecorationLine, paint_decoration},
         flow::{BoxAlign, BoxContent, BoxPiece, Flow, FlowFont, Piece, TextPiece},
         truncate::truncated_line,
@@ -240,6 +240,7 @@ pub struct Text {
     size: Option<TextSize>,
     justify: TextJustify,
     max_lines: usize,
+    truncate_tooltip: Option<PopoverPlacement>,
     strikethrough: bool,
     underline: Option<Decoration>,
     tabular_numbers: bool,
@@ -273,6 +274,7 @@ impl Text {
             size: None,
             justify: TextJustify::Start,
             max_lines: 0,
+            truncate_tooltip: Some(PopoverPlacement::Above),
             strikethrough: false,
             underline: None,
             tabular_numbers: false,
@@ -349,9 +351,21 @@ impl Text {
     /// Show at most this many lines, the last ending in an ellipsis when
     /// the text is cut; 0 (the default) shows every line. One line keeps
     /// the text on a single line.
+    ///
+    /// Resting the pointer on a text that is cut shows all of it in a
+    /// [tooltip](Self::truncate_tooltip).
     #[must_use]
     pub fn max_lines(mut self, lines: usize) -> Self {
         self.max_lines = lines;
+        self
+    }
+
+    /// Which side the tooltip of a text cut by [`max_lines`](Self::max_lines)
+    /// opens on: above by default. `None` leaves it out, as where the text
+    /// is in something with a tooltip of its own.
+    #[must_use]
+    pub fn truncate_tooltip(mut self, side: impl Into<Option<PopoverPlacement>>) -> Self {
+        self.truncate_tooltip = side.into();
         self
     }
 
@@ -483,7 +497,7 @@ impl RenderOnce for Text {
                     this,
                     words,
                     self.justify,
-                    self.max_lines,
+                    (self.max_lines, self.truncate_tooltip),
                     decoration,
                     self.selectable,
                 )
@@ -583,13 +597,13 @@ fn justified(this: Div, justify: TextJustify) -> Div {
     }
 }
 
-/// Astryx's `justify` and `maxLines` on a text element, which then takes
-/// `content` and draws `decoration` with it.
+/// Astryx's `justify`, `maxLines` and `hasTruncateTooltip` on a text element,
+/// which then takes `content` and draws `decoration` with it.
 fn lines(
     this: Div,
     content: SharedString,
     justify: TextJustify,
-    max_lines: usize,
+    (max_lines, tooltip): (usize, Option<PopoverPlacement>),
     decoration: Option<Decoration>,
     selectable: Option<ElementId>,
 ) -> Div {
@@ -604,12 +618,16 @@ fn lines(
             }
             None => this.child(wrapped_text(content).decoration(decoration)),
         },
-        1 => this
-            .overflow_hidden()
-            .child(truncated_line(content).decoration(decoration)),
-        lines => this
-            .overflow_hidden()
-            .child(clamped_lines(content, lines).decoration(decoration)),
+        1 => this.overflow_hidden().child(
+            truncated_line(content)
+                .decoration(decoration)
+                .full_text(tooltip),
+        ),
+        lines => this.overflow_hidden().child(
+            clamped_lines(content, lines)
+                .decoration(decoration)
+                .full_text(tooltip),
+        ),
     })
 }
 
@@ -651,6 +669,7 @@ pub struct Heading {
     weight: Option<TextWeight>,
     justify: TextJustify,
     max_lines: usize,
+    truncate_tooltip: Option<PopoverPlacement>,
     strikethrough: bool,
     style: StyleRefinement,
     selectable: Option<ElementId>,
@@ -668,6 +687,7 @@ impl Heading {
             weight: None,
             justify: TextJustify::Start,
             max_lines: 0,
+            truncate_tooltip: Some(PopoverPlacement::Above),
             strikethrough: false,
             style: StyleRefinement::default(),
             selectable: None,
@@ -722,6 +742,14 @@ impl Heading {
     #[must_use]
     pub fn max_lines(mut self, lines: usize) -> Self {
         self.max_lines = lines;
+        self
+    }
+
+    /// Which side the full heading shows on where it is cut, as
+    /// [`Text::truncate_tooltip`].
+    #[must_use]
+    pub fn truncate_tooltip(mut self, side: impl Into<Option<PopoverPlacement>>) -> Self {
+        self.truncate_tooltip = side.into();
         self
     }
 
@@ -780,7 +808,7 @@ impl RenderOnce for Heading {
                     this,
                     self.content,
                     self.justify,
-                    self.max_lines,
+                    (self.max_lines, self.truncate_tooltip),
                     line_through(self.strikethrough),
                     self.selectable,
                 )

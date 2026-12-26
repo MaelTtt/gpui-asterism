@@ -19,6 +19,8 @@ use unicode_segmentation::UnicodeSegmentation as _;
 use crate::mirror;
 
 use super::{
+    PopoverPlacement,
+    cut_text::{CutText, FullText},
     decoration::{Decoration, DecorationLine, ShownLine, aligned, paint_decoration},
     wrapped_text::{layout_unit, layout_width, runs_right_to_left},
 };
@@ -41,6 +43,7 @@ pub(crate) fn truncated_line(text: impl Into<SharedString>) -> TruncatedLine {
         text,
         own_direction: false,
         decoration: None,
+        full_text: FullText::default(),
     }
 }
 
@@ -48,6 +51,7 @@ pub(crate) struct TruncatedLine {
     text: SharedString,
     own_direction: bool,
     decoration: Option<Decoration>,
+    full_text: FullText,
 }
 
 impl TruncatedLine {
@@ -60,6 +64,12 @@ impl TruncatedLine {
 
     pub(crate) fn decoration(mut self, decoration: Option<Decoration>) -> Self {
         self.decoration = decoration;
+        self
+    }
+
+    /// Shows the full text in a tooltip on this side where it is cut.
+    pub(crate) fn full_text(mut self, side: Option<PopoverPlacement>) -> Self {
+        self.full_text = FullText::on(side);
         self
     }
 
@@ -540,11 +550,18 @@ impl TruncatedLayout {
             .min_by_key(|(taken, _)| off(*taken))
             .map_or(painted, |(_, given)| *given)
     }
+
+    /// Whether the line is too wide for `width`: Chrome lets text exceed its
+    /// box by one layout unit.
+    fn is_cut(&self, width: Pixels, window: &Window) -> bool {
+        let scale = window.scale_factor();
+        self.line.width() > layout_width(width, scale) + layout_unit(scale)
+    }
 }
 
 impl Element for TruncatedLine {
     type RequestLayoutState = TruncatedLayout;
-    type PrepaintState = ();
+    type PrepaintState = Option<CutText>;
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -561,6 +578,7 @@ impl Element for TruncatedLine {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, Self::RequestLayoutState) {
+        self.full_text.request_layout(&self.text, window, cx);
         let joined =
             self.text.contains(' ') && joins_words(&window.text_style().to_run(0), window, cx);
         let text = if joined {
@@ -615,11 +633,19 @@ impl Element for TruncatedLine {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
-        _: &mut Window,
-        _: &mut App,
-    ) {
+        bounds: Bounds<Pixels>,
+        state: &mut Self::RequestLayoutState,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<CutText> {
+        let is_cut = |window: &mut Window| {
+            state.is_cut(
+                state.width(bounds.size.width, window.scale_factor()),
+                window,
+            )
+        };
+        self.full_text
+            .prepaint(&self.text, is_cut, bounds, window, cx)
     }
 
     fn paint(
@@ -628,26 +654,27 @@ impl Element for TruncatedLine {
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         state: &mut Self::RequestLayoutState,
-        _: &mut (),
+        cut_text: &mut Option<CutText>,
         window: &mut Window,
         cx: &mut App,
     ) {
+        if let Some(cut) = cut_text {
+            cut.paint(window);
+        }
         let scale = window.scale_factor();
         let width = state.width(bounds.size.width, scale);
         let (line, line_height) = (&state.line, &state.line_height);
         let mut origin = bounds.origin;
-        // Chrome lets text exceed its box by one layout unit.
-        let cut_line =
-            (line.width() > layout_width(width, scale) + layout_unit(scale)).then(|| {
-                let (ellipsis, _) = shape(ELLIPSIS.into(), window);
-                if state.rtl {
-                    return CutLine::right_to_left(line, Some(width), ellipsis);
-                }
-                let end = cut(&line.text, width, ellipsis.width(), |ix| {
-                    line.x_for_index(ix)
-                });
-                CutLine::new(line, end, ellipsis)
+        let cut_line = state.is_cut(width, window).then(|| {
+            let (ellipsis, _) = shape(ELLIPSIS.into(), window);
+            if state.rtl {
+                return CutLine::right_to_left(line, Some(width), ellipsis);
+            }
+            let end = cut(&line.text, width, ellipsis.width(), |ix| {
+                line.x_for_index(ix)
             });
+            CutLine::new(line, end, ellipsis)
+        });
         // Text too wide for its box starts at its left, or at its right
         // where it runs right to left.
         let start = if state.rtl {

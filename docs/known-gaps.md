@@ -62,8 +62,9 @@ masks or slanting a font without italics.
   asks for it, and not when `max_lines` cuts it. The words components draw
   themselves (a label, a table's text cells) are not. Copying trims the
   spaces around the selection, as GPUI Kit's own shortcut does.
-- A `Text` or `Heading` cut by `max_lines` shows no tooltip with its full
-  text, where Astryx's `hasTruncateTooltip` (on by default) adds one.
+- The tooltip with the full text of a `Text` or `Heading` cut by `max_lines`
+  opens under the pointer only, not when a cut `Link` takes keyboard focus.
+  A screen reader reads the full text either way.
 - On Linux, GPUI does not apply a font's kerning between a space and the
   letters beside it, so text after such a pair sits up to a pixel right of
   Chrome's. The text components draw keeps it in a font whose no-break space

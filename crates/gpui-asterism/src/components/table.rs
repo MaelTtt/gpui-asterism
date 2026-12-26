@@ -19,7 +19,7 @@ use crate::mirror::{self, div, is_rtl};
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, Checkbox, ControlSize, ElementSize, EmptyState,
-    astryx_values,
+    PopoverPlacement, astryx_values,
     chrome_line::ChromeLine,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, disclosure_chevron, icon},
@@ -2203,7 +2203,7 @@ fn render_cell_content(
                     .child(div().min_w_0().overflow_hidden().child(if is_header {
                         truncated_line(text).own_direction()
                     } else {
-                        truncated_line(text)
+                        truncated_line(text).full_text(Some(PopoverPlacement::Above))
                     }))
                     .into_any_element()
             } else {

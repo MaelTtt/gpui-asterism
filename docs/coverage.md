@@ -46,7 +46,7 @@ yet:
 | `Section` | `variant`, `width`, `height`, `maxWidth`, `minHeight`, `children`, `dividers`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd` | `xstyle` |
 | `Toolbar` | `label`, `startContent`, `centerContent`, `endContent`, `size`, `gap`, `orientation`, `variant`, `dividers` | `xstyle` |
 | `TableSelectionToolbar` | `selection`, `startContent`, `centerContent`, `label`, `renderSelectionLabel`, `clearLabel`, `size`, `variant`, `dividers` | `gap`, `orientation`, `xstyle` |
-| `Text` | `type`, `children`, `size`, `color`, `weight`, `display`, `as`, `maxLines`, `justify`, `hasStrikethrough`, `hasTabularNumbers` | `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle` |
+| `Text` | `type`, `children`, `size`, `color`, `weight`, `display`, `as`, `maxLines`, `hasTruncateTooltip`, `justify`, `hasStrikethrough`, `hasTabularNumbers` | `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle` |
 | `TimeInput` | `label`, `isLabelHidden`, `description`, `isOptional`, `isRequired`, `isDisabled`, `disabledMessage`, `value`, `isLoading`, `min`, `max`, `hasSeconds`, `hasClear`, `hourFormat`, `increment`, `placeholder`, `size`, `status`, `entryErrorBehavior`, `statusVariant`, `labelTooltip`, `width` | `onChange`, `changeAction`, `presentation`, `nativePicker`, `hasAutoFocus`, `onEntryErrorChange`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Timer` | `startTime`, `format`, `type`, `size`, `color`, `weight` | `xstyle`, `className`, `style` |
 | `Timestamp` | `value`, `format`, `timezoneID`, `autoThreshold`, `hasTooltip`, `tooltipEntries`, `isTimezoneShown`, `isLive`, `type`, `size`, `color`, `weight`, `href` | `as`, `target`, `rel` |
@@ -58,7 +58,7 @@ yet:
 | `SelectableCard` | `label`, `isSelected`, `value`, `isDisabled`, `children`, `padding`, `variant`, `elevation`, `width`, `height`, `maxWidth` | `onChange`, `xstyle` |
 | `SelectableCardGroup` | `label`, `type`, `value`, `isLabelHidden`, `description`, `isDisabled`, `orientation`, `children` | `onChange`, `htmlName`, `containerXstyle`, `containerClassName`, `containerStyle`, `controlXstyle`, `controlClassName`, `controlStyle` |
 | `Thumbnail` | `src`, `alt`, `label`, `onRemove`, `onClick`, `isLoading`, `isDisabled`, `showRemoveOn` | `xstyle`, `className`, `style`, `data-testid` |
-| `Heading` | `level`, `type`, `weight`, `children`, `accessibilityLevel`, `color`, `maxLines`, `justify`, `hasStrikethrough`, `style` | `display`, `hasTruncateTooltip`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle`, `className`, `ref` |
+| `Heading` | `level`, `type`, `weight`, `children`, `accessibilityLevel`, `color`, `maxLines`, `hasTruncateTooltip`, `justify`, `hasStrikethrough`, `style` | `display`, `wordBreak`, `textWrap`, `hasCapsize`, `id`, `xstyle`, `className`, `ref` |
 | `VisuallyHidden` | `children`, `as` | none |
 | `Link` | `label`, `href`, `hasUnderline`, `isDisabled`, `isExternalLink`, `newTabLabel`, `onClick`, `tooltip`, `isStandalone`, `type`, `size`, `weight`, `color`, `maxLines`, `children` | `as`, `target`, `rel`, `download`, `referrerPolicy`, `display`, `ref` |
 | `Switch` | `label`, `value`, `isLoading`, `isLabelHidden`, `description`, `isDisabled`, `size`, `disabledMessage`, `isOptional`, `isRequired`, `status`, `labelIcon`, `labelTooltip`, `labelPosition`, `labelSpacing`, `width` | `ref`, `onChange`, `changeAction`, `htmlName`, `onFocus`, `onBlur` |

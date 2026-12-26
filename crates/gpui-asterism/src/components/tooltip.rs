@@ -2,10 +2,10 @@ use std::{cell::Cell, rc::Rc, sync::Arc, time::Duration};
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, Bounds, Context, ElementId, FocusHandle, Hsla, InteractiveElement as _,
-    IntoElement, ParentElement as _, Pixels, Refineable as _, RenderOnce, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Task, TextStyle,
-    Window,
+    AnyElement, App, Bounds, Context, Deferred, ElementId, FocusHandle, Hsla,
+    InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Refineable as _, RenderOnce,
+    SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
+    Subscription, Task, TextStyle, Window,
     base::{
         Align, LayoutDirection, POPUP_PRIORITY, Placement, Positioner, TOP_PRIORITY,
         TestSupportExt as _, layer_priority,
@@ -16,7 +16,7 @@ use gpui::{
     px,
 };
 
-use crate::mirror::div;
+use crate::mirror::{Div, div};
 
 use super::{
     PopoverAlignment, PopoverPlacement, astryx_values,
@@ -46,7 +46,10 @@ const MAX_WIDTH: f32 = 300.0;
 /// Without a hide delay, the pointer has this long to cross from the trigger
 /// onto the tooltip before it hides (`HOVER_BRIDGE_DELAY` in Astryx's
 /// Tooltip/useTooltip.tsx).
-const HOVER_BRIDGE_DELAY: Duration = Duration::from_millis(100);
+pub(super) const HOVER_BRIDGE_DELAY: Duration = Duration::from_millis(100);
+
+/// How long the pointer rests on the trigger before a tooltip shows.
+pub(super) const HOVER_DELAY: Duration = Duration::from_millis(200);
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 
@@ -507,6 +510,75 @@ fn position(
     (placement, align)
 }
 
+/// The most a layer is wide: Astryx keeps one `margin` (`--spacing-4`) from
+/// the viewport edges.
+fn room(window: &Window, margin: f32) -> Pixels {
+    window.viewport_size().width - px(2.0 * margin)
+}
+
+/// `surface` with a tooltip's look around `content`.
+pub(super) fn tooltip_surface(
+    surface: Stateful<Div>,
+    id: impl Into<ElementId>,
+    content: Option<AnyElement>,
+    window: &Window,
+    cx: &App,
+) -> AnyElement {
+    let t = cx.tokens();
+    let tooltip = gpui::base::Tooltip::new(id)
+        .flex()
+        .flex_col()
+        .max_w(px(MAX_WIDTH).min(room(window, t.space.s4)))
+        .px(px(t.space.s2))
+        .py(px(t.space.s1))
+        .rounded(px(t.radius.container))
+        .bg(t.color.background_inverted.hsla())
+        .text_color(t.color.background_surface.hsla())
+        .font_stack(cx.theme().body_font())
+        .type_style(&t.text.body)
+        .children(content);
+    // Themes recolor what is inside the tooltip (`astryx-tooltip`).
+    let scoped = scoped_tokens(&t, Component::Tooltip, &[], cx);
+    scope(scoped, surface.child(tooltip)).into_any_element()
+}
+
+/// Where a hover layer is.
+pub(super) struct Layer {
+    pub(super) trigger: Bounds<Pixels>,
+    pub(super) placement: PopoverPlacement,
+    pub(super) alignment: PopoverAlignment,
+    /// How far it still is from its place ([`Entrance::step`]).
+    pub(super) step: f32,
+}
+
+impl Layer {
+    pub(super) fn tooltip(self, surface: impl IntoElement, cx: &App) -> Deferred {
+        self.place(surface, TOOLTIP_PRIORITY, cx)
+    }
+
+    fn place(self, surface: impl IntoElement, priority: usize, cx: &App) -> Deferred {
+        let t = cx.tokens();
+        let (placement, align) =
+            position(self.placement, self.alignment, LayoutDirection::global(cx));
+        let target = Rc::new(Cell::new(None));
+        let placed = target.clone();
+        deferred(
+            Positioner::side(self.trigger)
+                .on_position(move |at| placed.set(Some(at.bounds.origin)))
+                .placement(placement)
+                .align(align)
+                .offset(px(t.space.s1 - self.step))
+                .margin(px(t.space.s4))
+                .occlude()
+                .child(ExactPlace {
+                    target,
+                    surface: surface.into_any_element(),
+                }),
+        )
+        .with_priority(priority)
+    }
+}
+
 impl RenderOnce for Tooltip {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let text_trigger = matches!(self.trigger, Trigger::Text(_));
@@ -580,10 +652,12 @@ impl RenderOnce for Tooltip {
         let entering = entrance(self.id.clone(), shown, t.space.s1, window, cx);
         let t = cx.tokens();
         let surface = (shown && trigger_bounds.is_some()).then(|| {
-            let (placement, align) =
-                position(self.placement, self.alignment, LayoutDirection::global(cx));
-            // Astryx keeps a layer `--spacing-4` from the viewport edges.
-            let room = window.viewport_size().width - px(2.0 * t.space.s4);
+            let layer = Layer {
+                trigger: trigger_bounds.unwrap_or_default(),
+                placement: self.placement,
+                alignment: self.alignment,
+                step: entering.step,
+            };
             let surface = div()
                 .id((self.id.clone(), "surface"))
                 .when(entering.opacity < 1.0, |this| {
@@ -594,29 +668,12 @@ impl RenderOnce for Tooltip {
                         state.hover_surface(*hovered, window, cx);
                     }),
                 );
-            let (surface, priority) = match self.kind {
-                LayerKind::Tooltip => (
-                    // Themes recolor what is inside the tooltip
-                    // (`astryx-tooltip`).
-                    scope(
-                        scoped_tokens(&t, Component::Tooltip, &[], cx),
-                        surface.child(
-                            gpui::base::Tooltip::new((self.id.clone(), "tooltip"))
-                                .flex()
-                                .flex_col()
-                                .max_w(px(MAX_WIDTH).min(room))
-                                .px(px(t.space.s2))
-                                .py(px(t.space.s1))
-                                .rounded(px(t.radius.container))
-                                .bg(t.color.background_inverted.hsla())
-                                .text_color(t.color.background_surface.hsla())
-                                .font_stack(cx.theme().body_font())
-                                .type_style(&t.text.body)
-                                .children(self.content),
-                        ),
-                    ),
-                    TOOLTIP_PRIORITY,
-                ),
+            match self.kind {
+                LayerKind::Tooltip => {
+                    let id = (self.id.clone(), "tooltip");
+                    let surface = tooltip_surface(surface, id, self.content, window, cx);
+                    layer.tooltip(surface, cx)
+                }
                 LayerKind::HoverCard => {
                     // Themes restate the text colors on the card
                     // (`astryx-hover-card`), its own color among them.
@@ -630,7 +687,7 @@ impl RenderOnce for Tooltip {
                         .relative()
                         .flex()
                         .flex_col()
-                        .max_w(room)
+                        .max_w(room(window, t.space.s4))
                         .p(px(t.space.s3))
                         .rounded(px(radius))
                         .bg(t.color.background_surface.hsla())
@@ -645,25 +702,9 @@ impl RenderOnce for Tooltip {
                         .children(self.content);
                     // A popover of its dialog or of the page.
                     let priority = layer_priority(POPUP_PRIORITY);
-                    (scope(scoped, surface.child(card)), priority)
+                    layer.place(scope(scoped, surface.child(card)), priority, cx)
                 }
-            };
-            let target = Rc::new(Cell::new(None));
-            let placed = target.clone();
-            deferred(
-                Positioner::side(trigger_bounds.unwrap_or_default())
-                    .on_position(move |at| placed.set(Some(at.bounds.origin)))
-                    .placement(placement)
-                    .align(align)
-                    .offset(px(t.space.s1 - entering.step))
-                    .margin(px(t.space.s4))
-                    .occlude()
-                    .child(ExactPlace {
-                        target,
-                        surface: surface.into_any_element(),
-                    }),
-            )
-            .with_priority(priority)
+            }
         });
 
         div()
