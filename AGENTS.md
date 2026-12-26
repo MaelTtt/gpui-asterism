@@ -20,7 +20,7 @@ starter in a repository of its own; `examples/desktop` may show it.
 cargo run                                  # gallery (default member)
 cargo run -- --theme <name> --mode <light|dark>
 cargo run -- --theme-file <file.json>      # draw with a JSON theme, again at each save
-cargo xtask check [--parity]               # before a commit: formats, then runs what CI runs, side by side
+cargo xtask check [--full]                 # before a commit: formats, lints, tests; --full adds the docs and parity, as CI does
 cargo xtask refresh                        # after porting or mapping: every generated file, coverage, README count
 cargo test --workspace                     # unit, headless UI (tests/ui.rs), doc
 cargo xtask tokens [--check]               # tokens.json -> generated.rs
@@ -85,8 +85,15 @@ cargo deny check
 
 ## Committing
 
+While working, run only what covers the change: `cargo clippy --workspace
+--all-targets` finds every caller to update in seconds, then `cargo test -p
+gpui-asterism --test ui <name>` and `cargo xtask parity <Component>`. Run
+`cargo xtask check` once, when the change is finished; after a failure, run
+again the step that failed. CI runs the docs and the whole parity comparison
+on each push, so `--full` is for changes most components depend on.
+
 Commit and push each feature once it is finished and tested: `cargo xtask
-check` and, for a component, its parity run pass (`check --parity` runs them
+check` and, for a component, its parity run pass (`check --full` runs them
 all). For focus, typing or pointer behavior, also try the real window with
 `tools/real-window.py`. Keep one feature per commit, titled like the existing ones
 ("Port Stepper").

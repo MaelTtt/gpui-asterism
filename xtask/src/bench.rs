@@ -4,7 +4,7 @@
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
-    process::Command,
+    process::{Command, Stdio},
     time::SystemTime,
 };
 
@@ -103,10 +103,14 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             .args(["--warm-up-time", "0.000001"])
             .args(["--measurement-time", "0.000001"]);
     }
-    if !args.names.is_empty() {
-        command.arg(format!("^({})$", args.names.join("|")));
+    if args.mode != Mode::Time {
+        count_side_by_side(&command, &args.names)?;
+    } else {
+        if !args.names.is_empty() {
+            command.arg(filter(&args.names));
+        }
+        util::run(&mut command)?;
     }
-    util::run(&mut command)?;
 
     // One slow frame should not move a time. The frames counted are the same
     // each run, and differ by design: typing then deleting, a place further
@@ -152,6 +156,48 @@ fn recorded(root: &Path) -> Result<BTreeMap<String, f64>> {
             Ok((name.clone(), count))
         })
         .collect()
+}
+
+fn filter(names: &[String]) -> String {
+    format!("^({})$", names.join("|"))
+}
+
+/// Counts each scenario's allocations in a process of its own, all at once:
+/// what else runs changes how long a frame takes, but not what it allocates.
+fn count_side_by_side(command: &Command, names: &[String]) -> Result<()> {
+    let mut list = Command::new(env!("CARGO"));
+    list.args(["bench", "--package", "asterism-bench", "--bench", "frames"])
+        .args(["--profile", "dev", "--", "--list"])
+        .current_dir(repo_root())
+        .stderr(Stdio::inherit());
+    if !names.is_empty() {
+        list.arg(filter(names));
+    }
+    let output = list.output()?;
+    if !output.status.success() {
+        return Err("could not list the scenarios".into());
+    }
+    let mut running = Vec::new();
+    for line in String::from_utf8(output.stdout)?.lines() {
+        if let Some(name) = line.strip_suffix(": benchmark") {
+            let mut one = Command::new(command.get_program());
+            one.args(command.get_args())
+                .arg(filter(&[name.to_owned()]))
+                .envs(command.get_envs().filter_map(|(k, v)| Some((k, v?))))
+                .current_dir(repo_root())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped());
+            running.push((name.to_owned(), one.spawn()?));
+        }
+    }
+    for (name, scenario) in running {
+        let output = scenario.wait_with_output()?;
+        if !output.status.success() {
+            let log = String::from_utf8_lossy(&output.stderr).into_owned();
+            return Err(format!("{name} failed:\n{log}").into());
+        }
+    }
+    Ok(())
 }
 
 /// Criterion's `estimate` for each scenario run since `started`.

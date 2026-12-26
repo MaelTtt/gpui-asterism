@@ -18,21 +18,21 @@ const LOGS: &str = "target/check";
 /// How much of a failed step's log is shown.
 const SHOWN_LINES: usize = 25;
 
-/// `check [--parity]`
+/// `check [--full]`
 pub(crate) struct Args {
-    has_parity: bool,
+    is_full: bool,
 }
 
 impl Args {
     pub(crate) fn parse(parser: &mut Parser) -> Result<Self> {
-        let mut has_parity = false;
+        let mut is_full = false;
         while let Some(arg) = parser.next()? {
             match arg {
-                Arg::Long("parity") => has_parity = true,
+                Arg::Long("full") => is_full = true,
                 _ => return Err(arg.unexpected().into()),
             }
         }
-        Ok(Self { has_parity })
+        Ok(Self { is_full })
     }
 }
 
@@ -85,11 +85,12 @@ impl Step {
     }
 }
 
-/// `cargo xtask check [--parity]`
+/// `cargo xtask check [--full]`
 ///
-/// Formats the code, then runs what CI does, except the tokens' comparison
-/// with Astryx's packages and, without `--parity`, the comparison with
-/// Astryx web. Each step's output is in `target/check/<step>.txt`.
+/// Formats the code, then runs what CI does, except the slowest steps: the
+/// tokens' comparison with Astryx's packages and, without `--full`, the docs
+/// and the comparison with Astryx web. Each step's output is in
+/// `target/check/<step>.txt`.
 pub(crate) fn run(args: &Args) -> Result<()> {
     let root = repo_root();
     fs::create_dir_all(root.join(LOGS))?;
@@ -98,13 +99,11 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             .args(["fmt", "--all"])
             .current_dir(&root),
     )?;
-    let mut doc = Step::cargo("doc", "doc --workspace --no-deps");
-    doc.command.env("RUSTDOCFLAGS", "--deny warnings");
     let mut diff = Command::new("git");
     diff.args(["diff", "HEAD", "--check"]);
     let theme = format!("theme {CUSTOM_THEME}/acmeTheme.ts --out {CUSTOM_THEME}/acme_theme.rs");
     // Cargo builds for one at a time; their tests and frames run together.
-    let steps = vec![
+    let mut steps = vec![
         Step::cargo(
             "clippy",
             "clippy --workspace --all-targets -- --deny warnings",
@@ -115,7 +114,6 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             "test -p gpui-asterism --no-default-features --lib",
         ),
         Step::cargo("gpui-fast", "check -p gpui-asterism --features gpui-fast"),
-        doc,
         Step::cargo("deny", "deny check"),
         Step::xtask("tokens", "tokens --check")?,
         Step::xtask("theme", &format!("{theme} --check"))?,
@@ -125,6 +123,11 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             command: diff,
         },
     ];
+    if args.is_full {
+        let mut doc = Step::cargo("doc", "doc --workspace --no-deps");
+        doc.command.env("RUSTDOCFLAGS", "--deny warnings");
+        steps.push(doc);
+    }
     let mut failed = thread::scope(|scope| {
         let running: Vec<_> = steps
             .into_iter()
@@ -150,7 +153,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
         failed
     });
     // It keeps every core busy by itself.
-    if args.has_parity {
+    if args.is_full {
         let mut web = Command::new("pnpm");
         web.args(["--dir", "tools/parity-web", "test"]);
         let steps = [
