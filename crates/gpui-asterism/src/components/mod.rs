@@ -112,6 +112,7 @@ mod selectable_card;
 mod selection;
 mod selector;
 mod selector_field;
+mod selector_list;
 mod sheet_drag;
 mod side_nav;
 mod skeleton;

@@ -138,6 +138,31 @@ pub(super) struct SelectorState {
 }
 
 impl SelectorState {
+    /// Moves the highlight as the keys ask, which draws a ring on it.
+    pub(super) fn highlight_by_key(&self, index: Option<usize>, window: &mut Window) {
+        self.highlighted.set(index);
+        self.keyboard_highlight.set(true);
+        window.refresh();
+    }
+
+    /// Moves the highlight to the row under the pointer.
+    pub(super) fn highlight_by_pointer(&self, index: usize, window: &mut Window) {
+        if self.highlighted.get() != Some(index) || self.keyboard_highlight.get() {
+            self.highlighted.set(Some(index));
+            self.keyboard_highlight.set(false);
+            window.refresh();
+        }
+    }
+
+    /// Drops a highlight that the rows now shown leave nothing under.
+    pub(super) fn check_highlight(&self, items: &[FlatOption]) {
+        if let Some(index) = self.highlighted.get()
+            && items.get(index).is_none_or(|item| item.disabled)
+        {
+            self.highlighted.set(None);
+        }
+    }
+
     /// The label of the option the keys, not the pointer, are on.
     pub(super) fn key_highlight(&self, items: &[FlatOption]) -> Option<SharedString> {
         let index = self
@@ -273,6 +298,20 @@ pub(super) enum Motion {
     Previous,
     First,
     Last,
+}
+
+impl Motion {
+    /// Where `key` leads on a trigger that keeps the keys while its list is
+    /// open.
+    pub(super) fn of_key(key: &str) -> Option<Self> {
+        match key {
+            "down" => Some(Self::Next),
+            "up" => Some(Self::Previous),
+            "home" | "pageup" => Some(Self::First),
+            "end" | "pagedown" => Some(Self::Last),
+            _ => None,
+        }
+    }
 }
 
 pub(super) fn typeahead_match(

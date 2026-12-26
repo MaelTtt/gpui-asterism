@@ -2,36 +2,31 @@
 //! choosing one option from a list, with optional sections, dividers, search
 //! and a clear button.
 
-use std::{rc::Rc, sync::Arc};
+use std::rc::Rc;
 
 use asterism_tokens::{Component, Icons, Tokens};
 use gpui::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, accesskit::HasPopup,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _, Window, accesskit::HasPopup,
     base::actions::Confirm, prelude::FluentBuilder as _, px,
 };
 
-use crate::{
-    aria::Aria,
-    mirror::{Div, div},
-};
+use crate::mirror::{Div, div};
 
 use super::{
-    AstryxValue as _, ElementSize, InputStatus, PopoverAlignment, PopoverPlacement, astryx_values,
+    ElementSize, InputStatus, PopoverAlignment, PopoverPlacement, astryx_values,
     field::{Field, FieldStatusVariant, LabelPress, Optionality, clear_button, described_by},
-    focus::{ControlFocus, on_own_keys},
-    icon::{Glyph, current_color_icon, icon},
+    focus::ControlFocus,
+    icon::{Glyph, current_color_icon},
     popover::{anchor, place},
     selector_field::{
-        ClearHandler, FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening,
-        SelectorState, Targets, TriggerBox, divider_row, empty_row, field, find_opening_index,
-        flatten_options, hold_closed, matches_query, named, resolve_status_variant, search_results,
-        search_row, section_group, step_highlight, track_open, trailing_icon, trigger_text,
-        trigger_theme_props, typeahead_match,
+        ClearHandler, FlatOption, ListSurface, OpenChangeHandler, OpenMode, Opening, Targets,
+        TriggerBox, empty_row, field, flatten_options, hold_closed, matches_query, named,
+        resolve_status_variant, search_results, search_row, track_open, trailing_icon,
+        trigger_text, trigger_theme_props,
     },
+    selector_list::{OptionList, Picker},
     tooltip::entrance,
-    type_to_select::printable_char,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -88,7 +83,7 @@ astryx_values!(SelectorOptionLayout {
     Inline => "inline",
 });
 
-type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
+pub(super) type SelectHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 pub(super) type RenderOption = Rc<dyn Fn(&SelectorOption, &mut Window, &mut App) -> AnyElement>;
 
 /// One selectable option in a [`Selector`].
@@ -740,7 +735,7 @@ impl Selector {
     }
 }
 
-const TARGETS: Targets = Targets {
+pub(super) const TARGETS: Targets = Targets {
     root: Component::Selector,
     popup: Component::SelectorPopup,
     search: Component::SelectorSearch,
@@ -748,6 +743,21 @@ const TARGETS: Targets = Targets {
     section_heading: Component::SelectorSectionHeading,
     indicator_icon: Component::SelectorIndicatorIcon,
 };
+
+/// The option among `entries` whose value is `value`.
+fn option_of<'a>(
+    entries: &'a mut [SelectorEntry],
+    value: &SharedString,
+) -> Option<&'a mut SelectorOption> {
+    entries
+        .iter_mut()
+        .flat_map(|entry| match entry {
+            SelectorEntry::Option(option) => std::slice::from_mut(option),
+            SelectorEntry::Section(section) => &mut section.options,
+            SelectorEntry::Divider => &mut [],
+        })
+        .find(|option| option.value == *value)
+}
 
 impl RenderOnce for Selector {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
@@ -800,233 +810,47 @@ impl RenderOnce for Selector {
         let show_clear = self.has_clear && has_value && can_open;
 
         let mut entries = self.entries;
-        let drawn_value = self.render_value.and_then(|render| {
-            let value = self.value.as_ref()?;
-            let option = entries
-                .iter()
-                .flat_map(|entry| match entry {
-                    SelectorEntry::Option(option) => std::slice::from_ref(option),
-                    SelectorEntry::Section(section) => &section.options,
-                    SelectorEntry::Divider => &[],
-                })
-                .find(|option| &option.value == value)?;
-            Some(render(option, window, cx))
-        });
-
-        // Icon from selected option when closed and no explicit start_icon.
-        let start_icon = self.start_icon.or_else(|| {
-            self.start_glyph
-                .map(|glyph| current_color_icon(glyph.of(icons), rem, 0.0).into_any_element())
-        });
-        // The trigger shows the selected option's icon, open or closed. An
-        // element can be drawn once, so while the list shows it too, only a
-        // named glyph reaches the trigger.
-        let trigger_icon = |opt: &mut SelectorOption| {
-            if open {
-                opt.glyph
-                    .map(|glyph| current_color_icon(glyph.of(icons), rem, 0.0).into_any_element())
-            } else {
-                opt.take_icon(icons, rem)
-            }
+        let mut selected = self
+            .value
+            .as_ref()
+            .and_then(|value| option_of(&mut entries, value));
+        let drawn_value = match (self.render_value, &selected) {
+            (Some(render), Some(option)) => Some(render(option, window, cx)),
+            _ => None,
         };
-        let selected_icon = if start_icon.is_none() && drawn_value.is_none() {
-            self.value.as_ref().and_then(|val| {
-                for entry in &mut entries {
-                    match entry {
-                        SelectorEntry::Option(opt) if &opt.value == val => {
-                            return trigger_icon(opt);
-                        }
-                        SelectorEntry::Section(sec) => {
-                            for opt in &mut sec.options {
-                                if &opt.value == val {
-                                    return trigger_icon(opt);
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-                None
-            })
-        } else {
-            None
-        };
-        let leading_icon = start_icon.or(selected_icon);
-
-        let on_change = self.on_change;
-        let on_clear = self.on_clear;
-        let has_clear = self.has_clear;
-        let has_search = self.has_search;
-        let current_value = self.value.clone();
-
-        // Trigger keyboard handling: closed opens/clears/typeaheads, and open
-        // without search keeps focus on the trigger (Astryx's combobox model).
-        let trigger_keys = {
-            let (state, request, flat, on_change, on_clear, current_value) = (
-                state.clone(),
-                request.clone(),
-                flat.clone(),
-                on_change.clone(),
-                on_clear.clone(),
-                current_value.clone(),
-            );
-            move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
-                if !can_open || on_own_keys(window) {
-                    return;
-                }
-                let ks = &event.keystroke;
-                if ks.key.as_str() == "escape" && open {
-                    request(&false, window, cx);
-                    cx.stop_propagation();
-                    return;
-                }
-                if ks.modifiers.control || ks.modifiers.alt || ks.modifiers.platform {
-                    return;
-                }
-                if open && !has_search {
-                    match ks.key.as_str() {
-                        "down" => {
-                            let next = step_highlight(&flat, state.highlighted.get(), Motion::Next);
-                            state.highlighted.set(next);
-                            state.keyboard_highlight.set(true);
-                            window.refresh();
-                            cx.stop_propagation();
-                        }
-                        "up" => {
-                            let next =
-                                step_highlight(&flat, state.highlighted.get(), Motion::Previous);
-                            state.highlighted.set(next);
-                            state.keyboard_highlight.set(true);
-                            window.refresh();
-                            cx.stop_propagation();
-                        }
-                        "home" | "pageup" => {
-                            let next =
-                                step_highlight(&flat, state.highlighted.get(), Motion::First);
-                            state.highlighted.set(next);
-                            state.keyboard_highlight.set(true);
-                            window.refresh();
-                            cx.stop_propagation();
-                        }
-                        "end" | "pagedown" => {
-                            let next = step_highlight(&flat, state.highlighted.get(), Motion::Last);
-                            state.highlighted.set(next);
-                            state.keyboard_highlight.set(true);
-                            window.refresh();
-                            cx.stop_propagation();
-                        }
-                        "enter" | "space" => {
-                            if let Some(idx) = state.highlighted.get()
-                                && let Some(item) = flat.get(idx)
-                                && !item.disabled
-                                && let Some(on_change) = &on_change
-                            {
-                                on_change(&item.value, window, cx);
-                            }
-                            request(&false, window, cx);
-                            cx.stop_propagation();
-                        }
-                        _ => {
-                            if let Some(ch) = printable_char(event)
-                                && let Some(idx) =
-                                    typeahead_match(&flat, state.highlighted.get(), &state, ch)
-                            {
-                                state.highlighted.set(Some(idx));
-                                state.keyboard_highlight.set(true);
-                                window.refresh();
-                                cx.stop_propagation();
-                            }
-                        }
-                    }
-                    return;
-                }
+        let glyph_icon =
+            |glyph: Glyph| current_color_icon(glyph.of(icons), rem, 0.0).into_any_element();
+        let leading_icon = self
+            .start_icon
+            .or_else(|| self.start_glyph.map(glyph_icon))
+            .or_else(|| {
+                let option = selected.take().filter(|_| drawn_value.is_none())?;
+                // The trigger shows the selected option's icon, open or
+                // closed. An element can be drawn once, so while the list
+                // shows it too, only a named glyph reaches the trigger.
                 if open {
-                    return;
+                    option.glyph.map(glyph_icon)
+                } else {
+                    option.take_icon(icons, rem)
                 }
-                match ks.key.as_str() {
-                    "down" => {
-                        state.open_mode.set(Some(OpenMode::KeyboardFirst));
-                        request(&true, window, cx);
-                        cx.stop_propagation();
-                    }
-                    "up" => {
-                        state.open_mode.set(Some(OpenMode::KeyboardLast));
-                        request(&true, window, cx);
-                        cx.stop_propagation();
-                    }
-                    "backspace" | "delete" if has_clear && current_value.is_some() => {
-                        state.typed.clear();
-                        if let Some(on_clear) = &on_clear {
-                            on_clear(&(), window, cx);
-                        }
-                        cx.stop_propagation();
-                    }
-                    _ => {
-                        if let Some(ch) = printable_char(event) {
-                            if has_search {
-                                let mut q = state.query.borrow_mut();
-                                let mut next = q.to_string();
-                                next.push_str(ch);
-                                *q = next.into();
-                                drop(q);
-                                state.open_mode.set(Some(OpenMode::KeyboardFirst));
-                                request(&true, window, cx);
-                                cx.stop_propagation();
-                            } else if let Some(idx) =
-                                typeahead_match(&flat, selected_index, &state, ch)
-                            {
-                                let next = &flat[idx].value;
-                                if current_value.as_ref() != Some(next)
-                                    && let Some(on_change) = &on_change
-                                {
-                                    on_change(next, window, cx);
-                                    *state.said.borrow_mut() = Some(flat[idx].label.clone());
-                                    window.refresh();
-                                }
-                                cx.stop_propagation();
-                            }
-                        }
-                    }
-                }
-            }
-        };
+            });
 
-        let trigger_confirm = {
-            let (state, flat, on_change, request) = (
-                state.clone(),
-                flat.clone(),
-                on_change.clone(),
-                request.clone(),
-            );
-            move |_: &Confirm, window: &mut Window, cx: &mut App| {
-                if can_open && !open {
-                    state.open_mode.set(Some(OpenMode::KeyboardFirst));
-                } else if open && !has_search {
-                    if let Some(idx) = state.highlighted.get()
-                        && let Some(item) = flat.get(idx)
-                        && !item.disabled
-                        && let Some(on_change) = &on_change
-                    {
-                        on_change(&item.value, window, cx);
-                    }
-                    request(&false, window, cx);
-                    cx.stop_propagation();
-                }
-            }
-        };
-        let label_press = LabelPress::focus(trigger_handle.clone()).opens(open, {
-            let (state, request) = (state.clone(), request.clone());
-            move |window, cx| {
-                state.open_mode.set(Some(OpenMode::Pointer));
-                request(&true, window, cx);
-            }
+        let has_search = self.has_search;
+        let picker = Rc::new(Picker {
+            open,
+            can_open,
+            has_search,
+            has_clear: self.has_clear,
+            value: self.value,
+            on_change: self.on_change,
+            on_clear: self.on_clear,
+            request: request.clone(),
+            state: state.clone(),
         });
-        let trigger_pointer = {
-            let state = state.clone();
-            move |_: &gpui::MouseDownEvent, _: &mut Window, _: &mut App| {
-                state.open_mode.set(Some(OpenMode::Pointer));
-            }
-        };
+        let label_press = LabelPress::focus(trigger_handle.clone()).opens(open, {
+            let picker = picker.clone();
+            move |window, cx| picker.open_by(OpenMode::Pointer, window, cx)
+        });
 
         let clear_button = show_clear.then(|| {
             let clear_label = translate(
@@ -1034,17 +858,12 @@ impl RenderOnce for Selector {
                 "@astryx.selector.clearLabel",
                 &[("label", self.label.as_ref().into())],
             );
-            let on_clear = on_clear.clone();
-            let trigger_handle = trigger_handle.clone();
-            let state = state.clone();
+            let (picker, trigger_handle) = (picker.clone(), trigger_handle.clone());
             clear_button(
                 named(&id, "clear"),
                 clear_label,
                 move |window, cx| {
-                    state.typed.clear();
-                    if let Some(on_clear) = &on_clear {
-                        on_clear(&(), window, cx);
-                    }
+                    picker.clear(window, cx);
                     // The button goes with the value, and a key's focus with
                     // it; a press moved no focus.
                     if window.last_input_was_keyboard() {
@@ -1119,11 +938,15 @@ impl RenderOnce for Selector {
             entrance(id.clone(), false, gap, window, cx);
         }
 
-        let popup_id = id.clone();
+        let list = OptionList {
+            id: id.clone(),
+            size,
+            indicator_position: self.indicator_position,
+            render: self.render_option,
+            picker: picker.clone(),
+        };
         let selector_label = self.label.clone();
         let variant = self.variant;
-        let indicator_position = self.indicator_position;
-        let render_option = self.render_option;
         let loading = self.loading;
         let search_placeholder = self
             .search_placeholder
@@ -1134,8 +957,6 @@ impl RenderOnce for Selector {
         let empty_search_text = self
             .empty_search_text
             .unwrap_or_else(|| translate(cx, "@astryx.selector.emptySearchResults", &[]));
-        let shown = state.clone();
-        let close_unfocused = request.clone();
 
         let popover = gpui::base::Popover::new(id.clone())
             .anchor(anchor(placement, PopoverAlignment::Start))
@@ -1144,81 +965,60 @@ impl RenderOnce for Selector {
             .default_open(default_open)
             .open(open)
             .when(!has_search, |p| p.track_focus(&trigger_handle))
-            .on_open_change({
-                let request = request.clone();
-                move |next, window, cx| request(next, window, cx)
-            })
-            .trigger_with(move |is_open, _, _| {
-                if !is_open {
-                    shown.shown.set(false);
+            .on_open_change(move |next, window, cx| request(next, window, cx))
+            .trigger_with({
+                let (picker, flat) = (picker.clone(), flat.clone());
+                move |is_open, _, _| {
+                    let state = picker.state.clone();
+                    if !is_open {
+                        state.shown.set(false);
+                    }
+                    let (keys, items) = (picker.clone(), flat.clone());
+                    hold_closed(div(), can_open)
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        .when(variant == SelectorVariant::Input, |this| this.w_full())
+                        .capture_key_down(move |event, window, cx| {
+                            keys.on_trigger_key(&items, event, window, cx);
+                        })
+                        .capture_action(move |_: &Confirm, window, cx| {
+                            picker.on_confirm(&flat, window, cx);
+                        })
+                        .capture_any_mouse_down(move |_, _, _| {
+                            state.open_mode.set(Some(OpenMode::Pointer));
+                        })
+                        .child(trigger_box)
+                        .child(measure_trigger.measure_trigger(is_open))
+                        .into_any_element()
                 }
-                hold_closed(div(), can_open)
-                    .relative()
-                    .flex()
-                    .flex_col()
-                    .when(variant == SelectorVariant::Input, |this| this.w_full())
-                    .capture_key_down(trigger_keys)
-                    .capture_action(trigger_confirm)
-                    .capture_any_mouse_down(trigger_pointer)
-                    .child(trigger_box)
-                    .child(measure_trigger.measure_trigger(is_open))
-                    .into_any_element()
             })
             .content(move |_, window, cx| {
+                let state = &picker.state;
                 let opening = !state.shown.replace(true);
                 let list_focus = window
-                    .use_keyed_state(named(&popup_id, "listbox"), cx, |_, cx| {
+                    .use_keyed_state(named(&list.id, "listbox"), cx, |_, cx| {
                         cx.focus_handle().tab_stop(false)
                     })
                     .read(cx)
                     .clone();
 
-                let query_str = state.query.borrow().clone();
-                let query_lower = if has_search {
-                    query_str.to_lowercase()
+                let query = if has_search {
+                    state.query.borrow().to_lowercase()
                 } else {
                     String::new()
                 };
-                let filtered: Vec<FlatOption> = flat
-                    .iter()
-                    .filter(|item| matches_query(&item.label_lower, &query_lower))
-                    .cloned()
-                    .collect();
-                let filtered_rc = Rc::new(filtered);
-
+                let searching = !query.is_empty();
+                let shown: Rc<Vec<FlatOption>> = Rc::new(
+                    flat.iter()
+                        .filter(|item| matches_query(&item.label_lower, &query))
+                        .cloned()
+                        .collect(),
+                );
                 if opening {
-                    let mode = state.open_mode.take();
-                    match mode {
-                        Some(OpenMode::KeyboardFirst | OpenMode::KeyboardLast) => {
-                            let from_end = mode == Some(OpenMode::KeyboardLast);
-                            state.highlighted.set(find_opening_index(
-                                &filtered_rc,
-                                current_value.as_ref(),
-                                from_end,
-                            ));
-                            state.keyboard_highlight.set(true);
-                        }
-                        Some(OpenMode::Pointer) if !has_search => {
-                            state.highlighted.set(find_opening_index(
-                                &filtered_rc,
-                                current_value.as_ref(),
-                                false,
-                            ));
-                            state.keyboard_highlight.set(false);
-                        }
-                        _ => {
-                            state.highlighted.set(None);
-                            state.keyboard_highlight.set(false);
-                        }
-                    }
+                    picker.start(&shown);
                 }
-
-                // Keep highlight valid across filter changes.
-                if let Some(hi) = state.highlighted.get()
-                    && (hi >= filtered_rc.len() || filtered_rc[hi].disabled)
-                {
-                    state.highlighted.set(None);
-                }
+                state.check_highlight(&shown);
 
                 let base = cx.tokens();
                 let popup_scoped = scoped_tokens(&base, TARGETS.popup, &[], cx);
@@ -1231,12 +1031,12 @@ impl RenderOnce for Selector {
                 let search = has_search.then(|| {
                     let label = translate(cx, "@astryx.selector.searchOptions", &[]);
                     search_row(
-                        &popup_id,
+                        &list.id,
                         TARGETS,
                         label,
                         search_placeholder,
                         pad_inline,
-                        &state,
+                        state,
                         &t,
                         window,
                         cx,
@@ -1245,197 +1045,43 @@ impl RenderOnce for Selector {
                 let (search_focus, search) = search.unzip();
                 let inside = list_focus.contains_focused(window, cx)
                     || search_focus.as_ref().is_some_and(|f| f.is_focused(window));
-                state.follow_focus(
-                    inside,
-                    has_search,
-                    &trigger_handle,
-                    &close_unfocused,
-                    window,
-                    cx,
-                );
+                let request = &picker.request;
+                state.follow_focus(inside, has_search, &trigger_handle, request, window, cx);
                 if opening && let Some(target) = search_focus {
                     window.defer(cx, move |window, cx| window.focus(&target, cx));
                 }
 
-                let highlighted = state.highlighted.get();
-                let kb_highlight = state.keyboard_highlight.get();
-                let is_searching = has_search && !query_lower.is_empty();
-                let said_results = (is_searching && !loading).then(|| {
+                let results = (searching && !loading).then(|| {
                     let key = "@astryx.selector.resultCount";
-                    search_results(key, &filtered_rc, &empty_search_text, cx)
+                    search_results(key, &shown, &empty_search_text, cx)
                 });
-                let said_option = state.key_highlight(&filtered_rc);
-                let mut list_children: Vec<AnyElement> = Vec::new();
-                if filtered_rc.is_empty() && !loading {
-                    let message = if is_searching {
+                let highlighted = state.key_highlight(&shown);
+                let rows = if shown.is_empty() && !loading {
+                    let message = if searching {
                         empty_search_text
                     } else {
                         empty_text
                     };
-                    list_children.push(empty_row(TARGETS, message, &t, cx));
+                    vec![empty_row(TARGETS, message, &t, cx)]
                 } else {
-                    let mut flat_idx = 0usize;
-                    let mut group_idx = 0usize;
-                    let make_row = |opt: SelectorOption,
-                                    idx: usize,
-                                    popup_id: &ElementId,
-                                    on_change: &Option<SelectHandler>,
-                                    request: &OpenChangeHandler,
-                                    state: &Rc<SelectorState>| {
-                        let selected = current_value.as_ref() == Some(&opt.value);
-                        let is_hl = highlighted == Some(idx);
-                        let is_kb_hl = is_hl && kb_highlight;
-                        let val = opt.value.clone();
-                        let opt_disabled = opt.disabled;
-                        let on_change = on_change.clone();
-                        let request = request.clone();
-                        let state_hover = state.clone();
-                        OptionRow {
-                            id: ElementId::NamedChild(
-                                Arc::new(popup_id.clone()),
-                                format!("opt-{idx}").into(),
-                            ),
-                            option: opt,
-                            render: render_option.clone(),
-                            size,
-                            indicator_position,
-                            selected,
-                            highlighted: is_hl,
-                            keyboard_highlighted: is_kb_hl,
-                            on_select: Rc::new(move |window, cx| {
-                                if opt_disabled {
-                                    return;
-                                }
-                                if let Some(on_change) = &on_change {
-                                    on_change(&val, window, cx);
-                                }
-                                request(&false, window, cx);
-                            }),
-                            on_hover: Rc::new(move |window, _| {
-                                if !opt_disabled
-                                    && (state_hover.highlighted.get() != Some(idx)
-                                        || state_hover.keyboard_highlight.get())
-                                {
-                                    state_hover.highlighted.set(Some(idx));
-                                    state_hover.keyboard_highlight.set(false);
-                                    window.refresh();
-                                }
-                            }),
-                        }
-                        .into_any_element()
-                    };
-
-                    for entry in entries {
-                        match entry {
-                            SelectorEntry::Divider => {
-                                if !is_searching {
-                                    list_children.push(divider_row(&t));
-                                }
-                            }
-                            SelectorEntry::Section(section) => {
-                                let mut rows = Vec::new();
-                                for opt in section.options {
-                                    if is_searching
-                                        && !matches_query(&opt.label.to_lowercase(), &query_lower)
-                                    {
-                                        continue;
-                                    }
-                                    rows.push(make_row(
-                                        opt, flat_idx, &popup_id, &on_change, &request, &state,
-                                    ));
-                                    flat_idx += 1;
-                                }
-                                if !rows.is_empty() {
-                                    group_idx += 1;
-                                    list_children.push(section_group(
-                                        named(&popup_id, &format!("section-{group_idx}")),
-                                        TARGETS,
-                                        section.title,
-                                        rows,
-                                        &t,
-                                        cx,
-                                    ));
-                                }
-                            }
-                            SelectorEntry::Option(opt) => {
-                                if is_searching
-                                    && !matches_query(&opt.label.to_lowercase(), &query_lower)
-                                {
-                                    continue;
-                                }
-                                list_children.push(make_row(
-                                    opt, flat_idx, &popup_id, &on_change, &request, &state,
-                                ));
-                                flat_idx += 1;
-                            }
-                        }
-                    }
-                }
-
-                // Keyboard actions inside the popup.
-                let on_move = {
-                    let (state, items) = (state.clone(), filtered_rc.clone());
-                    move |motion: Motion, window: &mut Window, _: &mut App| {
-                        let next = step_highlight(&items, state.highlighted.get(), motion);
-                        state.highlighted.set(next);
-                        state.keyboard_highlight.set(true);
-                        window.refresh();
-                    }
+                    list.rows(entries, &query, &t, cx)
                 };
-                let select_hl = {
-                    let (state, items, on_change, request) = (
-                        state.clone(),
-                        filtered_rc.clone(),
-                        on_change.clone(),
-                        request.clone(),
-                    );
-                    move |window: &mut Window, cx: &mut App| {
-                        if let Some(idx) = state.highlighted.get()
-                            && let Some(item) = items.get(idx)
-                            && !item.disabled
-                        {
-                            if let Some(on_change) = &on_change {
-                                on_change(&item.value, window, cx);
-                            }
-                            request(&false, window, cx);
-                        }
-                    }
-                };
-                let popup_keys = {
-                    let (state, items, select_hl) = (state.clone(), filtered_rc, select_hl);
-                    move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
-                        let key = event.keystroke.key.as_str();
-                        if key == "enter" || (!has_search && key == "space") {
-                            select_hl(window, cx);
-                            cx.stop_propagation();
-                            return;
-                        }
-                        if !has_search
-                            && let Some(ch) = printable_char(event)
-                            && let Some(idx) =
-                                typeahead_match(&items, state.highlighted.get(), &state, ch)
-                        {
-                            state.highlighted.set(Some(idx));
-                            state.keyboard_highlight.set(true);
-                            window.refresh();
-                            cx.stop_propagation();
-                        }
-                    }
-                };
-
+                let (mover, items) = (picker.clone(), shown.clone());
                 ListSurface {
-                    id: popup_id,
+                    id: list.id,
                     label: selector_label,
                     search,
-                    rows: list_children,
-                    results: said_results,
-                    highlighted: said_option,
+                    rows,
+                    results,
+                    highlighted,
                     pad_inline,
                     focus: list_focus,
                     placed,
                     gap,
-                    on_move: Rc::new(on_move),
-                    on_key: Rc::new(popup_keys),
+                    on_move: Rc::new(move |motion, window, _| mover.step(&items, motion, window)),
+                    on_key: Rc::new(move |event, window, cx| {
+                        picker.on_list_key(&shown, event, window, cx);
+                    }),
                 }
                 .render(&t, popup_scoped, window, cx)
             });
@@ -1466,133 +1112,6 @@ impl RenderOnce for Selector {
             cx,
         );
         scope(scoped, wrapped)
-    }
-}
-
-#[derive(IntoElement)]
-struct OptionRow {
-    id: ElementId,
-    option: SelectorOption,
-    /// Draws the option in place of its own content.
-    render: Option<RenderOption>,
-    size: ElementSize,
-    indicator_position: SelectorIndicatorPosition,
-    selected: bool,
-    highlighted: bool,
-    keyboard_highlighted: bool,
-    on_select: Rc<dyn Fn(&mut Window, &mut App)>,
-    on_hover: Rc<dyn Fn(&mut Window, &mut App)>,
-}
-
-impl RenderOnce for OptionRow {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let base = cx.tokens();
-        let mut props = vec![("size", self.size.astryx_name())];
-        if self.highlighted {
-            props.push(("highlighted", "highlighted"));
-        }
-        if self.selected {
-            props.push(("selected", "selected"));
-        }
-        if self.option.disabled {
-            props.push(("disabled", "disabled"));
-        }
-        let t = scoped_tokens(&base, Component::SelectorOptionRow, &props, cx)
-            .unwrap_or_else(|| base.clone());
-        let _ = base.component(Component::SelectorOption, &[]);
-        let _ = base.component(Component::SelectorCheck, &[]);
-        let icons = &cx.theme().astryx().icons;
-        let rem = f32::from(window.rem_size());
-        let block = match self.size {
-            ElementSize::Sm => t.space.s1,
-            ElementSize::Md => t.space.s1_5,
-            ElementSize::Lg => t.space.s2,
-        };
-        let radius = t.radius.element;
-        let disabled = self.option.disabled;
-        let on_select = self.on_select;
-        let on_hover = self.on_hover;
-
-        let mark = self.selected.then(|| {
-            let check_color = if disabled {
-                t.color.icon_disabled
-            } else {
-                t.color.accent
-            };
-            div()
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .min_w(px(rem))
-                .child(icon(Glyph::Check.of(icons), rem, check_color.hsla()))
-        });
-
-        let weight = if self.selected {
-            t.font.weight.medium
-        } else {
-            t.font.weight.normal
-        };
-        let label = self.option.label.clone();
-        let description = self.option.description.clone();
-        let content = match self.render {
-            Some(render) => div()
-                .flex()
-                .flex_1()
-                .min_w_0()
-                .items_center()
-                .gap(px(t.space.s2))
-                .type_style(&t.text.label)
-                .font_weight(FontWeight(weight))
-                .text_color(t.color.text_primary.hsla())
-                .child(render(&self.option, window, cx)),
-            None => self.option.content(weight, &t, icons, rem),
-        };
-
-        let ring = self.keyboard_highlighted.then(|| {
-            div()
-                .absolute()
-                .inset_0()
-                .rounded(px(radius))
-                .border(px(t.focus.outline_width))
-                .border_color(t.focus.outline_color.hsla())
-        });
-
-        div()
-            .id(self.id)
-            .role(Role::ListBoxOption)
-            .aria_label(label)
-            .when_some(description, |this, description| {
-                this.aria_description(description)
-            })
-            .aria_selected(self.selected)
-            .when(disabled, Aria::aria_disabled)
-            .relative()
-            .flex()
-            .items_center()
-            .gap(px(t.space.s2))
-            .w_full()
-            .py(px(block))
-            .px(px(t.space.s2))
-            .rounded(px(radius))
-            .font_stack(cx.theme().body_font())
-            .when(self.highlighted, |this| {
-                this.bg(t.color.overlay_hover.hsla())
-            })
-            .when(disabled, |this| this.opacity(0.5))
-            .when(!disabled, |this| {
-                this.cursor_pointer()
-                    .on_mouse_move(move |_, window, cx| on_hover(window, cx))
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(move |_, window, cx| on_select(window, cx))
-            })
-            .map(|this| match self.indicator_position {
-                SelectorIndicatorPosition::Start => this.children(mark).child(content),
-                SelectorIndicatorPosition::End => this
-                    .child(content)
-                    .children(mark.map(|mark| mark.ml_auto())),
-            })
-            .children(ring)
     }
 }
 

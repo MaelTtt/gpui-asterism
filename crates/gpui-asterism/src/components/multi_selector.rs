@@ -871,14 +871,6 @@ impl RenderOnce for MultiSelector {
                 window.refresh();
             })
         };
-        let highlight: Rc<dyn Fn(Option<usize>, &mut Window)> = {
-            let state = state.clone();
-            Rc::new(move |index, window| {
-                state.highlighted.set(index);
-                state.keyboard_highlight.set(true);
-                window.refresh();
-            })
-        };
 
         let trigger_focus = ControlFocus::new(&named(&id, "trigger"), false, window, cx);
         let trigger_handle = trigger_focus.handle.clone();
@@ -887,13 +879,12 @@ impl RenderOnce for MultiSelector {
         // The closed trigger opens and clears; without a search field it
         // also keeps focus, and so the keys, while the list is open.
         let trigger_keys = {
-            let (state, request, items, choose, clear, highlight) = (
+            let (state, request, items, choose, clear) = (
                 state.clone(),
                 request.clone(),
                 items.clone(),
                 choose.clone(),
                 clear.clone(),
-                highlight.clone(),
             );
             Rc::new(
                 move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
@@ -918,21 +909,17 @@ impl RenderOnce for MultiSelector {
                             }
                             _ => {
                                 let current = state.highlighted.get();
-                                let next = match key {
-                                    "down" => step(&items, current, Motion::Next),
-                                    "up" => step(&items, current, Motion::Previous),
-                                    "home" | "pageup" => step(&items, current, Motion::First),
-                                    "end" | "pagedown" => step(&items, current, Motion::Last),
-                                    _ => {
-                                        let Some(index) = printable_char(event).and_then(|typed| {
-                                            typeahead_match(&items, current, &state, typed)
-                                        }) else {
-                                            return;
-                                        };
-                                        Some(index)
-                                    }
+                                let next = if let Some(motion) = Motion::of_key(key) {
+                                    step(&items, current, motion)
+                                } else {
+                                    let Some(index) = printable_char(event).and_then(|typed| {
+                                        typeahead_match(&items, current, &state, typed)
+                                    }) else {
+                                        return;
+                                    };
+                                    Some(index)
                                 };
-                                highlight(next, window);
+                                state.highlight_by_key(next, window);
                                 cx.stop_propagation();
                             }
                         }
@@ -1176,11 +1163,7 @@ impl RenderOnce for MultiSelector {
                         .keyboard_highlight
                         .set(!matches!(mode, Some(OpenMode::Pointer) | None));
                 }
-                if let Some(index) = state.highlighted.get()
-                    && items.get(index).is_none_or(|item| item.disabled)
-                {
-                    state.highlighted.set(None);
-                }
+                state.check_highlight(&items);
 
                 let base = cx.tokens();
                 let popup_scoped = scoped_tokens(&base, TARGETS.popup, &[], cx);
@@ -1267,7 +1250,8 @@ impl RenderOnce for MultiSelector {
                 let on_move = {
                     let (state, items) = (state.clone(), items.clone());
                     move |motion: Motion, window: &mut Window, _: &mut App| {
-                        highlight(step(&items, state.highlighted.get(), motion), window);
+                        let next = step(&items, state.highlighted.get(), motion);
+                        state.highlight_by_key(next, window);
                     }
                 };
                 let on_key = move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
@@ -1610,18 +1594,11 @@ impl RenderOnce for Row {
             // A press keeps focus where the keys are read.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .when(!disabled, |this| {
-                let point = move |window: &mut Window| {
-                    if state.highlighted.get() != Some(index) || state.keyboard_highlight.get() {
-                        state.highlighted.set(Some(index));
-                        state.keyboard_highlight.set(false);
-                        window.refresh();
-                    }
-                };
-                let hover = point.clone();
+                let hovered = state.clone();
                 this.cursor_pointer()
-                    .on_mouse_move(move |_, window, _| hover(window))
+                    .on_mouse_move(move |_, window, _| hovered.highlight_by_pointer(index, window))
                     .on_click(move |_, window, cx| {
-                        point(window);
+                        state.highlight_by_pointer(index, window);
                         choose(index, window, cx);
                     })
             })
