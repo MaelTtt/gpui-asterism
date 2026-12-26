@@ -237,6 +237,7 @@ impl RenderOnce for Section {
             SectionVariant::Transparent => None,
             SectionVariant::Muted => Some(colors.background_muted),
         };
+        let behind = fade::surface(&self.style, bg);
         let border = colors.border;
 
         // Escapes the parent's inline padding, and its block padding on the
@@ -298,7 +299,7 @@ impl RenderOnce for Section {
             .into_iter()
             .enumerate()
             .map(|(i, child)| {
-                let child = match bg {
+                let child = match behind {
                     Some(bg) => fade::publish_backdrop(bg, child, cx),
                     None => child,
                 };

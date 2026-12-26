@@ -154,6 +154,7 @@ pub use components::{
     TransferListSelector, TreeList, TreeListDensity, TreeListItem, TreeListVariant, Typeahead,
     TypeaheadItem, VStack, VisuallyHidden, page_range, paginate, shortcut, show_toast,
 };
+pub use fade::on_background;
 /// The dates [`Calendar`], [`DateInput`] and [`DateRangeInput`] pick from,
 /// the days their weeks start on, the times [`TimeInput`] takes, and the
 /// dates with a time [`DateTimeInput`] takes.

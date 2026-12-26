@@ -2537,7 +2537,7 @@ fn a_shown_toast_hides_itself_unless_held_and_its_close_button_dismisses_it(
     let hidden = Rc::new(RefCell::new(Vec::new()));
     let on_hide = |hidden: &Rc<RefCell<Vec<ToastDismissReason>>>| {
         let hidden = hidden.clone();
-        move |reason: &ToastDismissReason, _: &mut gpui_asterism::App| {
+        move |reason: &ToastDismissReason, _: &mut Window, _: &mut gpui_asterism::App| {
             hidden.borrow_mut().push(*reason);
         }
     };
@@ -2584,6 +2584,60 @@ fn a_shown_toast_hides_itself_unless_held_and_its_close_button_dismisses_it(
     assert_eq!(hidden.borrow().last(), Some(&ToastDismissReason::Manual));
     settle_toasts(cx);
     assert_eq!(shown_toasts(cx), 0);
+}
+
+/// A view that hears its toasts leave with `cx.listener`.
+struct Notifying {
+    left: Vec<(ToastDismissReason, gpui::WindowId)>,
+}
+
+impl Render for Notifying {
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
+        div().child(ToastViewport::new())
+    }
+}
+
+#[gpui::test]
+fn a_view_hears_its_toast_leave_in_the_window_that_shows_it(cx: &mut TestAppContext) {
+    cx.update(gpui_asterism::init);
+    // Another window, without toasts, opened before and one after.
+    cx.add_window(|_, _| Listening { heard: Vec::new() });
+    let (view, cx) = cx.add_window_view(|_, _| Notifying { left: Vec::new() });
+    cx.cx.add_window(|_, _| Listening { heard: Vec::new() });
+    let show = |cx: &mut VisualTestContext| {
+        let toast = view.update_in(cx, |_, _, cx| {
+            let options = ToastOptions::new("Saved").on_hide(cx.listener(
+                |this: &mut Notifying, reason: &ToastDismissReason, window, _| {
+                    this.left
+                        .push((*reason, window.window_handle().window_id()));
+                },
+            ));
+            show_toast(options, cx)
+        });
+        settle_toasts(cx);
+        toast
+    };
+    let here = cx.update(|window, _| window.window_handle().window_id());
+
+    // From outside a window, from inside the one it is in, and by itself.
+    let toast = show(cx);
+    cx.cx.update(|cx| toast.dismiss(cx));
+    settle_toasts(cx);
+    let toast = show(cx);
+    view.update_in(cx, |_, _, cx| toast.dismiss(cx));
+    settle_toasts(cx);
+    activate(cx);
+    show(cx);
+    wait(cx, 6_000);
+    let left = view.read_with(cx, |view, _| view.left.clone());
+    assert_eq!(
+        left,
+        [
+            (ToastDismissReason::Manual, here),
+            (ToastDismissReason::Manual, here),
+            (ToastDismissReason::Auto, here),
+        ]
+    );
 }
 
 #[gpui::test]
@@ -10321,6 +10375,35 @@ fn a_disabled_switch_paints_its_thumb_as_the_faded_group_shows(cx: &mut TestAppC
     assert!(paints(cx, on_page), "the thumb on the page");
     assert!(paints(cx, in_card), "the thumb in the card");
     assert!(!paints(cx, unfaded), "no thumb is left unfaded");
+}
+
+#[gpui::test]
+fn a_disabled_switch_fades_into_the_background_an_app_paints(cx: &mut TestAppContext) {
+    use gpui_asterism::{Section, on_background};
+
+    const PANEL: Color = Color::rgba(0x204060FF);
+    const TINT: Color = Color::rgba(0xFF000080);
+    const CARD: Color = Color::rgba(0x106010FF);
+    const SECTION: Color = Color::rgba(0x601060FF);
+    let switch = |id: &'static str| Switch::new(id, id).disabled(true);
+    let cx = mount(cx, move || {
+        let tinted = on_background(TINT, div().bg(TINT.hsla()).child(switch("tint")));
+        let panel = div().bg(PANEL.hsla()).child(switch("panel")).child(tinted);
+        div()
+            .child(on_background(PANEL, panel))
+            .child(Card::new().bg(CARD.hsla()).child(switch("card")))
+            .child(Section::new().bg(SECTION.hsla()).child(switch("section")))
+            .into_any_element()
+    });
+    let thumb = cx.update(|_, cx| cx.tokens().color.background_surface);
+    for (name, behind) in [
+        ("an app's own element", PANEL),
+        ("a tint over it", TINT.over(PANEL)),
+        ("a card", CARD),
+        ("a section", SECTION),
+    ] {
+        assert!(paints(cx, behind.mix(thumb, 0.5).hsla()), "{name}");
+    }
 }
 
 #[gpui::test]

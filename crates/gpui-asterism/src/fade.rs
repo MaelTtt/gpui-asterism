@@ -11,14 +11,15 @@
 //! as long as the backdrop is the opaque color behind the control.
 //!
 //! The backdrop is the page color unless a container publishes its own (a
-//! Card publishes its background to its children).
+//! Card publishes its background to its children, an app its own with
+//! [`on_background`]).
 
 use std::cell::RefCell;
 
 use asterism_tokens::Color;
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, IntoElement,
-    LayoutId, Pixels, Window,
+    AnyElement, App, Bounds, Element, ElementId, Fill, GlobalElementId, Hsla, InspectorElementId,
+    IntoElement, LayoutId, Pixels, Rgba, StyleRefinement, Window,
 };
 
 use crate::theme::{ActiveTheme as _, ColorExt as _};
@@ -82,11 +83,60 @@ pub(crate) fn current_backdrop(cx: &App) -> Color {
         .unwrap_or_else(|| cx.tokens().color.background_body)
 }
 
+/// Tells the components in `child` that `background` is painted behind them.
+///
+/// Some components fade into what they lie on: a disabled control, the edges
+/// of a [`Carousel`](crate::Carousel), the end of a
+/// [`ChatLayout`](crate::ChatLayout). They take the page's color, or that of
+/// the [`Card`](crate::Card), [`Section`](crate::Section) or other Astryx
+/// surface around them. An element an app paints itself needs this, which
+/// adds nothing to the layout:
+///
+/// ```
+/// # use gpui_asterism::*;
+/// fn panel(cx: &App) -> impl IntoElement {
+///     let color = cx.tokens().color.background_muted;
+///     div()
+///         .bg(color.hsla())
+///         .child(on_background(color, Switch::new("sync", "Sync").disabled(true)))
+/// }
+/// ```
+///
+/// A translucent `background` counts as painted over the one around it.
+pub fn on_background(background: Color, child: impl IntoElement) -> AnyElement {
+    Scoped {
+        backdrop: Backdrop::Over(background),
+        child: child.into_any_element(),
+    }
+    .into_any_element()
+}
+
+/// What a surface shows behind its children: the background the app gave it
+/// in `style`, else its own.
+pub(crate) fn surface(style: &StyleRefinement, own: Option<Color>) -> Option<Color> {
+    let given = style.background.as_ref().and_then(|fill| {
+        let Fill::Color(background) = fill;
+        background.as_solid()
+    });
+    given.map(color_of).or(own)
+}
+
+fn color_of(color: Hsla) -> Color {
+    let Rgba { r, g, b, a } = color.into();
+    let channel = |value: f32| (value * 255.0).round().clamp(0.0, 255.0) as u8;
+    Color {
+        r: channel(r),
+        g: channel(g),
+        b: channel(b),
+        a: channel(a),
+    }
+}
+
 /// Wraps `child` so the components in it paint over `background` (over the
 /// backdrop around it when translucent). It adds no layout node.
 pub(crate) fn publish_backdrop(background: Color, child: impl IntoElement, cx: &App) -> AnyElement {
     Scoped {
-        backdrop: background.over(current_backdrop(cx)),
+        backdrop: Backdrop::Is(background.over(current_backdrop(cx))),
         child: child.into_any_element(),
     }
     .into_any_element()
@@ -96,19 +146,21 @@ pub(crate) fn publish_backdrop(background: Color, child: impl IntoElement, cx: &
 /// what fades in it lets the picture through.
 pub(crate) fn publish_picture(child: impl IntoElement) -> AnyElement {
     Scoped {
-        backdrop: Color {
-            r: 0,
-            g: 0,
-            b: 0,
-            a: 0,
-        },
+        backdrop: Backdrop::Is(Color::rgba(0)),
         child: child.into_any_element(),
     }
     .into_any_element()
 }
 
+enum Backdrop {
+    Is(Color),
+    /// Painted over the one around it, which an app's nested elements only
+    /// have once they are laid out.
+    Over(Color),
+}
+
 struct Scoped {
-    backdrop: Color,
+    backdrop: Backdrop,
     child: AnyElement,
 }
 
@@ -133,10 +185,14 @@ impl Element for Scoped {
         window: &mut Window,
         cx: &mut App,
     ) -> (LayoutId, ()) {
+        let backdrop = match self.backdrop {
+            Backdrop::Is(color) => color,
+            Backdrop::Over(color) => color.over(current_backdrop(cx)),
+        };
         cx.default_global::<Backdrops>()
             .stack
             .borrow_mut()
-            .push(self.backdrop);
+            .push(backdrop);
         let layout_id = self.child.request_layout(window, cx);
         cx.global::<Backdrops>().stack.borrow_mut().pop();
         (layout_id, ())

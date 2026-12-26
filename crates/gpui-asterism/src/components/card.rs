@@ -169,6 +169,7 @@ impl RenderOnce for Card {
         let bg = themed
             .color(Property::BackgroundColor, c.text_primary)
             .or(bg);
+        let behind = fade::surface(&self.style, bg);
         // Only the default variant draws a border, inside the padding: the
         // border and padding together inset the content by the padding.
         let border = (self.variant == CardVariant::Default).then(|| {
@@ -223,7 +224,7 @@ impl RenderOnce for Card {
                     if last { bl } else { 0.0 },
                 ];
                 // What the card's children paint over, for a faded one.
-                let child = match bg {
+                let child = match behind {
                     Some(bg) => fade::publish_backdrop(bg, child, cx),
                     None => child,
                 };

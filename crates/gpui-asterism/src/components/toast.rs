@@ -5,10 +5,11 @@ use std::{cell::Cell, collections::HashMap, rc::Rc, sync::Arc, time::Duration, t
 
 use asterism_tokens::{Color, Component, Mode, Tokens};
 use gpui::{
-    Anchor, AnyElement, App, BorrowAppContext as _, Context, ElementId, FocusHandle, Global,
-    InteractiveElement as _, IntoElement, KeystrokeEvent, MouseButton, ParentElement, Pixels,
-    Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Subscription, Task, Window, WindowId, anchored,
+    Anchor, AnyElement, AnyWindowHandle, App, BorrowAppContext as _, Context, ElementId,
+    FocusHandle, Global, InteractiveElement as _, IntoElement, KeystrokeEvent, MouseButton,
+    ParentElement, Pixels, Refineable as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Subscription, Task, Window, WindowId,
+    anchored,
     base::{
         LayoutDirection, TOP_PRIORITY,
         motion::{Presence, PresencePhase, Transition},
@@ -620,7 +621,7 @@ impl RenderOnce for Toast {
 
 type ElementBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
 type ContentBuilder = Rc<dyn Fn(ToastContent, &mut Window, &mut App) -> AnyElement>;
-type HideHandler = Rc<dyn Fn(&ToastDismissReason, &mut App)>;
+type HideHandler = Rc<dyn Fn(&ToastDismissReason, &mut Window, &mut App)>;
 
 /// A toast for [`show_toast`], as the options Astryx's `useToast` takes.
 ///
@@ -718,9 +719,13 @@ impl ToastOptions {
         self
     }
 
-    /// Called once when the toast starts to leave, with the reason.
+    /// Called once when the toast starts to leave, with the reason, in the
+    /// window that shows it. An app without a window open gets no call.
     #[must_use]
-    pub fn on_hide(mut self, handler: impl Fn(&ToastDismissReason, &mut App) + 'static) -> Self {
+    pub fn on_hide(
+        mut self,
+        handler: impl Fn(&ToastDismissReason, &mut Window, &mut App) + 'static,
+    ) -> Self {
         self.on_hide = Some(Rc::new(handler));
         self
     }
@@ -734,7 +739,7 @@ impl ToastHandle {
     /// Dismisses the toast, with [`ToastDismissReason::Manual`]. Nothing
     /// happens if it has already gone.
     pub fn dismiss(self, cx: &mut App) {
-        dismiss(self.0, ToastDismissReason::Manual, cx);
+        dismiss(self.0, ToastDismissReason::Manual, None, cx);
     }
 }
 
@@ -824,7 +829,8 @@ pub fn show_toast(options: ToastOptions, cx: &mut App) -> ToastHandle {
     ToastHandle(id)
 }
 
-fn dismiss(id: u64, reason: ToastDismissReason, cx: &mut App) {
+/// `from` is the window it is dismissed in, when known.
+fn dismiss(id: u64, reason: ToastDismissReason, from: Option<WindowId>, cx: &mut App) {
     if !cx.has_global::<ToastQueue>() {
         return;
     }
@@ -844,10 +850,31 @@ fn dismiss(id: u64, reason: ToastDismissReason, cx: &mut App) {
     });
     if let Some(on_hide) = on_hide {
         if let Some(on_hide) = on_hide {
-            on_hide(&reason, cx);
+            // GPUI lends a window to one update at a time, and this may run
+            // in one of its own.
+            cx.defer(move |cx| {
+                if let Some(window) = window_with_toasts(from, cx) {
+                    let _ = window.update(cx, |_, window, cx| on_hide(&reason, window, cx));
+                }
+            });
         }
         cx.refresh_windows();
     }
+}
+
+/// The window a toast leaves: `from`, or else one that draws toasts, the
+/// active one first.
+fn window_with_toasts(from: Option<WindowId>, cx: &App) -> Option<AnyWindowHandle> {
+    let active = cx.active_window().map(|window| window.window_id());
+    let draws_toasts = |id: WindowId| {
+        cx.try_global::<ToastFocus>()
+            .and_then(|focus| focus.windows.get(&id))
+            .is_some_and(|toasts| !toasts.all.is_empty())
+    };
+    cx.windows().into_iter().max_by_key(|window| {
+        let id = window.window_id();
+        (from == Some(id), draws_toasts(id), active == Some(id))
+    })
 }
 
 fn remove(id: u64, cx: &mut App) {
@@ -1073,7 +1100,9 @@ impl RenderOnce for ToastViewport {
             .kind(options.kind)
             .auto_hide_duration(options.auto_hide_duration)
             .exiting(exiting)
-            .on_dismiss(move |reason, _, cx| dismiss(id, *reason, cx))
+            .on_dismiss(move |reason, window, cx| {
+                dismiss(id, *reason, Some(window.window_handle().window_id()), cx);
+            })
             .when_some(options.auto_hide, Toast::auto_hide)
             .when_some(end_content, Toast::end_content)
             .when_some(options.render_content.clone(), |card, render| {
@@ -1207,7 +1236,7 @@ mod tests {
             .render_content(|content, _, _| content.body)
             .unique_id("archive")
             .collision_behavior(ToastCollisionBehavior::Ignore)
-            .on_hide(|_, _| {});
+            .on_hide(|_, _, _| {});
         assert_eq!(options.body.as_ref(), "Archived");
         assert_eq!(options.kind, ToastType::Error);
         assert_eq!(options.auto_hide, Some(false));
