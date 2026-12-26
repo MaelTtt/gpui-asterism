@@ -1,5 +1,20 @@
 # Known gaps
 
+## Closed by a later GPUI
+
+What to look at again when GPUI is updated from 0.3.0 (as of December 2026).
+
+| GPUI change | State | What it closes here |
+| --- | --- | --- |
+| [#359](https://github.com/zed-industries/gpui/pull/359) | merged | variable fonts drawn at one weight, and fallback fonts skipped for their weight, on Linux |
+| [#648](https://github.com/zed-industries/gpui/pull/648) | merged | a view embedded with `Entity::cached` is drawn anew with everything in it |
+| [#1028](https://github.com/zed-industries/gpui/pull/1028) | open | fingers resting on a touchpad cannot stop a coast on Wayland; the coasting in `scroll_chain.rs` must then go, or content coasts twice |
+| [#851](https://github.com/zed-industries/gpui/pull/851), [#454](https://github.com/zed-industries/gpui/pull/454) | open | a pressed `Button` that does not shrink, a `Dialog`, `Popover` or `Tooltip` that does not grow, a `BottomSheet` that is not scaled |
+| [#999](https://github.com/zed-industries/gpui/pull/999), [#1020](https://github.com/zed-industries/gpui/pull/1020) | open | no blur behind the composer of a `ChatLayout` |
+
+No pull request was found for group opacity, clipping to rounded corners,
+masks or slanting a font without italics.
+
 ## Across components
 
 - A box given both a width and a smaller max width (a `Center` or `Stack`)

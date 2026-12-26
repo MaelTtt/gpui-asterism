@@ -3265,6 +3265,165 @@ fn ids_only_differ_among_the_parts_of_one_parent(cx: &mut TestAppContext) {
     assert_eq!(chosen.get(), 1);
 }
 
+/// Message `k` of a long conversation, of a height and color of its own.
+fn long_message(k: u32) -> gpui_asterism::ChatMessage {
+    use gpui_asterism::{ChatMessage, ChatMessageSender};
+    ChatMessage::new(k as usize, ChatMessageSender::Assistant).child(
+        div()
+            .w(px(100.0))
+            .h(px(20.0 + (k * 7 % 50) as f32))
+            .bg(message_color(k)),
+    )
+}
+
+#[gpui::test]
+fn virtual_messages_look_like_the_others(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatDensity, ChatMessageList};
+    let build: [fn(ChatMessageList) -> ChatMessageList; 3] = [
+        |list| list,
+        |list| list.density(ChatDensity::Compact).align_top(true),
+        |list| list.gap(SpacingStep::S6).child("Earlier"),
+    ];
+    let handle = ScrollHandle::new();
+    let (style, is_virtual) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(false)));
+    let cx = mount(cx, {
+        let (handle, style, is_virtual) = (handle.clone(), style.clone(), is_virtual.clone());
+        move || {
+            let list = build[style.get()](ChatMessageList::new("messages"));
+            let message = |k| long_message(k).child(div().size(px(8.0)).bg(gpui::green()));
+            let list = if is_virtual.get() {
+                list.virtual_messages(0..60_usize, move |k, _, _| message(k as u32))
+            } else {
+                list.children((0..60).map(message))
+            };
+            scrolled(&handle, list)
+        }
+    });
+    for i in 0..build.len() {
+        style.set(i);
+        assert_virtual_rows_match(&format!("style {i}"), cx, &handle, &is_virtual);
+    }
+}
+
+#[gpui::test]
+fn a_virtual_conversation_follows_its_newest_message(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatLayout, ChatMessageList};
+    let (count, is_virtual) = (Rc::new(Cell::new(40_u32)), Rc::new(Cell::new(false)));
+    let cx = mount(cx, {
+        let (count, is_virtual) = (count.clone(), is_virtual.clone());
+        move || {
+            let list = ChatMessageList::new("messages");
+            let count = count.get();
+            ChatLayout::new("chat", div().h(px(40.0)))
+                .child(if is_virtual.get() {
+                    list.virtual_messages(0..count as usize, |k, _, _| long_message(k as u32))
+                } else {
+                    list.children((0..count).map(long_message))
+                })
+                .into_any_element()
+        }
+    });
+    chat_rests(cx);
+    let rest = message_top(cx, 39);
+    is_virtual.set(true);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 39), rest);
+
+    // One of the same height, seven sevens later.
+    count.set(89);
+    chat_frame(cx);
+    chat_rests(cx);
+    let height = |k: u32| 20.0 + (k * 7 % 50) as f32;
+    assert_eq!(message_top(cx, 88) + height(88), rest + height(39));
+
+    // Read further up, new messages are told of and move nothing.
+    scroll_chat(cx, 400.0);
+    chat_rests(cx);
+    let seen = |cx: &mut VisualTestContext| {
+        let painted = shown(cx);
+        let is_shown = |k: &u32| {
+            let color = gpui::Background::from(gpui::Hsla::from(message_color(*k)));
+            let color = format!("{color:?}");
+            painted.iter().any(|paint| paint.contains(&color))
+        };
+        let messages: Vec<_> = (0..90).filter(is_shown).collect();
+        let tops: Vec<_> = messages.iter().map(|k| message_top(cx, *k)).collect();
+        (messages, tops)
+    };
+    let before = seen(cx);
+    assert!(before.0.len() > 2 && !before.0.contains(&88), "{before:?}");
+    count.set(90);
+    chat_rests(cx);
+    assert!(listed(cx, "New messages"));
+    assert_eq!(seen(cx), before);
+}
+
+#[gpui::test]
+fn a_virtual_conversation_builds_the_messages_needed(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatMessage, ChatMessageList, ChatMessageSender};
+    let handle = ScrollHandle::new();
+    let built = Rc::new(RefCell::new(BTreeSet::new()));
+    let oldest = Rc::new(Cell::new(100_usize));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (handle, built) = (handle.clone(), built.clone());
+        let (oldest, picks) = (oldest.clone(), picks.clone());
+        move || {
+            let (built, picks, oldest) = (built.clone(), picks.clone(), oldest.get());
+            let list = ChatMessageList::new("messages").virtual_messages(
+                oldest..200,
+                move |index, _, _| {
+                    let (k, picks) = (oldest + index, picks.clone());
+                    built.borrow_mut().insert(k);
+                    ChatMessage::new(k, ChatMessageSender::Assistant).child(
+                        div().h(px(40.0 + (k % 3) as f32 * 20.0)).child(
+                            Button::new("pick", format!("Pick {k}"))
+                                .on_click(move |_, _, _| picks.borrow_mut().push(k)),
+                        ),
+                    )
+                },
+            );
+            scrolled(&handle, list)
+        }
+    });
+    let frame = |cx: &mut VisualTestContext| {
+        built.borrow_mut().clear();
+        cx.update(|window, cx| {
+            window.refresh();
+            window.draw(cx).clear(cx);
+        });
+        built.borrow().iter().copied().collect::<Vec<_>>()
+    };
+    frame(cx);
+    let first = frame(cx);
+    assert_eq!((first[0], first[first.len() - 1]), (100, 199));
+    assert!(first.len() < 10, "{first:?}");
+
+    // The focused message stays, and works, however far it is scrolled.
+    click_label(cx, "Pick 101");
+    handle.set_offset(point(px(0.0), px(-3000.0)));
+    frame(cx);
+    let far = frame(cx);
+    assert!(far[0] == 101 && far[1] > 120 && far.len() < 12, "{far:?}");
+    press(cx, "enter");
+    assert_eq!(*picks.borrow(), [101, 101]);
+
+    // Older ones are measured once, and the others keep their heights.
+    let height = handle.max_offset().y;
+    oldest.set(90);
+    let added = frame(cx);
+    assert!((90..100).all(|k| added.contains(&k)), "{added:?}");
+    let again = frame(cx);
+    assert!(again.len() < 12, "{again:?}");
+    let (gap, each) = (16.0, [40.0, 60.0, 80.0]);
+    let more: f32 = (90..100).map(|k| each[k % 3] + gap).sum();
+    assert_eq!(handle.max_offset().y - height, px(more));
+
+    // A screen reader gets all of them.
+    let pickable = nodes_with_role(cx, "Button");
+    assert_eq!(pickable.len(), 110);
+}
+
 #[gpui::test]
 fn messages_fade_out_under_the_composer_only_while_they_pass_behind_it(cx: &mut TestAppContext) {
     let count = Rc::new(Cell::new(10));

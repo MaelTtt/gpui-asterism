@@ -319,6 +319,50 @@ impl Render for People {
 }
 ```
 
+## Keep a long conversation fast
+
+A `ChatMessageList` draws every message in each frame, which a long
+conversation feels while an answer is written. `virtual_messages` builds only
+those in view, whatever their heights. Each needs an id that stays its own
+when older messages are added before it.
+
+```rust,no_run
+use gpui_asterism::*;
+
+struct Message {
+    id: u64,
+    sender: ChatMessageSender,
+    text: SharedString,
+}
+
+struct Conversation {
+    messages: std::rc::Rc<Vec<Message>>,
+    is_writing: bool,
+}
+
+impl Render for Conversation {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let (messages, is_writing) = (self.messages.clone(), self.is_writing);
+        let ids: Vec<_> = messages.iter().map(|message| message.id).collect();
+        ChatLayout::new("chat", ChatComposer::new("composer")).child(
+            ChatMessageList::new("messages")
+                .streaming(is_writing)
+                .virtual_messages(ids, move |index, _, _| {
+                    let message = &messages[index];
+                    let is_last = index + 1 == messages.len();
+                    ChatMessage::new(message.id, message.sender).child(
+                        Markdown::new("text", message.text.clone())
+                            .streaming(is_writing && is_last),
+                    )
+                }),
+        )
+    }
+}
+```
+
+What a message keeps to itself, such as an opened `Collapsible`, is lost once
+it is well out of view. Hold it in your view if it should last.
+
 ## Filter a table
 
 `PowerSearch` builds the filters and hands them to you. Matching them with

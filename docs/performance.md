@@ -31,12 +31,15 @@ Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
 | `form_typing` | types or deletes a character | 0.5 ms |
 | `text_area_typing` | the same in 200 KB of text | 0.7 ms |
 | `markdown_stream` | adds a word to 10 KB of streamed `Markdown`, or takes it away | 5.6 ms |
+| `chat_80_stream` | the same in the last of 80 messages of a `ChatLayout` | 6.0 ms |
+| `chat_1000_virtual_stream` | the same with 1,000 `virtual_messages` | 1.1 ms |
 
 A frame rebuilds everything in its view, whatever changed, so most animations
 cost as much as scrolling, and `List` and `Table` build every row, on screen
-or not. Give a long `List` its rows through `virtual_items` instead, and a long
-`Table` through `virtual_rows`: they build only those in view, so their length
-no longer matters. Two animations are cheaper: the window turns a `Spinner` in
+or not. Give a long `List` its rows through `virtual_items` instead, a long
+`Table` through `virtual_rows` and a long `ChatMessageList` through
+`virtual_messages`: they build only those in view, so their length hardly
+matters. Two animations are cheaper: the window turns a `Spinner` in
 the scene it already has, without rebuilding the view (except under reduced
 motion, where GPUI would hold it still and Astryx only slows it down), and a
 `Skeleton` rebuilds its view only when its opacity steps, at most 60 times a

@@ -23,8 +23,10 @@ use gpui::{
     px, size,
 };
 use gpui_asterism::{
-    ActiveTheme as _, Button, ButtonVariant, Checkbox, ContainScroll as _, FormLayout, List,
-    ListItem, Markdown, Spinner, Table, TableColumn, TableRow, TextArea, TextInput, Theme,
+    ActiveTheme as _, Button, ButtonVariant, ChatComposer, ChatLayout, ChatMessage,
+    ChatMessageBubble, ChatMessageList, ChatMessageSender, Checkbox, ContainScroll as _,
+    FormLayout, List, ListItem, Markdown, Spinner, Table, TableColumn, TableRow, TextArea,
+    TextInput, Theme,
     tokens::{Mode, themes},
 };
 use gpui_kit::base::{ReduceMotionPreference, Root, set_reduce_motion_preference};
@@ -645,6 +647,83 @@ fn markdown_stream(cx: &mut BenchAppContext<'_, '_>) {
     });
 }
 
+/// A conversation of questions and answers, the last still being written.
+struct Chat {
+    messages: usize,
+    is_virtual: bool,
+    source: String,
+}
+
+impl Chat {
+    const ANSWER: &str = "The refresh token is **rotated** on every use, so the old one stops \
+        working as soon as `refresh()` returns. Two requests at once race for it.\n\n\
+        - Keep one refresh in flight\n- Let the others wait for it\n\n\
+        ```rust\nlet token = session.refresh().await?;\n```\n\nThat closes the gap.";
+}
+
+fn message(index: usize, last: Option<&str>) -> ChatMessage {
+    if index.is_multiple_of(2) {
+        return ChatMessage::new(index, ChatMessageSender::User)
+            .child(ChatMessageBubble::new().child("Why does the session expire?"));
+    }
+    let answer = last.unwrap_or(Chat::ANSWER).to_owned();
+    ChatMessage::new(index, ChatMessageSender::Assistant)
+        .child(Markdown::new("text", answer).streaming(last.is_some()))
+}
+
+impl Render for Chat {
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
+        let (count, source) = (self.messages, self.source.clone());
+        let build = move |index| message(index, (index + 1 == count).then_some(source.as_str()));
+        let list = ChatMessageList::new("messages").streaming(true);
+        ChatLayout::new("chat", ChatComposer::new("composer")).child(if self.is_virtual {
+            list.virtual_messages(0..count, move |index, _, _| build(index))
+        } else {
+            list.children((0..count).map(build))
+        })
+    }
+}
+
+/// A word added to, or taken from, the last answer of a long conversation.
+fn chat_streams(messages: usize, is_virtual: bool, cx: &mut BenchAppContext<'_, '_>) {
+    let (mut window, chat) = open(cx, |cx| {
+        set_reduce_motion_preference(ReduceMotionPreference::Reduce, cx);
+        Chat {
+            messages,
+            is_virtual,
+            source: Chat::ANSWER.to_owned(),
+        }
+    });
+    let mut words = 0_usize;
+    frames(&mut window, |window| {
+        words += 1;
+        let grows = words % 2 == 1;
+        window.update(|_, cx| {
+            chat.update(cx, |chat, cx| {
+                if grows {
+                    chat.source.push_str(" word");
+                } else {
+                    let length = chat.source.len() - " word".len();
+                    chat.source.truncate(length);
+                }
+                cx.notify();
+            });
+        });
+    });
+}
+
+/// 80 messages, all of them in the element tree.
+#[gpui::bench]
+fn chat_80_stream(cx: &mut BenchAppContext<'_, '_>) {
+    chat_streams(80, false, cx);
+}
+
+/// 1,000 messages, of which the list builds only those in view.
+#[gpui::bench]
+fn chat_1000_virtual_stream(cx: &mut BenchAppContext<'_, '_>) {
+    chat_streams(1000, true, cx);
+}
+
 gpui::bench_group!(
     benches,
     overview_swipe,
@@ -661,5 +740,7 @@ gpui::bench_group!(
     form_typing,
     text_area_typing,
     markdown_stream,
+    chat_80_stream,
+    chat_1000_virtual_stream,
 );
 gpui::bench_main!(benches);

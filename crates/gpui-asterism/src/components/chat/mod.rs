@@ -16,6 +16,7 @@ mod send_button;
 mod system_message;
 mod tokenized_text;
 mod tool_calls;
+mod virtual_messages;
 
 use std::{cell::Cell, rc::Rc};
 

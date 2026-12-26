@@ -9,7 +9,10 @@ use gpui::{
 
 use crate::{aria::Aria as _, mirror::div};
 
-use super::{ChatDensity, ListContext};
+use super::{
+    ChatDensity, ListContext,
+    virtual_messages::{BuildMessage, VirtualMessages},
+};
 use crate::{
     components::{SpacingStep, Spinner, SpinnerSize, focus::ControlFocus},
     container::publish_scoped,
@@ -37,6 +40,7 @@ pub struct ChatMessageList {
     empty_state: Option<AnyElement>,
     on_scroll_to_top: Option<LoadOlder>,
     children: Vec<AnyElement>,
+    virtual_messages: Option<(Vec<ElementId>, BuildMessage)>,
     style: StyleRefinement,
 }
 
@@ -51,8 +55,47 @@ impl ChatMessageList {
             empty_state: None,
             on_scroll_to_top: None,
             children: Vec::new(),
+            virtual_messages: None,
             style: StyleRefinement::default(),
         }
+    }
+
+    /// The messages of a long conversation, after any children: `message`
+    /// builds the one at an index of `ids`, and is asked only for those in
+    /// view, a few past them, the last one and the one holding focus. Each
+    /// may have a height of its own.
+    ///
+    /// Give each message an id that stays its own when older ones are added
+    /// before it, such as the one your data has. The list measures them all
+    /// once, and again when its width or the theme changes. A message out of
+    /// view keeps the height it had there.
+    ///
+    /// What a message keeps to itself is lost once it is well out of view: a
+    /// [`Collapsible`](crate::Collapsible) goes back to how it starts, unless
+    /// your view holds whether it is open, and text selected in it is no
+    /// longer copied. A screen reader still gets every message.
+    ///
+    /// ```no_run
+    /// # use gpui_asterism::*;
+    /// # let messages: std::rc::Rc<Vec<(u64, SharedString)>> = Default::default();
+    /// let ids: Vec<_> = messages.iter().map(|(id, _)| *id).collect();
+    /// ChatMessageList::new("messages").virtual_messages(ids, move |index, _, _| {
+    ///     let (id, text) = &messages[index];
+    ///     ChatMessage::new(*id, ChatMessageSender::Assistant)
+    ///         .child(Markdown::new("text", text.clone()))
+    /// });
+    /// ```
+    #[must_use]
+    pub fn virtual_messages<E: IntoElement>(
+        mut self,
+        ids: impl IntoIterator<Item = impl Into<ElementId>>,
+        message: impl Fn(usize, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        let ids = ids.into_iter().map(Into::into).collect();
+        let build: BuildMessage =
+            Box::new(move |index, window, cx| message(index, window, cx).into_any_element());
+        self.virtual_messages = Some((ids, build));
+        self
     }
 
     /// The spacing of the list and of the messages in it.
@@ -178,7 +221,14 @@ impl RenderOnce for ChatMessageList {
                 .py(px(t.space.s3))
                 .child(Spinner::new((self.id.clone(), "loading")).size(SpinnerSize::Md))
         });
-        let empty = self.children.is_empty();
+        let messages = self
+            .virtual_messages
+            .filter(|(ids, _)| !ids.is_empty())
+            .map(|(ids, build)| {
+                let id = ElementId::from((self.id.clone(), "virtual"));
+                VirtualMessages::new(id, ids, gap, self.density, build, cx)
+            });
+        let empty = self.children.is_empty() && messages.is_none();
         let inner = div()
             .flex()
             .flex_col()
@@ -208,6 +258,7 @@ impl RenderOnce for ChatMessageList {
             // Astryx's spacer is a row of its own, with the gap after it.
             .when(!self.align_top, |this| this.child(div().flex_1().min_h_0()))
             .children(self.children)
+            .children(messages)
             .when_some(self.empty_state.filter(|_| empty), |this, empty_state| {
                 this.child(
                     div()
