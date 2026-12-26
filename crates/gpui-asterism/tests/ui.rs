@@ -6669,7 +6669,7 @@ fn skeletons_redraw_their_view_only_when_they_step(cx: &mut TestAppContext) {
 #[gpui::test]
 fn an_animation_out_of_view_redraws_nothing(cx: &mut TestAppContext) {
     use gpui_asterism::{ChatMessageMetadata, ChatMessageStatus};
-    let busy: [(&str, fn() -> AnyElement); 4] = [
+    let busy: [(&str, fn() -> AnyElement); 5] = [
         ("dot", || {
             StatusDot::new("dot", StatusDotVariant::Success, "Live")
                 .pulsing(true)
@@ -6687,6 +6687,10 @@ fn an_animation_out_of_view_redraws_nothing(cx: &mut TestAppContext) {
             ChatMessageMetadata::new("message")
                 .status(ChatMessageStatus::Sending)
                 .into_any_element()
+        }),
+        // GPUI turns it without a redraw otherwise.
+        ("spinner under reduced motion", || {
+            Spinner::new("spinner").into_any_element()
         }),
     ];
     let (renders, which) = (Rc::new(Cell::new(0)), Rc::new(Cell::new(0)));
@@ -6717,6 +6721,7 @@ fn an_animation_out_of_view_redraws_nothing(cx: &mut TestAppContext) {
     };
     for (index, (name, _)) in busy.iter().enumerate() {
         which.set(index);
+        cx.update(|_, cx| cx.set_reduce_motion(name.contains("reduced")));
         let seen = redraws(cx, 0.0);
         assert!(seen >= 20, "{name} moves in view: {seen}");
         assert_eq!(redraws(cx, 300.0), 0, "{name} is out of view");

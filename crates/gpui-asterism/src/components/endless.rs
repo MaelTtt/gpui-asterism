@@ -9,6 +9,9 @@ use gpui::{App, ElementId, Entity, Global, IntoElement, Styled as _, Task, Windo
 /// The least time between two [timed](Endless::next_at) redraws.
 const TICK: Duration = Duration::from_nanos(1_000_000_000 / 60);
 
+/// How many ticks a redraw may come late to before it goes ahead.
+const RESTS: usize = 4;
+
 /// How often a slow fade steps: more would not show, and each redraws a view.
 pub(super) const FADE_STEP: Duration = Duration::from_nanos(1_000_000_000 / 30);
 
@@ -59,19 +62,34 @@ impl Endless {
         })
     }
 
-    /// Redraws its view with the first frame after `due`, in place of any
-    /// other time.
+    /// Redraws its view with the first frame after `due`, unless it does so
+    /// sooner.
     fn wake_at(&self, due: Instant, window: &mut Window, cx: &mut App) {
-        if matches!(&self.0.read(cx).wake, Some((at, _)) if *at == due) {
+        if matches!(&self.0.read(cx).wake, Some((at, _)) if *at <= due) {
             return;
         }
-        let now = cx.background_executor().now();
         self.0.update(cx, |state, cx| {
-            let timer = cx
-                .background_executor()
-                .timer(due.saturating_duration_since(now));
             let task = cx.spawn_in(window, async move |state, cx| {
-                timer.await;
+                let executor = cx.background_executor().clone();
+                let mut at = due;
+                // Late, as where a frame takes longer to draw than a step
+                // lasts, it waits for a tick to come. Redrawn at once, two
+                // animations would take turns and leave the window no time
+                // for anything else; waiting, they meet on a tick. A timer
+                // that is always late must not hold it for good.
+                for _ in 0..RESTS {
+                    executor
+                        .timer(at.saturating_duration_since(executor.now()))
+                        .await;
+                    let now = executor.now();
+                    if now <= at + TICK / 2 {
+                        break;
+                    }
+                    let Ok(next) = cx.update(|_, cx| on_shared_tick(now + TICK / 2, cx)) else {
+                        return;
+                    };
+                    at = next;
+                }
                 cx.on_next_frame(move |_, cx| {
                     let _ = state.update(cx, |state, cx| {
                         state.wake = None;

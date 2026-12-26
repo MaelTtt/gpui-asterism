@@ -14,7 +14,7 @@ use crate::mirror::div;
 
 use crate::{
     aria::Aria as _,
-    components::{Text, TextWeight, astryx_values, copied::announcement},
+    components::{Text, TextWeight, astryx_values, copied::announcement, endless::Endless},
     i18n,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -214,7 +214,7 @@ impl RenderOnce for Spinner {
             .clone()
             .or_else(|| self.label.clone())
             .unwrap_or_else(|| i18n::translate(cx, "@astryx.spinner.loading", &[]));
-        let turn = Turn::now(window, cx);
+        let turn = Turn::now(cx);
         let t = cx.tokens();
         let c = &t.color;
         // `None` paints the surrounding text color, as `currentColor`.
@@ -247,8 +247,19 @@ impl RenderOnce for Spinner {
             .flex_none()
             .size(px(box_size)),
         };
-        let ring_box =
-            |this: crate::mirror::Div| this.flex().flex_none().size(px(box_size)).child(ring);
+        let redraws = matches!(turn, Turn::Redrawn(_)).then(|| {
+            let turning = Endless::new((self.id.clone(), "turning"), window, cx);
+            let elapsed = turning.elapsed(cx);
+            turning.next_at(elapsed + Duration::from_nanos(1))
+        });
+        let ring_box = |this: crate::mirror::Div| {
+            this.relative()
+                .flex()
+                .flex_none()
+                .size(px(box_size))
+                .child(ring)
+                .children(redraws)
+        };
         let labelled = self.label.is_some();
         let spinner = if self.decorative {
             let said = self.announced.then(|| announcement(self.id, name));
@@ -307,7 +318,7 @@ enum Turn {
 }
 
 impl Turn {
-    fn now(window: &Window, cx: &mut App) -> Self {
+    fn now(cx: &mut App) -> Self {
         if !cx.reduce_motion() {
             return Self::InScene(cx.tokens().motion.duration.slow_min);
         }
@@ -319,7 +330,6 @@ impl Turn {
                 now
             }
         };
-        window.request_animation_frame();
         let turns =
             now.saturating_duration_since(origin).as_secs_f64() / REDUCED_TURN.as_secs_f64();
         Self::Redrawn((turns.fract() * 360.0) as f32)
