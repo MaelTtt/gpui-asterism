@@ -4,8 +4,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    App, ClickEvent, ClipboardItem, ElementId, InteractiveElement, ParentElement, Styled, Window,
-    prelude::FluentBuilder,
+    App, ClickEvent, ClipboardItem, ElementId, InteractiveElement, ParentElement, SharedString,
+    Styled, Window, prelude::FluentBuilder,
 };
 use gpui_kit::base::{TextSelection, input::Copy};
 
@@ -46,6 +46,35 @@ pub(super) fn copy_menu<E>(id: ElementId, area: E, window: &mut Window, cx: &mut
 where
     E: InteractiveElement + ParentElement + Styled + FluentBuilder,
 {
+    menu(id, area, None, window, cx)
+}
+
+/// `area`, a link to `address`, with the menu a right-click, Shift-F10 or the
+/// Menu key opens on it: Copy link, and Copy while text is selected. It gives
+/// way to a menu of the app's as [`copy_menu`]'s does.
+pub(super) fn link_menu<E>(
+    id: ElementId,
+    area: E,
+    address: SharedString,
+    window: &mut Window,
+    cx: &mut App,
+) -> E
+where
+    E: InteractiveElement + ParentElement + Styled + FluentBuilder,
+{
+    menu(id, area, Some(address), window, cx)
+}
+
+fn menu<E>(
+    id: ElementId,
+    area: E,
+    address: Option<SharedString>,
+    window: &mut Window,
+    cx: &mut App,
+) -> E
+where
+    E: InteractiveElement + ParentElement + Styled + FluentBuilder,
+{
     // Kept from the press: one on the menu lets go of the selection.
     let copied = window
         .use_keyed_state((id.clone(), "copied"), cx, |_, _| {
@@ -54,25 +83,40 @@ where
         .read(cx)
         .clone();
     let selected = copied.clone();
+    let is_link = address.is_some();
     ContextMenu::new((id, "copy-menu"))
         .open_when(move |window, cx| {
             let text = TextSelection::selected_text(window, cx).trim().to_owned();
-            let is_selected = !text.is_empty();
-            if is_selected {
+            let opens = is_link || !text.is_empty();
+            if opens {
                 *selected.borrow_mut() = text;
             }
-            is_selected
+            opens
         })
+        .opens_from_keys(is_link)
         .items_on_open(move |_, cx| {
-            vec![
-                ContextMenuItem::new(translate(cx, "@asterism.textMenu.copy", &[]))
-                    .end_content(Kbd::new("mod+c"))
-                    .on_click(move |_, _, cx| {
-                        let text = copied.borrow().clone();
-                        cx.write_to_clipboard(ClipboardItem::new_string(text));
-                    })
-                    .into(),
-            ]
+            let mut rows = Vec::new();
+            if let Some(address) = address {
+                rows.push(
+                    ContextMenuItem::new(translate(cx, "@asterism.textMenu.copyLink", &[]))
+                        .on_click(move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(address.to_string()));
+                        })
+                        .into(),
+                );
+            }
+            if !copied.borrow().is_empty() {
+                rows.push(
+                    ContextMenuItem::new(translate(cx, "@asterism.textMenu.copy", &[]))
+                        .end_content(Kbd::new("mod+c"))
+                        .on_click(move |_, _, cx| {
+                            let text = copied.borrow().clone();
+                            cx.write_to_clipboard(ClipboardItem::new_string(text));
+                        })
+                        .into(),
+                );
+            }
+            rows
         })
         .on(area, window, cx)
 }

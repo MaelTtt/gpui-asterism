@@ -64,7 +64,7 @@ pub(crate) fn init(cx: &mut App) {
 }
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
-type Condition = Box<dyn Fn(&mut Window, &mut App) -> bool>;
+type Condition = Rc<dyn Fn(&mut Window, &mut App) -> bool>;
 type EntriesBuilder = Box<dyn FnOnce(&mut Window, &mut App) -> Vec<DropdownMenuEntry>>;
 
 /// Astryx's context menu: right-click its children to open a menu of rows
@@ -92,6 +92,7 @@ pub struct ContextMenu {
     entries: Vec<DropdownMenuEntry>,
     entries_on_open: Option<EntriesBuilder>,
     condition: Option<Condition>,
+    from_keys: bool,
     menu_width: Option<Pixels>,
     size: ElementSize,
     label: Option<SharedString>,
@@ -108,6 +109,7 @@ impl ContextMenu {
             entries: Vec::new(),
             entries_on_open: None,
             condition: None,
+            from_keys: false,
             menu_width: None,
             size: ElementSize::Md,
             label: None,
@@ -140,7 +142,14 @@ impl ContextMenu {
         mut self,
         condition: impl Fn(&mut Window, &mut App) -> bool + 'static,
     ) -> Self {
-        self.condition = Some(Box::new(condition));
+        self.condition = Some(Rc::new(condition));
+        self
+    }
+
+    /// Whether a menu with a [condition](Self::open_when) opens from the
+    /// keyboard too. The area then takes this menu's key context for its own.
+    pub(super) fn opens_from_keys(mut self, opens: bool) -> Self {
+        self.from_keys = opens;
         self
     }
 
@@ -263,10 +272,15 @@ fn open_at(
     window.refresh();
 }
 
-/// Where the button went down on a [`ContextMenu`] of the app's, for the
-/// menus the components have of their own ([`ContextMenu::when`]).
+/// What a [`ContextMenu`] of the app's is about to answer, for the menus the
+/// components have of their own ([`ContextMenu::open_when`]).
 #[derive(Default)]
-struct Claimed(Cell<Option<Point<Pixels>>>);
+struct Claimed {
+    /// Where the button went down on it.
+    press: Cell<Option<Point<Pixels>>>,
+    /// Whether the keys now dispatched go through it.
+    keys: Cell<bool>,
+}
 
 impl gpui::Global for Claimed {}
 
@@ -373,15 +387,29 @@ impl ContextMenu {
             area
         })
         .when(enabled && claims, |this| {
-            let keys = state.clone();
-            let keys_report = report.clone();
+            this.capture_any_mouse_down(|event: &MouseDownEvent, _, cx| {
+                if event.button == MouseButton::Right {
+                    cx.default_global::<Claimed>()
+                        .press
+                        .set(Some(event.position));
+                }
+            })
+            .capture_action(|_: &OpenContextMenu, _, cx| {
+                cx.default_global::<Claimed>().keys.set(true);
+            })
+        })
+        .when(enabled && (claims || self.from_keys), |this| {
+            let (keys, keys_report) = (state.clone(), report.clone());
+            let condition = condition.clone();
             this.key_context(CONTEXT)
-                .capture_any_mouse_down(|event: &MouseDownEvent, _, cx| {
-                    if event.button == MouseButton::Right {
-                        cx.default_global::<Claimed>().0.set(Some(event.position));
-                    }
-                })
                 .on_action(move |_: &OpenContextMenu, window, cx| {
+                    let claimed = cx.default_global::<Claimed>().keys.take();
+                    if let Some(condition) = &condition
+                        && (claimed || !condition(window, cx))
+                    {
+                        cx.propagate();
+                        return;
+                    }
                     let height = f32::from(keys.bounds.get().size.height);
                     open_at(&keys, point(0.0, height), keys_report.as_ref(), window, cx);
                 })
@@ -392,7 +420,7 @@ impl ContextMenu {
                 MouseButton::Right,
                 move |event: &MouseDownEvent, window, cx| {
                     if let Some(condition) = &condition {
-                        let claimed = cx.default_global::<Claimed>().0.get();
+                        let claimed = cx.default_global::<Claimed>().press.get();
                         if claimed == Some(event.position) || !condition(window, cx) {
                             return;
                         }

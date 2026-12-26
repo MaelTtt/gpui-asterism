@@ -125,6 +125,7 @@ fn english_pattern(key: &str) -> Option<&'static str> {
 /// app in another language gives it with [`set_translator`]. Sorted by key.
 const OWN_MESSAGES: &[(&str, &str)] = &[
     ("@asterism.textMenu.copy", "Copy"),
+    ("@asterism.textMenu.copyLink", "Copy link"),
     ("@asterism.textMenu.cut", "Cut"),
     ("@asterism.textMenu.paste", "Paste"),
     ("@asterism.textMenu.selectAll", "Select all"),

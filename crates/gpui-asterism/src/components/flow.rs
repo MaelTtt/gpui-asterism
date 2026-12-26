@@ -28,6 +28,7 @@ use crate::{
         decoration::{DecorationLine, ShownLine, Stroke},
         focus::ControlFocus,
         line_break::break_opportunities,
+        selection::link_menu,
         truncate::{joined_index, joins_words, put_in_order, right_to_left, with_joined_words},
         wrapped_text::{cuts_word, runs_right_to_left},
     },
@@ -136,6 +137,8 @@ pub(super) enum Piece {
 pub(super) struct FlowLink {
     /// Its accessible name.
     pub name: SharedString,
+    /// What its menu copies.
+    pub address: SharedString,
     pub on_click: Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>,
 }
 
@@ -1054,22 +1057,24 @@ impl Flow {
             }
             for (part, area) in areas.into_iter().enumerate() {
                 let on_click = link.on_click.clone();
+                let address = link.address.clone();
                 let mut button = if part == 0 {
-                    mirror::Button::new(id.clone())
+                    let button = mirror::Button::new(id.clone())
                         .track_focus(&focus.handle)
                         .role(Role::Link)
                         .accessibility_label(link.name.clone())
                         .size_full()
                         .cursor(CursorStyle::PointingHand)
-                        .on_click(move |event, window, cx| on_click(event, window, cx))
-                        .into_any_element()
+                        .on_click(move |event, window, cx| on_click(event, window, cx));
+                    link_menu(id.clone(), button, address, window, cx).into_any_element()
                 } else {
-                    div()
-                        .id((id.clone(), part.to_string()))
+                    let id = ElementId::from((id.clone(), part.to_string()));
+                    let area = div()
+                        .id(id.clone())
                         .size_full()
                         .cursor(CursorStyle::PointingHand)
-                        .on_click(move |event, window, cx| on_click(event, window, cx))
-                        .into_any_element()
+                        .on_click(move |event, window, cx| on_click(event, window, cx));
+                    link_menu(id, area, address, window, cx).into_any_element()
                 };
                 button.layout_as_root(area.size.map(AvailableSpace::Definite), window, cx);
                 button.prepaint_at(area.origin, window, cx);

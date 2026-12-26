@@ -328,6 +328,7 @@ impl<'a> Renderer<'a> {
         let on_link_click = self.settings.on_link_click.clone();
         FlowLink {
             name: plain_text(content).into(),
+            address: url.clone(),
             on_click: Rc::new(move |_, window, cx| {
                 let opens = on_link_click
                     .as_ref()

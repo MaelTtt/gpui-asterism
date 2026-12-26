@@ -18666,6 +18666,96 @@ fn an_apps_context_menu_is_ahead_of_the_one_to_copy(cx: &mut TestAppContext) {
     assert_eq!(rows[0]["label"], "Reply");
 }
 
+fn menu_rows(cx: &mut VisualTestContext) -> Vec<String> {
+    let mut rows: Vec<_> = nodes_with_role(cx, "MenuItem")
+        .iter()
+        .map(|row| row["label"].as_str().unwrap().to_owned())
+        .collect();
+    rows.sort();
+    rows
+}
+
+#[gpui::test]
+fn a_links_menu_copies_its_address(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        div()
+            .child(
+                div()
+                    .h(px(40.0))
+                    .child(Link::new("docs", "Docs").href("https://a.example")),
+            )
+            .child(
+                div()
+                    .h(px(40.0))
+                    .child(Link::new("undo", "Undo").on_click(|_, _, _| {})),
+            )
+            .child(Markdown::new("reply", "[Guide](https://b.example) here"))
+            .into_any_element()
+    });
+    activate(cx);
+    for (y, address) in [(10.0, "https://a.example"), (90.0, "https://b.example")] {
+        right_click(cx, 10.0, y);
+        assert_eq!(menu_rows(cx), ["Copy link"]);
+        click_label(cx, "Copy link");
+        settle(cx);
+        assert_eq!(clipboard(cx).as_deref(), Some(address));
+        assert_eq!(menu_rows(cx), [""; 0]);
+    }
+    right_click(cx, 10.0, 50.0);
+    assert_eq!(menu_rows(cx), [""; 0], "a link that is a button has none");
+
+    drag(cx, (1.0, 90.0), (290.0, 90.0));
+    right_click(cx, 10.0, 90.0);
+    assert_eq!(menu_rows(cx), ["Copy", "Copy link"]);
+    click_label(cx, "Copy");
+    settle(cx);
+    assert_eq!(clipboard(cx).as_deref(), Some("Guide here"));
+    assert_eq!(cx.opened_url(), None);
+}
+
+#[gpui::test]
+fn a_focused_links_menu_opens_from_the_keyboard(cx: &mut TestAppContext) {
+    let in_menu = Rc::new(Cell::new(false));
+    let cx = mount_in_root(cx, {
+        let in_menu = in_menu.clone();
+        move || {
+            let link = Link::new("docs", "Docs").href("https://a.example");
+            if in_menu.get() {
+                gpui_asterism::ContextMenu::new("page")
+                    .item(gpui_asterism::ContextMenuItem::new("Reload"))
+                    .child(link)
+                    .into_any_element()
+            } else {
+                link.into_any_element()
+            }
+        }
+    });
+    activate(cx);
+    press_settled(cx, "tab");
+    press_settled(cx, "shift-f10");
+    assert_eq!(menu_rows(cx), ["Copy link"]);
+    press_settled(cx, "enter");
+    assert_eq!(clipboard(cx).as_deref(), Some("https://a.example"));
+    assert_eq!(menu_rows(cx), [""; 0]);
+    assert_eq!(cx.opened_url(), None);
+    press_settled(cx, "enter");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://a.example"));
+
+    in_menu.set(true);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    press_settled(cx, "tab");
+    for _ in 0..2 {
+        press_settled(cx, "shift-f10");
+        assert_eq!(menu_rows(cx), ["Reload"], "the app's is ahead");
+        press_settled(cx, "escape");
+        wait(cx, 500);
+        settle(cx);
+    }
+    right_click(cx, 10.0, 10.0);
+    assert_eq!(menu_rows(cx), ["Reload"]);
+}
+
 #[gpui::test]
 fn dragging_from_a_markdown_link_does_not_open_it(cx: &mut TestAppContext) {
     let cx = mount_markdown(cx, "[A link](https://example.com) here", |markdown| {

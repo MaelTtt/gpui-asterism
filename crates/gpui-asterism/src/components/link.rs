@@ -18,6 +18,7 @@ use super::{
     AstryxValue as _, Text, TextColor, TextRole, TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
+    selection::link_menu,
     tooltip::content_area,
 };
 use crate::{
@@ -403,6 +404,10 @@ impl RenderOnce for Link {
             .when(!self.inline, |this| {
                 this.children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
             });
+        let link = match self.href.filter(|_| enabled) {
+            Some(href) => link_menu(self.id.clone(), link, href, window, cx),
+            None => link,
+        };
         match self.tooltip {
             Some(tooltip) => Tooltip::new((self.id, "tooltip"), link)
                 .content(tooltip)
