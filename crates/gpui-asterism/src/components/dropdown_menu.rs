@@ -17,11 +17,11 @@ use std::{
 
 use asterism_tokens::{Component, Property, Tokens};
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, ElementId, FocusHandle, FontWeight,
-    InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseDownEvent,
-    NoAction, ParentElement as _, Pixels, Point, Refineable as _, RenderOnce, Role, ScrollHandle,
-    SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Task,
-    Window,
+    AnyElement, App, Bounds, ClickEvent, DispatchPhase, ElementId, FocusHandle, FontWeight,
+    InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, MouseButton, MouseClickEvent,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, NoAction, ParentElement as _, Pixels, Point,
+    Refineable as _, RenderOnce, Role, ScrollHandle, SharedString, Stateful,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Task, Window,
     base::{
         CheckboxState, DeferredPopover, FocusTrapElement as _, GlobalState, LayoutDirection, Popup,
         actions::{
@@ -67,6 +67,10 @@ const FLYOUT_MIN_WIDTH: f32 = 160.0;
 /// How soon after a hovering pointer opens a flyout a click on its row
 /// keeps it open rather than closing it (`useMenuHover.ts`).
 pub(super) const CLICK_GUARD: Duration = Duration::from_millis(500);
+
+/// How long the press that opens a menu lasts before letting go picks a row,
+/// unless the pointer has been over the menu (`MENU_PRESS_SETTLE_MS`).
+const PRESS_SETTLE: Duration = Duration::from_millis(300);
 
 /// How long after a flyout closes a pointer entering its row is ignored
 /// (`useMenuHover.ts`).
@@ -952,9 +956,76 @@ struct MenuState {
     /// Each shown surface's bounds as last painted: the menu's, then each
     /// open flyout's.
     surfaces: RefCell<Vec<Bounds<Pixels>>>,
+    /// The press the menu opened under, until its button is let go.
+    held: Cell<Option<Held>>,
+    /// Set while that button's release is dispatched, for the row under it.
+    releasing: Cell<bool>,
+}
+
+/// A press a menu opened under, on its trigger or for a context menu.
+#[derive(Clone, Copy)]
+struct Held {
+    since: Instant,
+    /// Whether the pointer has been over the menu since.
+    entered: bool,
 }
 
 impl MenuState {
+    /// Follows the button the menu opened under, as a native menu does: let
+    /// go over a row, it picks the row; outside the menu and its trigger, it
+    /// closes the menu. A short press that never reached the menu, a click,
+    /// leaves it open (`menuPressTransition` in `menuPressGesture.ts`).
+    fn follow_press(self: &Rc<Self>, placed: Placed, request: OpenChange, window: &mut Window) {
+        if self.held.get().is_none() {
+            return;
+        }
+        let state = self.clone();
+        window.on_mouse_event(move |_: &MouseDownEvent, phase, _, _| {
+            if phase == DispatchPhase::Capture {
+                state.held.set(None);
+            }
+        });
+        let state = self.clone();
+        window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, _| {
+            if phase != DispatchPhase::Capture {
+                return;
+            }
+            if event.pressed_button.is_none() {
+                state.held.set(None);
+            } else if let Some(held) = state.held.get()
+                && state.over_surfaces(0, event.position)
+            {
+                state.held.set(Some(Held {
+                    entered: true,
+                    ..held
+                }));
+            }
+        });
+        let state = self.clone();
+        window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+            if phase != DispatchPhase::Capture {
+                return;
+            }
+            let Some(held) = state.held.take() else {
+                return;
+            };
+            let pressed_for = cx
+                .background_executor()
+                .now()
+                .saturating_duration_since(held.since);
+            if !held.entered && pressed_for < PRESS_SETTLE {
+                return;
+            }
+            if state.over_surfaces(0, event.position) {
+                state.releasing.set(true);
+                let state = state.clone();
+                window.defer(cx, move |_, _| state.releasing.set(false));
+            } else if !placed.over_trigger(event.position, cx) {
+                request(&false, window, cx);
+            }
+        });
+    }
+
     /// Whether `point` is over a shown surface, from the `from`th on.
     fn over_surfaces(&self, from: usize, point: Point<Pixels>) -> bool {
         let shown = self.subs.borrow().flyouts.len();
@@ -1193,6 +1264,12 @@ impl RenderOnce for DropdownMenu {
             })
             .content(move |_, window, cx| {
                 let opening = !state.shown.replace(true);
+                if opening {
+                    state.held.set(Some(Held {
+                        since: cx.background_executor().now(),
+                        entered: false,
+                    }));
+                }
                 let named =
                     |name: &str| ElementId::NamedChild(Arc::new(menu_id.clone()), name.into());
                 let menu_focus = keyed_focus(named("menu"), window, cx);
@@ -1359,7 +1436,16 @@ impl RenderOnce for DropdownMenu {
                     })
                     .child(fade::publish_backdrop(t.color.background_popover, body, cx))
                     .child(measure_layer.measure_layer())
-                    .child(note_surface(state.clone(), 0));
+                    .child(note_surface(state.clone(), 0))
+                    .child({
+                        let (state, placed) = (state.clone(), measure_layer.clone());
+                        canvas(
+                            |_, _, _| {},
+                            move |_, (), window, _| state.follow_press(placed, request, window),
+                        )
+                        .absolute()
+                        .size_0()
+                    });
                 let step = (toward.0 * entering.step, toward.1 * entering.step);
                 // Themes recolor text in the menu (`astryx-dropdown-menu`).
                 scope(
@@ -1661,6 +1747,7 @@ impl Build {
             }),
             on_hover: None,
             on_open: None,
+            menu: self.state.clone(),
         }
         .into_any_element()
     }
@@ -1787,6 +1874,7 @@ impl Build {
             on_click,
             on_hover: Some(on_hover),
             on_open: Some(on_open),
+            menu: state.clone(),
         };
         if drill {
             return row.into_any_element();
@@ -2551,6 +2639,31 @@ struct MenuRow {
     on_hover: Option<HoverHandler>,
     /// What Right does on a sub-menu row.
     on_open: Option<Notify>,
+    menu: Rc<MenuState>,
+}
+
+/// Picks a row by letting go of the button its `menu` opened under.
+fn release_on_row(
+    menu: &MenuState,
+    event: &MouseUpEvent,
+    pick: impl FnOnce(&ClickEvent, &mut Window, &mut App),
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if !menu.releasing.take() {
+        return;
+    }
+    let click = ClickEvent::Mouse(MouseClickEvent {
+        down: MouseDownEvent {
+            button: event.button,
+            position: event.position,
+            modifiers: event.modifiers,
+            click_count: event.click_count,
+            first_mouse: false,
+        },
+        up: event.clone(),
+    });
+    pick(&click, window, cx);
 }
 
 impl RenderOnce for MenuRow {
@@ -2563,7 +2676,17 @@ impl RenderOnce for MenuRow {
             on_click,
             on_hover,
             on_open,
+            menu,
         } = self;
+        // A sub-menu's row opens its flyout, where a click also closes it.
+        let on_release: ClickHandler = match (&content.kind, &on_open) {
+            (RowKind::SubMenu(true), _) => Rc::new(|_, _, _| {}),
+            (RowKind::SubMenu(false), Some(open)) => {
+                let open = open.clone();
+                Rc::new(move |_, window, cx| open(window, cx))
+            }
+            _ => on_click.clone(),
+        };
         let RowContent {
             kind,
             label,
@@ -2715,6 +2838,23 @@ impl RenderOnce for MenuRow {
                             }
                         })
                         .cursor_pointer()
+                        .map(|this| {
+                            [MouseButton::Left, MouseButton::Right].into_iter().fold(
+                                this,
+                                |this, button| {
+                                    let (menu, pick) = (menu.clone(), on_release.clone());
+                                    this.on_mouse_up(button, move |event, window, cx| {
+                                        release_on_row(
+                                            &menu,
+                                            event,
+                                            |click, window, cx| pick(click, window, cx),
+                                            window,
+                                            cx,
+                                        );
+                                    })
+                                },
+                            )
+                        })
                 })
                 .on_click(move |event, window, cx| on_click(event, window, cx))
                 .children(marker)

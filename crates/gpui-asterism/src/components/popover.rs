@@ -118,6 +118,14 @@ impl Placed {
             .map_or(px(0.0), |bounds| bounds.size.width)
     }
 
+    /// Whether `point` is over the trigger, as last painted.
+    pub(crate) fn over_trigger(&self, point: Point<Pixels>, cx: &App) -> bool {
+        self.geometry
+            .read(cx)
+            .trigger
+            .is_some_and(|bounds| bounds.contains(&point))
+    }
+
     /// Notes the trigger's bounds: fill the trigger with it. A move while
     /// the layer is open asks for another frame, to follow it.
     pub(crate) fn measure_trigger(&self, open: bool) -> impl IntoElement + use<> {

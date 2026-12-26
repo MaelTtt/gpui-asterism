@@ -7918,6 +7918,86 @@ fn dropdown_menu_rows_follow_the_pointer(cx: &mut TestAppContext) {
     assert_eq!(*opened.borrow(), [true, false], "choosing a row closes it");
 }
 
+type At = gpui::Point<gpui::Pixels>;
+
+/// Moves the pointer over the control labeled `label` with `button` held.
+fn slide_to(cx: &mut VisualTestContext, label: &str, button: MouseButton) -> At {
+    let (x, y) = center_of(cx, label);
+    let at = point(px(x), px(y));
+    cx.simulate_mouse_move(at, Some(button), Modifiers::default());
+    settle(cx);
+    settle(cx);
+    at
+}
+
+/// Presses `button` at `at` and waits out the entrance of what it opens.
+fn hold(cx: &mut VisualTestContext, at: At, button: MouseButton) {
+    cx.simulate_mouse_down(at, button, Modifiers::default());
+    settle(cx);
+    wait(cx, 500);
+    settle(cx);
+}
+
+fn let_go(cx: &mut VisualTestContext, at: At, button: MouseButton) {
+    cx.simulate_mouse_up(at, button, Modifiers::default());
+    settle(cx);
+}
+
+#[gpui::test]
+fn a_press_on_a_menu_picks_the_row_it_is_let_go_on(cx: &mut TestAppContext) {
+    let left = MouseButton::Left;
+    let trigger = point(px(10.0), px(10.0));
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let menu = dropdown(&chosen, &opened);
+        // A narrow trigger, leaving room beside its menu.
+        move || div().w(px(120.0)).child(menu()).into_any_element()
+    });
+    activate(cx);
+
+    hold(cx, trigger, left);
+    let at = slide_to(cx, "Archive", left);
+    let_go(cx, at, left);
+    assert_eq!(*chosen.borrow(), ["Archive"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+
+    // A disabled row takes nothing and leaves the menu open, for a click.
+    hold(cx, trigger, left);
+    let at = slide_to(cx, "Duplicate", left);
+    let_go(cx, at, left);
+    assert_eq!(chosen.borrow().len(), 1);
+    assert_eq!(opened.borrow().len(), 3);
+    click_label(cx, "Edit");
+    settle(cx);
+    assert_eq!(*chosen.borrow(), ["Archive", "Edit"], "once");
+
+    // Back on the trigger the menu stays; outside, it closes.
+    hold(cx, trigger, left);
+    slide_to(cx, "Archive", left);
+    let_go(cx, trigger, left);
+    assert_eq!(opened.borrow().last(), Some(&true));
+    press_settled(cx, "escape");
+    hold(cx, trigger, left);
+    slide_to(cx, "Archive", left);
+    let_go(cx, point(px(280.0), px(10.0)), left);
+    assert_eq!(opened.borrow().last(), Some(&false));
+    assert_eq!(*chosen.borrow(), ["Archive", "Edit"]);
+}
+
+#[gpui::test]
+fn a_right_press_picks_the_context_menu_row_it_is_let_go_on(cx: &mut TestAppContext) {
+    let chosen = Rc::new(RefCell::new(Vec::new()));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, context_menu(&chosen, &opened, false));
+    activate(cx);
+    hold(cx, point(px(120.0), px(60.0)), MouseButton::Right);
+    let at = slide_to(cx, "Delete", MouseButton::Right);
+    let_go(cx, at, MouseButton::Right);
+    assert_eq!(*chosen.borrow(), ["Delete"]);
+    assert_eq!(*opened.borrow(), [true, false]);
+}
+
 /// A context menu filling the harness, holding a button, logging each
 /// chosen row into `chosen` and each open change into `opened`; with
 /// `disabled`, right-clicks on it reach the harness, logged as "page".
@@ -18639,6 +18719,30 @@ mod menu_bar {
         settle(cx);
         assert_eq!(open(cx), None, "a second press closes it");
         assert!(focused(cx, &field));
+    }
+
+    #[gpui::test]
+    fn a_press_goes_through_a_menu_bar_to_the_row_it_is_let_go_on(cx: &mut TestAppContext) {
+        let left = MouseButton::Left;
+        let (cx, field, ran) = mount_menus(cx);
+        let (x, y) = center_of(cx, "File");
+        hold(cx, point(px(x), px(y)), left);
+        slide_to(cx, "Edit", left);
+        wait(cx, 500);
+        settle(cx);
+        let at = slide_to(cx, "Wrap lines", left);
+        let_go(cx, at, left);
+        assert_eq!(*ran.borrow(), ["wrap"]);
+        assert!(rows(cx).is_empty());
+        assert!(focused(cx, &field));
+
+        // Let go on a sub-menu's row, its flyout stays open.
+        hold(cx, point(px(x), px(y)), left);
+        let at = slide_to(cx, "Recent", left);
+        let_go(cx, at, left);
+        settle(cx);
+        assert!(rows(cx).iter().any(|(label, _)| label == "Again"));
+        assert_eq!(ran.borrow().len(), 1);
     }
 
     #[gpui::test]

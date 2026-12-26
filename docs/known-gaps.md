@@ -408,9 +408,7 @@ masks or slanting a font without italics.
   (rows are passed as children). A sub-menu's `Adaptive` presentation
   flies out, as Astryx's does on a pointer device; GPUI has no touch-only
   mode to drill in from. Disabled rows stay reachable by arrow keys and
-  typeahead, as Astryx's do. The trigger opens the menu on a click, not
-  on the press as Astryx's does, so there is no press, drag and release
-  onto a row.
+  typeahead, as Astryx's do.
 - `FieldStatus` on its own announces its message only with an `id`, which
   tells it from others, where Astryx's always does; a control cannot point
   at it (`aria-describedby`). It appears at once, without Astryx's slide-down entry. Alone, an attached status paints over
