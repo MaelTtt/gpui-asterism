@@ -141,24 +141,42 @@ fn words(text: &str) -> impl Iterator<Item = (&str, bool)> {
     })
 }
 
+/// The draft as the last chip put in left it.
+pub(super) struct Inserted {
+    /// The caret's place, behind the chip and its space.
+    pub(super) caret: usize,
+    pub(super) text: SharedString,
+}
+
 /// The chip in front of `caret` with the space set after it, which one
-/// Backspace deletes together. A space with text after it is the text's.
-pub(super) fn chip_before(content: &InputContent, caret: usize) -> Option<Range<usize>> {
+/// Backspace deletes together. A space with text after it is the text's,
+/// unless the chip was `inserted` before that text just now.
+pub(super) fn chip_before(
+    content: &InputContent,
+    caret: usize,
+    inserted: Option<&Inserted>,
+) -> Option<Range<usize>> {
     let chip = content
         .tokens()
         .iter()
         .find(|span| span.range().end + CHIP_SPACE.len() == caret)?
         .range();
-    (chip_end(content, &chip) == caret).then_some(chip.start..caret)
+    (chip_end(content, &chip, inserted) == caret).then_some(chip.start..caret)
 }
 
 /// Where the chip at `chip` ends, with the space set after it.
-pub(super) fn chip_end(content: &InputContent, chip: &Range<usize>) -> usize {
+pub(super) fn chip_end(
+    content: &InputContent,
+    chip: &Range<usize>,
+    inserted: Option<&Inserted>,
+) -> usize {
     let after = chip.end + CHIP_SPACE.len();
     let text = content.text();
-    let alone = text[chip.end..].starts_with(CHIP_SPACE)
-        && (after == text.len() || content.tokens().iter().any(|t| t.range().start == after));
-    if alone { after } else { chip.end }
+    let its_own = text[chip.end..].starts_with(CHIP_SPACE)
+        && (after == text.len()
+            || content.tokens().iter().any(|t| t.range().start == after)
+            || inserted.is_some_and(|i| i.caret == after && i.text == *text));
+    if its_own { after } else { chip.end }
 }
 
 /// A trigger as [`find_query`] sees it.
@@ -378,12 +396,20 @@ mod tests {
                 .with_token(1..4, chip)
                 .expect("the chip fits")
         };
-        assert_eq!(chip_before(&content(" Ada\u{a0}"), 6), Some(1..6));
-        assert_eq!(chip_before(&content(" Ada\u{a0}"), 4), None);
-        assert_eq!(chip_before(&content(" Ada\u{a0}hi"), 6), None);
-        assert_eq!(chip_before(&content(" Ada hi"), 5), None);
-        assert_eq!(chip_end(&content(" Ada\u{a0}"), &(1..4)), 6);
-        assert_eq!(chip_end(&content(" Ada\u{a0}hi"), &(1..4)), 4);
+        assert_eq!(chip_before(&content(" Ada\u{a0}"), 6, None), Some(1..6));
+        assert_eq!(chip_before(&content(" Ada\u{a0}"), 4, None), None);
+        assert_eq!(chip_before(&content(" Ada\u{a0}hi"), 6, None), None);
+        assert_eq!(chip_before(&content(" Ada hi"), 5, None), None);
+        assert_eq!(chip_end(&content(" Ada\u{a0}"), &(1..4), None), 6);
+        assert_eq!(chip_end(&content(" Ada\u{a0}hi"), &(1..4), None), 4);
+
+        let inserted = Inserted {
+            caret: 6,
+            text: " Ada\u{a0}hi".into(),
+        };
+        let mut before = |text| chip_before(&content(text), 6, Some(&inserted));
+        assert_eq!(before(" Ada\u{a0}hi"), Some(1..6));
+        assert_eq!(before(" Ada\u{a0}hip"), None, "typed since");
     }
 
     #[test]

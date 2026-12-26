@@ -19,8 +19,8 @@ use crate::mirror::{div, is_rtl};
 use super::{
     ChatComposerToken,
     composer_draft::{
-        CHIP_SPACE, DraftTokens, History, Query, TriggerRule, chip_before, chip_end, query_at,
-        trim, utf16_len,
+        CHIP_SPACE, DraftTokens, History, Inserted, Query, TriggerRule, chip_before, chip_end,
+        query_at, trim, utf16_len,
     },
     composer_trigger::{ChatComposerInsert, ChatComposerTrigger, Menu, MenuView},
     pasted_text::{ChatPastedTextToken, pasted_text_label},
@@ -134,6 +134,15 @@ impl ChatComposerInputHandle {
         if let Some(state) = self.state() {
             let focus = state.read(cx).editor.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
+        }
+    }
+
+    /// Focuses the input with the caret after its text.
+    pub(super) fn focus_at_end(&self, window: &mut Window, cx: &mut App) {
+        if let Some(state) = self.state() {
+            let editor = state.read(cx).editor.clone();
+            editor.update(cx, caret_to_end);
+            self.focus(window, cx);
         }
     }
 
@@ -414,6 +423,7 @@ struct Config {
 pub(super) struct ComposerState {
     editor: Entity<TextareaState>,
     tokens: DraftTokens,
+    inserted: Option<Inserted>,
     history: History,
     /// The value last reported or set.
     reported: String,
@@ -443,9 +453,9 @@ impl ComposerState {
         let (held, left) = (text_menu.clone(), text_menu.clone());
         let left = window.on_focus_out(&text_menu.within().clone(), cx, {
             let this = this.clone();
-            move |_, _, cx| {
+            move |_, window, cx| {
                 if left.let_go() {
-                    this.update(cx, |this, cx| this.close_menu(cx)).ok();
+                    this.update(cx, |this, cx| this.blurred(window, cx)).ok();
                 }
             }
         });
@@ -464,7 +474,7 @@ impl ComposerState {
                         follow_caret(&this, window, cx);
                     }
                 }
-                InputEvent::Blur => this.update(cx, |this, cx| this.close_menu(cx)),
+                InputEvent::Blur => this.update(cx, |this, cx| this.blurred(window, cx)),
                 InputEvent::Focus | InputEvent::PressEnter { .. } => {}
             }
         });
@@ -484,6 +494,7 @@ impl ComposerState {
             text_menu,
             editor,
             tokens: DraftTokens::default(),
+            inserted: None,
             history: History::default(),
             reported: String::new(),
             set: None,
@@ -565,6 +576,15 @@ impl ComposerState {
         }
     }
 
+    /// The menu goes with the editor's focus, which a window that is left
+    /// keeps. Escape's answer lasts as long as its query.
+    fn blurred(&mut self, window: &Window, cx: &mut Context<'_, Self>) {
+        let focus = self.editor.read(cx).focus_handle(cx);
+        if !focus.is_focused(window) && self.menu.take().is_some() {
+            cx.notify();
+        }
+    }
+
     /// Puts a chip at `range` and a space after it, or its value where the
     /// editor takes no chip.
     fn put_token(
@@ -577,6 +597,7 @@ impl ComposerState {
         let value = token.value().clone();
         let chip = self.tokens.add(token);
         let id = chip.id().clone();
+        let inserted = &mut self.inserted;
         self.editor.update(cx, |editor, cx| {
             editor.begin_undo_group();
             let put = editor
@@ -584,6 +605,10 @@ impl ComposerState {
                 .is_ok();
             if put {
                 editor.insert(CHIP_SPACE, window, cx);
+                *inserted = Some(Inserted {
+                    caret: editor.selected_range().start,
+                    text: editor.content().text().clone(),
+                });
             } else {
                 editor.set_selected_range(range, cx);
                 editor.replace(value, window, cx);
@@ -654,7 +679,7 @@ fn expand(this: &Entity<ComposerState>, id: &str, window: &mut Window, cx: &mut 
         if let Some(chip) = chip.map(|chip| chip.range())
             && let Some(value) = this.tokens.get(id).map(|token| token.value().clone())
         {
-            let end = chip_end(&content, &chip);
+            let end = chip_end(&content, &chip, this.inserted.as_ref());
             this.put_text(chip.start..end, value, window, cx);
         }
     });
@@ -788,9 +813,7 @@ fn submit(this: &Entity<ComposerState>, window: &mut Window, cx: &mut App) {
             this.history.push(message.clone());
         }
         this.close_menu(cx);
-        let around = this.props.context.as_ref().map(|c| c.on_submit.clone());
-        let handler = this.props.on_submit.clone().or(around);
-        Some((SharedString::from(message), handler))
+        Some((SharedString::from(message), this.props.on_submit.clone()))
     });
     let Some((message, handler)) = sent else {
         return;
@@ -839,7 +862,10 @@ fn on_key(
             let caret = editor.read(cx).selected_range();
             let chip = caret
                 .is_empty()
-                .then(|| chip_before(&editor.read(cx).content(), caret.start))
+                .then(|| {
+                    let inserted = this.read(cx).inserted.as_ref();
+                    chip_before(&editor.read(cx).content(), caret.start, inserted)
+                })
                 .flatten();
             let Some(chip) = chip else {
                 return false;
@@ -1107,6 +1133,11 @@ impl RenderOnce for ChatComposerInput {
         let label = self
             .label
             .unwrap_or_else(|| translate(cx, "@astryx.chat.composerInput.label", &[]));
+        let on_submit = self
+            .props
+            .on_submit
+            .clone()
+            .or_else(|| context.as_ref().map(|context| context.on_submit.clone()));
         // An input with a value of its own reports it to its caller only.
         let around = context.filter(|_| self.value.is_none());
         let value = self
@@ -1116,6 +1147,7 @@ impl RenderOnce for ChatComposerInput {
         let props = Props {
             triggers: self.triggers.into(),
             context: around,
+            on_submit,
             disabled,
             ..self.props
         };

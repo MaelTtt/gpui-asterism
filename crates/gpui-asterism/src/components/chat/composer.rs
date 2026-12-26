@@ -572,7 +572,7 @@ impl RenderOnce for ChatComposer {
                     move |_, window, cx| {
                         // A control that took the press has the focus.
                         if !window.default_prevented() {
-                            input.focus(window, cx);
+                            input.focus_at_end(window, cx);
                             window.prevent_default();
                         }
                     },

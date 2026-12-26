@@ -3399,6 +3399,53 @@ fn a_composer_keeps_its_message_and_sends_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_press_beside_the_text_puts_the_caret_after_it(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_whole_composer(cx, &log, |composer| composer);
+    let beside = point(px(100.0), px(60.0));
+    cx.simulate_click(beside, Modifiers::none());
+    settle(cx);
+    write(cx, "one");
+    press_settled(cx, "left");
+    press_settled(cx, "left");
+    cx.simulate_click(beside, Modifiers::none());
+    settle(cx);
+    write(cx, " two");
+    assert_eq!(cx.update(|_, cx| log.handle.value(cx)), "one two");
+}
+
+#[gpui::test]
+fn an_input_with_its_own_value_still_sends_through_its_composer(cx: &mut TestAppContext) {
+    let sent = Rc::new(RefCell::new(Vec::new()));
+    let changes = Rc::new(RefCell::new(Vec::new()));
+    let handle = gpui_asterism::ChatComposerInputHandle::default();
+    let cx = mount_in_root(cx, {
+        let (sent, changes, handle) = (sent.clone(), changes.clone(), handle.clone());
+        move || {
+            let (sent, changes) = (sent.clone(), changes.clone());
+            let value = changes.borrow().last().cloned().unwrap_or_default();
+            gpui_asterism::ChatComposer::new("composer")
+                .input(
+                    gpui_asterism::ChatComposerInput::new("message")
+                        .handle(&handle)
+                        .value(value)
+                        .on_change(move |value, _, _| changes.borrow_mut().push(value.clone())),
+                )
+                .on_change(|value, _, _| assert!(value.is_empty()))
+                .on_submit(move |value, _, _| sent.borrow_mut().push(value.clone()))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    cx.update(|window, cx| handle.focus(window, cx));
+    settle(cx);
+    write(cx, "hello");
+    press_settled(cx, "enter");
+    assert_eq!(*sent.borrow(), ["hello"]);
+    assert_eq!(changes.borrow().last().unwrap(), "");
+}
+
+#[gpui::test]
 fn a_controlled_composer_leaves_its_message_to_its_caller(cx: &mut TestAppContext) {
     let log = ComposerLog::default();
     *log.value.borrow_mut() = Some("Hello".into());
@@ -3969,6 +4016,61 @@ fn a_composer_menu_closes_on_escape_and_chooses_by_pointer(cx: &mut TestAppConte
     click(cx, 280.0, 290.0);
     settle(cx);
     assert!(!listed(cx, "People"), "a press outside closes it");
+}
+
+#[gpui::test]
+fn a_composer_menu_waits_for_a_window_that_is_left(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_composer(cx, &log, |input| input.trigger(people()));
+    write(cx, "@");
+    cx.deactivate_window();
+    settle(cx);
+    activate(cx);
+    settle(cx);
+    assert!(listed(cx, "People"));
+
+    // Closed by Escape, it stays closed for that word after focus returns.
+    write(cx, "a");
+    press_settled(cx, "escape");
+    cx.update(|window, cx| window.blur(cx));
+    settle(cx);
+    let handle = log.handle.clone();
+    cx.update(|window, cx| handle.focus(window, cx));
+    settle(cx);
+    write(cx, "d");
+    assert_eq!(log.last(), "@ad");
+    assert!(!listed(cx, "People"));
+    // Without Escape, leaving the input closes it.
+    write(cx, " @");
+    assert!(listed(cx, "People"));
+    cx.update(|window, cx| window.blur(cx));
+    settle(cx);
+    assert!(!listed(cx, "People"));
+}
+
+#[gpui::test]
+fn a_chip_put_before_text_goes_with_its_space(cx: &mut TestAppContext) {
+    let log = ComposerLog::default();
+    let cx = mount_composer(cx, &log, |input| input);
+    write(cx, "hello world");
+    for _ in 0.."world".len() {
+        press_settled(cx, "left");
+    }
+    let handle = log.handle.clone();
+    let insert = |cx: &mut VisualTestContext| {
+        let token = gpui_asterism::ChatComposerToken::new("@ada", "Ada");
+        let id = cx.update(|window, cx| handle.insert_token(token, window, cx));
+        settle(cx);
+        assert_eq!(log.last(), "hello @ada\u{a0}world");
+        id.expect("a chip")
+    };
+    insert(cx);
+    press_settled(cx, "backspace");
+    assert_eq!(log.last(), "hello world");
+    let id = insert(cx);
+    cx.update(|window, cx| handle.expand_token(&id, window, cx));
+    settle(cx);
+    assert_eq!(log.last(), "hello @adaworld");
 }
 
 #[gpui::test]

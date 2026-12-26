@@ -265,6 +265,10 @@ masks or slanting a font without italics.
   again 150ms after the last move to the bottom. It tells a new message by
   the id of the last `ChatMessage` drawn. The focus outline of
   `ChatLayoutScrollButton` does not show, as in Astryx, whose pill clips it.
+- `ChatLayout`'s scroll button follows the distance to the end as messages
+  grow, once the reader has scrolled up, and never shows while the layout
+  follows them; Astryx's updates on the next scroll, and flashes while its
+  scroll catches up with a long message.
 - `ChatMessageList` announces a new message by its text, and by its sender
   ("Message from assistant") except on macOS. `on_scroll_to_top` is
   Astryx's `scrollToTopAction`, without a parity case. The list does not
