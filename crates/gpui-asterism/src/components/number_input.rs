@@ -7,7 +7,7 @@ use std::{rc::Rc, sync::Arc, time::Duration};
 use asterism_tokens::{Component, Tokens};
 use gpui::{
     AnyElement, App, Context, ElementId, Entity, Focusable as _, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, RenderOnce, SharedString,
+    IntoElement, MouseButton, ParentElement as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, Subscription, Task, Window,
     base::{
         NumberInput as SpinButton,
@@ -37,6 +37,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::Aria,
     i18n::{self, translate},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -1077,7 +1078,15 @@ impl RenderOnce for NumberInput {
                             .hover(|s| s.bg(c.overlay_hover.over(surface).hsla()))
                             .active(|s| s.bg(c.overlay_pressed.over(surface).hsla()))
                     })
+                    .role(Role::Button)
                     .aria_label(label)
+                    .map(|this| {
+                        if enabled {
+                            this.aria_clickable()
+                        } else {
+                            Aria::aria_disabled(this)
+                        }
+                    })
                     // The press keeps focus where it is; a click that steps
                     // focuses the field, as Astryx's stepper buttons.
                     .on_mouse_down(MouseButton::Left, move |_, window, cx| {

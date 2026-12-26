@@ -5,7 +5,7 @@ use std::{cell::Cell, rc::Rc};
 use asterism_tokens::TypeStyle;
 use gpui::{
     AnyElement, App, ClickEvent, CursorStyle, ElementId, FocusHandle, InteractiveElement as _,
-    IntoElement, MouseButton, ParentElement as _, Refineable as _, RenderOnce, SharedString,
+    IntoElement, MouseButton, ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window, accesskit::HasPopup,
     prelude::FluentBuilder as _, px,
 };
@@ -472,6 +472,11 @@ impl RenderOnce for Token {
             .flex()
             .flex_none()
             .max_w_full()
+            // Only an element with a role reaches assistive technology.
+            .when(
+                static_name.is_some() || static_description.is_some(),
+                |this| this.role(Role::Group),
+            )
             .when_some(static_name, |this, name| this.aria_label(name))
             .when_some(static_description, |this, description| {
                 this.aria_description(description)

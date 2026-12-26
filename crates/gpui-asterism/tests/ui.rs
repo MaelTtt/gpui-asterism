@@ -7034,6 +7034,53 @@ fn disabled_and_read_only_number_inputs_do_not_step(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_plain_token_tells_its_hidden_label_and_its_description(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(Token::new("hidden", "Draft").label_hidden(true))
+            .child(Token::new("described", "Shipped").description("Left the harbor"))
+            .child(Token::new("plain", "New"))
+            .into_any_element()
+    });
+    let said = |node: &serde_json::Value, key: &str| node[key].as_str().map(str::to_owned);
+    let mut tokens: Vec<_> = nodes_with_role(cx, "Group")
+        .iter()
+        .map(|node| (said(node, "label"), said(node, "description")))
+        .collect();
+    tokens.sort();
+    assert_eq!(
+        tokens,
+        [
+            (None, Some("Left the harbor".into())),
+            (Some("Draft".into()), None)
+        ]
+    );
+}
+
+#[gpui::test]
+fn screen_readers_press_the_number_steppers(cx: &mut TestAppContext) {
+    use gpui::accesskit::Action;
+    let value = Rc::new(Cell::new(Some(9.0)));
+    let reported = Rc::default();
+    let cx = mount(
+        cx,
+        number_input(&value, &reported, |input| {
+            input.max(9.0).has_number_steppers(true)
+        }),
+    );
+    let steppers: Vec<_> = written_nodes(cx)
+        .into_iter()
+        .filter(|node| node.role() == Role::Button)
+        .map(|node| (node.supports_action(Action::Click), node.is_disabled()))
+        .collect();
+    assert_eq!(
+        steppers,
+        [(false, true), (true, false)],
+        "up is at its limit, down is not"
+    );
+}
+
+#[gpui::test]
 fn the_wheel_steps_a_focused_number_input(cx: &mut TestAppContext) {
     let value = Rc::new(Cell::new(Some(5.0)));
     let reported = Rc::new(RefCell::new(Vec::new()));

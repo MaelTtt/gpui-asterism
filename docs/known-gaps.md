@@ -621,6 +621,8 @@ masks or slanting a font without italics.
 - A disabled `RadioList`'s options leave the tab order, where Astryx keeps
   them focusable while the group has a disabled message: GPUI Kit's radios
   take disabled options out. The message therefore shows on hover only.
+  With nothing chosen, Shift+Tab enters the list at its first option, where
+  Astryx's enters at its last.
   `htmlName` and the container and control style props are not ported.
 - `Resizable` sizes are in pixels: percent and string sizes, a container
   to measure them against (`containerRef`), saved sizes (`autoSaveId`),
