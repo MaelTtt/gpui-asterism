@@ -14240,6 +14240,170 @@ fn range_slider_steps_each_thumb_and_enforces_min_steps_between_thumbs(cx: &mut 
     assert_eq!(range.get(), (40.0, 55.0));
 }
 
+/// What a slider reported.
+#[derive(Clone, Default)]
+struct Slid {
+    changes: Rc<RefCell<Vec<SliderValue>>>,
+    ends: Rc<RefCell<Vec<SliderValue>>>,
+}
+
+impl Slid {
+    fn changes(&self) -> Vec<SliderValue> {
+        std::mem::take(&mut self.changes.borrow_mut())
+    }
+
+    fn ends(&self) -> Vec<SliderValue> {
+        std::mem::take(&mut self.ends.borrow_mut())
+    }
+}
+
+/// A slider from 0 to 100 whose thumb travels two pixels for each, from
+/// x = 10, with its middle at y = 10.
+fn mount_slider<'a>(
+    cx: &'a mut TestAppContext,
+    value: SliderValue,
+    slid: &Slid,
+    with: impl Fn(Slider) -> Slider + 'static,
+) -> &'a mut VisualTestContext {
+    let value = Rc::new(Cell::new(value));
+    let slid = slid.clone();
+    let cx = mount_in_root(cx, move || {
+        let (value, changes, ends) = (value.clone(), slid.changes.clone(), slid.ends.clone());
+        let slider = Slider::new("slider", "Price")
+            .label_hidden(true)
+            .value(value.get())
+            .width(px(220.0))
+            .on_change(move |next, _, _| {
+                value.set(*next);
+                changes.borrow_mut().push(*next);
+            })
+            .on_change_end(move |next, _, _| ends.borrow_mut().push(*next));
+        with(slider).into_any_element()
+    });
+    activate(cx);
+    settle(cx);
+    cx
+}
+
+/// The point of a [`mount_slider`] at `value`.
+fn on_track(value: f32) -> At {
+    point(px(10.0 + value * 2.0), px(10.0))
+}
+
+fn drag_to(cx: &mut VisualTestContext, at: At) {
+    cx.simulate_mouse_move(at, Some(MouseButton::Left), Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+fn press_at(cx: &mut VisualTestContext, at: At) {
+    cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
+    cx.update(|window, cx| window.draw(cx).clear(cx));
+}
+
+#[gpui::test]
+fn a_press_on_a_range_track_moves_the_nearest_thumb_and_drags_it(cx: &mut TestAppContext) {
+    let slid = Slid::default();
+    let range = SliderValue::Range;
+    let cx = mount_slider(cx, range(20.0, 80.0), &slid, |slider| slider);
+    press_at(cx, on_track(60.0));
+    assert_eq!(slid.changes(), [range(20.0, 60.0)]);
+    assert_eq!(focused_node(cx).as_deref(), Some("Maximum value"));
+    drag_to(cx, on_track(70.0));
+    // Far off the track, twice at one value.
+    drag_to(cx, on_track(40.0) + point(px(0.0), px(200.0)));
+    drag_to(cx, on_track(40.0));
+    assert_eq!(slid.changes(), [range(20.0, 70.0), range(20.0, 40.0)]);
+    drag_to(cx, on_track(5.0));
+    assert_eq!(
+        slid.changes(),
+        [range(20.0, 20.0)],
+        "the thumbs do not pass"
+    );
+    assert_eq!(slid.ends(), []);
+    let_go(cx, on_track(5.0), MouseButton::Left);
+    assert_eq!(slid.ends(), [range(20.0, 20.0)]);
+    drag_to(cx, on_track(50.0));
+    assert_eq!(slid.changes(), [], "let go");
+}
+
+#[gpui::test]
+fn a_thumb_moves_by_as_much_as_the_pointer_that_holds_it(cx: &mut TestAppContext) {
+    let slid = Slid::default();
+    let single = SliderValue::Single;
+    let cx = mount_slider(cx, single(50.0), &slid, |slider| slider);
+    let held = on_track(50.0) + point(px(8.0), px(0.0));
+    press_at(cx, held);
+    drag_to(cx, held + point(px(0.0), px(3.0)));
+    assert_eq!(slid.changes(), [], "it stays under an off-center press");
+    drag_to(cx, held + point(px(20.0), px(0.0)));
+    drag_to(cx, held + point(px(20.5), px(0.0)));
+    assert_eq!(slid.changes(), [single(60.0)]);
+    let_go(cx, held, MouseButton::Left);
+    assert_eq!(slid.ends(), [single(60.0)]);
+}
+
+#[gpui::test]
+fn the_first_movement_picks_one_of_two_thumbs_at_one_value(cx: &mut TestAppContext) {
+    let range = SliderValue::Range;
+    for at in [0.0, 50.0, 100.0] {
+        for by in [-10.0, 10.0] {
+            let to = at + by;
+            if !(0.0..=100.0).contains(&to) {
+                continue;
+            }
+            let slid = Slid::default();
+            let cx = mount_slider(cx, range(at, at), &slid, |slider| slider);
+            press_at(cx, on_track(at));
+            drag_to(cx, on_track(to));
+            let moved = range(at.min(to), at.max(to));
+            assert_eq!(slid.changes(), [moved], "from {at} to {to}");
+            let focused = if by < 0.0 { "Minimum" } else { "Maximum" };
+            assert_eq!(focused_node(cx), Some(format!("{focused} value")));
+            // Back past the other thumb, which takes over.
+            let back = at - by;
+            if (0.0..=100.0).contains(&back) {
+                drag_to(cx, on_track(back));
+                assert_eq!(slid.changes(), [range(at.min(back), at.max(back))]);
+            }
+            let_go(cx, on_track(at), MouseButton::Left);
+        }
+    }
+}
+
+#[gpui::test]
+fn a_press_on_a_mark_lands_on_a_step_and_drags(cx: &mut TestAppContext) {
+    let slid = Slid::default();
+    let single = SliderValue::Single;
+    let cx = mount_slider(cx, single(50.0), &slid, |slider| {
+        let mark = SliderMark::new(22.0).label("Around twenty-two");
+        slider.step(10.0).marks([mark])
+    });
+    // On the label's far end, below the track.
+    let label = on_track(22.0) + point(px(30.0), px(24.0));
+    press_at(cx, label);
+    drag_to(cx, label + point(px(1.0), px(0.0)));
+    assert_eq!(slid.changes(), [single(20.0)]);
+    drag_to(cx, on_track(71.0));
+    assert_eq!(slid.changes(), [single(70.0)]);
+    let_go(cx, on_track(71.0), MouseButton::Left);
+    assert_eq!(slid.ends(), [single(70.0)]);
+}
+
+#[gpui::test]
+fn screen_readers_find_one_slider_for_each_thumb(cx: &mut TestAppContext) {
+    let slid = Slid::default();
+    let cx = mount_slider(cx, SliderValue::Range(20.0, 80.0), &slid, |slider| {
+        slider.format_value(|value| format!("${value}").into())
+    });
+    let sliders = nodes_with_role(cx, "Slider");
+    assert_eq!(sliders.len(), 2, "{sliders:?}");
+    let groups = nodes_with_role(cx, "Group");
+    assert!(groups.iter().any(|group| group["label"] == "Price"));
+    let node = written_node(cx, "Maximum value");
+    assert_eq!(node.value(), Some("$80"));
+    assert_eq!(node.numeric_value(), Some(80.0));
+}
+
 #[gpui::test]
 fn slider_value_tooltip_opens_on_focus_and_closes_on_escape(cx: &mut TestAppContext) {
     let cx = mount_in_root(cx, || {

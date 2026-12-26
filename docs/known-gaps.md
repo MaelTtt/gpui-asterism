@@ -674,6 +674,10 @@ masks or slanting a font without italics.
   nav collapses over the control with focus, focus goes to the collapse
   button, or without one to the rail's first control, where Astryx looks for
   the nearest row the rail keeps.
+- `Slider`'s thumb follows the mouse from its first movement and stays
+  under it. Astryx tracks a thumb as iOS does: it starts 10 pixels late and
+  falls a little behind on a long drag. A finger's drag comes from GPUI
+  Kit: the thumb centers under the finger and does not coast.
 - `Stepper` takes each `Step`'s index from its position (no `step`
   prop).
 - A disabled `Switch` leaves the tab order, where Astryx web keeps it

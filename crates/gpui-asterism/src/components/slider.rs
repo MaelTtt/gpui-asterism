@@ -1,15 +1,17 @@
 use std::{cell::RefCell, rc::Rc};
 
 use gpui::{
-    App, AppContext as _, Axis, Context, ElementId, Entity, InteractiveElement as _, IntoElement,
-    KeyDownEvent, Length, MouseButton, MouseDownEvent, Orientation, ParentElement as _, RenderOnce,
-    Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
-    Subscription, Window,
+    AccessibleAction, Along as _, App, AppContext as _, Axis, Context, DispatchPhase, ElementId,
+    Empty, Entity, FocusHandle, InteractiveElement as _, IntoElement, KeyDownEvent, Length,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation, ParentElement as _,
+    Pixels, Point, Render, RenderOnce, Role, SharedString, Stateful,
+    StatefulInteractiveElement as _, StyleRefinement, Styled as _, Subscription, Window,
+    accesskit::ActionData,
     base::{
-        AxisExt as _, LayoutDirection, SliderIndicator, SliderThumb, SliderTrack,
-        TestSupportExt as _,
+        AxisExt as _, LayoutDirection, SliderIndicator, SliderTrack, TestSupportExt as _,
         slider::{SliderEvent, SliderState},
     },
+    canvas,
     prelude::FluentBuilder as _,
     px, relative,
 };
@@ -343,57 +345,296 @@ struct SliderCallbacks {
     step: f32,
     min_steps_between_thumbs: u32,
     last_value: SliderValue,
+    axis: Axis,
+    disabled: bool,
+    /// The thumbs' focus handles, the lower one first.
+    thumbs: Vec<FocusHandle>,
 }
 
 impl SliderCallbacks {
+    fn is_stepped(&self) -> bool {
+        self.step > 0.0 && self.step.is_finite()
+    }
+
+    /// The step of an arrow key: a hundredth of the range without a step.
+    fn key_step(&self) -> f32 {
+        if self.is_stepped() {
+            self.step
+        } else {
+            (self.max - self.min) / 100.0
+        }
+    }
+
+    fn min_gap(&self) -> f32 {
+        if self.is_stepped() {
+            self.min_steps_between_thumbs as f32 * self.step
+        } else {
+            0.0
+        }
+    }
+
+    /// `value` on the step grid counted from `min`. The ends stay ends when
+    /// the grid does not land on them.
+    fn snap(&self, value: f32) -> f32 {
+        let value = value.clamp(self.min, self.max);
+        if !self.is_stepped() || value == self.min || value == self.max {
+            return value;
+        }
+        let snapped = self.min + ((value - self.min) / self.step).round() * self.step;
+        self.rounded(snapped).min(self.max)
+    }
+
+    /// Without the error binary fractions add up to on a decimal step.
+    fn rounded(&self, value: f32) -> f32 {
+        if self.is_stepped() {
+            let precision = decimal_precision(self.min).max(decimal_precision(self.step));
+            round_precision(value, precision)
+        } else {
+            value
+        }
+    }
+
+    /// `values` with `thumb` moved to `value`, or as near as the other thumb
+    /// lets it.
+    fn moved(&self, values: SliderValue, thumb: usize, value: f32) -> SliderValue {
+        let value = self.snap(value);
+        let gap = self.min_gap();
+        let kept = |value: f32| self.rounded(value).clamp(self.min, self.max);
+        match values {
+            SliderValue::Single(_) => SliderValue::Single(value),
+            SliderValue::Range(_, end) if thumb == 0 => {
+                let start = if value > end - gap {
+                    kept(end - gap)
+                } else {
+                    value
+                };
+                SliderValue::Range(start, end)
+            }
+            SliderValue::Range(start, _) => {
+                let end = if value < start + gap {
+                    kept(start + gap)
+                } else {
+                    value
+                };
+                SliderValue::Range(start, end)
+            }
+        }
+    }
+
     /// Applies `min_steps_between_thumbs` and clean step rounding to `next`
     /// relative to `last_value`.
     fn constrain(&self, next: SliderValue) -> SliderValue {
-        let precision = decimal_precision(self.min).max(decimal_precision(self.step));
+        let last = self.last_value;
         match next {
-            SliderValue::Single(v) => {
-                SliderValue::Single(round_precision(v.clamp(self.min, self.max), precision))
-            }
-            SliderValue::Range(mut start, mut end) => {
-                start = round_precision(start.clamp(self.min, self.max), precision);
-                end = round_precision(end.clamp(self.min, self.max), precision);
-                let min_gap = if self.step > 0.0 && self.step.is_finite() {
-                    self.min_steps_between_thumbs as f32 * self.step
-                } else {
-                    0.0
-                };
-                if min_gap > 0.0 && (end - start) < min_gap {
-                    let prev_start = self.last_value.start();
-                    let prev_end = self.last_value.end();
-                    let start_moved = (start - prev_start).abs() > (end - prev_end).abs();
-                    if start_moved {
-                        start = round_precision((end - min_gap).max(self.min), precision);
-                    } else {
-                        end = round_precision((start + min_gap).min(self.max), precision);
-                    }
-                }
-                if start > end {
-                    let mid = start.min(end);
-                    start = mid;
-                    end = mid;
-                }
-                SliderValue::Range(start, end)
+            SliderValue::Single(value) => self.moved(last, 0, value),
+            SliderValue::Range(start, end) => {
+                let start_moved = (start - last.start()).abs() > (end - last.end()).abs();
+                let (thumb, value) = if start_moved { (0, start) } else { (1, end) };
+                self.moved(next, thumb, value)
             }
         }
     }
 }
 
+/// What a press landed on, other than the bare track.
+#[derive(Clone, Copy)]
+enum Target {
+    Thumb(usize),
+    /// A mark or its label, which stands for the mark's value wherever it is
+    /// pressed.
+    Mark(f32),
+}
+
+/// A press that moves a thumb until it is let go.
+#[derive(Clone, Copy)]
+struct Press {
+    thumb: usize,
+    /// How far along the track the pointer holds the thumb from its center.
+    grab: f32,
+    /// The pointer's value where the press began, until it leaves it.
+    waits_at: Option<f32>,
+    /// Whether the press began on two thumbs at one value. The first movement
+    /// picks the thumb that can go that way, and passing the other thumb
+    /// hands the drag to it.
+    shared: bool,
+}
+
 /// Persistent per-slider state bridging controlled props to `gpui-base`'s
-/// `SliderState` entity.
+/// `SliderState` entity, which records the track's bounds and follows touch.
 struct SliderHost {
     state: Entity<SliderState>,
     callbacks: Rc<RefCell<SliderCallbacks>>,
-    dragging_thumb: Option<usize>,
+    press: Option<Press>,
     focus_tip_dismissed: Option<usize>,
     _sub: Subscription,
 }
 
 impl SliderHost {
+    /// How far `position` is from the track's minimum end.
+    fn along(&self, position: Point<Pixels>, cx: &App) -> f32 {
+        let bounds = self.state.read(cx).bounds();
+        f32::from(if self.callbacks.borrow().axis.is_vertical() {
+            bounds.bottom() - position.y
+        } else if LayoutDirection::global(cx).is_rtl() {
+            bounds.right() - position.x
+        } else {
+            position.x - bounds.left()
+        })
+    }
+
+    fn length(&self, cx: &App) -> f32 {
+        let size = self.state.read(cx).bounds().size;
+        f32::from(size.along(self.callbacks.borrow().axis))
+    }
+
+    fn value_at(&self, along: f32, cx: &App) -> f32 {
+        let length = self.length(cx);
+        let cb = self.callbacks.borrow();
+        if length <= 0.0 {
+            return cb.min;
+        }
+        cb.snap(cb.min + (along / length).clamp(0.0, 1.0) * (cb.max - cb.min))
+    }
+
+    /// Reports `next` if it changes the value, and whether it does.
+    fn change(
+        &mut self,
+        next: SliderValue,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        let current = self.state.read(cx).value();
+        if next == current || next.start().is_nan() || next.end().is_nan() {
+            return false;
+        }
+        self.state.update(cx, |s, cx| s.set_value(next, window, cx));
+        let handler = {
+            let mut cb = self.callbacks.borrow_mut();
+            cb.last_value = next;
+            cb.on_change.clone()
+        };
+        if let Some(handler) = handler {
+            handler(&next, window, cx);
+        }
+        cx.notify();
+        true
+    }
+
+    fn report_end(&self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let value = self.state.read(cx).value();
+        let handler = self.callbacks.borrow().on_change_end.clone();
+        if let Some(handler) = handler {
+            handler(&value, window, cx);
+        }
+    }
+
+    /// Moves `thumb` by a key or an assistive technology: a whole gesture.
+    fn step(&mut self, thumb: usize, to: f32, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let values = self.state.read(cx).value();
+        let next = self.callbacks.borrow().moved(values, thumb, to);
+        if self.change(next, window, cx) {
+            self.report_end(window, cx);
+        }
+    }
+
+    fn take_thumb(&mut self, thumb: usize, window: &mut Window, cx: &mut App) {
+        if let Some(press) = &mut self.press {
+            press.thumb = thumb;
+        }
+        let focus = self.callbacks.borrow().thumbs.get(thumb).cloned();
+        if let Some(focus) = focus {
+            focus.focus(window, cx);
+        }
+    }
+
+    /// A press moves the nearest thumb to it, except on a thumb, which stays
+    /// where it is until the pointer moves.
+    fn press(
+        &mut self,
+        target: Option<Target>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let values = self.state.read(cx).value();
+        let (start, end) = (values.start(), values.end());
+        let coincide = values.is_range() && start == end;
+        let along = self.along(at, cx);
+        let (thumb, grab, value) = match target {
+            Some(Target::Thumb(thumb)) => {
+                let value = if thumb == 0 { start } else { end };
+                let center = {
+                    let cb = self.callbacks.borrow();
+                    fraction(value, cb.min, cb.max) * self.length(cx)
+                };
+                (thumb, along - center, None)
+            }
+            target => {
+                let value = match target {
+                    Some(Target::Mark(value)) => self.callbacks.borrow().snap(value),
+                    _ => self.value_at(along, cx),
+                };
+                let upper = if coincide {
+                    value >= start
+                } else {
+                    (value - start).abs() > (value - end).abs()
+                };
+                (usize::from(values.is_range() && upper), 0.0, Some(value))
+            }
+        };
+        self.press = Some(Press {
+            thumb,
+            grab,
+            waits_at: Some(self.value_at(along - grab, cx)),
+            shared: coincide && value.is_none_or(|value| value == start),
+        });
+        self.take_thumb(thumb, window, cx);
+        if let Some(value) = value {
+            let next = self.callbacks.borrow().moved(values, thumb, value);
+            self.change(next, window, cx);
+        }
+        cx.notify();
+    }
+
+    fn drag(&mut self, to: Point<Pixels>, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let Some(press) = self.press else { return };
+        let value = self.value_at(self.along(to, cx) - press.grab, cx);
+        let mut values = self.state.read(cx).value();
+        let mut thumb = press.thumb;
+        if let Some(from) = press.waits_at {
+            if value == from {
+                return;
+            }
+            if let Some(press) = &mut self.press {
+                press.waits_at = None;
+            }
+            if press.shared {
+                thumb = usize::from(value > from);
+            }
+        } else if press.shared {
+            // The thumb it leaves ends against the other one.
+            let (start, end) = (values.start(), values.end());
+            if thumb == 0 && value > end {
+                (thumb, values) = (1, SliderValue::Range(end, end));
+            } else if thumb == 1 && value < start {
+                (thumb, values) = (0, SliderValue::Range(start, start));
+            }
+        }
+        if thumb != press.thumb {
+            self.take_thumb(thumb, window, cx);
+            cx.notify();
+        }
+        let next = self.callbacks.borrow().moved(values, thumb, value);
+        self.change(next, window, cx);
+    }
+
+    fn let_go(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.press.take().is_some() {
+            self.report_end(window, cx);
+            cx.notify();
+        }
+    }
+
     fn new(
         min: f32,
         max: f32,
@@ -415,7 +656,7 @@ impl SliderHost {
         Self {
             state,
             callbacks,
-            dragging_thumb: None,
+            press: None,
             focus_tip_dismissed: None,
             _sub: sub,
         }
@@ -431,10 +672,10 @@ impl SliderHost {
                 SliderEvent::Change(next) => {
                     let cb = host.callbacks.borrow();
                     let constrained = cb.constrain(*next);
-                    (constrained, cb.on_change.clone())
+                    let changes = constrained != cb.last_value;
+                    (constrained, cb.on_change.clone().filter(|_| changes))
                 }
                 SliderEvent::Release(next) => {
-                    host.dragging_thumb = None;
                     let cb = host.callbacks.borrow();
                     let constrained = cb.constrain(*next);
                     (constrained, cb.on_change_end.clone())
@@ -461,6 +702,9 @@ impl SliderHost {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
+        if callbacks.disabled {
+            self.press = None;
+        }
         *self.callbacks.borrow_mut() = callbacks;
         let current = self.state.read(cx);
         let bounds_changed = current.min_value() != min
@@ -482,13 +726,6 @@ impl SliderHost {
         } else if current.value() != value {
             self.state
                 .update(cx, |s, cx| s.set_value(value, window, cx));
-        }
-    }
-
-    fn set_dragging(&mut self, thumb: Option<usize>, cx: &mut Context<'_, Self>) {
-        if self.dragging_thumb != thumb {
-            self.dragging_thumb = thumb;
-            cx.notify();
         }
     }
 
@@ -524,6 +761,13 @@ impl RenderOnce for Slider {
         };
         let shows_disabled_message = disabled && self.disabled_message.is_some();
 
+        // Keep Tab focus on the thumb(s) even when disabled so keyboard users
+        // can discover the slider (and read `disabled_message`, Astryx AST-085).
+        let focus_start =
+            ControlFocus::new(&(self.id.clone(), "thumb-0").into(), false, window, cx);
+        let focus_end = is_range
+            .then(|| ControlFocus::new(&(self.id.clone(), "thumb-1").into(), false, window, cx));
+
         let callbacks = SliderCallbacks {
             on_change: self.on_change,
             on_change_end: self.on_change_end,
@@ -532,7 +776,15 @@ impl RenderOnce for Slider {
             step,
             min_steps_between_thumbs: self.min_steps_between_thumbs,
             last_value: value,
+            axis: self.orientation,
+            disabled,
+            thumbs: std::iter::once(&focus_start)
+                .chain(&focus_end)
+                .map(|focus| focus.handle.clone())
+                .collect(),
         };
+        let min_gap = callbacks.min_gap();
+        let key_step = callbacks.key_step();
         let mut init_callbacks = Some(callbacks);
         let host = window.use_keyed_state((self.id.clone(), "host"), cx, |window, cx| {
             let cb = init_callbacks.take().expect("initialized once");
@@ -543,13 +795,6 @@ impl RenderOnce for Slider {
                 host.sync(min, max, step, value, cb, window, cx);
             });
         }
-
-        // Keep Tab focus on the thumb(s) even when disabled so keyboard users
-        // can discover the slider (and read `disabled_message`, Astryx AST-085).
-        let focus_start =
-            ControlFocus::new(&(self.id.clone(), "thumb-0").into(), false, window, cx);
-        let focus_end = is_range
-            .then(|| ControlFocus::new(&(self.id.clone(), "thumb-1").into(), false, window, cx));
 
         let focused_thumb = if focus_start.visible {
             Some(0)
@@ -566,7 +811,8 @@ impl RenderOnce for Slider {
 
         let (state, dragging_thumb, focus_tip_dismissed) = {
             let h = host.read(cx);
-            (h.state.clone(), h.dragging_thumb, h.focus_tip_dismissed)
+            let dragging = h.press.map(|press| press.thumb);
+            (h.state.clone(), dragging, h.focus_tip_dismissed)
         };
 
         let t = cx.tokens();
@@ -709,9 +955,7 @@ impl RenderOnce for Slider {
                 } else {
                     mark_unfilled_color
                 };
-                let mark_val = mark.value;
-                let state_for_mark = state.clone();
-                let host_for_mark = host.clone();
+                let target = Some(Target::Mark(mark.value));
                 let tick = div()
                     .id((self.id.clone(), SharedString::from(format!("mark-{i}"))))
                     .absolute()
@@ -740,17 +984,10 @@ impl RenderOnce for Slider {
                                 }))
                         }
                     })
-                    .when(!disabled, |this| {
-                        this.on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                            cx.stop_propagation();
-                            jump_to_mark(&state_for_mark, &host_for_mark, mark_val, window, cx);
-                        })
-                    });
+                    .when(!disabled, |this| moves(this, &host, target));
 
                 let mut out = vec![tick];
                 if let Some(label_text) = &mark.label {
-                    let state_for_label = state.clone();
-                    let host_for_label = host.clone();
                     let label_el = div()
                         .id((
                             self.id.clone(),
@@ -774,25 +1011,14 @@ impl RenderOnce for Slider {
                         })
                         .child(
                             div()
+                                .id("text")
                                 .flex_none()
                                 .whitespace_nowrap()
                                 .font_stack(cx.theme().body_font())
                                 .type_style(&t.text.supporting)
                                 .text_color(mark_label_color.hsla())
                                 .when(!disabled, |this| {
-                                    this.cursor_pointer().on_mouse_down(
-                                        MouseButton::Left,
-                                        move |_, window, cx| {
-                                            cx.stop_propagation();
-                                            jump_to_mark(
-                                                &state_for_label,
-                                                &host_for_label,
-                                                mark_val,
-                                                window,
-                                                cx,
-                                            );
-                                        },
-                                    )
+                                    moves(this.cursor_pointer(), &host, target)
                                 })
                                 .child(wrapped_text(label_text.clone()).read(window, cx)),
                         );
@@ -805,18 +1031,10 @@ impl RenderOnce for Slider {
         // Build one or two thumbs.
         let use_value_tooltip =
             self.value_display == SliderValueDisplay::Tooltip && !shows_disabled_message;
-        let thumb_values: Vec<(usize, bool, f32, ControlFocus)> = match value {
-            SliderValue::Single(v) => vec![(0, false, v, focus_start)],
-            SliderValue::Range(s, e) => vec![
-                (0, true, s, focus_start),
-                (1, false, e, focus_end.expect("range has end focus")),
-            ],
-        };
-        let min_gap = if step > 0.0 && step.is_finite() {
-            self.min_steps_between_thumbs as f32 * step
-        } else {
-            0.0
-        };
+        let thumb_values = [value.start(), value.end()]
+            .into_iter()
+            .zip(std::iter::once(focus_start).chain(focus_end))
+            .enumerate();
         let axis = self.orientation;
         let aria_orientation = if is_horizontal {
             Orientation::Horizontal
@@ -830,8 +1048,7 @@ impl RenderOnce for Slider {
         };
 
         let thumbs: Vec<Div> = thumb_values
-            .into_iter()
-            .map(|(thumb_idx, is_start, thumb_val, focus)| {
+            .map(|(thumb_idx, (thumb_val, focus))| {
                 let p = fraction(thumb_val, min, max);
                 let is_dragging = !disabled && dragging_thumb == Some(thumb_idx);
                 let dragging_other =
@@ -856,9 +1073,18 @@ impl RenderOnce for Slider {
                 } else {
                     Some(self.label.clone())
                 };
-                let host_for_down = host.clone();
-                let state_for_key = state.clone();
-                let focus_handle = focus.handle.clone();
+                let host_for_key = host.clone();
+                let value_text = self.format_value.as_ref().map(|format| format(thumb_val));
+                let step_to = |delta: f32| {
+                    let host = host.clone();
+                    move |_: Option<&ActionData>, window: &mut Window, cx: &mut App| {
+                        host.update(cx, |h, cx| {
+                            h.step(thumb_idx, thumb_val + delta, window, cx);
+                        });
+                    }
+                };
+                let (more, less) = (step_to(key_step), step_to(-key_step));
+                let host_for_set = host.clone();
 
                 let thumb_el = div()
                     .id((
@@ -876,27 +1102,53 @@ impl RenderOnce for Slider {
                     .aria_numeric_value(thumb_val as f64)
                     .aria_min_numeric_value(aria_min as f64)
                     .aria_max_numeric_value(aria_max as f64)
+                    .aria_numeric_value_step(key_step as f64)
                     .aria_orientation(aria_orientation)
-                    .aria(move |node| states.write(node))
-                    .when(!disabled && is_range, |this| {
+                    .aria(move |node| {
+                        states.write(node);
+                        if let Some(text) = value_text {
+                            node.set_value(text.as_ref());
+                        }
+                    })
+                    .when(!disabled, |this| {
                         this.on_key_down(move |event: &KeyDownEvent, window, cx| {
                             let rtl = LayoutDirection::global(cx).is_rtl();
                             let Some(delta) =
-                                range_key_delta(&event.keystroke, axis, rtl, step, max - min)
+                                key_delta(&event.keystroke, axis, rtl, key_step, max - min)
                             else {
                                 return;
                             };
-                            state_for_key.update(cx, |s, cx| {
-                                s.step_thumb(is_start, delta, window, cx);
+                            host_for_key.update(cx, |h, cx| {
+                                let value = h.state.read(cx).value();
+                                let from = if thumb_idx == 0 {
+                                    value.start()
+                                } else {
+                                    value.end()
+                                };
+                                h.step(thumb_idx, from + delta, window, cx);
                             });
                             cx.stop_propagation();
                         })
+                        .on_a11y_action(AccessibleAction::Increment, more)
+                        .on_a11y_action(AccessibleAction::Decrement, less)
+                        .on_a11y_action(
+                            AccessibleAction::SetValue,
+                            move |data, window, cx| {
+                                let Some(ActionData::NumericValue(value)) = data else {
+                                    return;
+                                };
+                                let value = *value as f32;
+                                if value.is_finite() {
+                                    host_for_set.update(cx, |h, cx| {
+                                        h.step(thumb_idx, value, window, cx);
+                                    });
+                                }
+                            },
+                        )
                     })
                     .child(
-                        SliderThumb::new(&state)
-                            .axis(axis)
-                            .start(is_start)
-                            .disabled(disabled)
+                        div()
+                            .id("thumb")
                             .relative()
                             .size(px(THUMB_SIZE))
                             .rounded(full_radius)
@@ -906,7 +1158,8 @@ impl RenderOnce for Slider {
                                 thumb_normal.hsla()
                             })
                             .when(!disabled, |this| {
-                                this.cursor_grab()
+                                moves(this, &host, Some(Target::Thumb(thumb_idx)))
+                                    .cursor_grab()
                                     .hover(move |s| {
                                         s.bg(if is_dragging {
                                             thumb_pressed_hover.hsla()
@@ -915,16 +1168,6 @@ impl RenderOnce for Slider {
                                         })
                                     })
                                     .active(move |s| s.bg(thumb_pressed_hover.hsla()))
-                                    .capture_any_mouse_down(
-                                        move |event: &MouseDownEvent, window, cx| {
-                                            if event.button == MouseButton::Left {
-                                                focus_handle.focus(window, cx);
-                                                host_for_down.update(cx, |h, cx| {
-                                                    h.set_dragging(Some(thumb_idx), cx);
-                                                });
-                                            }
-                                        },
-                                    )
                             })
                             .children(focus.ring(
                                 &t,
@@ -998,10 +1241,48 @@ impl RenderOnce for Slider {
             .children(mark_elements)
             .children(thumbs);
 
-        let host_for_track = host.clone();
-        let state_for_track = state.clone();
-        let focus_start_for_track = focus_start_handle(self.id.clone(), window, cx);
-        let focus_end_for_track = is_range.then(|| focus_end_handle(self.id.clone(), window, cx));
+        let follow = (!disabled).then(|| {
+            let host_for_drag = host.clone();
+            canvas(
+                |_, _, _| {},
+                move |_, (), window, _| {
+                    let host_for_up = host_for_drag.clone();
+                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, window, cx| {
+                        if phase == DispatchPhase::Capture && host_for_drag.read(cx).press.is_some()
+                        {
+                            host_for_drag.update(cx, |h, cx| {
+                                if event.pressed_button == Some(MouseButton::Left) {
+                                    h.drag(event.position, window, cx);
+                                } else {
+                                    // Let go outside the window.
+                                    h.let_go(window, cx);
+                                }
+                            });
+                        }
+                    });
+                    window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
+                        if phase == DispatchPhase::Capture
+                            && event.button == MouseButton::Left
+                            && host_for_up.read(cx).press.is_some()
+                        {
+                            host_for_up.update(cx, |h, cx| h.let_go(window, cx));
+                        }
+                    });
+                },
+            )
+            .absolute()
+            .size_0()
+        });
+        // Over the whole track, so that `SliderTrack` only sees touches: its
+        // own presses center the thumb under the pointer and drag no range.
+        let area = div()
+            .id("presses")
+            .absolute()
+            .inset_0()
+            .when(!disabled, |this| moves(this, &host, None))
+            .child(track_bar)
+            .child(travel_box)
+            .children(follow);
 
         let track_container = mirrored(SliderTrack::new(&state).axis(axis).disabled(disabled))
             .relative()
@@ -1017,48 +1298,8 @@ impl RenderOnce for Slider {
                         .h(px(VERTICAL_TRACK_HEIGHT))
                 }
             })
-            .when(!disabled, |this| {
-                this.cursor_pointer().capture_any_mouse_down(
-                    move |event: &MouseDownEvent, window, cx| {
-                        if event.button != MouseButton::Left {
-                            return;
-                        }
-                        let thumb_idx = if is_range {
-                            let s = state_for_track.read(cx);
-                            let pct = s.percentage();
-                            let bounds = s.bounds();
-                            let size = if axis.is_vertical() {
-                                bounds.size.height
-                            } else {
-                                bounds.size.width
-                            };
-                            let along = if axis.is_vertical() {
-                                bounds.bottom() - event.position.y
-                            } else if LayoutDirection::global(cx).is_rtl() {
-                                bounds.right() - event.position.x
-                            } else {
-                                event.position.x - bounds.left()
-                            };
-                            let mid = ((pct.start + pct.end) / 2.0) * size;
-                            if along <= mid { 0 } else { 1 }
-                        } else {
-                            0
-                        };
-                        if thumb_idx == 1 {
-                            if let Some(h) = &focus_end_for_track {
-                                h.focus(window, cx);
-                            }
-                        } else {
-                            focus_start_for_track.focus(window, cx);
-                        }
-                        host_for_track.update(cx, |h, cx| {
-                            h.set_dragging(Some(thumb_idx), cx);
-                        });
-                    },
-                )
-            })
-            .child(track_bar)
-            .child(travel_box);
+            .when(!disabled, |this| this.cursor_pointer())
+            .child(area);
 
         let track_with_disabled_tip = if let Some(msg) = self.disabled_message.filter(|_| disabled)
         {
@@ -1088,28 +1329,17 @@ impl RenderOnce for Slider {
             track_container.into_any_element()
         };
 
-        let host_for_up = host.clone();
-        let host_for_up_out = host.clone();
-        let slider_root = gpui::base::Slider::new(&state)
-            .axis(axis)
-            .disabled(disabled)
-            .accessibility_label(self.label.clone())
+        // The thumbs are the sliders for assistive technology, and a range the
+        // group that names them. `gpui-base`'s root would be one more slider.
+        let slider_root = div()
+            .id((self.id.clone(), "control"))
             .flex()
             .flex_1()
             .when(is_horizontal, |this| this.w_full())
-            .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .when(is_horizontal, |this| this.w_full())
-                    .on_mouse_up(MouseButton::Left, move |_, _, cx| {
-                        host_for_up.update(cx, |h, cx| h.set_dragging(None, cx));
-                    })
-                    .on_mouse_up_out(MouseButton::Left, move |_, _, cx| {
-                        host_for_up_out.update(cx, |h, cx| h.set_dragging(None, cx));
-                    })
-                    .child(track_with_disabled_tip),
-            );
+            .when(is_range, |this| {
+                this.role(Role::Group).aria_label(self.label.clone())
+            })
+            .child(track_with_disabled_tip);
 
         // Optional text value readout beside the track.
         let text_value = (self.value_display == SliderValueDisplay::Text).then(|| {
@@ -1197,50 +1427,28 @@ impl RenderOnce for Slider {
     }
 }
 
-fn focus_start_handle(id: ElementId, window: &mut Window, cx: &mut App) -> gpui::FocusHandle {
-    ControlFocus::new(&(id, "thumb-0").into(), false, window, cx).handle
+/// Has a press on `part`, which is `target` or the bare track, move a thumb.
+fn moves(part: Stateful<Div>, host: &Entity<SliderHost>, target: Option<Target>) -> Stateful<Div> {
+    let host = host.clone();
+    part.on_mouse_down(
+        MouseButton::Left,
+        move |event: &MouseDownEvent, window, cx| {
+            host.update(cx, |h, cx| h.press(target, event.position, window, cx));
+            // The thumb took focus.
+            window.prevent_default();
+            cx.stop_propagation();
+        },
+    )
+    // While GPUI drags something, what the pointer passes over does not light
+    // up. The value follows the pointer by itself.
+    .on_drag(SliderDrag, |_, _, _, cx| cx.new(|_| SliderDrag))
 }
 
-fn focus_end_handle(id: ElementId, window: &mut Window, cx: &mut App) -> gpui::FocusHandle {
-    ControlFocus::new(&(id, "thumb-1").into(), false, window, cx).handle
-}
+struct SliderDrag;
 
-fn jump_to_mark(
-    state: &Entity<SliderState>,
-    host: &Entity<SliderHost>,
-    mark_value: f32,
-    window: &mut Window,
-    cx: &mut App,
-) {
-    let current = state.read(cx).value();
-    let next = match current {
-        SliderValue::Single(_) => SliderValue::Single(mark_value),
-        SliderValue::Range(start, end) => {
-            if (mark_value - start).abs() <= (mark_value - end).abs() {
-                SliderValue::Range(mark_value.min(end), end)
-            } else {
-                SliderValue::Range(start, mark_value.max(start))
-            }
-        }
-    };
-    let (constrained, on_change, on_change_end) = {
-        let h = host.read(cx);
-        let cb = h.callbacks.borrow();
-        (
-            cb.constrain(next),
-            cb.on_change.clone(),
-            cb.on_change_end.clone(),
-        )
-    };
-    if constrained != current {
-        state.update(cx, |s, cx| s.set_value(constrained, window, cx));
-        host.read(cx).callbacks.borrow_mut().last_value = constrained;
-        if let Some(f) = on_change {
-            f(&constrained, window, cx);
-        }
-        if let Some(f) = on_change_end {
-            f(&constrained, window, cx);
-        }
+impl Render for SliderDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
+        Empty
     }
 }
 
@@ -1320,7 +1528,7 @@ fn round_precision(value: f32, precision: u32) -> f32 {
     if rounded == 0.0 { 0.0 } else { rounded }
 }
 
-fn range_key_delta(
+fn key_delta(
     keystroke: &gpui::Keystroke,
     axis: Axis,
     rtl: bool,
@@ -1330,11 +1538,6 @@ fn range_key_delta(
     if keystroke.modifiers.modified() {
         return None;
     }
-    let step = if step > 0.0 && step.is_finite() {
-        step
-    } else {
-        range / 100.0
-    };
     let toward_end = if axis.is_horizontal() && rtl {
         -step
     } else {
@@ -1401,6 +1604,9 @@ mod tests {
             step: 5.0,
             min_steps_between_thumbs: 2,
             last_value: SliderValue::Range(30.0, 50.0),
+            axis: Axis::Horizontal,
+            disabled: false,
+            thumbs: Vec::new(),
         };
         assert_eq!(
             cb.constrain(SliderValue::Range(45.0, 50.0)),
