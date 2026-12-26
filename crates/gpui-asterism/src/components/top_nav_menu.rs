@@ -274,7 +274,8 @@ fn link_text(label: &str, arrow: &str, weight: f32, cx: &App) -> AnyElement {
     let arrow_weight = cx.theme().body_font().weight_for(arrow, weight, cx);
     #[expect(clippy::float_cmp, reason = "the same value where the font has it")]
     if arrow_weight == weight {
-        return wrapped_text(text).into_any_element();
+        // The link's name is the label, without the arrow.
+        return wrapped_text(text).said_elsewhere().into_any_element();
     }
     let at = text.len() - arrow.len()..text.len();
     let style = HighlightStyle {
@@ -1896,13 +1897,13 @@ impl RenderOnce for TopNavMegaMenuFeaturedCard {
                     div()
                         .type_style(&strong_label(&t))
                         .text_color(t.color.text_primary.hsla())
-                        .child(wrapped_text(self.title)),
+                        .child(wrapped_text(self.title).read(window, cx)),
                 )
                 .children(self.description.map(|description| {
                     div()
                         .type_style(&t.text.supporting)
                         .text_color(t.color.text_secondary.hsla())
-                        .child(wrapped_text(description))
+                        .child(wrapped_text(description).read(window, cx))
                 }))
                 .children(link)
                 .children(self.children),

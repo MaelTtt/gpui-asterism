@@ -735,14 +735,14 @@ impl TriggerBox<'_> {
 }
 
 /// A trigger's value or placeholder on one line, cut with an ellipsis
-/// where Chrome cuts it.
+/// where Chrome cuts it. The trigger tells screen readers of it.
 pub(super) fn trigger_text(text: SharedString) -> AnyElement {
     div()
         .flex_1()
         .min_w_0()
         .overflow_hidden()
         .whitespace_nowrap()
-        .child(truncated_line(text))
+        .child(truncated_line(text).said_elsewhere())
         .into_any_element()
 }
 

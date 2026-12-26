@@ -39,6 +39,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::read_id,
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -758,19 +759,19 @@ impl TypeaheadItem {
 }
 
 impl RenderOnce for TypeaheadItem {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let _ = t.component(Component::TypeaheadItem, &[]);
         let label = TypeStyle {
             weight: t.font.weight.normal,
             ..t.text.label
         };
-        let line = |text: SharedString| {
+        let line = |text: SharedString, read: Option<ElementId>| {
             div()
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(truncated_line(text))
+                .child(truncated_line(text).read_with(read))
         };
         div()
             .flex()
@@ -786,12 +787,13 @@ impl RenderOnce for TypeaheadItem {
                     .flex_1()
                     .min_w_0()
                     .child(
-                        line(self.label)
+                        line(self.label, None)
                             .type_style(&label)
                             .text_color(t.color.text_primary.hsla()),
                     )
                     .children(self.description.map(|description| {
-                        line(description)
+                        let read = read_id(&description, None, window, cx);
+                        line(description, read)
                             .type_style(&t.text.supporting)
                             .text_color(t.color.text_secondary.hsla())
                     })),

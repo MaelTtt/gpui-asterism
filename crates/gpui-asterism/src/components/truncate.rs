@@ -49,6 +49,7 @@ pub(crate) fn truncated_line(text: impl Into<SharedString>) -> TruncatedLine {
         decoration: None,
         full_text: FullText::default(),
         read: None,
+        said_elsewhere: false,
     }
 }
 
@@ -58,6 +59,7 @@ pub(crate) struct TruncatedLine {
     decoration: Option<Decoration>,
     full_text: FullText,
     read: Option<ElementId>,
+    said_elsewhere: bool,
 }
 
 impl TruncatedLine {
@@ -72,6 +74,12 @@ impl TruncatedLine {
     /// out of reach.
     pub(crate) fn read_with(mut self, id: Option<ElementId>) -> Self {
         self.read = id;
+        self
+    }
+
+    /// See [`WrappedText::said_elsewhere`](super::wrapped_text::WrappedText).
+    pub(crate) fn said_elsewhere(mut self) -> Self {
+        self.said_elsewhere = true;
         self
     }
 
@@ -686,7 +694,9 @@ impl Element for TruncatedLine {
         window: &mut Window,
         cx: &mut App,
     ) {
-        drew(&self.text);
+        if !self.said_elsewhere {
+            drew(&self.text);
+        }
         if let Some(cut) = cut_text {
             cut.paint(window);
         }

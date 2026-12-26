@@ -806,6 +806,7 @@ impl Session {
             )
             .child(
                 button("reorder-done", Rc::new(move |_, cx| done.end_mode(cx)))
+                    .aria_label(translate(cx, "@astryx.list.reorderDone", &[]))
                     .px(px(t.space.s1))
                     .child(translate(cx, "@astryx.list.reorderDone", &[])),
             );

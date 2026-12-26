@@ -2808,6 +2808,9 @@ impl RenderOnce for MenuRow {
                 .tab_stop(false)
                 .disabled(disabled)
                 .accessibility_label(label.clone())
+                .when_some(description.clone(), |this, description| {
+                    this.aria_description(description)
+                })
                 .relative()
                 .w_full()
                 .flex_row()

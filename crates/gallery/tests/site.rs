@@ -5,7 +5,7 @@ extern crate gpui_kit as gpui;
 
 use gallery::{Gallery, Page, Template};
 use gpui_asterism::{
-    Entity, Modifiers, MouseButton, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext,
+    Entity, Modifiers, MouseButton, Pixels, Point, Role, ScrollDelta, ScrollEvent, TestAppContext,
     VisualTestContext, point, px, size, test::TestQueryExt as _,
 };
 
@@ -540,9 +540,14 @@ fn mount_template(
 
 /// Draws enough frames for what a click opened or closed to settle.
 fn frames(cx: &mut VisualTestContext) {
-    for _ in 0..40 {
+    draw_every(16, 40, cx);
+}
+
+/// Draws `count` frames, `millis` apart.
+fn draw_every(millis: u64, count: usize, cx: &mut VisualTestContext) {
+    for _ in 0..count {
         cx.executor()
-            .advance_clock(std::time::Duration::from_millis(16));
+            .advance_clock(std::time::Duration::from_millis(millis));
         cx.update(|window, cx| {
             window.simulate_next_frame(cx);
             window.draw(cx).clear(cx);
@@ -623,32 +628,62 @@ fn pages(cx: &mut VisualTestContext) -> Vec<Page> {
 }
 
 fn open(gallery: &Entity<Gallery>, page: &Page, cx: &mut VisualTestContext) {
+    set_page(gallery, page, cx);
+    frames(cx);
+}
+
+fn set_page(gallery: &Entity<Gallery>, page: &Page, cx: &mut VisualTestContext) {
     gallery.update(cx, |gallery, cx| {
         *gallery = Gallery::new().with_page(page.clone());
         cx.notify();
     });
-    frames(cx);
+}
+
+/// The elements shown that say nothing to screen readers.
+fn unnamed(cx: &mut VisualTestContext) -> Vec<String> {
+    let mut unnamed = Vec::new();
+    for node in accessibility(cx) {
+        let aria = &node["aria"];
+        let named = !aria["label"].is_null() || !aria["value"].is_null();
+        let holds = node["children"].as_array().is_some_and(|c| !c.is_empty());
+        let role = aria["role"].as_str().unwrap_or_default();
+        // What a control holds does not name it.
+        let control = CONTROLS.contains(&role) && aria["label"].is_null();
+        if control || !(named || holds || MAY_BE_EMPTY.contains(&role)) {
+            unnamed.push(format!("{role} {}", node["element_id"]));
+        }
+    }
+    unnamed
 }
 
 #[gpui::test]
 fn every_control_has_a_name(cx: &mut TestAppContext) {
     let (gallery, cx) = mount(cx);
-    let mut unnamed = Vec::new();
+    let mut silent = Vec::new();
     for page in pages(cx) {
         open(&gallery, &page, cx);
-        for node in accessibility(cx) {
-            let aria = &node["aria"];
-            let named = !aria["label"].is_null() || !aria["value"].is_null();
-            let holds = node["children"].as_array().is_some_and(|c| !c.is_empty());
-            let role = aria["role"].as_str().unwrap_or_default().to_owned();
-            // What a control holds does not name it.
-            let control = CONTROLS.contains(&role.as_str()) && aria["label"].is_null();
-            if control || !(named || holds || MAY_BE_EMPTY.contains(&role.as_str())) {
-                unnamed.push(format!("{page:?}: {role} {}", node["element_id"]));
-            }
+        let found = unnamed(cx).into_iter();
+        silent.extend(found.map(|node| format!("{page:?}: {node}")));
+    }
+    assert!(silent.is_empty(), "{silent:#?}");
+}
+
+/// The texts drawn that no element tells screen readers.
+fn unread_texts(cx: &mut VisualTestContext) -> Vec<String> {
+    let drawn = cx.update(|window, cx| {
+        window.refresh();
+        gpui_asterism::aria::texts_drawn(|| window.draw(cx).clear(cx))
+    });
+    let mut read = String::new();
+    for node in accessibility(cx) {
+        for part in ["label", "value", "description", "placeholder"] {
+            read.extend(node["aria"][part].as_str());
+            read.push('\n');
         }
     }
-    assert!(unnamed.is_empty(), "{unnamed:#?}");
+    let drawn = drawn.iter().map(|text| text.trim());
+    let unread = drawn.filter(|text| !read.contains(text));
+    unread.map(str::to_owned).collect()
 }
 
 #[gpui::test]
@@ -657,25 +692,53 @@ fn every_text_reaches_screen_readers(cx: &mut TestAppContext) {
     let mut unread = Vec::new();
     for page in pages(cx) {
         open(&gallery, &page, cx);
-        let drawn = cx.update(|window, cx| {
-            window.refresh();
-            gpui_asterism::aria::texts_drawn(|| window.draw(cx).clear(cx))
-        });
-        let mut read = String::new();
-        for node in accessibility(cx) {
-            for part in ["label", "value", "description", "placeholder"] {
-                read.extend(node["aria"][part].as_str());
-                read.push('\n');
-            }
-        }
-        for text in drawn {
-            if !read.contains(text.trim()) {
-                unread.push(format!("{page:?}: {text}"));
-            }
-        }
+        let texts = unread_texts(cx).into_iter();
+        unread.extend(texts.map(|text| format!("{page:?}: {text}")));
     }
     unread.dedup();
     assert!(unread.is_empty(), "{unread:#?}");
+}
+
+/// What a press on each closed menu, selector and disclosure opens.
+#[gpui::test]
+fn what_opens_is_named_and_read(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
+    let pages = pages(cx);
+    // Tall enough to hold a page.
+    cx.simulate_resize(size(px(1280.0), px(5000.0)));
+    let (mut opened, mut silent) = (0, Vec::new());
+    for page in pages {
+        open(&gallery, &page, cx);
+        let openers: Vec<_> = cx.update(|window, _| {
+            [Role::Button, Role::ComboBox]
+                .into_iter()
+                .flat_map(|role| window.find_all_by_role(role))
+                .filter(|control| control.expanded() == Some(false))
+                .map(|control| (control.label().map(String::from), control.bounds().center()))
+                // Not the gallery's own bar and list of pages.
+                .filter(|(_, at)| {
+                    let beside = matches!(page, Page::Components(_)) && at.x < px(232.0);
+                    at.y > px(102.0) && !beside
+                })
+                .collect()
+        });
+        opened += openers.len();
+        for (name, center) in openers {
+            // Another page in between forgets what the last press opened.
+            set_page(&gallery, &Page::Templates(None), cx);
+            draw_every(100, 1, cx);
+            set_page(&gallery, &page, cx);
+            draw_every(100, 2, cx);
+            cx.simulate_click(center, Modifiers::default());
+            draw_every(100, 5, cx);
+            let texts = unread_texts(cx).into_iter();
+            let found = texts.chain(unnamed(cx));
+            silent.extend(found.map(|text| format!("{page:?}, {name:?}: {text}")));
+        }
+    }
+    silent.dedup();
+    assert!(opened > 50, "{opened}");
+    assert!(silent.is_empty(), "{silent:#?}");
 }
 
 #[gpui::test]

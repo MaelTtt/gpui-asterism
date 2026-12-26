@@ -1522,6 +1522,7 @@ impl RenderOnce for OptionRow {
             t.font.weight.normal
         };
         let label = self.option.label.clone();
+        let description = self.option.description.clone();
         let content = match self.render {
             Some(render) => div()
                 .flex()
@@ -1549,6 +1550,9 @@ impl RenderOnce for OptionRow {
             .id(self.id)
             .role(Role::ListBoxOption)
             .aria_label(label)
+            .when_some(description, |this, description| {
+                this.aria_description(description)
+            })
             .aria_selected(self.selected)
             .when(disabled, Aria::aria_disabled)
             .relative()
