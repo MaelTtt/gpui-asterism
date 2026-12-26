@@ -111,6 +111,10 @@ masks or slanting a font without italics.
   leaves them to the browser's menu, which also has Undo, spelling and the
   like. An app's own `ContextMenu` around text or a link opens instead, but
   not instead of a field's menu.
+- After a focused control goes away by its own press (a dismissed `Banner`, a
+  removed `Token`), a browser's next Tab goes on from where it was. GPUI
+  remembers no such place, and Tab starts again at the window's first
+  control. An app can focus what should come next itself.
 - Text the components draw wraps and centers as Chrome's does. Right-to-left
   text in a left-to-right layout, and any text an app gives GPUI itself,
   wraps as GPUI does: a word
