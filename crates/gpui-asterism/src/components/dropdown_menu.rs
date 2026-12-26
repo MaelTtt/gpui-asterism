@@ -37,7 +37,9 @@ use crate::mirror::{self, Div, div};
 
 use super::{
     Button, ControlSize, Divider, ElementSize, PopoverAlignment, PopoverPlacement, Spinner,
-    SpinnerSize, checkbox, drop_shadows,
+    SpinnerSize, checkbox,
+    citation::open_href,
+    drop_shadows,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, IconSlot, current_color_icon},
     padding_box,
@@ -1600,7 +1602,7 @@ impl Build {
                         on_click(event, window, cx);
                     }
                     if let Some(href) = &href {
-                        cx.open_url(href);
+                        open_href(href, cx);
                     }
                 });
                 self.row(

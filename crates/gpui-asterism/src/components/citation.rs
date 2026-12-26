@@ -126,6 +126,14 @@ pub(crate) fn is_safe_url(url: &str) -> bool {
         || lower.starts_with("data:text/html"))
 }
 
+/// Opens a component's `href`, unless its scheme is blocked, as Astryx's
+/// `useLinkComponent` drops such a destination.
+pub(crate) fn open_href(href: &str, cx: &App) {
+    if is_safe_url(href) {
+        cx.open_url(href);
+    }
+}
+
 impl RenderOnce for Citation {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base_tokens = cx.tokens();

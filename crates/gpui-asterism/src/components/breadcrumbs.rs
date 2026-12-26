@@ -18,6 +18,7 @@ use gpui::accesskit::AriaCurrent;
 use super::{
     DropdownMenu, DropdownMenuEntry, ElementSize, PopoverAlignment, PopoverPlacement, Text,
     TextColor, TextRole, TextWeight, astryx_values,
+    citation::open_href,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
 };
@@ -321,7 +322,7 @@ impl RenderOnce for Breadcrumbs {
                             on_click(event, window, cx);
                         }
                         if let Some(href) = &href {
-                            cx.open_url(href);
+                            open_href(href, cx);
                         }
                     })
                     .into_any_element()

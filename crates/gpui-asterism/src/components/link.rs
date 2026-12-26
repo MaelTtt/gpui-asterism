@@ -16,6 +16,7 @@ use crate::{
 
 use super::{
     AstryxValue as _, Text, TextColor, TextRole, TextSize, TextWeight, Tooltip,
+    citation::open_href,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     selection::link_menu,
@@ -374,7 +375,7 @@ impl RenderOnce for Link {
                             on_click(event, window, cx);
                         }
                         if let Some(href) = &href {
-                            cx.open_url(href);
+                            open_href(href, cx);
                         }
                     })
             })

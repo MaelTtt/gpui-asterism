@@ -10349,6 +10349,40 @@ fn links_in_a_top_nav_heading_do_not_open_its_menu(cx: &mut TestAppContext) {
     assert!(!is_shown(cx, "Switch port"));
 }
 
+#[gpui::test]
+fn a_script_address_is_not_opened(cx: &mut TestAppContext) {
+    const SCRIPT: &str = "javascript:alert(1)";
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let count = clicks.clone();
+            div()
+                .flex()
+                .flex_col()
+                .child(
+                    Button::new("button", "Button")
+                        .href(SCRIPT)
+                        .on_click(move |_, _, _| count.set(count.get() + 1)),
+                )
+                .child(Link::new("link", "Link").href(SCRIPT))
+                .child(SideNavItem::new("item", "Item").href(SCRIPT))
+                .child(Markdown::new("markdown", format!("[Text]({SCRIPT})")))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    for label in ["Button", "Link", "Item", "Text"] {
+        // A Markdown may leave out a link it cannot open.
+        let shown = cx.update(|window, _| window.try_find_by_label(label).is_some());
+        if shown {
+            click_label(cx, label);
+        }
+        assert_eq!(cx.opened_url(), None, "{label}");
+    }
+    assert_eq!(clicks.get(), 1, "the app still hears of the press");
+}
+
 /// A side navigation whose heading, a link too, opens a menu.
 fn side_heading_menu(collapsed: bool, linked: bool) -> impl Fn() -> AnyElement + 'static {
     move || {

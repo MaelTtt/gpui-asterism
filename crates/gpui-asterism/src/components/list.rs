@@ -17,6 +17,7 @@ use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, Tooltip, astryx_values,
+    citation::open_href,
     focus::ControlFocus,
     glide::Glide,
     list_reorder::{MOVING_OPACITY, Reorderable, RowReorder, Session},
@@ -1124,7 +1125,7 @@ impl RenderOnce for ListItem {
                     return;
                 }
                 if let Some(href) = &href {
-                    cx.open_url(href);
+                    open_href(href, cx);
                 }
                 if let Some(on_click) = &on_click {
                     on_click(event, window, cx);

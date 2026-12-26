@@ -24,6 +24,7 @@ use crate::{
     components::{
         Blockquote, Checkbox, CheckboxList, CheckboxListItem, Citation, CitationVariant, CodeBlock,
         ControlSize, List, ListDensity, ListEdge, ListItem, ScrollAxis, ScrollableArea,
+        citation::open_href,
         decoration::DecorationLine,
         flow::{
             BoxAlign, BoxContent, BoxPiece, Fill, Flow, FlowFont, FlowLink, Piece, Shade, TextPiece,
@@ -347,7 +348,7 @@ impl<'a> Renderer<'a> {
                 }
                 // Only an address with a scheme leads out of the app.
                 if has_scheme(&url) {
-                    cx.open_url(&url);
+                    open_href(&url, cx);
                 } else if let (Some(headings), Some(id)) = (&headings, url.strip_prefix('#')) {
                     headings.scroll_to(id, window);
                 }

@@ -14,7 +14,10 @@ use gpui::{
 use crate::mirror::{self, div};
 use unicode_segmentation::UnicodeSegmentation as _;
 
-use super::{Tooltip, focus::ControlFocus, icon::current_color_icon, wrapped_text::wrapped_text};
+use super::{
+    Tooltip, citation::open_href, focus::ControlFocus, icon::current_color_icon,
+    wrapped_text::wrapped_text,
+};
 use crate::{
     AsterismStyled as _,
     components::{AstryxValue as _, astryx_values},
@@ -813,7 +816,7 @@ impl RenderOnce for Avatar {
                         on_click(event, window, cx);
                     }
                     if let Some(href) = &link {
-                        cx.open_url(href);
+                        open_href(href, cx);
                     }
                 })
                 .child(content)

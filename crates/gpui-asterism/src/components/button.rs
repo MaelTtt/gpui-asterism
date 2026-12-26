@@ -16,7 +16,9 @@ use gpui::accesskit::AriaCurrent;
 
 use super::{
     ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, RowLayer, Spinner, SpinnerShade,
-    SpinnerSize, ThemedBox, Tooltip, drop_shadows,
+    SpinnerSize, ThemedBox, Tooltip,
+    citation::open_href,
+    drop_shadows,
     focus::{ControlFocus, INERT},
     padding_box, themed_padding_inline,
     truncate::truncated_line,
@@ -728,7 +730,7 @@ impl RenderOnce for Button {
                                 .detach();
                         }
                         if let Some(href) = &link {
-                            cx.open_url(href);
+                            open_href(href, cx);
                         }
                     })
                 },

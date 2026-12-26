@@ -23,6 +23,7 @@ use gpui::accesskit::AriaCurrent;
 use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, Icon, Link, NavIcon, PopoverAlignment,
     PopoverPlacement, SpacingStep, TextColor, TextSize, TextWeight, Tooltip,
+    citation::open_href,
     focus::ControlFocus,
     focus_within::focus_within,
     icon::{Glyph, current_color_icon, icon as painted_icon, turned},
@@ -989,7 +990,7 @@ impl RenderOnce for SideNavHeading {
                         if let Some(cb) = &on_click {
                             cb(event, window, cx);
                         }
-                        cx.open_url(&href);
+                        open_href(&href, cx);
                     });
                 btn.style().refine(&self.style);
                 btn.into_any_element()
@@ -1256,7 +1257,7 @@ impl RenderOnce for SideNavHeading {
                                 if let Some(cb) = &on_click {
                                     cb(event, window, cx);
                                 }
-                                cx.open_url(&href);
+                                open_href(&href, cx);
                             })
                             .when_some(icon_el, |d, ic| d.child(ic))
                             .child(build_text_column())
@@ -1283,7 +1284,7 @@ impl RenderOnce for SideNavHeading {
                     if let Some(cb) = &on_click {
                         cb(event, window, cx);
                     }
-                    cx.open_url(&href);
+                    open_href(&href, cx);
                 })
                 .when_some(icon_el, |d, ic| d.child(ic))
                 .child(build_text_column())
@@ -1854,7 +1855,7 @@ impl RenderOnce for SideNavItem {
                                 cb(event, window, cx);
                             }
                             if let Some(url) = &href {
-                                cx.open_url(url);
+                                open_href(url, cx);
                             }
                         })
                 })
@@ -1995,7 +1996,7 @@ impl RenderOnce for SideNavItem {
                                 cb(event, window, cx);
                             }
                             if let Some(url) = &href {
-                                cx.open_url(url);
+                                open_href(url, cx);
                             }
                         })
                 })
@@ -2117,7 +2118,7 @@ impl RenderOnce for SideNavItem {
                                 cb(event, window, cx);
                             }
                             if let Some(url) = &href {
-                                cx.open_url(url);
+                                open_href(url, cx);
                             }
                         })
                 })
