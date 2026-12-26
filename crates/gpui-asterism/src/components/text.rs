@@ -138,8 +138,6 @@ impl TextWeight {
     }
 }
 
-/// A type style with a theme's `text` or `heading` rule applied: its font
-/// family, size, weight and line height.
 /// A font size by Astryx's `TextSize` name, from the `--font-size-*`
 /// tokens. It replaces the type's size and keeps its line height.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -189,6 +187,8 @@ pub enum TextJustify {
 
 astryx_values!(TextJustify { Start => "start", Center => "center", End => "end" });
 
+/// A type style with a theme's `text` or `heading` rule applied: its font
+/// family, size, weight and line height.
 fn themed_type(
     style: &ComponentStyle<'_>,
     theme: &Theme,
