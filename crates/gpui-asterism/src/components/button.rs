@@ -12,7 +12,7 @@ use crate::{
     aria::{Aria as _, ControlStates},
     mirror::{self, div},
 };
-use gpui::accesskit::AriaCurrent;
+use gpui::accesskit::{AriaCurrent, HasPopup};
 
 use super::{
     ElementSize, Elevation, GROUP_DISABLED_OPACITY, GroupMember, RowLayer, Spinner, SpinnerShade,
@@ -91,6 +91,7 @@ pub struct Button {
     shown_label: Option<SharedString>,
     toggled: Option<bool>,
     expanded: Option<bool>,
+    popup: Option<HasPopup>,
     on_click: Option<ClickHandler>,
     click_action: Option<ClickAction>,
     children: Vec<AnyElement>,
@@ -129,6 +130,7 @@ impl Button {
             shown_label: None,
             toggled: None,
             expanded: None,
+            popup: None,
             on_click: None,
             click_action: None,
             children: Vec::new(),
@@ -358,6 +360,13 @@ impl Button {
     pub(crate) fn expanded(mut self, open: bool) -> Self {
         self.expanded = Some(open);
         self
+    }
+
+    /// Announces the `popup` this button opens, and whether it is open.
+    #[must_use]
+    pub(crate) fn opens(mut self, popup: HasPopup, open: bool) -> Self {
+        self.popup = Some(popup);
+        self.expanded(open)
     }
 
     #[must_use]
@@ -693,12 +702,15 @@ impl RenderOnce for Button {
                     busy: loading || self.states.busy,
                     ..self.states
                 };
-                let current = self.current;
-                if states == ControlStates::default() && current.is_none() {
+                let (current, popup) = (self.current, self.popup);
+                if states == ControlStates::default() && current.is_none() && popup.is_none() {
                     return this;
                 }
                 this.aria(move |node| {
                     states.write(node);
+                    if let Some(popup) = popup {
+                        node.set_has_popup(popup);
+                    }
                     if let Some(current) = current {
                         node.set_aria_current(current);
                     }
@@ -935,6 +947,13 @@ impl IconButton {
     #[must_use]
     pub(super) fn announces(mut self, states: ControlStates) -> Self {
         self.button.states = states;
+        self
+    }
+
+    /// See [`Button::opens`].
+    #[must_use]
+    pub(crate) fn opens(mut self, popup: HasPopup, open: bool) -> Self {
+        self.button = self.button.opens(popup, open);
         self
     }
 

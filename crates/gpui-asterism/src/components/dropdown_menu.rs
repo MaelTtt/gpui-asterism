@@ -22,6 +22,7 @@ use gpui::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, NoAction, ParentElement as _, Pixels, Point,
     Refineable as _, RenderOnce, Role, ScrollHandle, SharedString, Stateful,
     StatefulInteractiveElement as _, StyleRefinement, Styled as _, Task, Window,
+    accesskit::HasPopup,
     base::{
         CheckboxState, DeferredPopover, FocusTrapElement as _, GlobalState, LayoutDirection, Popup,
         actions::{
@@ -43,7 +44,7 @@ use super::{
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, IconSlot, current_color_icon},
     padding_box,
-    popover::{Placed, anchor, place, toward},
+    popover::{Placed, PopupTrigger, anchor, place, toward},
     radio,
     scroll_chain::{ContainScroll as _, scroll_handle},
     tooltip::entrance,
@@ -52,6 +53,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::Aria as _,
     components::{AstryxValue as _, astryx_values},
     fade::{self, Fade},
     i18n::translate,
@@ -702,7 +704,7 @@ impl From<DropdownMenuDivider> for DropdownMenuEntry {
 pub struct DropdownMenu {
     id: ElementId,
     button: Option<Button>,
-    trigger: Option<AnyElement>,
+    trigger: Option<PopupTrigger>,
     has_chevron: bool,
     open: Option<bool>,
     on_open_change: Option<OpenChange>,
@@ -764,8 +766,8 @@ impl DropdownMenu {
     /// `renderTrigger`): clicking it, or Enter, Space or Down while it has
     /// focus, opens the menu.
     #[must_use]
-    pub fn trigger(mut self, trigger: impl IntoElement) -> Self {
-        self.trigger = Some(trigger.into_any_element());
+    pub fn trigger(mut self, trigger: impl IntoElement + 'static) -> Self {
+        self.trigger = Some(PopupTrigger::new(trigger));
         self
     }
 
@@ -1132,8 +1134,13 @@ impl RenderOnce for DropdownMenu {
                 |button| button.label().clone(),
             ),
         };
+        let popup = if self.header.is_some() || self.footer.is_some() {
+            HasPopup::Dialog
+        } else {
+            HasPopup::Menu
+        };
         let trigger = match self.trigger {
-            Some(trigger) => trigger,
+            Some(trigger) => trigger.element(popup, open),
             None => {
                 let button = self
                     .button
@@ -1143,6 +1150,7 @@ impl RenderOnce for DropdownMenu {
                 let rem = f32::from(window.rem_size());
                 button
                     .selected(open)
+                    .opens(popup, open)
                     .when(chevron, |button| {
                         button.child(
                             div()
@@ -2792,6 +2800,15 @@ impl RenderOnce for MenuRow {
                 .accessibility_label(label.clone())
                 .when_some(description.clone(), |this, description| {
                     this.aria_description(description)
+                })
+                .map(|this| match kind {
+                    RowKind::Checkbox(checked) | RowKind::Radio(checked) => {
+                        this.aria_toggled(checked.into())
+                    }
+                    RowKind::SubMenu(open) => this
+                        .aria_expanded(open)
+                        .aria(|node| node.set_has_popup(HasPopup::Menu)),
+                    RowKind::Item => this,
                 })
                 .relative()
                 .w_full()

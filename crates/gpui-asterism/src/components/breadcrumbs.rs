@@ -13,7 +13,7 @@ use crate::{
     aria::Aria as _,
     mirror::{self, div},
 };
-use gpui::accesskit::AriaCurrent;
+use gpui::accesskit::{AriaCurrent, HasPopup};
 
 use super::{
     DropdownMenu, DropdownMenuEntry, ElementSize, PopoverAlignment, PopoverPlacement, Text,
@@ -225,6 +225,7 @@ impl RenderOnce for Breadcrumbs {
             // The look of the current page is only for a marked one.
             let is_page = current || (item.current.is_none() && !marked && i == last);
             let action = !current && (item.href.is_some() || item.on_click.is_some());
+            let opens_menu = item.menu.is_some();
             let content = |label_text: AnyElement, icon: Option<AnyElement>| {
                 div()
                     .flex()
@@ -263,7 +264,14 @@ impl RenderOnce for Breadcrumbs {
                     .text_color(link_color)
                     .cursor(CursorStyle::PointingHand)
                     .accessibility_label(label)
-                    .when(is_page, |this| this.aria_current(AriaCurrent::Page))
+                    .aria(move |node| {
+                        if is_page {
+                            node.set_aria_current(AriaCurrent::Page);
+                        }
+                        if opens_menu {
+                            node.set_has_popup(HasPopup::Menu);
+                        }
+                    })
                     .child(content(text, icon))
                     .child(
                         canvas(

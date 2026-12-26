@@ -5814,6 +5814,94 @@ fn a_tab_menu_picks_its_options_and_gives_focus_back(cx: &mut TestAppContext) {
     click(cx, 100.0, 16.0);
     assert!(!menu_surface_shown(cx), "the trigger toggles it closed");
 }
+
+#[gpui::test]
+fn a_press_in_a_tab_menu_picks_the_option_it_ends_on(cx: &mut TestAppContext) {
+    let left = MouseButton::Left;
+    let value = Rc::new(RefCell::new(SharedString::from("home")));
+    let picks = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount(cx, tab_menu_list(&value, &picks));
+    activate(cx);
+    let open = |cx: &mut VisualTestContext| {
+        click(cx, 100.0, 16.0);
+        settle(cx);
+        assert!(menu_surface_shown(cx));
+        let (x, y) = center_of(cx, "Settings");
+        point(px(x), px(y))
+    };
+
+    let settings = open(cx);
+    hold(cx, settings, left);
+    let billing = slide_to(cx, "Billing", left);
+    let_go(cx, billing, left);
+    assert_eq!(*picks.borrow(), ["billing"]);
+    assert!(!menu_surface_shown(cx));
+
+    // The option slid over has focus. Let go on the heading, nothing happens.
+    let settings = open(cx);
+    hold(cx, settings, left);
+    cx.simulate_mouse_move(billing, Some(left), Modifiers::default());
+    settle(cx);
+    assert_eq!(focused_node(cx).as_deref(), Some("Billing"));
+    let_go(cx, settings - point(px(0.0), px(28.0)), left);
+    assert!(menu_surface_shown(cx), "let go on the heading");
+    assert_eq!(picks.borrow().len(), 1);
+
+    // Outside, it closes; a click picks once.
+    hold(cx, settings, left);
+    let_go(cx, point(px(600.0), px(500.0)), left);
+    assert!(!menu_surface_shown(cx), "let go outside");
+    let settings = open(cx);
+    click(cx, settings.x.into(), settings.y.into());
+    assert_eq!(*picks.borrow(), ["billing", "settings"]);
+}
+
+#[gpui::test]
+fn menus_and_popovers_tell_what_they_open_and_what_is_checked(cx: &mut TestAppContext) {
+    use gpui::accesskit::HasPopup;
+    let open = Rc::new(Cell::new(false));
+    let shown = open.clone();
+    let cx = mount(cx, move || {
+        let open = shown.get();
+        div()
+            .flex()
+            .child(
+                DropdownMenu::new("view")
+                    .button(Button::new("view-button", "View"))
+                    .open(open)
+                    .child(DropdownMenuCheckboxItem::new("Wrap").checked(true))
+                    .child(DropdownMenuCheckboxItem::new("Grid"))
+                    .child(DropdownMenuSubMenu::new("More")),
+            )
+            .child(Popover::new("filters", IconButton::new("f", "Filters", "f")).open(open))
+            .child(DateInput::new("day", "Day"))
+            .into_any_element()
+    });
+    let popups = |cx: &mut VisualTestContext| {
+        let nodes = written_nodes(cx);
+        let find = |label: &str| {
+            let node = nodes.iter().find(|node| node.label() == Some(label));
+            let node = node.unwrap_or_else(|| panic!("no {label}: {nodes:?}"));
+            (node.has_popup(), node.is_expanded())
+        };
+        (find("View"), find("Filters"))
+    };
+    let dialog = Some(HasPopup::Dialog);
+    let menu = Some(HasPopup::Menu);
+    assert_eq!(popups(cx), ((menu, Some(false)), (dialog, Some(false))));
+    open.set(true);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(popups(cx), ((menu, Some(true)), (dialog, Some(true))));
+    assert_eq!(written_node(cx, "More").has_popup(), menu);
+    let rows = nodes_with_role(cx, "MenuItemCheckBox");
+    let checked: Vec<_> = rows.iter().map(|node| node["toggled"].as_str()).collect();
+    assert_eq!(checked, [Some("True"), Some("False")]);
+    // A date field says whether its calendar shows, as a combo box.
+    let day = nodes_with_role(cx, "ComboBox");
+    assert_eq!(day.len(), 1);
+    assert_eq!(day[0]["expanded"], false);
+}
 /// The quads with a border in the focus outline color: the focus ring's.
 fn focus_ring_quads(cx: &mut VisualTestContext) -> Vec<gpui::Bounds<gpui::ScaledPixels>> {
     cx.update(|window, cx| {
@@ -19093,10 +19181,13 @@ fn mount_date_input(
     (cx, due)
 }
 
-/// The date field's text, and whether it has focus.
+/// The date or time field's text, and whether it has focus. A field with a
+/// calendar is a combo box.
 fn date_text(cx: &mut VisualTestContext) -> (String, bool) {
     cx.update(|window, _| {
-        let text = window.find_all_by_role(Role::TextInput).remove(0);
+        let mut fields = window.find_all_by_role(Role::ComboBox);
+        fields.extend(window.find_all_by_role(Role::TextInput));
+        let text = fields.remove(0);
         let value = text.value().unwrap_or_default().to_owned();
         (value, text.focused() == Some(true))
     })
@@ -19109,7 +19200,7 @@ fn date_calendar_shown(cx: &mut VisualTestContext) -> bool {
 
 fn click_date_text(cx: &mut VisualTestContext) {
     let center = cx.update(|window, _| {
-        let text = window.find_all_by_role(Role::TextInput).remove(0);
+        let text = window.find_all_by_role(Role::ComboBox).remove(0);
         text.bounds().center()
     });
     click(cx, center.x.into(), center.y.into());

@@ -933,7 +933,7 @@ impl DateTimeInput {
                 placeholder,
                 value: text,
                 locked,
-                options: None,
+                popup: Some(popup.is_open(cx)),
                 handlers,
             },
             t,
@@ -1113,7 +1113,7 @@ impl DateTimeInput {
                 placeholder,
                 value: text,
                 locked,
-                options: self.time_option_interval.map(|_| open),
+                popup: self.time_option_interval.map(|_| open),
                 handlers,
             },
             t,
@@ -1248,7 +1248,7 @@ impl DateTimeInput {
                 read_only: false,
                 masked: false,
                 rows: 1,
-                search: text.options.map(Some),
+                search: text.popup.map(Some),
                 right_to_left: crate::mirror::is_rtl(),
             },
             style: editor_style(t),
@@ -1270,8 +1270,8 @@ struct Text {
     placeholder: SharedString,
     value: SharedString,
     locked: bool,
-    /// With a list of options, whether it is open.
-    options: Option<bool>,
+    /// With a calendar or a list of options, whether it is open.
+    popup: Option<bool>,
     handlers: Handlers,
 }
 

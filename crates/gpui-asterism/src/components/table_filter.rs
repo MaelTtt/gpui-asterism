@@ -12,6 +12,7 @@ use gpui::{
 };
 
 use crate::mirror::div;
+use gpui::accesskit::HasPopup;
 
 use super::{
     Button, ButtonVariant, ElementSize, MultiSelector, NumberInput, Popover, PopoverAlignment,
@@ -409,7 +410,7 @@ pub(crate) fn popover_trigger(
                         .text_color(color.hsla())
                         .child(current_color_icon(Glyph::Funnel.of(icons), rem, 0.0)),
                 )
-                .expanded(open)
+                .opens(HasPopup::Dialog, open)
                 .w(px(side))
                 .h(px(side)),
         );

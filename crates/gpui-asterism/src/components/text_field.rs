@@ -151,7 +151,7 @@ pub(super) struct EngineConfig {
     /// Multi-line fields only: the visible rows.
     pub(super) rows: usize,
     /// One-line fields only: that it searches, or, with a list of options
-    /// under it, whether that shows any.
+    /// or a calendar under it, whether that shows.
     pub(super) search: Option<Option<bool>>,
     pub(super) right_to_left: bool,
 }

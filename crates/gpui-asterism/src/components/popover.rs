@@ -1,11 +1,12 @@
-use std::{cell::Cell, rc::Rc};
+use std::{any::Any, cell::Cell, rc::Rc};
 
 use asterism_tokens::Component;
 use gpui::{
-    Anchor, AnyElement, App, Bounds, Element, ElementId, Entity, FocusHandle, Focusable as _,
-    GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement, LayoutId,
-    ParentElement as _, Pixels, Point, RenderOnce, SharedString, Size, Stateful,
+    Anchor, AnyElement, App, Bounds, Element, ElementId, Empty, Entity, FocusHandle,
+    Focusable as _, GlobalElementId, InspectorElementId, InteractiveElement as _, IntoElement,
+    LayoutId, ParentElement as _, Pixels, Point, RenderOnce, SharedString, Size, Stateful,
     StatefulInteractiveElement as _, Styled as _, Window,
+    accesskit::HasPopup,
     base::{FocusTrapElement as _, LayoutDirection},
     canvas, point,
     prelude::FluentBuilder as _,
@@ -15,7 +16,7 @@ use gpui::{
 use crate::mirror::{Div, div, on_layer};
 
 use super::{
-    Button, ButtonVariant, SpacingStep, drop_shadows,
+    Button, ButtonVariant, IconButton, SpacingStep, drop_shadows,
     focus::{ControlFocus, is_focus_visible, on_inert},
     menu_hover::MenuHover,
     padding_box,
@@ -591,6 +592,32 @@ pub(super) fn capped(
         .show_scrollbar(&scroll)
 }
 
+/// What opens a popup. A library button is told what it opens and whether
+/// that is open, to announce it; any other element is drawn as it is.
+pub(super) struct PopupTrigger(Box<dyn FnOnce(HasPopup, bool) -> AnyElement>);
+
+impl PopupTrigger {
+    pub(super) fn new<E: IntoElement + 'static>(trigger: E) -> Self {
+        fn take<T: 'static>(trigger: &mut dyn Any) -> Option<T> {
+            trigger.downcast_mut::<Option<T>>().and_then(Option::take)
+        }
+        Self(Box::new(move |popup, open| {
+            let mut trigger = Some(trigger);
+            if let Some(button) = take::<Button>(&mut trigger) {
+                return button.opens(popup, open).into_any_element();
+            }
+            if let Some(button) = take::<IconButton>(&mut trigger) {
+                return button.opens(popup, open).into_any_element();
+            }
+            trigger.map_or_else(|| Empty.into_any_element(), IntoElement::into_any_element)
+        }))
+    }
+
+    pub(super) fn element(self, popup: HasPopup, open: bool) -> AnyElement {
+        (self.0)(popup, open)
+    }
+}
+
 /// Content that opens over the page next to its trigger, as Astryx's
 /// `Popover`: a raised surface (the popover background, the container
 /// radius, the low shadow), at least as wide as the trigger unless given a
@@ -614,7 +641,7 @@ pub(super) fn capped(
 #[derive(IntoElement)]
 pub struct Popover {
     id: ElementId,
-    trigger: AnyElement,
+    trigger: PopupTrigger,
     content: Option<AnyElement>,
     placement: PopoverPlacement,
     alignment: PopoverAlignment,
@@ -632,10 +659,10 @@ pub struct Popover {
 }
 
 impl Popover {
-    pub fn new(id: impl Into<ElementId>, trigger: impl IntoElement) -> Self {
+    pub fn new(id: impl Into<ElementId>, trigger: impl IntoElement + 'static) -> Self {
         Self {
             id: id.into(),
-            trigger: trigger.into_any_element(),
+            trigger: PopupTrigger::new(trigger),
             content: None,
             placement: PopoverPlacement::default(),
             alignment: PopoverAlignment::default(),
@@ -842,7 +869,7 @@ impl RenderOnce for Popover {
                         .relative()
                         .flex()
                         .when(fills, |this| this.flex_col().w_full())
-                        .child(trigger)
+                        .child(trigger.element(HasPopup::Dialog, open))
                         .child(placed.measure_trigger(open));
                     match hover {
                         Some(hover) => trigger

@@ -14,9 +14,10 @@ use gpui::{
     AnyElement, App, Bounds, ClickEvent, ContentMask, Element, ElementId, Entity, FocusHandle,
     Font, FontFeatures, FontStyle, FontWeight, GlobalElementId, InspectorElementId,
     InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId, MouseButton,
-    MouseDownEvent, NoAction, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role,
-    ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, TextRun,
-    Window,
+    MouseDownEvent, MouseUpEvent, NoAction, ParentElement as _, Pixels, Refineable as _,
+    RenderOnce, Role, ScrollHandle, SharedString, StatefulInteractiveElement as _, StyleRefinement,
+    Styled, TextRun, Window,
+    accesskit::HasPopup,
     base::{
         DeferredPopover, GlobalState, Popup,
         actions::{Cancel, SelectDown, SelectFirst, SelectLast, SelectUp},
@@ -45,6 +46,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::Aria as _,
     container::{self, AlignsEdges, Container},
     fade::{self, current_backdrop},
     i18n::translate,
@@ -1062,6 +1064,16 @@ struct MenuOpen {
     /// Registers the menu as a popup opened from inside any popover the list
     /// sits in, so a press in it is not a press outside that popover.
     layer: Option<DeferredPopover>,
+    press: Rc<MenuPress>,
+}
+
+/// The press held in an open menu, which picks the option it is let go on
+/// (Astryx's `useMenuPress`).
+#[derive(Default)]
+struct MenuPress {
+    held: Cell<bool>,
+    /// The option it began on.
+    began: Cell<Option<usize>>,
 }
 
 fn set_open(state: &Entity<MenuOpen>, open: bool, window: &mut Window, cx: &mut App) {
@@ -1199,6 +1211,8 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
         .selected(selected)
         .accessibility_label(name)
         .set_position(position.0, position.1)
+        .aria_expanded(open)
+        .aria(|node| node.set_has_popup(HasPopup::Menu))
         .relative()
         .flex()
         .flex_shrink_0()
@@ -1318,13 +1332,18 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
     let (escape, tab) = (close.clone(), close.clone());
     // A press on the trigger toggles the menu itself.
     let press_out = {
-        let (close, geometry) = (close.clone(), placed.geometry.clone());
+        let (close, placed) = (close.clone(), placed.clone());
         move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
-            let on_trigger = geometry
-                .read(cx)
-                .trigger
-                .is_some_and(|bounds| bounds.contains(&event.position));
-            if !on_trigger {
+            if !placed.over_trigger(event.position, cx) {
+                close(window, cx);
+            }
+        }
+    };
+    let press = state.read(cx).press.clone();
+    let let_go_out = {
+        let (close, placed, press) = (close.clone(), placed.clone(), press.clone());
+        move |event: &MouseUpEvent, window: &mut Window, cx: &mut App| {
+            if press.held.take() && !placed.over_trigger(event.position, cx) {
                 close(window, cx);
             }
         }
@@ -1356,12 +1375,12 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
             };
             let pick = {
                 let (on_change, close, value) = (on_change.clone(), close.clone(), option.value);
-                move |_: &ClickEvent, window: &mut Window, cx: &mut App| {
+                Rc::new(move |window: &mut Window, cx: &mut App| {
                     if let Some(on_change) = &on_change {
                         on_change(&value, window, cx);
                     }
                     close(window, cx);
-                }
+                })
             };
             mirror::Button::new(named(format!("option-{k}-row")))
                 .role(Role::MenuItemRadio)
@@ -1369,6 +1388,28 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
                 // Options are reached with the arrow keys, never Tab.
                 .tab_stop(false)
                 .accessibility_label(option.label.clone())
+                .aria_toggled(is_selected.into())
+                .on_mouse_down(MouseButton::Left, {
+                    let press = press.clone();
+                    move |_, _, _| press.began.set(Some(k))
+                })
+                .on_mouse_move({
+                    let (press, handle) = (press.clone(), focus.handle.clone());
+                    move |_, window, cx| {
+                        if press.held.get() && !handle.is_focused(window) {
+                            window.focus(&handle, cx);
+                        }
+                    }
+                })
+                // A press that ends where it began is a click.
+                .on_mouse_up(MouseButton::Left, {
+                    let (press, pick) = (press.clone(), pick.clone());
+                    move |_, window, cx| {
+                        if press.held.take() && press.began.get() != Some(k) {
+                            pick(window, cx);
+                        }
+                    }
+                })
                 .relative()
                 .w_full()
                 .flex_row()
@@ -1389,7 +1430,7 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
                 .text_color(c.text_primary.hsla())
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover.hsla()))
-                .on_click(pick)
+                .on_click(move |_: &ClickEvent, window, cx| pick(window, cx))
                 .child(
                     div()
                         .flex()
@@ -1481,6 +1522,15 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
         .max_w(room)
         .font_stack(&font)
         .on_mouse_down_out(press_out)
+        .capture_any_mouse_down({
+            let press = press.clone();
+            move |event, _, _| {
+                press.held.set(event.button == MouseButton::Left);
+                press.began.set(None);
+            }
+        })
+        .on_mouse_up(MouseButton::Left, move |_, _, _| press.held.set(false))
+        .on_mouse_up_out(MouseButton::Left, let_go_out)
         .when(!outset.is_empty(), |this| {
             this.child(drop_shadows(outset, [radius; 4], 0.0))
         })

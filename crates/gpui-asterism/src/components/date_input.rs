@@ -29,8 +29,8 @@ use super::{
     focus::hover_group,
     form_layout::current_form,
     text_field::{
-        EditorSlot, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync, control_type,
-        editor_style, input_box,
+        EditorSlot, EngineConfig, FieldFrame, FieldProps, FocusChangeHandler, Handlers, Sync,
+        control_type, editor_style, input_box,
     },
 };
 use crate::{
@@ -683,7 +683,10 @@ impl RenderOnce for DateInput {
             blur: on_text_focus(false, self.on_blur.take()),
         };
         let sync = Sync {
-            config: f.engine_config(false, 1),
+            config: EngineConfig {
+                search: Some(Some(popup.is_open(cx))),
+                ..f.engine_config(false, 1)
+            },
             style: editor_style(t),
             paddings: Default::default(),
             value: text,
