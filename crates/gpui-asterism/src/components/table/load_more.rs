@@ -9,7 +9,7 @@ use gpui::{
     SharedString, Styled as _, Window, canvas, point, px,
 };
 
-use super::{
+use crate::components::{
     Button,
     focus_within::{FocusWithin, focus_within},
 };

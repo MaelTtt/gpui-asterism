@@ -124,11 +124,6 @@ mod status_dot;
 mod stepper;
 mod switch;
 mod table;
-mod table_filter;
-mod table_load_more;
-mod table_pagination;
-mod table_selection_toolbar;
-mod table_sticky;
 mod tabs;
 mod text;
 mod text_area;
@@ -301,17 +296,12 @@ pub use stepper::{
 pub use switch::{Switch, SwitchLabelPosition, SwitchLabelSpacing};
 pub use table::{
     ColumnWidth, Table, TableBody, TableCell, TableColumn, TableColumnAlign, TableColumnOption,
-    TableColumnSettings, TableDensity, TableDividers, TableFooter, TableHeader, TableHeaderCell,
-    TableRow, TableRowStatus, TableSortDirection, TableSortEntry, TableTextOverflow,
-    TableTreeIndent, TableVerticalAlign,
-};
-pub use table_filter::{TableFilter, TableFilterValue, TableFilterVariant};
-pub use table_load_more::TableLoadTrigger;
-pub use table_pagination::{
+    TableColumnSettings, TableDensity, TableDividers, TableFilter, TableFilterValue,
+    TableFilterVariant, TableFooter, TableHeader, TableHeaderCell, TableLoadTrigger,
     TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
-    paginate,
+    TableRow, TableRowStatus, TableSelectionToolbar, TableSortDirection, TableSortEntry,
+    TableTextOverflow, TableTreeIndent, TableVerticalAlign, paginate,
 };
-pub use table_selection_toolbar::TableSelectionToolbar;
 pub use tabs::{Tab, TabList, TabListEdge, TabListLayout, TabListOverflow, TabMenu, TabMenuOption};
 pub use text::{
     Heading, HeadingType, Text, TextColor, TextJustify, TextRole, TextSize, TextWeight,

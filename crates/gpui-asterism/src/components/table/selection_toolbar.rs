@@ -9,7 +9,7 @@ use gpui::{
     SharedString, StyleRefinement, Styled, Window, prelude::FluentBuilder as _,
 };
 
-use super::{
+use crate::components::{
     Button, ButtonVariant, ElementSize, SectionDivider, SectionVariant, Toolbar,
     copied::announcement, search_list::plain_text, wrapped_text::wrapped_content,
 };

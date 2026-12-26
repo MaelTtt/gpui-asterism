@@ -10,7 +10,7 @@ use gpui::{
 
 use crate::mirror::div;
 
-use super::{Pagination, PaginationSize, PaginationVariant, astryx_values};
+use crate::components::{Pagination, PaginationSize, PaginationVariant, astryx_values};
 use crate::{
     i18n::{MessageArg, translate},
     theme::ActiveTheme as _,

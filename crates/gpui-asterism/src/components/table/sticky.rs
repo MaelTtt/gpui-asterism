@@ -11,7 +11,7 @@ use gpui::{
     size,
 };
 
-use super::table::css_ease;
+use super::tree::css_ease;
 use crate::mirror::{is_rtl, turned, turned_corners};
 
 /// The soft shadow a pinned run casts over the scrolled columns

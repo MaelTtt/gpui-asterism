@@ -14,7 +14,7 @@ use gpui::{
 use crate::mirror::div;
 use gpui::accesskit::HasPopup;
 
-use super::{
+use crate::components::{
     Button, ButtonVariant, ElementSize, MultiSelector, NumberInput, Popover, PopoverAlignment,
     PopoverPlacement, Selector, SelectorOption, TextInput,
     focus::ControlFocus,
@@ -162,7 +162,7 @@ pub enum TableFilterVariant {
     InlineCompact,
 }
 
-super::astryx_values!(TableFilterVariant {
+crate::components::astryx_values!(TableFilterVariant {
     Popover => "popover",
     Inline => "inline",
     InlineCompact => "inline-compact",
