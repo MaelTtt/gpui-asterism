@@ -19,8 +19,8 @@ use super::{
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
     selector_field::{
-        OpenChangeHandler, Opening, TriggerBox, field, named, resolve_status_variant, track_open,
-        trailing_icon, trigger_text, trigger_theme_props,
+        OpenChangeHandler, Opening, TriggerBox, field, hold_closed, named, resolve_status_variant,
+        track_open, trailing_icon, trigger_text, trigger_theme_props,
     },
 };
 use crate::{
@@ -386,7 +386,7 @@ impl RenderOnce for ComplexSelector {
                 }
             }
         };
-        let trigger = div()
+        let trigger = hold_closed(div(), can_open)
             .flex()
             .flex_col()
             .w_full()

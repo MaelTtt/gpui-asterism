@@ -329,13 +329,23 @@ function selectorProps({renderOption, renderValue, ...raw}) {
 // A MultiSelector shows its options' labels alone, and the rest of an option
 // through `renderOption`, as a case does by giving any option an icon, a
 // description or end content. `formatValue` is a template whose `{count}`
-// takes the count.
-function multiSelectorProps({formatValue, ...raw}) {
+// takes the count, and `renderTrigger` the element the props are spread on.
+function multiSelectorProps({formatValue, renderTrigger, ...raw}) {
   const flat = raw.options.flatMap(o => (o?.type === 'section' ? o.options : [o]));
   const rich = flat.some(o => o?.icon || o?.description || o?.endContent);
   return {
     ...selectorProps(raw),
     onChange: () => {},
+    ...(renderTrigger == null
+      ? {}
+      : {
+          renderTrigger: given =>
+            h(
+              coreComponent(renderTrigger.component),
+              {...props(renderTrigger.props), ...given},
+              children(renderTrigger.children),
+            ),
+        }),
     ...(rich && raw.renderOption == null
       ? {
           renderOption: option =>

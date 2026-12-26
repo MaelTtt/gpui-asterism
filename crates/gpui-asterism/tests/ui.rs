@@ -9408,6 +9408,113 @@ fn multi_selector_keeps_typing_in_the_search_after_a_press_between_rows(cx: &mut
     assert_eq!(*opened.borrow(), [true]);
 }
 
+/// The app's own control opens the list, which takes the keys meanwhile and
+/// gives focus back to that control.
+#[gpui::test]
+fn multi_selector_opens_from_the_apps_own_control(cx: &mut TestAppContext) {
+    for has_search in [false, true] {
+        let mut cx = cx.clone();
+        let drawn_open = Rc::new(Cell::new(false));
+        let seen = drawn_open.clone();
+        let (cx, picked, opened) = mount_multi_selector(&mut cx, &[], move |s| {
+            let seen = seen.clone();
+            s.has_search(has_search).render_trigger(move |open, _, _| {
+                seen.set(open);
+                Button::new("own", "Labels")
+            })
+        });
+        press_settled(cx, "enter");
+        assert_eq!(*opened.borrow(), [true]);
+        assert!(drawn_open.get());
+        if has_search {
+            cx.simulate_input("leg");
+            settle(cx);
+            press_settled(cx, "down");
+            press_settled(cx, "enter");
+            assert_eq!(*picked.borrow(), ["legal"]);
+        } else {
+            // Down skips Web, which is disabled; a letter moves too.
+            press_settled(cx, "down");
+            press_settled(cx, "enter");
+            press_settled(cx, "l");
+            press_settled(cx, "space");
+            assert_eq!(*picked.borrow(), ["sales", "legal"]);
+        }
+        assert_eq!(*opened.borrow(), [true], "a choice leaves the list open");
+        press_settled(cx, "escape");
+        assert_eq!(*opened.borrow(), [true, false]);
+        assert!(!drawn_open.get());
+        // Focus is back on the control: Down opens the list from there.
+        press_settled(cx, "down");
+        assert_eq!(*opened.borrow(), [true, false, true]);
+        press_settled(cx, "tab");
+        assert_eq!(*opened.borrow(), [true, false, true, false]);
+        click(cx, 20.0, 16.0);
+        settle(cx);
+        assert_eq!(opened.borrow().last(), Some(&true));
+        click(cx, 20.0, 16.0);
+        settle(cx);
+        assert_eq!(opened.borrow().len(), 6);
+        assert_eq!(opened.borrow().last(), Some(&false));
+    }
+}
+
+/// A press on a selector that can't open leaves focus on what was pressed.
+#[gpui::test]
+fn a_press_on_a_multi_selector_that_stays_closed_keeps_focus(cx: &mut TestAppContext) {
+    for own in [false, true] {
+        for has_search in [false, true] {
+            let mut cx = cx.clone();
+            let (cx, _, opened) = mount_multi_selector(&mut cx, &[], move |s| {
+                s.read_only(true)
+                    .label_hidden(true)
+                    .has_search(has_search)
+                    .when(own, |s| {
+                        s.render_trigger(|_, _, _| Button::new("own", "Labels"))
+                    })
+            });
+            let focused = cx.update(|window, cx| window.focused(cx));
+            assert!(focused.is_some());
+            click(cx, 20.0, 16.0);
+            settle(cx);
+            assert_eq!(cx.update(|window, cx| window.focused(cx)), focused);
+            press_settled(cx, "enter");
+            assert_eq!(cx.update(|window, cx| window.focused(cx)), focused);
+            assert!(opened.borrow().is_empty());
+        }
+    }
+}
+
+/// As above, for the selectors it shares its trigger with.
+#[gpui::test]
+fn a_press_on_a_selector_that_stays_closed_keeps_focus(cx: &mut TestAppContext) {
+    for complex in [false, true] {
+        let mut cx = cx.clone();
+        let cx = mount_in_root(&mut cx, move || {
+            if complex {
+                gpui_asterism::ComplexSelector::new("berth", "Berth")
+                    .label_hidden(true)
+                    .disabled(true)
+                    .into_any_element()
+            } else {
+                Selector::new("fruit", "Fruit")
+                    .label_hidden(true)
+                    .read_only(true)
+                    .has_search(true)
+                    .options(["Apple"])
+                    .into_any_element()
+            }
+        });
+        activate(cx);
+        press(cx, "tab");
+        let focused = cx.update(|window, cx| window.focused(cx));
+        assert!(focused.is_some());
+        click(cx, 20.0, 16.0);
+        settle(cx);
+        assert_eq!(cx.update(|window, cx| window.focused(cx)), focused);
+    }
+}
+
 #[gpui::test]
 fn multi_selector_disabled_and_readonly_stay_closed(cx: &mut TestAppContext) {
     for read_only in [false, true] {

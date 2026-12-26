@@ -536,9 +536,12 @@ masks or slanting a font without italics.
   pointer's position, and one used from the keyboard as the end edge.
 - `MoreMenu` takes `DropdownMenu` rows rather than Astryx's `items` data
   array, and has no `presentation` (see `DropdownMenu`).
-- `MultiSelector` has no bottom-sheet presentation (`presentation`), no
-  trigger of your own (`renderTrigger`, `handleRef`) and no row actions
-  (an option's `action`, which turns the list into a grid). `changeAction`,
+- `MultiSelector` has no bottom-sheet presentation (`presentation`) and no
+  row actions (an option's `action`, which turns the list into a grid).
+  `render_trigger` hands your control whether the list is open rather than
+  props to spread on it, so screen readers hear a plain button; the open
+  list takes focus from it. `open` and `on_open_change` stand in for
+  `handleRef`. `changeAction`,
   `htmlName` and `InputGroup` integration are not ported.
   With `has_search`, Astryx's popup
   is never narrower than the browser's default text input; here it follows

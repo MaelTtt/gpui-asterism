@@ -32,9 +32,9 @@ use super::{
     selector_field::{
         FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening, SelectorState,
         Targets, TriggerBox, TriggerContent, divider_row, empty_row, field, flatten_options,
-        matches_query, named, resolve_status_variant, search_results, search_row, section_group,
-        step_highlight, track_open, trailing_icon, trigger_text, trigger_theme_props,
-        typeahead_match,
+        hold_closed, matches_query, named, resolve_status_variant, search_results, search_row,
+        section_group, step_highlight, track_open, trailing_icon, trigger_text,
+        trigger_theme_props, typeahead_match,
     },
     tooltip::entrance,
     truncate::truncated_line,
@@ -43,6 +43,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    components::copied::announcement,
     container::current_size,
     fade::Fade,
     i18n::{join_list_as, locale, translate},
@@ -94,6 +95,7 @@ pub struct MultiSelectorItem {
 type ValuesHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
 type CreateHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type FormatValue = Rc<dyn Fn(&[MultiSelectorItem]) -> SharedString>;
+type RenderTrigger = Box<dyn FnOnce(bool, &mut Window, &mut App) -> AnyElement>;
 
 /// Astryx's `MultiSelector`: a labeled dropdown field for picking any number
 /// of options from a list of checkboxes.
@@ -147,6 +149,7 @@ pub struct MultiSelector {
     format_value: Option<FormatValue>,
     indicator_position: SelectorIndicatorPosition,
     render_option: Option<RenderOption>,
+    render_trigger: Option<RenderTrigger>,
     has_select_all: bool,
     select_all_label: Option<SharedString>,
     has_search: bool,
@@ -192,6 +195,7 @@ impl MultiSelector {
             format_value: None,
             indicator_position: SelectorIndicatorPosition::Start,
             render_option: None,
+            render_trigger: None,
             has_select_all: false,
             select_all_label: None,
             has_search: false,
@@ -404,6 +408,35 @@ impl MultiSelector {
     ) -> Self {
         self.render_option = Some(Rc::new(move |option, window, cx| {
             render(option, window, cx).into_any_element()
+        }));
+        self
+    }
+
+    /// Opens the list from a control of the app's own, such as an icon
+    /// button, a chip or a glyph in a row, in place of the field. The control
+    /// is handed whether the list is open, to show it. Clicking it opens and
+    /// closes the list, and while it has focus so do Enter, Space, the arrow
+    /// keys and typed letters.
+    ///
+    /// None of the field is drawn: not the label, which names the list, nor
+    /// the description, the status or the clear button. A disabled or
+    /// read-only selector leaves its control to show that it is.
+    ///
+    /// ```no_run
+    /// # use gpui_asterism::*;
+    /// MultiSelector::new("labels", "Labels")
+    ///     .options(["Bug", "Docs"])
+    ///     .render_trigger(|open, _, _| {
+    ///         IconButton::new("labels-button", "Labels", Icon::new(IconName::Menu)).selected(open)
+    ///     });
+    /// ```
+    #[must_use]
+    pub fn render_trigger<E: IntoElement>(
+        mut self,
+        render: impl FnOnce(bool, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.render_trigger = Some(Box::new(move |open, window, cx| {
+            render(open, window, cx).into_any_element()
         }));
         self
     }
@@ -863,71 +896,74 @@ impl RenderOnce for MultiSelector {
                 clear.clone(),
                 highlight.clone(),
             );
-            move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
-                let key = event.keystroke.key.as_str();
-                let modifiers = &event.keystroke.modifiers;
-                if !can_open || modifiers.control || modifiers.alt || modifiers.platform {
-                    return;
-                }
-                if open {
-                    match key {
-                        "escape" => {
-                            request(&false, window, cx);
-                            cx.stop_propagation();
-                        }
-                        _ if has_search => {}
-                        "enter" | "space" => {
-                            if let Some(index) = state.highlighted.get() {
-                                choose(index, window, cx);
-                            }
-                            cx.stop_propagation();
-                        }
-                        _ => {
-                            let current = state.highlighted.get();
-                            let next = match key {
-                                "down" => step(&items, current, Motion::Next),
-                                "up" => step(&items, current, Motion::Previous),
-                                "home" | "pageup" => step(&items, current, Motion::First),
-                                "end" | "pagedown" => step(&items, current, Motion::Last),
-                                _ => {
-                                    let Some(index) = printable_char(event).and_then(|typed| {
-                                        typeahead_match(&items, current, &state, typed)
-                                    }) else {
-                                        return;
-                                    };
-                                    Some(index)
-                                }
-                            };
-                            highlight(next, window);
-                            cx.stop_propagation();
-                        }
-                    }
-                    return;
-                }
-                let mode = match key {
-                    "down" => OpenMode::KeyboardFirst,
-                    "up" => OpenMode::KeyboardLast,
-                    "backspace" | "delete" if can_clear && !has_search => {
-                        state.typed.clear();
-                        clear(window, cx);
-                        cx.stop_propagation();
+            Rc::new(
+                move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
+                    let key = event.keystroke.key.as_str();
+                    let modifiers = &event.keystroke.modifiers;
+                    if !can_open || modifiers.control || modifiers.alt || modifiers.platform {
                         return;
                     }
-                    _ if has_search => return,
-                    _ => {
-                        let Some(index) = printable_char(event)
-                            .and_then(|typed| typeahead_match(&items, None, &state, typed))
-                        else {
-                            return;
-                        };
-                        OpenMode::KeyboardAt(index)
+                    if open {
+                        match key {
+                            "escape" => {
+                                request(&false, window, cx);
+                                cx.stop_propagation();
+                            }
+                            _ if has_search => {}
+                            "enter" | "space" => {
+                                if let Some(index) = state.highlighted.get() {
+                                    choose(index, window, cx);
+                                }
+                                cx.stop_propagation();
+                            }
+                            _ => {
+                                let current = state.highlighted.get();
+                                let next = match key {
+                                    "down" => step(&items, current, Motion::Next),
+                                    "up" => step(&items, current, Motion::Previous),
+                                    "home" | "pageup" => step(&items, current, Motion::First),
+                                    "end" | "pagedown" => step(&items, current, Motion::Last),
+                                    _ => {
+                                        let Some(index) = printable_char(event).and_then(|typed| {
+                                            typeahead_match(&items, current, &state, typed)
+                                        }) else {
+                                            return;
+                                        };
+                                        Some(index)
+                                    }
+                                };
+                                highlight(next, window);
+                                cx.stop_propagation();
+                            }
+                        }
+                        return;
                     }
-                };
-                state.open_mode.set(Some(mode));
-                request(&true, window, cx);
-                cx.stop_propagation();
-            }
+                    let mode = match key {
+                        "down" => OpenMode::KeyboardFirst,
+                        "up" => OpenMode::KeyboardLast,
+                        "backspace" | "delete" if can_clear && !has_search => {
+                            state.typed.clear();
+                            clear(window, cx);
+                            cx.stop_propagation();
+                            return;
+                        }
+                        _ if has_search => return,
+                        _ => {
+                            let Some(index) = printable_char(event)
+                                .and_then(|typed| typeahead_match(&items, None, &state, typed))
+                            else {
+                                return;
+                            };
+                            OpenMode::KeyboardAt(index)
+                        }
+                    };
+                    state.open_mode.set(Some(mode));
+                    request(&true, window, cx);
+                    cx.stop_propagation();
+                },
+            )
         };
+        let list_keys = trigger_keys.clone();
         let trigger_confirm = {
             let (state, choose) = (state.clone(), choose.clone());
             move |_: &Confirm, window: &mut Window, cx: &mut App| {
@@ -1009,36 +1045,60 @@ impl RenderOnce for MultiSelector {
         );
         let boundary = placed.boundary;
         let measure_trigger = placed.clone();
-        let trigger_box = TriggerBox {
-            id: &id,
-            label: self.label.clone(),
-            popup: HasPopup::Listbox,
-            description: described_by([
-                self.description.as_ref(),
-                self.status.as_ref().and_then(InputStatus::message_text),
-                self.disabled_message.as_ref().filter(|_| disabled),
-            ]),
-            variant: self.variant,
-            size,
-            fixed_height: true,
-            plain_frame: false,
-            status: status_type,
-            disabled,
-            can_open,
-            value: said_value,
-            loading: self.loading,
-            said: state.said.borrow().clone(),
-            open,
-            required: self.required && !self.optional,
-            leading,
-            placeholder: said_placeholder,
-            content,
-            clear: clear_button,
-            trailing,
-            themed: &themed,
-            focus: &trigger_focus,
-        }
-        .render(&t, window, cx);
+        // An app's own control keeps its focus to itself, so the open list
+        // takes focus, and the keys with it, and gives it back as it closes.
+        let own_trigger = self.render_trigger.map(|render| {
+            let said = state.said.borrow().clone();
+            div()
+                .flex()
+                .children(said.map(|said| announcement(named(&id, "said"), said)))
+                .child(render(open, window, cx))
+                .into_any_element()
+        });
+        let is_own = own_trigger.is_some();
+        let list_focus = window
+            .use_keyed_state(named(&id, "listbox"), cx, |_, cx| {
+                cx.focus_handle().tab_stop(false)
+            })
+            .read(cx)
+            .clone();
+        let keys_focus = if is_own {
+            list_focus.clone()
+        } else {
+            trigger_handle.clone()
+        };
+        let trigger_box = own_trigger.unwrap_or_else(|| {
+            TriggerBox {
+                id: &id,
+                label: self.label.clone(),
+                popup: HasPopup::Listbox,
+                description: described_by([
+                    self.description.as_ref(),
+                    self.status.as_ref().and_then(InputStatus::message_text),
+                    self.disabled_message.as_ref().filter(|_| disabled),
+                ]),
+                variant: self.variant,
+                size,
+                fixed_height: true,
+                plain_frame: false,
+                status: status_type,
+                disabled,
+                can_open,
+                value: said_value,
+                loading: self.loading,
+                said: state.said.borrow().clone(),
+                open,
+                required: self.required && !self.optional,
+                leading,
+                placeholder: said_placeholder,
+                content,
+                clear: clear_button,
+                trailing,
+                themed: &themed,
+                focus: &trigger_focus,
+            }
+            .render(&t, window, cx)
+        });
         if !open {
             entrance(id.clone(), false, gap, window, cx);
         }
@@ -1058,7 +1118,7 @@ impl RenderOnce for MultiSelector {
         let popup_id = id.clone();
         let label = self.label.clone();
         let loading = self.loading;
-        let fills = self.variant != SelectorVariant::Ghost;
+        let fills = self.variant != SelectorVariant::Ghost && !is_own;
         let search_placeholder = self
             .search_placeholder
             .unwrap_or_else(|| translate(cx, "@astryx.multiSelector.searchPlaceholder", &[]));
@@ -1077,18 +1137,18 @@ impl RenderOnce for MultiSelector {
             .when_some(boundary, gpui::base::Popover::boundary)
             .default_open(default_open)
             .open(open)
-            .when(!has_search, |p| p.track_focus(&trigger_handle))
+            .when(!has_search, |p| p.track_focus(&keys_focus))
             .on_open_change(move |next, window, cx| request(next, window, cx))
             .trigger_with(move |is_open, _, _| {
                 if !is_open {
                     shown.shown.set(false);
                 }
-                div()
+                hold_closed(div(), can_open)
                     .relative()
                     .flex()
                     .flex_col()
                     .when(fills, |this| this.w_full())
-                    .capture_key_down(trigger_keys)
+                    .capture_key_down(move |event, window, cx| trigger_keys(event, window, cx))
                     .capture_action(trigger_confirm)
                     .capture_any_mouse_down(trigger_pointer)
                     .child(trigger_box)
@@ -1115,12 +1175,6 @@ impl RenderOnce for MultiSelector {
                     state.highlighted.set(None);
                 }
 
-                let list_focus = window
-                    .use_keyed_state(named(&list.id, "listbox"), cx, |_, cx| {
-                        cx.focus_handle().tab_stop(false)
-                    })
-                    .read(cx)
-                    .clone();
                 let base = cx.tokens();
                 let popup_scoped = scoped_tokens(&base, TARGETS.popup, &[], cx);
                 let t = popup_scoped.clone().unwrap_or(base);
@@ -1206,8 +1260,9 @@ impl RenderOnce for MultiSelector {
                     }
                 };
                 let on_key = move |event: &KeyDownEvent, window: &mut Window, cx: &mut App| {
-                    let key = event.keystroke.key.as_str();
-                    if key == "enter" || (key == "space" && !has_search) {
+                    if !has_search {
+                        list_keys(event, window, cx);
+                    } else if event.keystroke.key == "enter" {
                         // With nothing highlighted, Enter creates what was
                         // typed.
                         let index = state.highlighted.get().or_else(|| {
@@ -1236,6 +1291,9 @@ impl RenderOnce for MultiSelector {
                 .render(&t, popup_scoped, window, cx)
             });
 
+        if is_own {
+            return popover.into_any_element();
+        }
         let wrapper = Field {
             description: self.description,
             label_tooltip: self
@@ -1260,7 +1318,7 @@ impl RenderOnce for MultiSelector {
             window,
             cx,
         );
-        scope(scoped, wrapped)
+        scope(scoped, wrapped).into_any_element()
     }
 }
 

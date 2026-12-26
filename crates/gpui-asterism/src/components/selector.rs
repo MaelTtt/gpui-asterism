@@ -26,8 +26,8 @@ use super::{
     selector_field::{
         ClearHandler, FlatOption, ListSurface, Motion, OpenChangeHandler, OpenMode, Opening,
         SelectorState, Targets, TriggerBox, divider_row, empty_row, field, find_opening_index,
-        flatten_options, matches_query, named, resolve_status_variant, search_results, search_row,
-        section_group, step_highlight, track_open, trailing_icon, trigger_text,
+        flatten_options, hold_closed, matches_query, named, resolve_status_variant, search_results,
+        search_row, section_group, step_highlight, track_open, trailing_icon, trigger_text,
         trigger_theme_props, typeahead_match,
     },
     tooltip::entrance,
@@ -1139,7 +1139,7 @@ impl RenderOnce for Selector {
                 if !is_open {
                     shown.shown.set(false);
                 }
-                div()
+                hold_closed(div(), can_open)
                     .relative()
                     .flex()
                     .flex_col()

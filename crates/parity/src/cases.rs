@@ -8232,6 +8232,8 @@ struct MultiSelectorProps {
     indicator_position: Option<Astryx<SelectorIndicatorPosition>>,
     /// Written as the element it returns, as `TransferList`'s.
     render_option: Option<Value>,
+    /// Written as the element it returns.
+    render_trigger: Option<ElementProp>,
     #[serde(default)]
     is_default_open: bool,
     width: Option<f32>,
@@ -8248,8 +8250,15 @@ fn multi_selector(
     let _ = p.on_change;
     let entries = selector_entries(p.options, &id)?;
     let drawn_option = render_option(p.render_option, &id, SelectorOption::label)?;
+    let trigger = p
+        .render_trigger
+        .map(|trigger| trigger.build(&id, "opener"))
+        .transpose()?;
     Ok(MultiSelector::new(id, p.label)
         .when_some(drawn_option, MultiSelector::render_option)
+        .when_some(trigger, |sel, trigger| {
+            sel.render_trigger(move |_, _, _| trigger)
+        })
         .options(entries)
         .value(p.value)
         .has_clear(p.has_clear)

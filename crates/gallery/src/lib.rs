@@ -4513,6 +4513,21 @@ impl Render for Gallery {
                                 .value(self.teams.clone())
                                 .options(self.team_options.clone())
                                 .on_change(pick_teams()),
+                        )
+                        .child(
+                            MultiSelector::new("multi-own", "Teams, own button")
+                                .has_search(true)
+                                .value(self.teams.clone())
+                                .options(self.team_options.clone())
+                                .on_change(pick_teams())
+                                .render_trigger(|open, _, _| {
+                                    IconButton::new(
+                                        "multi-own-button",
+                                        "Filter teams",
+                                        Icon::new(IconName::Funnel),
+                                    )
+                                    .selected(open)
+                                }),
                         ),
                 )
                 .child(

@@ -13,7 +13,7 @@ use gpui::{
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement as _, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window, actions,
     base::{
-        actions::{Cancel, SelectDown, SelectFirst, SelectLast, SelectUp},
+        actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
         input::{Input, InputState},
     },
     prelude::FluentBuilder as _,
@@ -757,6 +757,16 @@ impl TriggerBox<'_> {
             .children(focus.ring(t, t.focus.outline_color, radius, bw))
             .into_any_element()
     }
+}
+
+/// Keeps a press or Enter on a `trigger` that opens nothing from GPUI Kit's
+/// popover, which would move focus to its content before it learns that it
+/// stays closed.
+pub(super) fn hold_closed(trigger: Div, can_open: bool) -> Div {
+    trigger.when(!can_open, |this| {
+        this.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_action(|_: &Confirm, _, _| {})
+    })
 }
 
 /// A trigger's value or placeholder on one line, cut with an ellipsis
