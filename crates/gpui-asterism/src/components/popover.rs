@@ -17,6 +17,7 @@ use crate::mirror::{Div, div, on_layer};
 use super::{
     Button, ButtonVariant, SpacingStep, drop_shadows,
     focus::{ControlFocus, is_focus_visible, on_inert},
+    menu_hover::MenuHover,
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
     tooltip::entrance,
@@ -627,6 +628,7 @@ pub struct Popover {
     target: Component,
     fills: bool,
     max_height: Option<Pixels>,
+    hover: Option<Entity<MenuHover>>,
 }
 
 impl Popover {
@@ -647,7 +649,15 @@ impl Popover {
             target: Component::Popover,
             fills: false,
             max_height: None,
+            hover: None,
         }
+    }
+
+    /// Opens on hover too: `hover` keeps whether it is open. A popover the
+    /// pointer opened takes no focus.
+    pub(super) fn opens_on_hover(mut self, hover: Entity<MenuHover>) -> Self {
+        self.hover = Some(hover);
+        self
     }
 
     /// The theme target of the surface, in place of `astryx-popover`.
@@ -751,6 +761,21 @@ impl RenderOnce for Popover {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let gap = cx.tokens().space.s1;
         let placed = place(&self.id, self.placement, self.alignment, gap, window, cx);
+        let hover = self.hover;
+        let keeps_focus = hover
+            .as_ref()
+            .and_then(|hover| hover.read(cx).keeps_focus(window, cx));
+        let (open, on_open_change) = match &hover {
+            Some(hover) => {
+                hover.update(cx, |hover, _| hover.drawn_at(placed.boundary));
+                let changed = hover.clone();
+                let on_change: OpenChange = Rc::new(move |open, window, cx| {
+                    changed.update(cx, |hover, cx| hover.changed(*open, window, cx));
+                });
+                (Some(hover.read(cx).is_open()), Some(on_change))
+            }
+            None => (self.open, self.on_open_change),
+        };
         // The trigger's width from the last frame. The popup shows its
         // content from the frame after it measures the trigger, so the
         // width is known by then.
@@ -794,25 +819,42 @@ impl RenderOnce for Popover {
             .offset(px(gap))
             .when_some(placed.boundary, gpui::base::Popover::boundary)
             .overlay_closable(self.light_dismiss)
-            .when_some(self.open, gpui::base::Popover::open)
-            .when_some(self.on_open_change, |popover, handler| {
+            .when_some(open, gpui::base::Popover::open)
+            .when_some(keeps_focus.clone(), |popover, handle| {
+                popover.track_focus(&handle)
+            })
+            .when_some(on_open_change, |popover, handler| {
                 popover.on_open_change(move |open, window, cx| handler(open, window, cx))
             })
             .trigger_with({
                 let placed = placed.clone();
                 let focus_tries = focus_tries.clone();
+                let stays_out = keeps_focus.is_some();
+                let hover = hover.clone();
                 move |open, _, _| {
                     was_open.set(open);
                     if !open {
                         focus_tries.set(0);
+                    } else if stays_out {
+                        focus_tries.set(FOCUS_IN_FRAMES);
                     }
-                    div()
+                    let trigger = div()
                         .relative()
                         .flex()
                         .when(fills, |this| this.flex_col().w_full())
                         .child(trigger)
-                        .child(placed.measure_trigger(open))
-                        .into_any_element()
+                        .child(placed.measure_trigger(open));
+                    match hover {
+                        Some(hover) => trigger
+                            .id("hover")
+                            .on_hover(move |&over, window, cx| {
+                                hover.update(cx, |hover, cx| {
+                                    hover.trigger_hovered(over, window, cx);
+                                });
+                            })
+                            .into_any_element(),
+                        None => trigger.into_any_element(),
+                    }
                 }
             })
             .content(move |state, window, cx| {
@@ -860,7 +902,8 @@ impl RenderOnce for Popover {
                     .clone();
                 let handle = state.focus_handle(cx);
                 let focus = ControlFocus {
-                    visible: is_focus_visible(&handle, window),
+                    // What a hover opened leaves focus to another control.
+                    visible: keeps_focus.is_none() && is_focus_visible(&handle, window),
                     handle,
                 };
                 // Astryx keeps a layer `--spacing-4` from the viewport edges.
@@ -910,6 +953,15 @@ impl RenderOnce for Popover {
                     .children(close)
                     // Astryx keeps Tab inside an open popover.
                     .focus_trap("trap", &trap);
+                let surface = match hover {
+                    Some(hover) => surface
+                        .id("hover")
+                        .on_hover(move |&over, window, cx| {
+                            hover.update(cx, |hover, cx| hover.menu_hovered(over, window, cx));
+                        })
+                        .into_any_element(),
+                    None => surface.into_any_element(),
+                };
                 let step = (toward.0 * entering.step, toward.1 * entering.step);
                 // Themes recolor text inside the surface (`astryx-popover`).
                 scope(

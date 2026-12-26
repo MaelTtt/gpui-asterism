@@ -139,6 +139,28 @@
       ]
     },
     {
+      "name": "rail-flyout",
+      "overlay": true,
+      "width": 420,
+      "state": "hover",
+      "pointer": [24, 24],
+      "props": {
+        "collapsible": {"defaultIsCollapsed": true},
+        "style": {"height": 200}
+      },
+      "children": [
+        {
+          "component": "SideNavItem",
+          "props": {"label": "Ferries", "icon": "info"},
+          "children": [
+            {"component": "SideNavItem", "props": {"label": "Alpha", "isSelected": true}},
+            {"component": "SideNavItem", "props": {"label": "Beta", "icon": "check"}}
+          ]
+        },
+        {"component": "SideNavItem", "props": {"label": "Tugs", "icon": "check"}}
+      ]
+    },
+    {
       "name": "nested",
       "props": {
         "style": {"height": 380}

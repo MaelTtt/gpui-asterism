@@ -18,6 +18,9 @@ use super::{
     popover::FOCUS_IN_FRAMES,
 };
 
+/// How long the pointer rests on the trigger before a menu beside it opens
+/// (`showDelay`).
+const SHOW_DELAY: Duration = Duration::from_millis(150);
 /// How long the pointer may be away before the menu closes (`hideDelay`).
 const HIDE_DELAY: Duration = Duration::from_millis(200);
 
@@ -41,6 +44,8 @@ pub(super) struct MenuHover {
     over_menu: bool,
     show_delay: Duration,
     hide_delay: Duration,
+    /// How long after a hover opened the menu a press keeps it open.
+    click_guard: Duration,
     /// Opens or closes the menu once its delay has passed.
     timer: Option<Task<()>>,
     /// Takes Escape while the pointer holds the menu open: focus is
@@ -73,6 +78,7 @@ impl MenuHover {
                 over_menu: false,
                 show_delay: Duration::ZERO,
                 hide_delay: HIDE_DELAY,
+                click_guard: CLICK_GUARD,
                 timer: None,
                 escape: None,
                 surface: None,
@@ -96,6 +102,13 @@ impl MenuHover {
         self.show_delay = show_delay;
         self.hide_delay = hide_delay;
         self.on_change = on_change;
+    }
+
+    /// For a menu that does not cover its trigger: it waits before a hover
+    /// opens it, and a press on the trigger closes it however it opened.
+    pub(super) fn opens_beside(&mut self) {
+        self.show_delay = SHOW_DELAY;
+        self.click_guard = Duration::ZERO;
     }
 
     /// Notes where the menu is drawn, for a pointer on its way there.
@@ -308,7 +321,7 @@ impl MenuHover {
         let now = cx.background_executor().now();
         let confirms = self
             .opened_at
-            .is_some_and(|at| now.duration_since(at) < CLICK_GUARD);
+            .is_some_and(|at| now.duration_since(at) < self.click_guard);
         if confirms {
             self.open_pinned(window, cx);
         } else {

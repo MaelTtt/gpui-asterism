@@ -10039,6 +10039,63 @@ fn a_disabled_side_nav_item_still_shows_its_children(cx: &mut TestAppContext) {
     assert!(is_shown(cx, "Ferries"), "the rail's flyout opens");
 }
 
+#[gpui::test]
+fn a_rail_items_flyout_opens_beside_it_and_its_items_answer(cx: &mut TestAppContext) {
+    let clicks = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let clicks = clicks.clone();
+        move || {
+            let clicks = clicks.clone();
+            SideNav::new("nav")
+                .collapsed(true)
+                .child(
+                    SideNavItem::new("ships", "Ships")
+                        .icon_named("search")
+                        .child(
+                            SideNavItem::new("ferries", "Ferries")
+                                .on_click(move |_, _, _| clicks.set(clicks.get() + 1)),
+                        ),
+                )
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    let bounds = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| window.find_by_label(label).bounds())
+    };
+    click_label(cx, "Ships");
+    settle_layers(cx);
+    let (ships, ferries) = (bounds(cx, "Ships"), bounds(cx, "Ferries"));
+    click_label(cx, "Ferries");
+    assert_eq!(clicks.get(), 1);
+    assert!(!is_shown(cx, "Ferries"), "a press closes the flyout");
+    assert!(ferries.left() > ships.right(), "{ferries:?} {ships:?}");
+
+    // The keyboard reaches its items, and gets the button back.
+    cx.update(|window, cx| window.blur(cx));
+    press_settled(cx, "tab");
+    press_settled(cx, "enter");
+    settle_layers(cx);
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Ferries"));
+    press_settled(cx, "enter");
+    assert_eq!(clicks.get(), 2);
+    assert!(!is_shown(cx, "Ferries"));
+    assert_eq!(focused_of(cx, Role::Button).as_deref(), Some("Ships"));
+
+    // The pointer opens it, and closes it by leaving.
+    hover(cx, 290.0, 290.0);
+    wait(cx, 500);
+    let (x, y) = (f32::from(ships.center().x), f32::from(ships.center().y));
+    hover(cx, x, y);
+    assert!(!is_shown(cx, "Ferries"), "not at once");
+    wait(cx, 200);
+    settle_layers(cx);
+    assert!(is_shown(cx, "Ferries"));
+    hover(cx, 290.0, 290.0);
+    wait(cx, 500);
+    assert!(!is_shown(cx, "Ferries"));
+}
+
 /// The name of the focused control among those of `role`.
 fn focused_of(cx: &mut VisualTestContext, role: Role) -> Option<String> {
     cx.update(|window, _| {

@@ -7,7 +7,7 @@ use asterism_tokens::{Component, TypeStyle};
 use gpui::{
     Anchor, AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Empty, Entity,
     FocusHandle, GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _, IntoElement,
-    LayoutId, MouseButton, ParentElement, Pixels, Refineable as _, RenderOnce, Role, SharedString,
+    LayoutId, ParentElement, Pixels, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::{Popover, TestSupportExt as _, motion},
     prelude::FluentBuilder as _,
@@ -21,11 +21,12 @@ use crate::{
 use gpui::accesskit::AriaCurrent;
 
 use super::{
-    AstryxValue as _, Button, ButtonVariant, ElementSize, Link, PopoverPlacement, TextColor,
-    TextSize, TextWeight, Tooltip,
+    AstryxValue as _, Button, ButtonVariant, ElementSize, Link, PopoverAlignment, PopoverPlacement,
+    SpacingStep, TextColor, TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
     focus_within::focus_within,
     icon::{Glyph, current_color_icon, icon as painted_icon, turned},
+    menu_hover::MenuHover,
     mobile_nav::{MobileNav, ShellNav},
     resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition},
     scroll_chain::{ContainScroll as _, scroll_handle},
@@ -86,6 +87,9 @@ struct SideNavContext {
     toggle: Option<ToggleFn>,
     /// The focus of the [`SideNavCollapseButton`] drawn in it.
     toggle_focus: Rc<RefCell<Option<FocusHandle>>>,
+    /// The flyout of a collapsed item it is drawn in, which an item in it
+    /// closes.
+    flyout: Option<Entity<MenuHover>>,
 }
 
 #[derive(Default)]
@@ -650,6 +654,7 @@ impl RenderOnce for SideNav {
             is_collapsible,
             toggle: is_collapsible.then(|| toggle.clone()),
             toggle_focus: Rc::default(),
+            flyout: None,
         };
         let inside = state.read(cx).inside.clone();
         if state.read(cx).drawn_collapsed != collapsed {
@@ -2021,22 +2026,15 @@ impl RenderOnce for SideNavItem {
                     cx,
                 );
                 let label = self.label.clone();
-                let children_slot = Rc::new(RefCell::new(Some(self.children)));
-                let surface = t.color.background_popover.hsla();
-                let border = t.color.border.hsla();
-                let radius = t.radius.container;
-                let s1 = t.space.s1;
-                let s2 = t.space.s2;
                 let header_style = TypeStyle {
                     weight: t.font.weight.semibold,
                     ..t.text.supporting
                 };
-                let text_secondary = t.color.text_secondary.hsla();
-
-                let open = popover_open(&id, window, cx);
+                let hover = MenuHover::of(&id, window, cx);
+                hover.update(cx, |hover, _| hover.opens_beside());
                 let trigger = mirror::Button::new(ElementId::Name(format!("{id}-trigger").into()))
                     .accessibility_label(self.label)
-                    .aria_expanded(*open.read(cx))
+                    .aria_expanded(hover.read(cx).is_open())
                     .when(selected, |b| b.aria_current(AriaCurrent::Page))
                     .track_focus(&focus.handle)
                     .relative()
@@ -2055,50 +2053,39 @@ impl RenderOnce for SideNavItem {
                     .when_some(icon_el, |b, ic| b.child(ic))
                     .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
 
-                let pop = Popover::new(id)
-                    .anchor(Anchor::TopRight)
-                    .offset(px(s1))
-                    .trigger(trigger)
-                    .on_open_change(track_open(open))
-                    .content(move |_, _, cx| {
-                        let popover = cx.entity();
-                        let kids = children_slot.borrow_mut().take().unwrap_or_default();
-                        let expanded_ctx = SideNavContext {
-                            is_collapsed: false,
-                            is_collapsible: false,
-                            ..Default::default()
-                        };
+                let expanded_ctx = SideNavContext {
+                    flyout: Some(hover.clone()),
+                    ..Default::default()
+                };
+                let submenu = div()
+                    .id("submenu")
+                    .role(Role::Group)
+                    .aria_label(submenu_label)
+                    .flex()
+                    .flex_col()
+                    // The least width holds the padding around it.
+                    .min_w(px(FLYOUT_MIN_WIDTH - 2.0 * t.space.s1))
+                    .child(
                         div()
-                            .id("submenu")
-                            .role(Role::Group)
-                            .aria_label(submenu_label.clone())
-                            .flex()
-                            .flex_col()
-                            .min_w(px(FLYOUT_MIN_WIDTH))
-                            .bg(surface)
-                            .border_1()
-                            .border_color(border)
-                            .rounded(px(radius))
-                            .shadow(shadows(cx.tokens().shadow.high))
-                            .p(px(s1))
-                            .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-                                popover.update(cx, |s, cx| s.dismiss(window, cx));
-                            })
-                            .child(
-                                div()
-                                    .px(px(s2))
-                                    .py(px(s1))
-                                    .type_style(&header_style)
-                                    .text_color(text_secondary)
-                                    .child(label.clone()),
-                            )
-                            .child(publish_side_nav(
-                                expanded_ctx,
-                                publish_depth(0, div().flex().flex_col().children(kids)),
-                            ))
-                    });
+                            .px(px(t.space.s2))
+                            .py(px(t.space.s1))
+                            .type_style(&header_style)
+                            .text_color(t.color.text_secondary.hsla())
+                            .child(label),
+                    )
+                    .child(publish_side_nav(
+                        expanded_ctx,
+                        publish_depth(0, div().flex().flex_col().children(self.children)),
+                    ));
+                let flyout = super::Popover::new(id, trigger)
+                    .placement(PopoverPlacement::End)
+                    .alignment(PopoverAlignment::Start)
+                    .padding(SpacingStep::S1)
+                    .has_close_button(false)
+                    .opens_on_hover(hover)
+                    .content(submenu);
                 // The flyout opens at the button, not at the rail's edge.
-                let mut root = div().flex().flex_col().items_start().w_full().child(pop);
+                let mut root = div().flex().flex_col().items_start().w_full().child(flyout);
                 root.style().refine(&self.style);
                 return scope(scoped, root);
             }
@@ -2229,6 +2216,12 @@ impl RenderOnce for SideNavItem {
         );
         let href = self.href;
         let on_click = close_drawer_after(self.on_click, href.is_some(), cx);
+        let flyout = nav_ctx.flyout;
+        let close_flyout = move |window: &mut Window, cx: &mut App| {
+            if let Some(flyout) = &flyout {
+                flyout.update(cx, |flyout, cx| flyout.close(window, cx));
+            }
+        };
         let toggle_for_primary = toggle_item.clone();
         let is_link = href.is_some();
 
@@ -2263,6 +2256,7 @@ impl RenderOnce for SideNavItem {
                 .when(!row_disabled, |b| {
                     b.cursor(CursorStyle::PointingHand)
                         .on_click(move |event, window, cx| {
+                            close_flyout(window, cx);
                             if row_toggles {
                                 toggle_for_primary(window, cx);
                                 return;
@@ -2384,6 +2378,7 @@ impl RenderOnce for SideNavItem {
                 .when(!row_disabled, |b| {
                     b.cursor(CursorStyle::PointingHand)
                         .on_click(move |event, window, cx| {
+                            close_flyout(window, cx);
                             if is_item_collapsible {
                                 toggle_for_primary(window, cx);
                                 return;
