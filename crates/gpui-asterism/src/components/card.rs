@@ -7,7 +7,7 @@ use gpui::{
 
 use crate::mirror::div;
 
-use super::{Elevation, drop_shadows, padding_box, snap_border_width};
+use super::{Elevation, SpacingStep, drop_shadows, padding_box, snap_border_width};
 use crate::{
     components::{AstryxValue as _, astryx_values},
     container::{self, Container, LayoutVars},
@@ -41,7 +41,7 @@ pub enum CardVariant {
 pub struct Card {
     variant: CardVariant,
     elevation: Elevation,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
     /// How a clickable or selectable card around this one restyles it.
@@ -109,9 +109,10 @@ impl Card {
         self
     }
 
-    /// Padding in pixels. Defaults to the spacing scale's step 4.
+    /// Padding on every edge. Defaults to the theme's card padding (step 4
+    /// with no theme).
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -187,7 +188,7 @@ impl RenderOnce for Card {
         });
         let border_width = border.map_or(0.0, |(width, _)| width);
         let padding = match self.padding {
-            Some(padding) => [padding; 4],
+            Some(padding) => [padding.px(&t); 4],
             None => themed.edges(Property::Padding).unwrap_or([t.space.s4; 4]),
         };
         let [top, right, bottom, left] = padding.map(|p| (p - border_width).max(0.0));
@@ -353,11 +354,11 @@ mod tests {
         let card = Card::new()
             .variant(CardVariant::Muted)
             .elevation(Elevation::Low)
-            .padding(8.0)
+            .padding(SpacingStep::S2)
             .child("content");
         assert_eq!(card.variant, CardVariant::Muted);
         assert_eq!(card.elevation, Elevation::Low);
-        assert_eq!(card.padding, Some(8.0));
+        assert_eq!(card.padding, Some(SpacingStep::S2));
         assert_eq!(card.children.len(), 1);
     }
 }

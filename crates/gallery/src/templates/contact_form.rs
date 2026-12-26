@@ -308,8 +308,8 @@ impl Render for ContactForm {
                 .child(
                     Section::new()
                         .variant(SectionVariant::Section)
-                        .padding(t.space.s6)
-                        .padding_block(t.space.s10)
+                        .padding(SpacingStep::S6)
+                        .padding_block(SpacingStep::S10)
                         .w_full()
                         .max_w(FORM_WIDTH)
                         .flex_none()

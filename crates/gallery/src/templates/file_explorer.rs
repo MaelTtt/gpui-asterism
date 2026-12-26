@@ -282,7 +282,6 @@ impl FileExplorer {
         divider: bool,
         cx: &mut Context<'_, Self>,
     ) -> StackItem {
-        let t = cx.tokens();
         let row = |(ix, item): (usize, &'static Item)| {
             let (icon, color) = match item.children {
                 Some(_) => (icons::FOLDER, IconColor::Accent),
@@ -310,7 +309,7 @@ impl FileExplorer {
                 Section::new()
                     .w(COLUMN_WIDTH)
                     .min_h_full()
-                    .padding(t.space.s2)
+                    .padding(SpacingStep::S2)
                     .variant(SectionVariant::Transparent)
                     .when(divider, |this| this.dividers([SectionDivider::End]))
                     .child(
@@ -321,7 +320,7 @@ impl FileExplorer {
             )
     }
 
-    fn details(file: &'static Item, cx: &App) -> StackItem {
+    fn details(file: &'static Item) -> StackItem {
         let kind = format!("{} Document", file.kind());
         let fact = |label: &'static str, value: SharedString| {
             MetadataListItem::new(label).child(Text::new(value))
@@ -333,7 +332,7 @@ impl FileExplorer {
             .scrollable("details")
             .child(
                 Section::new()
-                    .padding(cx.tokens().space.s6)
+                    .padding(SpacingStep::S6)
                     .variant(SectionVariant::Transparent)
                     .child(
                         VStack::new()
@@ -380,7 +379,7 @@ impl Render for FileExplorer {
             .scrollable("columns")
             .scroll_handle(&self.scroll)
             .children(columns.collect::<Vec<_>>())
-            .children(file.map(|file| Self::details(file, cx)));
+            .children(file.map(|file| Self::details(file)));
         div()
             .size_full()
             .bg(cx.tokens().color.background_surface.hsla())
@@ -390,7 +389,7 @@ impl Render for FileExplorer {
                     .header(self.toolbar(cx))
                     .content(
                         LayoutContent::new()
-                            .padding(0.0)
+                            .padding(SpacingStep::S0)
                             .scrollable(false)
                             .child(VisuallyHidden::new("Files").heading(1))
                             .child(columns),

@@ -27,8 +27,8 @@ use gpui::{
 use crate::{aria::Aria, mirror::div};
 
 use super::{
-    Dialog, EnterKeyHint, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, Spinner,
-    SpinnerSize,
+    Dialog, EnterKeyHint, Kbd, Layout, LayoutContent, LayoutFooter, LayoutHeader, SpacingStep,
+    Spinner, SpinnerSize,
     copied::announcement,
     focus::outline,
     icon::{Glyph, icon},
@@ -655,7 +655,7 @@ impl RenderOnce for Contents {
             .header(
                 LayoutHeader::new()
                     .has_divider(true)
-                    .padding(0.0)
+                    .padding(SpacingStep::S0)
                     .child(input)
                     .children(
                         status.map(|text| announcement((self.id.clone(), "status").into(), text)),
@@ -667,14 +667,14 @@ impl RenderOnce for Contents {
             .content(
                 LayoutContent::new()
                     .id((self.id, "results"))
-                    .padding(0.0)
+                    .padding(SpacingStep::S0)
                     .track_scroll(&state.scroll)
                     .child(list),
             )
             .footer(
                 LayoutFooter::new()
                     .has_divider(true)
-                    .padding(0.0)
+                    .padding(SpacingStep::S0)
                     .child(self.footer.unwrap_or_default()),
             )
     }

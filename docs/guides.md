@@ -49,7 +49,7 @@ impl Render for MyApp {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (view, page) = (cx.entity(), self.page);
         let shell = AppShell::new("app")
-            .content_padding(24.0)
+            .content_padding(SpacingStep::S6)
             .side_nav(move |_, _| {
                 let link = |target: Page, id: &'static str, label: &'static str| {
                     let view = view.clone();

@@ -245,10 +245,10 @@ impl KanbanBoard {
         ];
         LayoutHeader::new()
             .has_divider(true)
-            .padding(t.space.s4)
+            .padding(SpacingStep::S4)
             .child(
                 Toolbar::new("actions", "Board actions")
-                    .gap(t.space.s2)
+                    .gap(SpacingStep::S2)
                     .start(Heading::new(3, "Sprint Board").accessibility_level(1))
                     .start(Badge::new(self.tasks.len().to_string()))
                     .end(
@@ -356,7 +356,11 @@ impl KanbanBoard {
             .rounded(px(t.radius.container))
             .cursor_grab()
             .hover(|style| style.shadow(shadows(t.shadow.med)))
-            .child(Card::new().padding(t.space.s3).child(contents(task, menu)))
+            .child(
+                Card::new()
+                    .padding(SpacingStep::S3)
+                    .child(contents(task, menu)),
+            )
             .child(
                 canvas(
                     move |bounds, _, cx| {
@@ -436,7 +440,7 @@ impl KanbanBoard {
         let (title, description, icon) = column.empty;
         Card::new()
             .variant(CardVariant::Muted)
-            .padding(0.0)
+            .padding(SpacingStep::S0)
             .flex_none()
             .map(|this| {
                 if narrow {
@@ -455,13 +459,13 @@ impl KanbanBoard {
                     .header(
                         LayoutHeader::new()
                             .has_divider(true)
-                            .padding(t.space.s3)
+                            .padding(SpacingStep::S3)
                             .child(header),
                     )
                     .content(
                         LayoutContent::new()
                             .id(column.title)
-                            .padding(t.space.s2)
+                            .padding(SpacingStep::S2)
                             .child(
                                 canvas(
                                     move |bounds, _, cx| {
@@ -537,7 +541,7 @@ impl Render for KanbanBoard {
                 Layout::new()
                     .height(LayoutHeight::Fill)
                     .header(self.header(cx))
-                    .content(LayoutContent::new().padding(0.0).child(board)),
+                    .content(LayoutContent::new().padding(SpacingStep::S0).child(board)),
             )
     }
 }
@@ -549,13 +553,12 @@ struct Floating {
 }
 
 impl Render for Floating {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
-        let t = cx.tokens();
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
         let menu = MoreMenu::new("actions")
             .label("Work item actions")
             .size(ElementSize::Sm);
         Card::new()
-            .padding(t.space.s3)
+            .padding(SpacingStep::S3)
             .elevation(Elevation::High)
             .w(self.width)
             .child(contents(self.task, menu))

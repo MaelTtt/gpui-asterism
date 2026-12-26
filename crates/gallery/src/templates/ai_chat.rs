@@ -301,7 +301,7 @@ impl AiChat {
     fn document_card(cx: &mut Context<'_, Self>) -> ClickableCard {
         ClickableCard::new("ai-chat-open", format!("Open {TITLE}"))
             .variant(CardVariant::Muted)
-            .padding(cx.tokens().space.s3)
+            .padding(SpacingStep::S3)
             .w_full()
             .max_w(px(360.0))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.open_document(cx)))
@@ -326,7 +326,7 @@ impl AiChat {
     fn document_panel(&self, panel: &Resizable, cx: &mut Context<'_, Self>) -> Card {
         Card::new()
             .variant(CardVariant::Transparent)
-            .padding(0.0)
+            .padding(SpacingStep::S0)
             .flex()
             .flex_col()
             .flex_none()
@@ -422,7 +422,7 @@ impl AiChat {
                     )
                     .content(
                         LayoutContent::new()
-                            .padding(0.0)
+                            .padding(SpacingStep::S0)
                             .scrollable(false)
                             .child(document("ai-chat-dialog-document")),
                     ),
@@ -447,7 +447,6 @@ impl Render for AiChat {
 
 impl AiChat {
     fn layout(&self, cx: &mut Context<'_, Self>) -> Div {
-        let t = cx.tokens();
         let beside = self.panel_open && !self.is_narrow();
         let panel = Resizable::new("ai-chat-panel", self.panel)
             .min_size(480.0)
@@ -462,8 +461,8 @@ impl AiChat {
             .child(VisuallyHidden::new("Chat").heading(1))
             .child(
                 Section::new()
-                    .padding(0.0)
-                    .when(beside, |this| this.padding_inline_end(t.space.s2))
+                    .padding(SpacingStep::S0)
+                    .when(beside, |this| this.padding_inline_end(SpacingStep::S2))
                     .flex()
                     .flex_col()
                     .flex_1()

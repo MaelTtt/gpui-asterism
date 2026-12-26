@@ -14,7 +14,7 @@ use gpui::{
 use crate::mirror::{self, div};
 
 use super::{
-    AstryxValue as _, Card, CardVariant, Elevation, astryx_values,
+    AstryxValue as _, Card, CardVariant, Elevation, SpacingStep, astryx_values,
     card::Pressable,
     field::Field,
     focus::{ControlFocus, hover_group},
@@ -76,7 +76,7 @@ pub struct SelectableCard {
     disabled: bool,
     variant: CardVariant,
     elevation: Elevation,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     value: Option<SharedString>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
@@ -134,9 +134,9 @@ impl SelectableCard {
         self
     }
 
-    /// Padding in pixels. Defaults to the theme's card padding.
+    /// Padding on every edge. Defaults to the theme's card padding.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -591,7 +591,7 @@ mod tests {
             .disabled(true)
             .variant(CardVariant::Blue)
             .elevation(Elevation::Low)
-            .padding(8.0)
+            .padding(SpacingStep::S2)
             .child("content");
         assert_eq!(card.label.as_ref(), "Pro plan");
         assert!(card.selected);
@@ -599,7 +599,7 @@ mod tests {
         assert!(card.disabled);
         assert_eq!(card.variant, CardVariant::Blue);
         assert_eq!(card.elevation, Elevation::Low);
-        assert_eq!(card.padding, Some(8.0));
+        assert_eq!(card.padding, Some(SpacingStep::S2));
         assert_eq!(card.children.len(), 1);
     }
     #[test]

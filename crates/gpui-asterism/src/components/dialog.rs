@@ -20,7 +20,8 @@ use gpui::{
 use crate::mirror::{div, layered};
 
 use super::{
-    Button, ButtonVariant, Heading, LayoutHeader, Text, TextColor, drop_shadows, focus,
+    Button, ButtonVariant, Heading, LayoutHeader, SpacingStep, Text, TextColor, drop_shadows,
+    focus,
     icon::{Glyph, current_color_icon},
     padding_box,
 };
@@ -137,7 +138,7 @@ pub struct Dialog {
     max_height: Option<Pixels>,
     variant: DialogVariant,
     purpose: DialogPurpose,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     position: Option<DialogPosition>,
     inline: bool,
     aria_label: Option<SharedString>,
@@ -224,10 +225,10 @@ impl Dialog {
         self
     }
 
-    /// Padding inside the surface, in pixels. Defaults to the spacing
+    /// Padding inside the surface. Defaults to the spacing
     /// scale's step 4.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -395,7 +396,7 @@ impl RenderOnce for Dialog {
                     .unwrap_or(viewport.height * DEFAULT_MAX_HEIGHT),
             )
         };
-        let padding = self.padding.unwrap_or(t.space.s4);
+        let padding = self.padding.unwrap_or(SpacingStep::S4).px(&t);
         // A Layout inside insets its regions by the padding, and fills at
         // most the dialog's height (Astryx's `container({maxHeight})`). The
         // dialog is an overlay: nothing outside it reaches in.
@@ -763,7 +764,7 @@ mod tests {
             .max_height(px(300.0))
             .variant(DialogVariant::Fullscreen)
             .purpose(DialogPurpose::Form)
-            .padding(8.0)
+            .padding(SpacingStep::S2)
             .position(DialogPosition {
                 top: Some(px(40.0)),
                 ..DialogPosition::default()
@@ -782,7 +783,7 @@ mod tests {
         assert_eq!(dialog.max_height, Some(px(300.0)));
         assert_eq!(dialog.variant, DialogVariant::Fullscreen);
         assert_eq!(dialog.purpose, DialogPurpose::Form);
-        assert_eq!(dialog.padding, Some(8.0));
+        assert_eq!(dialog.padding, Some(SpacingStep::S2));
         assert_eq!(dialog.aria_label.as_deref(), Some("Named"));
         assert_eq!(dialog.children.len(), 1);
     }

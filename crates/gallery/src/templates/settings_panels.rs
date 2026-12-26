@@ -314,7 +314,7 @@ impl SettingsPanels {
                     .children(details(BEFORE_IDENTITY..DETAILS.len(), cx)),
             )
             .child(
-                Card::new().padding(cx.tokens().space.s4).child(
+                Card::new().padding(SpacingStep::S4).child(
                     VStack::new()
                         .gap(SpacingStep::S4)
                         .child(explained(
@@ -496,7 +496,7 @@ impl SettingsPanels {
             return title.mb(px(cx.tokens().space.s6)).into_any_element();
         }
         Toolbar::new("back", "Back to Account settings")
-            .gap(cx.tokens().space.s2)
+            .gap(SpacingStep::S2)
             .start(
                 IconButton::new(
                     "to-list",
@@ -532,13 +532,12 @@ impl Render for SettingsPanels {
 
 impl SettingsPanels {
     fn layout(&self, cx: &mut Context<'_, Self>) -> Layout {
-        let t = cx.tokens();
         let narrow = self.is_narrow();
         let layout = if narrow && !self.drilled {
             Layout::new().content(
                 LayoutContent::new()
                     .id("list")
-                    .padding(t.space.s2)
+                    .padding(SpacingStep::S2)
                     .child(self.nav(cx)),
             )
         } else {
@@ -554,7 +553,7 @@ impl SettingsPanels {
                     this.start(
                         LayoutPanel::new()
                             .has_divider(true)
-                            .padding(0.0)
+                            .padding(SpacingStep::S0)
                             .child(self.nav(cx)),
                     )
                 })
@@ -562,7 +561,7 @@ impl SettingsPanels {
                     LayoutContent::new()
                         // Each section opens at its top.
                         .id(self.section.title())
-                        .padding(t.space.s4)
+                        .padding(SpacingStep::S4)
                         .child(self.title(cx))
                         .child(section),
                 )

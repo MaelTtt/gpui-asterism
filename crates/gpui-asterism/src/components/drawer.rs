@@ -25,7 +25,7 @@ use gpui::{
 use crate::mirror::{div, layered};
 
 use super::{
-    DialogHeader, DialogPurpose, EdgeCompensation, astryx_values,
+    DialogHeader, DialogPurpose, EdgeCompensation, SpacingStep, astryx_values,
     dialog::dialog_layer,
     drop_shadows, padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
@@ -108,7 +108,7 @@ pub struct Drawer {
     full_width_on_mobile: bool,
     has_scrim: bool,
     purpose: DialogPurpose,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     children: Vec<AnyElement>,
 }
 
@@ -189,10 +189,10 @@ impl Drawer {
         self
     }
 
-    /// Padding inside the drawer, in pixels. Defaults to the spacing
+    /// Padding inside the drawer. Defaults to the spacing
     /// scale's step 4.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -306,7 +306,7 @@ impl RenderOnce for Drawer {
         }
         .min(viewport.width)
         .max(px(0.0));
-        let padding = self.padding.unwrap_or(t.space.s4);
+        let padding = self.padding.unwrap_or(SpacingStep::S4).px(&t);
         let layout = LayoutVars {
             outer: Some([padding; 2]),
             inner: Some([padding; 2]),
@@ -606,7 +606,7 @@ mod tests {
             .full_width_on_mobile(true)
             .has_scrim(false)
             .purpose(DialogPurpose::Form)
-            .padding(8.0)
+            .padding(SpacingStep::S2)
             .child("Body");
         assert!(drawer.open && drawer.on_open_change.is_some());
         assert_eq!(drawer.label.as_ref(), "Details");
@@ -614,7 +614,7 @@ mod tests {
         assert_eq!(drawer.width, Some(px(320.0)));
         assert!(drawer.full_width_on_mobile && !drawer.has_scrim);
         assert_eq!(drawer.purpose, DialogPurpose::Form);
-        assert_eq!(drawer.padding, Some(8.0));
+        assert_eq!(drawer.padding, Some(SpacingStep::S2));
         assert_eq!(drawer.children.len(), 1);
         let drawer = Drawer::new("d", "Details");
         assert!(drawer.has_scrim && drawer.side == DrawerSide::End);

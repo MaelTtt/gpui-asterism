@@ -12,8 +12,8 @@ use gpui::{
 use crate::mirror::{self, Div, div};
 
 use super::{
-    Button, ElementSize, IconButton, OverflowList, Section, SectionDivider, SectionVariant, Tab,
-    TabList,
+    Button, ElementSize, IconButton, OverflowList, Section, SectionDivider, SectionVariant,
+    SpacingStep, Tab, TabList,
 };
 use crate::{
     container::{AlignsEdges, publish_scoped, publish_size},
@@ -78,7 +78,7 @@ pub struct Toolbar {
     center: Vec<LaneItem>,
     end: Vec<LaneItem>,
     size: ElementSize,
-    gap: Option<f32>,
+    gap: Option<SpacingStep>,
     orientation: Axis,
     variant: SectionVariant,
     dividers: Vec<SectionDivider>,
@@ -139,9 +139,9 @@ impl Toolbar {
         self
     }
 
-    /// The gap between controls, in pixels. Defaults to spacing step 1.
+    /// The gap between controls. Defaults to spacing step 1.
     #[must_use]
-    pub fn gap(mut self, gap: f32) -> Self {
+    pub fn gap(mut self, gap: SpacingStep) -> Self {
         self.gap = Some(gap);
         self
     }
@@ -193,13 +193,13 @@ fn lane(items: Vec<LaneItem>, gap: f32, inset: f32) -> (Div, f32) {
 impl RenderOnce for Toolbar {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
-        let gap = self.gap.unwrap_or(t.space.s1);
+        let gap = self.gap.unwrap_or(SpacingStep::S1).px(&t);
         let vertical = self.orientation == Axis::Vertical;
         // Astryx sets the block padding to spacing step 2 at every size; the
         // inline padding is the section's.
         let mut section = Section::new()
             .variant(self.variant)
-            .padding_block(t.space.s2)
+            .padding_block(SpacingStep::S2)
             .dividers(self.dividers);
         let inset = section.resolved_padding(cx)[3] - t.space.s2;
         let three_lane = !self.center.is_empty();
@@ -321,7 +321,7 @@ mod tests {
             .start(Button::new("copy", "Copy"))
             .end("Status")
             .size(ElementSize::Sm)
-            .gap(8.0)
+            .gap(SpacingStep::S2)
             .orientation(Axis::Vertical)
             .variant(SectionVariant::Muted)
             .dividers([SectionDivider::Bottom]);
@@ -331,7 +331,7 @@ mod tests {
         assert!(!toolbar.end[0].edge);
         assert!(toolbar.center.is_empty());
         assert_eq!(toolbar.size, ElementSize::Sm);
-        assert_eq!(toolbar.gap, Some(8.0));
+        assert_eq!(toolbar.gap, Some(SpacingStep::S2));
         assert_eq!(toolbar.orientation, Axis::Vertical);
         assert_eq!(toolbar.variant, SectionVariant::Muted);
         assert_eq!(toolbar.dividers, [SectionDivider::Bottom]);

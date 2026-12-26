@@ -15,7 +15,7 @@ use crate::mirror::{self, div};
 
 use super::{
     AstryxValue as _, Layout, LayoutContent, LayoutHeader, LayoutPanel, MobileNavToggle,
-    ScrollAxis, astryx_values,
+    ScrollAxis, SpacingStep, astryx_values,
     focus::ControlFocus,
     mobile_nav::ShellNav,
     scrollable_area::key_scroll,
@@ -118,7 +118,7 @@ fn builder<E: IntoElement>(build: impl Fn(&mut Window, &mut App) -> E + 'static)
 ///     .side_nav(|_, _| {
 ///         SideNav::new("nav").child(SideNavItem::new("home", "Home").selected(true))
 ///     })
-///     .content_padding(16.0)
+///     .content_padding(SpacingStep::S4)
 ///     .child(Text::new("Welcome back."));
 /// ```
 #[derive(IntoElement)]
@@ -128,7 +128,7 @@ pub struct AppShell {
     banner: Option<AnyElement>,
     top_nav: Option<Builder>,
     side_nav: Option<Builder>,
-    content_padding: f32,
+    content_padding: SpacingStep,
     breakpoint: AppShellBreakpoint,
     has_mobile_nav: bool,
     has_mobile_nav_toggle: bool,
@@ -147,7 +147,7 @@ impl AppShell {
             banner: None,
             top_nav: None,
             side_nav: None,
-            content_padding: 0.0,
+            content_padding: SpacingStep::S0,
             breakpoint: AppShellBreakpoint::default(),
             has_mobile_nav: true,
             has_mobile_nav_toggle: true,
@@ -196,9 +196,9 @@ impl AppShell {
         self
     }
 
-    /// Padding around the content, in pixels; none by default.
+    /// Padding around the content; none by default.
     #[must_use]
-    pub fn content_padding(mut self, padding: f32) -> Self {
+    pub fn content_padding(mut self, padding: SpacingStep) -> Self {
         self.content_padding = padding;
         self
     }
@@ -499,7 +499,7 @@ impl RenderOnce for AppShell {
                 .when_some(nav, Styled::bg)
                 .child(
                     LayoutHeader::new()
-                        .padding(0.0)
+                        .padding(SpacingStep::S0)
                         .has_divider(dividers && has_top_nav)
                         .children(banner)
                         .children(top_nav),
@@ -527,7 +527,7 @@ impl RenderOnce for AppShell {
                 .when_some(nav, Styled::bg)
                 .child(
                     LayoutHeader::new()
-                        .padding(0.0)
+                        .padding(SpacingStep::S0)
                         .has_divider(dividers)
                         .child(bar),
                 );
@@ -552,7 +552,7 @@ impl RenderOnce for AppShell {
                 .child(
                     LayoutPanel::new()
                         .id((self.id.clone(), "side-nav"))
-                        .padding(0.0)
+                        .padding(SpacingStep::S0)
                         .has_divider(dividers)
                         .child(match nav {
                             Some(nav) => publish_scoped(NavBackground(nav), side_nav),
@@ -606,7 +606,7 @@ impl RenderOnce for AppShell {
             );
         let has_top = header.is_some() || top_bar.is_some();
         let layout = Layout::new()
-            .padding(0.0)
+            .padding(SpacingStep::S0)
             .when(has_top, |layout| {
                 layout.header(
                     div()
@@ -659,7 +659,7 @@ mod tests {
             .banner("Maintenance tonight")
             .top_nav(|_, _| "Top")
             .side_nav(|_, _| "Side")
-            .content_padding(16.0)
+            .content_padding(SpacingStep::S4)
             .breakpoint(AppShellBreakpoint::None)
             .has_mobile_nav(false)
             .has_mobile_nav_toggle(false)
@@ -669,7 +669,7 @@ mod tests {
             .child("Content");
         assert_eq!(shell.variant, AppShellVariant::Section);
         assert!(shell.banner.is_some() && shell.top_nav.is_some() && shell.side_nav.is_some());
-        assert!((shell.content_padding - 16.0).abs() < f32::EPSILON);
+        assert_eq!(shell.content_padding, SpacingStep::S4);
         assert_eq!(shell.breakpoint.width(), None);
         assert!(!shell.has_mobile_nav && !shell.has_mobile_nav_toggle);
         assert!(shell.mobile_nav.is_some() && shell.on_mobile_nav_open_change.is_some());

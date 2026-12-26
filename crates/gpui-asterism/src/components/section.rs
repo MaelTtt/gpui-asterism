@@ -10,7 +10,7 @@ use gpui::{
 use crate::mirror::div;
 
 use crate::{
-    components::{AstryxValue as _, astryx_values},
+    components::{AstryxValue as _, SpacingStep, astryx_values},
     container::{self, Container, LayoutVars},
     fade,
     scope::{scope, scoped_tokens},
@@ -54,11 +54,11 @@ astryx_values!(SectionDivider { Top => "top", Bottom => "bottom", Start => "star
 pub struct Section {
     variant: SectionVariant,
     dividers: [bool; 4],
-    padding: Option<f32>,
-    padding_inline: Option<f32>,
-    padding_block: Option<f32>,
+    padding: Option<SpacingStep>,
+    padding_inline: Option<SpacingStep>,
+    padding_block: Option<SpacingStep>,
     /// Top, right, bottom, left.
-    edges: [Option<f32>; 4],
+    edges: [Option<SpacingStep>; 4],
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -92,53 +92,53 @@ impl Section {
         self
     }
 
-    /// Padding on every edge, in pixels. Defaults to the theme's section
+    /// Padding on every edge. Defaults to the theme's section
     /// padding, or to the padding an enclosing section was given; sections
     /// inside this one default to it too.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
 
     /// Padding on the left and right edges, over [`padding`](Self::padding).
     #[must_use]
-    pub fn padding_inline(mut self, padding: f32) -> Self {
+    pub fn padding_inline(mut self, padding: SpacingStep) -> Self {
         self.padding_inline = Some(padding);
         self
     }
 
     /// Padding on the left edge, over the inline padding.
     #[must_use]
-    pub fn padding_inline_start(mut self, padding: f32) -> Self {
+    pub fn padding_inline_start(mut self, padding: SpacingStep) -> Self {
         self.edges[3] = Some(padding);
         self
     }
 
     /// Padding on the right edge, over the inline padding.
     #[must_use]
-    pub fn padding_inline_end(mut self, padding: f32) -> Self {
+    pub fn padding_inline_end(mut self, padding: SpacingStep) -> Self {
         self.edges[1] = Some(padding);
         self
     }
 
     /// Padding on the top and bottom edges, over [`padding`](Self::padding).
     #[must_use]
-    pub fn padding_block(mut self, padding: f32) -> Self {
+    pub fn padding_block(mut self, padding: SpacingStep) -> Self {
         self.padding_block = Some(padding);
         self
     }
 
     /// Padding on the top edge, over the block padding.
     #[must_use]
-    pub fn padding_block_start(mut self, padding: f32) -> Self {
+    pub fn padding_block_start(mut self, padding: SpacingStep) -> Self {
         self.edges[0] = Some(padding);
         self
     }
 
     /// Padding on the bottom edge, over the block padding.
     #[must_use]
-    pub fn padding_block_end(mut self, padding: f32) -> Self {
+    pub fn padding_block_end(mut self, padding: SpacingStep) -> Self {
         self.edges[2] = Some(padding);
         self
     }
@@ -155,7 +155,7 @@ impl Section {
 
     fn resolve(&self, t: &Tokens, propagated: Option<f32>) -> [f32; 4] {
         let props = [("variant", self.variant.astryx_name())];
-        let mut padding = match self.padding.or(propagated) {
+        let mut padding = match self.padding.map(|p| p.px(t)).or(propagated) {
             Some(padding) => [padding; 4],
             None => t
                 .component(Component::Section, &props)
@@ -163,16 +163,16 @@ impl Section {
                 .unwrap_or([t.space.s4; 4]),
         };
         if let Some(inline) = self.padding_inline {
-            padding[1] = inline;
-            padding[3] = inline;
+            padding[1] = inline.px(t);
+            padding[3] = inline.px(t);
         }
         if let Some(block) = self.padding_block {
-            padding[0] = block;
-            padding[2] = block;
+            padding[0] = block.px(t);
+            padding[2] = block.px(t);
         }
         for (edge, value) in padding.iter_mut().zip(self.edges) {
             if let Some(value) = value {
-                *edge = value;
+                *edge = value.px(t);
             }
         }
         padding
@@ -288,6 +288,7 @@ impl RenderOnce for Section {
             own_outer: None,
             section_padding: self
                 .padding
+                .map(|p| p.px(&t))
                 .or(parent.and_then(|c| c.layout.section_padding)),
             ..parent.map(|c| c.layout).unwrap_or_default()
         };
@@ -381,13 +382,13 @@ mod tests {
         let section = Section::new()
             .variant(SectionVariant::Muted)
             .dividers([SectionDivider::Top, SectionDivider::Start])
-            .padding(8.0)
-            .padding_inline_end(2.0)
+            .padding(SpacingStep::S2)
+            .padding_inline_end(SpacingStep::S0_5)
             .child("content");
         assert_eq!(section.variant, SectionVariant::Muted);
         assert_eq!(section.dividers, [true, false, false, true]);
-        assert_eq!(section.padding, Some(8.0));
-        assert_eq!(section.edges, [None, Some(2.0), None, None]);
+        assert_eq!(section.padding, Some(SpacingStep::S2));
+        assert_eq!(section.edges, [None, Some(SpacingStep::S0_5), None, None]);
         assert_eq!(section.children.len(), 1);
     }
 
@@ -395,9 +396,9 @@ mod tests {
     fn padding_resolves_edge_then_axis_then_section() {
         let t = asterism_tokens::DEFAULT.tokens(asterism_tokens::Mode::Light);
         let section = Section::new()
-            .padding(8.0)
-            .padding_block(4.0)
-            .padding_inline_start(20.0);
+            .padding(SpacingStep::S2)
+            .padding_block(SpacingStep::S1)
+            .padding_inline_start(SpacingStep::S5);
         assert_eq!(section.resolve(t, Some(2.0)), [4.0, 8.0, 4.0, 20.0]);
         // Unset, the section takes an enclosing section's padding.
         assert_eq!(Section::new().resolve(t, Some(2.0)), [2.0; 4]);

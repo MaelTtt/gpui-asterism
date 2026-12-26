@@ -176,12 +176,7 @@ impl LoginPage {
                             .size(TextSize::Lg),
                     ),
             )
-            .child(
-                Card::new()
-                    .padding(cx.tokens().space.s8)
-                    .w_full()
-                    .child(form),
-            )
+            .child(Card::new().padding(SpacingStep::S8).w_full().child(form))
             .child(
                 VStack::new()
                     .h_align(StackAlign::Center)
@@ -222,7 +217,7 @@ impl LoginPage {
             );
         let form = Section::new()
             .variant(SectionVariant::Transparent)
-            .padding(0.0)
+            .padding(SpacingStep::S0)
             .h_full()
             .child(
                 VStack::new()
@@ -263,7 +258,7 @@ impl LoginPage {
             .w_full()
             .child(
                 Card::new()
-                    .padding(0.0)
+                    .padding(SpacingStep::S0)
                     .w_full()
                     .max_w(SPLIT_WIDTH)
                     .mx_auto()

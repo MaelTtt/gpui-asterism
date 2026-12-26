@@ -12,7 +12,7 @@ use gpui::{
 use crate::mirror::{Div, div, on_layer};
 
 use super::{
-    Button, ButtonVariant, drop_shadows,
+    Button, ButtonVariant, SpacingStep, drop_shadows,
     focus::{ControlFocus, is_focus_visible, on_inert},
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
@@ -602,7 +602,7 @@ pub struct Popover {
     open: Option<bool>,
     on_open_change: Option<OpenChange>,
     width: Option<Pixels>,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     light_dismiss: bool,
     close_button: bool,
     close_button_label: Option<SharedString>,
@@ -696,10 +696,10 @@ impl Popover {
         self
     }
 
-    /// Padding inside the surface, in pixels. Defaults to the spacing scale's
+    /// Padding inside the surface. Defaults to the spacing scale's
     /// step 3.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -844,7 +844,7 @@ impl RenderOnce for Popover {
                 // Astryx keeps a layer `--spacing-4` from the viewport edges.
                 let viewport = window.viewport_size();
                 let room = viewport.width - px(2.0 * t.space.s4);
-                let padding = px(padding.unwrap_or(t.space.s3));
+                let padding = px(padding.unwrap_or(SpacingStep::S3).px(&t));
                 let cap = viewport.height - px(2.0 * t.space.s4);
                 let cap = max_height.map_or(cap, |height| height.min(cap));
                 let content = content.map(|content| {
@@ -909,7 +909,7 @@ mod tests {
             .open(true)
             .on_open_change(|_, _, _| {})
             .width(px(240.0))
-            .padding(8.0)
+            .padding(SpacingStep::S2)
             .light_dismiss(false)
             .has_close_button(false)
             .close_button_label("Close");
@@ -919,7 +919,7 @@ mod tests {
         assert_eq!(popover.open, Some(true));
         assert!(popover.on_open_change.is_some());
         assert_eq!(popover.width, Some(px(240.0)));
-        assert_eq!(popover.padding, Some(8.0));
+        assert_eq!(popover.padding, Some(SpacingStep::S2));
         assert!(!popover.light_dismiss && !popover.close_button);
         assert_eq!(popover.close_button_label.as_deref(), Some("Close"));
     }

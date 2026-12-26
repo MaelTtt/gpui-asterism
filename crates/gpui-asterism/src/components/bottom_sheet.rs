@@ -27,7 +27,7 @@ use gpui::{
 use crate::mirror::{div, layered};
 
 use super::{
-    DialogPurpose,
+    DialogPurpose, SpacingStep,
     app_shell::scroll_by_key,
     astryx_values,
     dialog::dialog_layer,
@@ -156,7 +156,7 @@ pub struct BottomSheet {
     open: bool,
     on_open_change: Option<OpenChange>,
     purpose: DialogPurpose,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     height: BottomSheetHeight,
     fixed_height: Option<Pixels>,
     snap_points: Vec<BottomSheetSnapPoint>,
@@ -211,10 +211,10 @@ impl BottomSheet {
         self
     }
 
-    /// Padding inside the sheet, in pixels. Defaults to the spacing scale's
+    /// Padding inside the sheet. Defaults to the spacing scale's
     /// step 4. The top keeps at least the room of the bar that pulls it.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -618,7 +618,7 @@ impl RenderOnce for BottomSheet {
         let inner_corner = (corner - border).max(0.0);
         let surface = t.color.background_surface;
         let bar = t.space.s6;
-        let padding = self.padding.unwrap_or(t.space.s4);
+        let padding = self.padding.unwrap_or(SpacingStep::S4).px(&t);
         let top = padding.max(bar);
         let layout = LayoutVars {
             outer: Some([padding; 2]),
@@ -1012,7 +1012,7 @@ mod tests {
             .open(true)
             .on_open_change(|_, _, _| {})
             .purpose(DialogPurpose::Form)
-            .padding(8.0)
+            .padding(SpacingStep::S2)
             .height(BottomSheetHeight::Tall)
             .fixed_height(px(300.0))
             .snap_points([BottomSheetSnapPoint::from(0.5), px(200.0).into()])
@@ -1021,7 +1021,7 @@ mod tests {
         assert!(sheet.open && sheet.on_open_change.is_some());
         assert_eq!(sheet.label.as_ref(), "Share");
         assert_eq!(sheet.purpose, DialogPurpose::Form);
-        assert_eq!(sheet.padding, Some(8.0));
+        assert_eq!(sheet.padding, Some(SpacingStep::S2));
         assert_eq!(sheet.height, BottomSheetHeight::Tall);
         assert_eq!(sheet.fixed_height, Some(px(300.0)));
         assert_eq!(sheet.snap_points.len(), 2);

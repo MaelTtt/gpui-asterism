@@ -3,7 +3,7 @@
 //! dropping what Astryx draws, and its fields are the props gpui-asterism
 //! supports (`supported_props`, listed in `docs/coverage.md`).
 
-use std::{cell::Cell, collections::BTreeMap, rc::Rc};
+use std::{collections::BTreeMap, rc::Rc};
 
 use serde::{
     Deserialize, Deserializer,
@@ -77,9 +77,7 @@ use gpui_asterism::{
     TopNavMenu, TopNavMenuItem, TransferList, TransferListCommitBehavior, TransferListOption,
     TransferListSelector, TreeList, TreeListDensity, TreeListItem, TreeListVariant, Typeahead,
     TypeaheadItem, VStack, ViewElement, VisuallyHidden, Weekday, Window, div,
-    prelude::FluentBuilder as _,
-    px,
-    tokens::{SpaceTokens, Tokens},
+    prelude::FluentBuilder as _, px, tokens::Tokens,
 };
 
 use crate::format::Case;
@@ -351,13 +349,6 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     supported
 }
 
-thread_local! {
-    /// The spacing scale of the theme a case renders in, for props given
-    /// as a spacing step. Unset while cases are only checked, when any
-    /// size will do.
-    static SPACING: Cell<Option<SpaceTokens>> = const { Cell::new(None) };
-}
-
 /// Builds the GPUI element for one case, in the theme of `tokens` (none
 /// when the element is only checked, not drawn).
 pub(crate) fn build(
@@ -366,7 +357,6 @@ pub(crate) fn build(
     id: ElementId,
     tokens: Option<&Tokens>,
 ) -> Result<AnyElement, String> {
-    SPACING.with(|spacing| spacing.set(tokens.map(|t| t.space)));
     let element = node(component, &case.props, case.children.as_ref(), id)?;
     Ok(match component {
         // The block the harness gives the parts of a conversation, and a
@@ -1970,7 +1960,7 @@ struct CardProps {
     height: Option<f32>,
     max_width: Option<f32>,
     min_height: Option<f32>,
-    padding: Option<f32>,
+    padding: Option<Step>,
 }
 
 fn card(
@@ -1987,7 +1977,7 @@ fn card(
         .when_some(p.height, |card, height| card.h(px(height)))
         .when_some(p.max_width, |card, width| card.max_w(px(width)))
         .when_some(p.min_height, |card, height| card.min_h(px(height)))
-        .when_some(space_step("padding", p.padding)?, Card::padding)
+        .when_some(p.padding.map(|s| s.0), Card::padding)
         .into_any_element())
 }
 
@@ -2005,7 +1995,7 @@ struct ClickableCardProps {
     width: Option<f32>,
     height: Option<f32>,
     max_width: Option<f32>,
-    padding: Option<f32>,
+    padding: Option<Step>,
 }
 
 fn clickable_card(
@@ -2023,7 +2013,7 @@ fn clickable_card(
         .when_some(p.width, |card, width| card.w(px(width)))
         .when_some(p.height, |card, height| card.h(px(height)))
         .when_some(p.max_width, |card, width| card.max_w(px(width)))
-        .when_some(space_step("padding", p.padding)?, ClickableCard::padding)
+        .when_some(p.padding.map(|s| s.0), ClickableCard::padding)
         .into_any_element())
 }
 #[derive(Deserialize)]
@@ -2075,7 +2065,7 @@ struct SelectableCardProps {
     width: Option<f32>,
     height: Option<f32>,
     max_width: Option<f32>,
-    padding: Option<f32>,
+    padding: Option<Step>,
 }
 
 fn selectable_card(
@@ -2098,7 +2088,7 @@ fn selectable_card(
         .when_some(p.width, |card, width| card.w(px(width)))
         .when_some(p.height, |card, height| card.h(px(height)))
         .when_some(p.max_width, |card, width| card.max_w(px(width)))
-        .when_some(space_step("padding", p.padding)?, SelectableCard::padding)
+        .when_some(p.padding.map(|s| s.0), SelectableCard::padding)
         .into_any_element())
 }
 #[derive(Deserialize)]
@@ -2143,13 +2133,13 @@ struct SectionProps {
     min_height: Option<f32>,
     #[serde(default)]
     dividers: Vec<Astryx<SectionDivider>>,
-    padding: Option<f32>,
-    padding_inline: Option<f32>,
-    padding_inline_start: Option<f32>,
-    padding_inline_end: Option<f32>,
-    padding_block: Option<f32>,
-    padding_block_start: Option<f32>,
-    padding_block_end: Option<f32>,
+    padding: Option<Step>,
+    padding_inline: Option<Step>,
+    padding_inline_start: Option<Step>,
+    padding_inline_end: Option<Step>,
+    padding_block: Option<Step>,
+    padding_block_start: Option<Step>,
+    padding_block_end: Option<Step>,
 }
 
 fn section(
@@ -2161,31 +2151,22 @@ fn section(
     Ok(Section::new()
         .variant(p.variant.0)
         .dividers(p.dividers.into_iter().map(|d| d.0))
-        .when_some(space_step("padding", p.padding)?, Section::padding)
+        .when_some(p.padding.map(|s| s.0), Section::padding)
+        .when_some(p.padding_inline.map(|s| s.0), Section::padding_inline)
         .when_some(
-            space_step("paddingInline", p.padding_inline)?,
-            Section::padding_inline,
-        )
-        .when_some(
-            space_step("paddingInlineStart", p.padding_inline_start)?,
+            p.padding_inline_start.map(|s| s.0),
             Section::padding_inline_start,
         )
         .when_some(
-            space_step("paddingInlineEnd", p.padding_inline_end)?,
+            p.padding_inline_end.map(|s| s.0),
             Section::padding_inline_end,
         )
+        .when_some(p.padding_block.map(|s| s.0), Section::padding_block)
         .when_some(
-            space_step("paddingBlock", p.padding_block)?,
-            Section::padding_block,
-        )
-        .when_some(
-            space_step("paddingBlockStart", p.padding_block_start)?,
+            p.padding_block_start.map(|s| s.0),
             Section::padding_block_start,
         )
-        .when_some(
-            space_step("paddingBlockEnd", p.padding_block_end)?,
-            Section::padding_block_end,
-        )
+        .when_some(p.padding_block_end.map(|s| s.0), Section::padding_block_end)
         .when_some(p.width, |s, width| s.w(px(width)))
         .when_some(p.height, |s, height| s.h(px(height)))
         .when_some(p.max_width, |s, width| s.max_w(px(width)))
@@ -2221,7 +2202,7 @@ struct ToolbarProps {
     end_content: Option<ElementProps>,
     #[serde(default)]
     size: Astryx<ElementSize>,
-    gap: Option<f32>,
+    gap: Option<Step>,
     orientation: Option<Astryx<Axis>>,
     variant: Option<Astryx<SectionVariant>>,
     #[serde(default)]
@@ -2322,7 +2303,7 @@ fn toolbar(
         .when_some(p.orientation, |t, orientation| t.orientation(orientation.0))
         .dividers(p.dividers.into_iter().map(|d| d.0))
         .when_some(p.variant, |t, variant| t.variant(variant.0))
-        .when_some(space_step("gap", p.gap)?, Toolbar::gap)
+        .when_some(p.gap.map(|s| s.0), Toolbar::gap)
         .when_some(p.style, |t, style| t.w(px(style.width)));
     toolbar = toolbar_lane(toolbar, Lane::Start, p.start_content, &id)?;
     toolbar = toolbar_lane(toolbar, Lane::Center, p.center_content, &id)?;
@@ -5522,7 +5503,7 @@ struct PopoverProps {
     width: Option<f32>,
     has_close_button: Option<bool>,
     close_button_label: Option<String>,
-    padding: Option<f32>,
+    padding: Option<Step>,
 }
 
 fn popover(
@@ -5555,7 +5536,7 @@ fn popover(
         .when_some(p.width, |popover, width| popover.width(px(width)))
         .when_some(p.has_close_button, Popover::has_close_button)
         .when_some(p.close_button_label, Popover::close_button_label)
-        .when_some(space_step("padding", p.padding)?, Popover::padding)
+        .when_some(p.padding.map(|s| s.0), Popover::padding)
         .into_any_element())
 }
 
@@ -5571,7 +5552,7 @@ struct DialogProps {
     variant: Astryx<DialogVariant>,
     #[serde(default)]
     purpose: Astryx<DialogPurpose>,
-    padding: Option<f32>,
+    padding: Option<Step>,
     position: Option<DialogPositionProp>,
     #[serde(default)]
     is_inline: bool,
@@ -5602,7 +5583,7 @@ fn dialog(
         .purpose(p.purpose.0)
         .when_some(p.width, |dialog, width| dialog.width(px(width)))
         .when_some(p.max_height, |dialog, height| dialog.max_height(px(height)))
-        .when_some(space_step("padding", p.padding)?, Dialog::padding)
+        .when_some(p.padding.map(|s| s.0), Dialog::padding)
         .when_some(p.position, |dialog, p| {
             dialog.position(DialogPosition {
                 top: p.top.map(px),
@@ -6809,7 +6790,7 @@ struct BottomSheetProps {
     label: String,
     #[serde(default)]
     purpose: Astryx<DialogPurpose>,
-    padding: Option<f32>,
+    padding: Option<Step>,
     height: Option<SheetHeight>,
     #[serde(default)]
     snap_points: Vec<SheetSnapPoint>,
@@ -6869,7 +6850,7 @@ fn bottom_sheet(
         })
         .snap_points(snaps)
         .when_some(p.has_scrim, BottomSheet::has_scrim)
-        .when_some(space_step("padding", p.padding)?, BottomSheet::padding)
+        .when_some(p.padding.map(|s| s.0), BottomSheet::padding)
         .children(children.elements(&id)?)
         .into_any_element())
 }
@@ -6888,7 +6869,7 @@ struct DrawerProps {
     has_scrim: Option<bool>,
     #[serde(default)]
     purpose: Astryx<DialogPurpose>,
-    padding: Option<f32>,
+    padding: Option<Step>,
 }
 
 /// Astryx's `experimental` drawer options.
@@ -6917,7 +6898,7 @@ fn drawer(
             drawer.full_width_on_mobile(e.is_full_width_on_mobile)
         })
         .when_some(p.has_scrim, Drawer::has_scrim)
-        .when_some(space_step("padding", p.padding)?, Drawer::padding)
+        .when_some(p.padding.map(|s| s.0), Drawer::padding)
         .children(children.elements(&id)?)
         .into_any_element())
 }
@@ -6981,28 +6962,6 @@ fn typed_drawer_header(props: &Map<String, Value>, id: ElementId) -> Result<Draw
         .when_some(p.has_divider, DrawerHeader::has_divider))
 }
 
-/// A prop given as a step of Astryx's spacing scale (`SpacingStep`, a
-/// Layout's or a Dialog's `padding`), in pixels in the theme the case
-/// renders in.
-fn space_step(name: &str, step: Option<f32>) -> Result<Option<f32>, String> {
-    let Some(step) = step else { return Ok(None) };
-    let size: fn(&SpaceTokens) -> f32 = match step {
-        0.0 => |s| s.s0,
-        0.5 => |s| s.s0_5,
-        1.0 => |s| s.s1,
-        1.5 => |s| s.s1_5,
-        2.0 => |s| s.s2,
-        3.0 => |s| s.s3,
-        4.0 => |s| s.s4,
-        5.0 => |s| s.s5,
-        6.0 => |s| s.s6,
-        8.0 => |s| s.s8,
-        10.0 => |s| s.s10,
-        _ => return Err(format!("{name} {step}: not a step of the spacing scale")),
-    };
-    Ok(Some(SPACING.with(Cell::get).as_ref().map_or(0.0, size)))
-}
-
 /// A Layout header or footer slot, kept typed so the Layout sees the
 /// divider it asks for.
 fn layout_edge(prop: &ElementProp, parent: &ElementId, name: &str) -> Result<LayoutEdge, String> {
@@ -7043,7 +7002,7 @@ struct LayoutProps {
     height: Option<Astryx<LayoutHeight>>,
     content_width: Option<f32>,
     default_has_dividers: Option<bool>,
-    padding: Option<f32>,
+    padding: Option<Step>,
     /// A Layout fills its container's height, not its width: a case gives
     /// it a width as a page would.
     style: Option<DividerStyle>,
@@ -7061,7 +7020,7 @@ fn layout(
             layout.content_width(px(width))
         })
         .when_some(p.default_has_dividers, Layout::default_has_dividers)
-        .when_some(space_step("padding", p.padding)?, Layout::padding)
+        .when_some(p.padding.map(|s| s.0), Layout::padding)
         .when_some(p.style.as_ref().and_then(|s| s.width), |layout, width| {
             layout.w(px(width))
         })
@@ -7102,8 +7061,8 @@ fn layout(
 struct LayoutHeaderProps {
     has_divider: Option<bool>,
     height: Option<f32>,
-    padding: Option<f32>,
-    padding_block_end: Option<f32>,
+    padding: Option<Step>,
+    padding_block_end: Option<Step>,
     label: Option<String>,
     role: Option<String>,
 }
@@ -7139,9 +7098,9 @@ fn typed_layout_header(
         .when_some(aria_role(p.role)?, LayoutHeader::role)
         .when_some(p.has_divider, LayoutHeader::has_divider)
         .when_some(p.height, |header, height| header.height(px(height)))
-        .when_some(space_step("padding", p.padding)?, LayoutHeader::padding)
+        .when_some(p.padding.map(|s| s.0), LayoutHeader::padding)
         .when_some(
-            space_step("paddingBlockEnd", p.padding_block_end)?,
+            p.padding_block_end.map(|s| s.0),
             LayoutHeader::padding_block_end,
         )
         .children(children.elements(id)?))
@@ -7160,7 +7119,7 @@ fn layout_header(
 struct LayoutFooterProps {
     has_divider: Option<bool>,
     height: Option<f32>,
-    padding: Option<f32>,
+    padding: Option<Step>,
     label: Option<String>,
     role: Option<String>,
 }
@@ -7177,7 +7136,7 @@ fn typed_layout_footer(
         .when_some(aria_role(p.role)?, LayoutFooter::role)
         .when_some(p.has_divider, LayoutFooter::has_divider)
         .when_some(p.height, |footer, height| footer.height(px(height)))
-        .when_some(space_step("padding", p.padding)?, LayoutFooter::padding)
+        .when_some(p.padding.map(|s| s.0), LayoutFooter::padding)
         .children(children.elements(id)?))
 }
 
@@ -7192,7 +7151,7 @@ fn layout_footer(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct LayoutContentProps {
-    padding: Option<f32>,
+    padding: Option<Step>,
     is_scrollable: Option<bool>,
     label: Option<String>,
     role: Option<String>,
@@ -7208,7 +7167,7 @@ fn layout_content(
         .id(id.clone())
         .when_some(p.label, LayoutContent::label)
         .when_some(aria_role(p.role)?, LayoutContent::role)
-        .when_some(space_step("padding", p.padding)?, LayoutContent::padding)
+        .when_some(p.padding.map(|s| s.0), LayoutContent::padding)
         .when_some(p.is_scrollable, LayoutContent::scrollable)
         .children(children.elements(&id)?)
         .into_any_element())
@@ -7218,7 +7177,7 @@ fn layout_content(
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct LayoutPanelProps {
     has_divider: Option<bool>,
-    padding: Option<f32>,
+    padding: Option<Step>,
     is_scrollable: Option<bool>,
     width: Option<f32>,
     label: Option<String>,
@@ -7236,7 +7195,7 @@ fn layout_panel(
         .when_some(p.label, LayoutPanel::label)
         .when_some(aria_role(p.role)?, LayoutPanel::role)
         .when_some(p.has_divider, LayoutPanel::has_divider)
-        .when_some(space_step("padding", p.padding)?, LayoutPanel::padding)
+        .when_some(p.padding.map(|s| s.0), LayoutPanel::padding)
         .when_some(p.is_scrollable, LayoutPanel::scrollable)
         .when_some(p.width, |panel, width| panel.width(px(width)))
         .children(children.elements(&id)?)
@@ -8611,7 +8570,7 @@ struct AppShellProps {
     banner: Option<ElementProp>,
     top_nav: Option<ElementProp>,
     side_nav: Option<ElementProp>,
-    content_padding: Option<f32>,
+    content_padding: Option<Step>,
     mobile_nav: Option<ShellMobileNav>,
     style: ShellStyle,
 }
@@ -8684,10 +8643,7 @@ fn app_shell(
         .when_some(banner, AppShell::banner)
         .when_some(top_nav, AppShell::top_nav)
         .when_some(side_nav, AppShell::side_nav)
-        .when_some(
-            space_step("contentPadding", p.content_padding)?,
-            AppShell::content_padding,
-        )
+        .when_some(p.content_padding.map(|s| s.0), AppShell::content_padding)
         .when_some(p.style.width, |shell, width| shell.w(px(width)))
         .when_some(p.style.height, |shell, height| shell.h(px(height)))
         .children(children.elements(&id)?)
@@ -10385,7 +10341,28 @@ mod tests {
             "paddingBlockStart",
             "paddingBlockEnd",
         ] {
-            checks.push(("ScrollableArea", prop, names::<SpacingStep>()));
+            for component in ["ScrollableArea", "Section"] {
+                checks.push((component, prop, names::<SpacingStep>()));
+            }
+        }
+        for (component, prop) in [
+            ("AppShell", "contentPadding"),
+            ("BottomSheet", "padding"),
+            ("Card", "padding"),
+            ("ClickableCard", "padding"),
+            ("Dialog", "padding"),
+            ("Drawer", "padding"),
+            ("Layout", "padding"),
+            ("LayoutContent", "padding"),
+            ("LayoutFooter", "padding"),
+            ("LayoutHeader", "padding"),
+            ("LayoutHeader", "paddingBlockEnd"),
+            ("LayoutPanel", "padding"),
+            ("Popover", "padding"),
+            ("SelectableCard", "padding"),
+            ("Toolbar", "gap"),
+        ] {
+            checks.push((component, prop, names::<SpacingStep>()));
         }
         for component in ["Stack", "HStack", "VStack"] {
             for prop in [

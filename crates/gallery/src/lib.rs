@@ -2527,9 +2527,10 @@ impl Render for Gallery {
                 )
         });
 
-        let chat = shown.has("ChatMessageList").then(|| {
-            let navi = |id: &'static str| Avatar::new(id).name("Navi");
-            Card::new().w(px(560.0)).max_w_full().padding(0.0).child(
+        let chat =
+            shown.has("ChatMessageList").then(|| {
+                let navi = |id: &'static str| Avatar::new(id).name("Navi");
+                Card::new().w(px(560.0)).max_w_full().padding(SpacingStep::S0).child(
                 ChatMessageList::new("chat")
                     .child(
                         ChatSystemMessage::new("Today").variant(ChatSystemMessageVariant::Divider),
@@ -2614,7 +2615,7 @@ impl Render for Gallery {
                         ),
                     ),
             )
-        });
+            });
 
         let composer = shown.has("ChatComposer").then(|| {
             let people = [
@@ -2704,7 +2705,7 @@ impl Render for Gallery {
                 .w(px(480.0))
                 .max_w_full()
                 .h(px(420.0))
-                .padding(0.0)
+                .padding(SpacingStep::S0)
                 .child(
                     ChatLayout::new(
                         "chat-layout",
@@ -5481,7 +5482,7 @@ impl Render for Gallery {
                 let (gallery, page) = (cx.entity(), self.shell_page.clone());
                 let shell = AppShell::new(id)
                     .breakpoint(breakpoint)
-                    .content_padding(t.space.s4)
+                    .content_padding(SpacingStep::S4)
                     .top_nav(move |_, _| {
                         TopNav::new(SharedString::from(format!("{id}-top")))
                             .heading(

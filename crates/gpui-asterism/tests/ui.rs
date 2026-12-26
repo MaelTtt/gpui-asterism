@@ -5343,7 +5343,7 @@ fn an_outset_tab_list_starts_on_its_cards_content_line(cx: &mut TestAppContext) 
                 .tab(Tab::new("overview", "Overview"));
             gpui_asterism::Card::new()
                 .w(px(300.0))
-                .padding(16.0)
+                .padding(SpacingStep::S4)
                 .map(|card| {
                     if in_toolbar {
                         // Not an item of the toolbar itself, which would
@@ -15295,12 +15295,12 @@ fn a_selection_stays_in_the_region_it_starts_in(cx: &mut TestAppContext) {
                         .start(
                             LayoutPanel::new()
                                 .width(px(90.0))
-                                .padding(0.0)
+                                .padding(SpacingStep::S0)
                                 .children(rows(["Files", "Trash"])),
                         )
                         .content(
                             LayoutContent::new()
-                                .padding(0.0)
+                                .padding(SpacingStep::S0)
                                 .children(rows(["Title", "Body"])),
                         ),
                 ),

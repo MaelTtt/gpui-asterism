@@ -15,7 +15,9 @@ use gpui::{
 
 use crate::mirror::{Div, div};
 
-use super::{DialogHeader, DrawerHeader, Resizable, resizable, scroll_chain::ContainScroll as _};
+use super::{
+    DialogHeader, DrawerHeader, Resizable, SpacingStep, resizable, scroll_chain::ContainScroll as _,
+};
 use crate::{
     components::astryx_values,
     container::{self, Container, LayoutArea, LayoutSlot, LayoutVars},
@@ -93,7 +95,7 @@ pub struct Layout {
     footer: Option<Slot>,
     children: Vec<AnyElement>,
     height: LayoutHeight,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     content_width: Option<Pixels>,
     default_has_dividers: Option<bool>,
     style: StyleRefinement,
@@ -159,10 +161,10 @@ impl Layout {
         self
     }
 
-    /// The inset of this Layout's regions on its outer edges, in pixels,
-    /// over the container's padding; `0.0` lets them touch the edges.
+    /// The inset of this Layout's regions on its outer edges,
+    /// over the container's padding; `S0` lets them touch the edges.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -203,6 +205,7 @@ impl ParentElement for Layout {
 
 impl RenderOnce for Layout {
     fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let t = cx.tokens();
         let parent = container::current(cx).unwrap_or_default();
         let [top, right, bottom, left] = parent.padding;
         let default_has_dividers = self
@@ -228,7 +231,7 @@ impl RenderOnce for Layout {
             flush_end: flush(&self.footer),
         };
         let vars = LayoutVars {
-            own_outer: self.padding.map(|p| [p; 2]),
+            own_outer: self.padding.map(|p| [p.px(&t); 2]),
             content_width: self.content_width,
             default_has_dividers,
             max_height: None,
@@ -460,8 +463,8 @@ fn edge_region(
     header: bool,
     has_divider: Option<bool>,
     height: Option<Pixels>,
-    padding: Option<f32>,
-    padding_block_end: Option<f32>,
+    padding: Option<SpacingStep>,
+    padding_block_end: Option<SpacingStep>,
     children: Vec<AnyElement>,
     (id, landmark): (ElementId, Landmark),
     cx: &App,
@@ -476,9 +479,9 @@ fn edge_region(
     } else {
         (inner_y, outer_y)
     };
-    let mut padding = padding.map_or([top, outer_x, bottom, outer_x], |p| [p; 4]);
+    let mut padding = padding.map_or([top, outer_x, bottom, outer_x], |p| [p.px(&t); 4]);
     if let Some(end) = padding_block_end {
-        padding[2] = end;
+        padding[2] = end.px(&t);
     }
     let [pt, pr, pb, pl] = padding;
     let border = t.color.border.hsla();
@@ -544,8 +547,8 @@ pub struct LayoutHeader {
     landmark: Landmark,
     has_divider: Option<bool>,
     height: Option<Pixels>,
-    padding: Option<f32>,
-    padding_block_end: Option<f32>,
+    padding: Option<SpacingStep>,
+    padding_block_end: Option<SpacingStep>,
     children: Vec<AnyElement>,
 }
 
@@ -588,17 +591,17 @@ impl LayoutHeader {
         self
     }
 
-    /// Padding on every edge, in pixels, over the container's.
+    /// Padding on every edge, over the container's.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
 
-    /// Padding on the bottom edge, over [`padding`](Self::padding); `0.0`
+    /// Padding on the bottom edge, over [`padding`](Self::padding); `S0`
     /// sets a tab strip's underline on the divider.
     #[must_use]
-    pub fn padding_block_end(mut self, padding: f32) -> Self {
+    pub fn padding_block_end(mut self, padding: SpacingStep) -> Self {
         self.padding_block_end = Some(padding);
         self
     }
@@ -640,7 +643,7 @@ pub struct LayoutFooter {
     landmark: Landmark,
     has_divider: Option<bool>,
     height: Option<Pixels>,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     children: Vec<AnyElement>,
 }
 
@@ -682,9 +685,9 @@ impl LayoutFooter {
         self
     }
 
-    /// Padding on every edge, in pixels, over the container's.
+    /// Padding on every edge, over the container's.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -754,7 +757,7 @@ fn themed(
 pub struct LayoutContent {
     id: ElementId,
     landmark: Landmark,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     scrollable: bool,
     scroll: Option<ScrollHandle>,
     focus: Option<FocusHandle>,
@@ -784,10 +787,10 @@ impl LayoutContent {
         self
     }
 
-    /// Padding on every edge, in pixels, over the automatic insets; `0.0`
+    /// Padding on every edge, over the automatic insets; `S0`
     /// lets the content touch the edges.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -840,6 +843,7 @@ impl RenderOnce for LayoutContent {
             window,
             cx,
         );
+        let t = cx.tokens();
         let (vars, corners, fallback) = region_vars(cx);
         let slot = slot_of(&vars);
         let [outer_x, outer_y] = vars.outer(fallback);
@@ -860,7 +864,7 @@ impl RenderOnce for LayoutContent {
                 let right = if slot.has_end { inner_x } else { outer_x };
                 [top, right, bottom, left]
             },
-            |p| [p; 4],
+            |p| [p.px(&t); 4],
         );
         let [pt, pr, pb, pl] = padding;
         let children = publish_children(self.children, padding, corners, vars);
@@ -869,7 +873,7 @@ impl RenderOnce for LayoutContent {
         // counts its padding, as a header's does.
         let aligned = vars
             .content_width
-            .filter(|_| !slot.has_start && !slot.has_end && self.padding != Some(0.0));
+            .filter(|_| !slot.has_start && !slot.has_end && self.padding != Some(SpacingStep::S0));
         let content = div()
             .flex_1()
             .min_h_0()
@@ -906,7 +910,7 @@ pub struct LayoutPanel {
     landmark: Landmark,
     width: Option<Pixels>,
     has_divider: bool,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     scrollable: bool,
     /// The region it takes its width from, and whether it is collapsed.
     resizable: Option<(ElementId, bool)>,
@@ -950,11 +954,11 @@ impl LayoutPanel {
         self
     }
 
-    /// Padding on every edge, in pixels, over the automatic insets and the
-    /// gap shared with the content; `0.0` lets the panel's content touch
+    /// Padding on every edge, over the automatic insets and the
+    /// gap shared with the content; `S0` lets the panel's content touch
     /// its edges.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -1015,7 +1019,7 @@ impl RenderOnce for LayoutPanel {
                     if start { outer_x } else { inner_x },
                 ]
             },
-            |p| [p; 4],
+            |p| [p.px(&t); 4],
         );
         if zero_width {
             padding[1] = 0.0;
@@ -1089,7 +1093,7 @@ mod tests {
             .end(LayoutPanel::new())
             .footer(LayoutFooter::new())
             .height(LayoutHeight::Auto)
-            .padding(8.0)
+            .padding(SpacingStep::S2)
             .content_width(px(640.0))
             .default_has_dividers(true);
         assert_eq!(
@@ -1099,7 +1103,7 @@ mod tests {
         assert_eq!(layout.footer.as_ref().and_then(|f| f.edge), Some(None));
         assert!(layout.start.is_some() && layout.content.is_some() && layout.end.is_some());
         assert_eq!(layout.height, LayoutHeight::Auto);
-        assert_eq!(layout.padding, Some(8.0));
+        assert_eq!(layout.padding, Some(SpacingStep::S2));
         assert_eq!(layout.content_width, Some(px(640.0)));
         assert_eq!(layout.default_has_dividers, Some(true));
         // Any element fills a slot; only Astryx's headers and footers carry
@@ -1116,37 +1120,45 @@ mod tests {
         let header = LayoutHeader::new()
             .has_divider(true)
             .height(px(48.0))
-            .padding(8.0)
-            .padding_block_end(0.0)
+            .padding(SpacingStep::S2)
+            .padding_block_end(SpacingStep::S0)
             .child("Title");
         assert_eq!(header.has_divider, Some(true));
         assert_eq!(header.height, Some(px(48.0)));
         assert_eq!(
             (header.padding, header.padding_block_end),
-            (Some(8.0), Some(0.0))
+            (Some(SpacingStep::S2), Some(SpacingStep::S0))
         );
         assert_eq!(header.children.len(), 1);
 
-        let footer = LayoutFooter::new().has_divider(false).padding(4.0);
+        let footer = LayoutFooter::new()
+            .has_divider(false)
+            .padding(SpacingStep::S1);
         assert_eq!(
             (footer.has_divider, footer.padding),
-            (Some(false), Some(4.0))
+            (Some(false), Some(SpacingStep::S1))
         );
 
-        let content = LayoutContent::new().id("c").padding(0.0).scrollable(false);
+        let content = LayoutContent::new()
+            .id("c")
+            .padding(SpacingStep::S0)
+            .scrollable(false);
         assert_eq!(content.id, ElementId::from("c"));
-        assert_eq!((content.padding, content.scrollable), (Some(0.0), false));
+        assert_eq!(
+            (content.padding, content.scrollable),
+            (Some(SpacingStep::S0), false)
+        );
         // Two contents built in different places keep apart.
         assert_ne!(LayoutContent::new().id, LayoutContent::new().id);
 
         let panel = LayoutPanel::new()
             .width(px(240.0))
             .has_divider(true)
-            .padding(2.0)
+            .padding(SpacingStep::S0_5)
             .scrollable(false);
         assert_eq!(panel.width, Some(px(240.0)));
         assert!(panel.has_divider && !panel.scrollable);
-        assert_eq!(panel.padding, Some(2.0));
+        assert_eq!(panel.padding, Some(SpacingStep::S0_5));
 
         let header = LayoutHeader::new().id("h").role(Role::Banner).label("Top");
         assert_eq!(header.id, ElementId::from("h"));

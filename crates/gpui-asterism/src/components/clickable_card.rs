@@ -13,8 +13,8 @@ use gpui::{
 use crate::mirror::{self, div};
 
 use super::{
-    AstryxValue as _, Card, CardVariant, Elevation, card::Pressable, citation::is_safe_url,
-    focus::ControlFocus, focus::hover_group, selection::selected_text,
+    AstryxValue as _, Card, CardVariant, Elevation, SpacingStep, card::Pressable,
+    citation::is_safe_url, focus::ControlFocus, focus::hover_group, selection::selected_text,
 };
 use crate::{aria::Aria, theme::ActiveTheme as _};
 
@@ -43,7 +43,7 @@ pub struct ClickableCard {
     disabled: bool,
     variant: CardVariant,
     elevation: Elevation,
-    padding: Option<f32>,
+    padding: Option<SpacingStep>,
     children: Vec<AnyElement>,
     style: StyleRefinement,
 }
@@ -106,9 +106,9 @@ impl ClickableCard {
         self
     }
 
-    /// Padding in pixels. Defaults to the theme's card padding.
+    /// Padding on every edge. Defaults to the theme's card padding.
     #[must_use]
-    pub fn padding(mut self, padding: f32) -> Self {
+    pub fn padding(mut self, padding: SpacingStep) -> Self {
         self.padding = Some(padding);
         self
     }
@@ -248,7 +248,7 @@ mod tests {
             .disabled(true)
             .variant(CardVariant::Muted)
             .elevation(Elevation::Low)
-            .padding(8.0)
+            .padding(SpacingStep::S2)
             .child("content");
         assert_eq!(card.label.as_ref(), "Settings");
         assert_eq!(card.href.as_deref(), Some("https://example.com"));
@@ -256,7 +256,7 @@ mod tests {
         assert!(card.disabled);
         assert_eq!(card.variant, CardVariant::Muted);
         assert_eq!(card.elevation, Elevation::Low);
-        assert_eq!(card.padding, Some(8.0));
+        assert_eq!(card.padding, Some(SpacingStep::S2));
         assert_eq!(card.children.len(), 1);
     }
 }

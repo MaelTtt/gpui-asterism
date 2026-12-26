@@ -14,6 +14,7 @@ use crate::mirror::div;
 
 use super::{
     ElementSize, InputStatus, Popover, PopoverAlignment, PopoverPlacement, SelectorVariant,
+    SpacingStep,
     field::{Field, FieldStatusVariant, Optionality, described_by},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon},
@@ -407,7 +408,7 @@ impl RenderOnce for ComplexSelector {
             .themed_as(Component::ComplexSelectorPopup)
             .fills(self.variant != SelectorVariant::Ghost)
             .map(|popover| match self.bare_popup {
-                Some(width) => popover.width(width).padding(0.0),
+                Some(width) => popover.width(width).padding(SpacingStep::S0),
                 None => popover.max_height(px(CONTENT_MAX_HEIGHT)),
             })
             .has_close_button(false)
