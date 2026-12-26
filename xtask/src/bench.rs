@@ -5,6 +5,8 @@ use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
     process::{Command, Stdio},
+    sync::Mutex,
+    thread,
     time::SystemTime,
 };
 
@@ -162,8 +164,12 @@ fn filter(names: &[String]) -> String {
     format!("^({})$", names.join("|"))
 }
 
-/// Counts each scenario's allocations in a process of its own, all at once:
-/// what else runs changes how long a frame takes, but not what it allocates.
+/// The cores a scenario needs to itself. Some pace their frames by the clock,
+/// and those that come late have more to do, so allocate more.
+const CORES: usize = 4;
+
+/// Counts each scenario's allocations in a process of its own, as many side
+/// by side as there are [`CORES`] for.
 fn count_side_by_side(command: &Command, names: &[String]) -> Result<()> {
     let mut list = Command::new(env!("CARGO"));
     list.args(["bench", "--package", "asterism-bench", "--bench", "frames"])
@@ -177,26 +183,38 @@ fn count_side_by_side(command: &Command, names: &[String]) -> Result<()> {
     if !output.status.success() {
         return Err("could not list the scenarios".into());
     }
-    let mut running = Vec::new();
-    for line in String::from_utf8(output.stdout)?.lines() {
-        if let Some(name) = line.strip_suffix(": benchmark") {
-            let mut one = Command::new(command.get_program());
-            one.args(command.get_args())
-                .arg(filter(&[name.to_owned()]))
-                .envs(command.get_envs().filter_map(|(k, v)| Some((k, v?))))
-                .current_dir(repo_root())
-                .stdout(Stdio::null())
-                .stderr(Stdio::piped());
-            running.push((name.to_owned(), one.spawn()?));
+    let listed = String::from_utf8(output.stdout)?;
+    let scenarios = Mutex::new(
+        listed
+            .lines()
+            .filter_map(|line| line.strip_suffix(": benchmark")),
+    );
+    let next = || scenarios.lock().ok()?.next();
+    let count = |name: &str| -> std::result::Result<(), String> {
+        let output = Command::new(command.get_program())
+            .args(command.get_args())
+            .arg(filter(&[name.to_owned()]))
+            .envs(command.get_envs().filter_map(|(k, v)| Some((k, v?))))
+            .current_dir(repo_root())
+            .output()
+            .map_err(|e| e.to_string())?;
+        if output.status.success() {
+            return Ok(());
         }
-    }
-    for (name, scenario) in running {
-        let output = scenario.wait_with_output()?;
-        if !output.status.success() {
-            let log = String::from_utf8_lossy(&output.stderr).into_owned();
-            return Err(format!("{name} failed:\n{log}").into());
-        }
-    }
+        let log = String::from_utf8_lossy(&output.stderr);
+        Err(format!("{name} failed:\n{log}"))
+    };
+    let workers = thread::available_parallelism().map_or(1, |n| (n.get() / CORES).max(1));
+    thread::scope(|scope| {
+        let running: Vec<_> = (0..workers)
+            .map(|_| scope.spawn(|| std::iter::from_fn(next).try_for_each(count)))
+            .collect();
+        running.into_iter().try_for_each(|worker| {
+            worker
+                .join()
+                .map_err(|_| "a scenario's thread panicked".to_owned())?
+        })
+    })?;
     Ok(())
 }
 
