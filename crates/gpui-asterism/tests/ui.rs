@@ -41,14 +41,15 @@ use gpui_asterism::{
     StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Step, Stepper,
     Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
     TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableDensity,
-    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TablePagination,
-    TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar, TableSortEntry,
-    TableTextOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme, Thumbnail,
-    ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat, TimestampTooltipEntry,
-    TimestampTooltipFormat, ToggleButton, ToggleButtonGroup, ToggleButtonGroupType, Token,
-    Tokenizer, TokenizerOverflowBehavior, Toolbar, Tooltip, TopNav, TopNavHeading, TopNavItem,
-    TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem,
-    TreeList, TreeListItem, Typeahead, VStack, VisualTestContext, Window,
+    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableLoadTrigger,
+    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
+    TableSortEntry, TableTextOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
+    Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
+    TimestampTooltipEntry, TimestampTooltipFormat, ToggleButton, ToggleButtonGroup,
+    ToggleButtonGroupType, Token, Tokenizer, TokenizerOverflowBehavior, Toolbar, Tooltip, TopNav,
+    TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
+    TopNavMenu, TopNavMenuItem, TreeList, TreeListItem, Typeahead, VStack, VisualTestContext,
+    Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -12538,8 +12539,10 @@ fn table_tree_rows_expand_by_expander_keyboard_row_click_and_expand_all(cx: &mut
     press(cx, "enter");
     assert!(expanded.borrow().is_empty());
 }
+
 /// A table of `rows` offering "Load more" while fewer than four show; each
-/// press appends two rows and counts in `loads`.
+/// press appends two rows and counts in `loads`. The end of its rows coming
+/// into view asks for nothing here.
 fn load_more_table(
     rows: &Rc<RefCell<Vec<String>>>,
     loads: &Rc<Cell<usize>>,
@@ -12559,7 +12562,10 @@ fn load_more_table(
                 }))
                 .has_more(shown.len() < 4)
                 .loading_more(loading)
-                .on_load_more(move |_, window, _| {
+                .on_load_more(move |trigger, window, _| {
+                    if *trigger != TableLoadTrigger::Button {
+                        return;
+                    }
                     loads.set(loads.get() + 1);
                     let mut rows = rows_out.borrow_mut();
                     let next = rows.len();
@@ -12588,6 +12594,91 @@ fn table_load_more_appends_a_batch_until_exhausted(cx: &mut TestAppContext) {
     press(cx, "tab");
     press(cx, "enter");
     assert_eq!(loads.get(), 1);
+}
+
+#[gpui::test]
+fn a_table_asks_for_more_once_its_end_is_in_view(cx: &mut TestAppContext) {
+    let count = Rc::new(Cell::new(20));
+    let asked = Rc::new(RefCell::new(Vec::new()));
+    let scroll = ScrollHandle::new();
+    let cx =
+        mount_in_root(cx, {
+            let (count, asked, scroll) = (count.clone(), asked.clone(), scroll.clone());
+            move || {
+                let (rows, asked) = (count.get(), asked.clone());
+                div()
+                    .id("area")
+                    .h(px(200.0))
+                    .overflow_y_scroll()
+                    .track_scroll(&scroll)
+                    .child(
+                        Table::new("table")
+                            .columns([TableColumn::new("name", "Name")])
+                            .rows((0..rows).map(|i| {
+                                TableRow::new(format!("row {i}")).cell(format!("row {i}"))
+                            }))
+                            .has_more(rows < 60)
+                            .on_load_more(move |trigger, _, _| {
+                                asked.borrow_mut().push((*trigger, rows));
+                            }),
+                    )
+                    .into_any_element()
+            }
+        });
+    let to_end = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            scroll.scroll_to_bottom();
+            window.refresh();
+        });
+        settle(cx);
+        settle(cx);
+    };
+    settle(cx);
+    assert!(asked.borrow().is_empty(), "the end is out of view");
+
+    to_end(cx);
+    let first = (TableLoadTrigger::EndInView, 20);
+    assert_eq!(*asked.borrow(), [first]);
+    to_end(cx);
+    assert_eq!(
+        *asked.borrow(),
+        [first],
+        "nothing came: it is up to the button"
+    );
+
+    count.set(40);
+    cx.update(|window, _| window.refresh());
+    settle(cx);
+    assert_eq!(*asked.borrow(), [first], "the new rows moved the end away");
+    to_end(cx);
+    assert_eq!(asked.borrow()[1..], [(TableLoadTrigger::EndInView, 40)]);
+
+    count.set(60);
+    to_end(cx);
+    assert_eq!(asked.borrow().len(), 2, "all the rows are here");
+}
+
+#[gpui::test]
+fn the_last_batch_keeps_the_place_of_a_focused_load_more_button(cx: &mut TestAppContext) {
+    let rows = Rc::new(RefCell::new(vec!["row 0".to_owned(), "row 1".to_owned()]));
+    let loads = Rc::new(Cell::new(0));
+    let cx = mount_in_root(cx, {
+        let (rows, loads) = (rows.clone(), loads.clone());
+        move || {
+            div()
+                .child(Button::new("before", "Before"))
+                .child(load_more_table(&rows, &loads, false, false))
+                .child(Button::new("after", "After"))
+                .into_any_element()
+        }
+    });
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "enter");
+    assert_eq!(loads.get(), 1);
+    settle(cx);
+    press_settled(cx, "tab");
+    assert_eq!(focused_label(cx).as_deref(), Some("After"));
 }
 
 #[gpui::test]

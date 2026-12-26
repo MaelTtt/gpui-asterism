@@ -645,9 +645,8 @@ masks or slanting a font without italics.
   only. The message centers on the switch's row, where Astryx anchors it on
   the switch (`Tooltip` has no separate anchor). `changeAction` and its
   optimistic value and `htmlName` are not ported, and `label_icon` takes an
-  element rather than a semantic icon name. The thumb moves at once instead
-  of sliding, and the touch presentation (a thumb that lifts and follows the
-  finger) is not ported.
+  element rather than a semantic icon name. The touch presentation (a thumb that lifts and follows the finger)
+  is not ported.
 - `Table` implements data-driven and children modes, sorting (single and
   multi-sort), selection, row expansion, row status, grouped rows, column
   settings, tree rows, incremental loading, column resizing, sticky columns, pagination and filtering directly as builder options
@@ -658,11 +657,11 @@ masks or slanting a font without italics.
   a `groupBy` function over raw data. Column settings is, as in Astryx, the
   state only (`TableColumnSettings`); no column picker UI comes with it.
   Reordering columns remaps cells by position, so it skips rows whose cells
-  span columns. Incremental loading (`useTableInfiniteScroll`) is its
-  "Load more" command only: `on_load_more`, `has_more` and
-  `loading_more` are the caller's, with no request latch, no automatic
-  load when the rows' end scrolls into view, and no focus hand-off when the
-  last batch removes a focused button. The button centers under the rows
+  span columns. Incremental loading (`useTableInfiniteScroll`) leaves
+  the request to the caller: `loading_more` says one is under way. The end
+  of the rows coming into view asks once per number of rows, so a batch
+  that fails or adds nothing waits for the button, where Astryx pauses when
+  the caller's promise rejects. The button centers under the rows
   but does not stay in view while the table scrolls sideways (Astryx makes
   it sticky). The boundary
   hints do not hide while the table scrolls sideways (Astryx's scroll

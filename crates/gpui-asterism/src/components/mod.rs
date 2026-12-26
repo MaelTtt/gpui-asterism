@@ -118,6 +118,7 @@ mod stepper;
 mod switch;
 mod table;
 mod table_filter;
+mod table_load_more;
 mod table_pagination;
 mod table_selection_toolbar;
 mod table_sticky;
@@ -291,6 +292,7 @@ pub use table::{
     TableTreeIndent, TableVerticalAlign,
 };
 pub use table_filter::{TableFilter, TableFilterValue, TableFilterVariant};
+pub use table_load_more::TableLoadTrigger;
 pub use table_pagination::{
     TablePagination, TablePaginationAlign, TablePaginationPosition, TablePaginationVariant,
     paginate,

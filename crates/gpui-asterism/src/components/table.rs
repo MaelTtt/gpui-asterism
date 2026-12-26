@@ -30,6 +30,7 @@ use super::{
         FilterColumn, FilterHandler, TableFilter, TableFilterValue, TableFilterVariant,
         inline_slot, popover_trigger,
     },
+    table_load_more::{LoadMoreHandler, Loading, TableLoadTrigger, load_more_surface},
     table_pagination::TablePagination,
     table_sticky::{RowCells, Sticky, StickyShadows},
     text::plain_text,
@@ -990,7 +991,6 @@ type SelectAllHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
 type GroupToggleHandler = Rc<dyn Fn(&SharedString, &mut Window, &mut App)>;
 type GroupHeaderRenderer = Rc<dyn Fn(&SharedString, usize, bool) -> AnyElement>;
 type TreeExpandAllHandler = Rc<dyn Fn(&[SharedString], &mut Window, &mut App)>;
-type LoadMoreHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 type BuildRow = Box<dyn Fn(usize, &mut Window, &mut App) -> TableRow>;
 type ColumnResizeHandler = Rc<dyn Fn(&[(SharedString, f32)], &mut Window, &mut App)>;
 
@@ -1537,15 +1537,17 @@ impl Table {
         self
     }
 
-    /// Called from the "Load more" button under the rows, which shows while
-    /// [`has_more`](Self::has_more) is set (`useTableInfiniteScroll`'s
-    /// command). The caller appends the batch to its rows. A table loads
-    /// only flat rows: not with tree rows, grouped rows, row expansion or
-    /// children mode.
+    /// Asks for the next batch of rows while [`has_more`](Self::has_more) is
+    /// set (`useTableInfiniteScroll`): when the end of the rows comes into
+    /// view, and from the "Load more" button under them. The caller appends
+    /// the batch to its rows. The end in view asks once for a number of
+    /// rows, so a batch that fails waits for the button. A table loads only
+    /// flat rows: not with tree rows, grouped rows, row expansion or children
+    /// mode.
     #[must_use]
     pub fn on_load_more(
         mut self,
-        handler: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+        handler: impl Fn(&TableLoadTrigger, &mut Window, &mut App) + 'static,
     ) -> Self {
         self.on_load_more = Some(Rc::new(handler));
         self
@@ -2232,30 +2234,6 @@ fn render_cell_content(
             .child(el)
             .into_any_element(),
     }
-}
-
-/// The loading surface after the rows (`useTableInfiniteScroll.tsx`): a
-/// column with Astryx's 1px scroll sentinel above the "Load more" button.
-fn render_load_more(
-    id: ElementId,
-    loading: bool,
-    on_load_more: LoadMoreHandler,
-    t: &Tokens,
-    cx: &App,
-) -> AnyElement {
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .py(px(t.space.s2))
-        .gap(px(t.space.s2))
-        .child(div().flex_none().w_full().h(px(1.0)))
-        .child(
-            Button::new(id, i18n::translate(cx, "@astryx.table.loadMore", &[]))
-                .loading(loading)
-                .on_click(move |event, window, cx| on_load_more(event, window, cx)),
-        )
-        .into_any_element()
 }
 
 /// A resize handle's grab strip, on its column's trailing edge
@@ -4332,6 +4310,7 @@ impl RenderOnce for Table {
         let load_more = self.on_load_more.take().filter(|_| flat && self.has_more);
         // The default "No data" would be wrong while the first rows load.
         let loading_rows = load_more.is_some() && self.loading_more;
+        let (loading, focused_region) = Loading::track(&self.id, load_more.is_some(), window, cx);
         // Inline filters need room: a filtered column without a width takes
         // `proportional(1)` and its readability floor (`transformColumns`).
         if self.filter_variant != TableFilterVariant::Popover {
@@ -5254,14 +5233,16 @@ impl RenderOnce for Table {
             .when(inner_bl > 0.0, |this| this.rounded_bl(px(inner_bl)))
             .child(table)
             .when_some(load_more, |this, handler| {
-                this.flex().flex_col().child(render_load_more(
+                this.flex().flex_col().child(load_more_surface(
                     (load_more_id, SharedString::from("load-more")).into(),
+                    &loading,
+                    row_count,
                     self.loading_more,
                     handler,
-                    &t,
                     cx,
                 ))
             })
+            .when_some(focused_region, |this, region| this.track_focus(&region))
             .show_scrollbar(&scroll_handle);
 
         let pagination = self.pagination.take();
