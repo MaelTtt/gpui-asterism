@@ -1057,7 +1057,6 @@ impl RenderOnce for Tokenizer {
                 .flex()
                 .items_center()
                 .overflow_x_scroll()
-                .restrict_scroll_to_axis()
                 .track_scroll(&state.line)
                 .contain_scroll(&state.line)
                 .child(

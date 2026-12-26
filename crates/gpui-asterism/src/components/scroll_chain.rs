@@ -11,7 +11,9 @@ use std::{
 use gpui::{
     App, DispatchPhase, ElementId, Entity, EntityId, Global, GlobalElementId, InteractiveElement,
     MouseDownEvent, ParentElement, Pixels, Point, ScrollEvent, ScrollHandle, ScrollSource,
-    Styled as _, WeakEntity, Window, WindowId, base::Scrollbar, canvas, point, px,
+    Styled as _, WeakEntity, Window, WindowId,
+    base::{Scrollbar, ScrollbarAxis},
+    canvas, point, px,
 };
 
 use super::scroll_bar::{PhysicalScroll, ScrollBar, scrolled_axes};
@@ -407,7 +409,7 @@ fn onward(shown: Point<Pixels>, at: Point<Pixels>, heading: Point<f32>) -> Point
 pub trait ContainScroll: InteractiveElement + ParentElement + Sized {
     /// Scrolls like a browser: stops a wheel event that moved this
     /// container, which tracks `handle`, from reaching the containers around
-    /// it, glides over a mouse wheel's steps (at once under reduced
+    /// it, leaves them a wheel along an axis it does not scroll, glides over a mouse wheel's steps (at once under reduced
     /// motion), and keeps the control the keyboard focuses in view. Call it
     /// after `overflow_x_scroll` and the like, which say how it scrolls.
     fn contain_scroll(self, handle: &ScrollHandle) -> Self {
@@ -482,6 +484,11 @@ fn contain<E: InteractiveElement + ParentElement>(
     .size_0();
     let element = match scrolled_axes(&mut element) {
         Some(axis) => {
+            // GPUI otherwise turns an upright wheel sideways where only that
+            // axis scrolls, and the page around it stands still.
+            if axis != ScrollbarAxis::Both {
+                element.interactivity().base_style.restrict_scroll_to_axis = Some(true);
+            }
             let handle = handle.clone();
             Scrollbar::bind_scroll_parent(element, Rc::new(PhysicalScroll { handle, rtl }), axis)
         }

@@ -501,8 +501,6 @@ impl RenderOnce for Carousel {
             .pb(px(BLEED))
             .mb(px(-BLEED))
             .overflow_x_scroll()
-            // An upright wheel is the page's, unless Shift turns it.
-            .restrict_scroll_to_axis()
             .track_scroll(&handle)
             .children(slides)
             .contain_scroll_with(&handle, &wheel)

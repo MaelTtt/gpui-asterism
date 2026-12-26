@@ -2220,6 +2220,55 @@ fn a_wheel_scrolls_only_the_innermost_area_until_its_end(cx: &mut TestAppContext
     wheel(cx, -50.0);
     assert_eq!(scrolled(cx), (50.0, 210.0), "past its end the page scrolls");
 }
+
+#[gpui::test]
+fn an_upright_wheel_over_what_scrolls_sideways_scrolls_the_page(cx: &mut TestAppContext) {
+    let page = gpui::ScrollHandle::new();
+    let cx = mount(cx, {
+        let page = page.clone();
+        move || {
+            div()
+                .id("page")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&page)
+                .contain_scroll(&page)
+                .child(
+                    ScrollableArea::new("inner", "Inner")
+                        .axis(gpui_asterism::ScrollAxis::Inline)
+                        .height(px(90.0))
+                        .child(div().w(px(900.0)).h(px(60.0)).bg(gpui::rgb(0xFF0000))),
+                )
+                .child(div().h(px(2000.0)))
+                .into_any_element()
+        }
+    });
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    settle(cx);
+    let mut wheel = |dx: f32, dy: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: point(px(20.0), px(20.0)),
+            delta: ScrollDelta::Lines(point(dx, dy)),
+            ..Default::default()
+        });
+        settle(cx);
+        cx.update(|window, _| {
+            let color = gpui::Background::from(gpui::Hsla::from(gpui::rgb(0xFF0000)));
+            let scale = window.scale_factor();
+            let scene = window.rendered_scene();
+            let quad = scene.quads.iter().find(|q| q.background == color);
+            let origin = quad.expect("the content shows").bounds.origin;
+            (origin.x.0 / scale, -f32::from(page.offset().y))
+        })
+    };
+    let (start, _) = wheel(0.0, 0.0);
+    let (x, down) = wheel(0.0, -1.0);
+    assert_eq!(x, start, "an upright wheel leaves the content");
+    assert!(down > 0.0, "and scrolls the page");
+    let (x, y) = wheel(-1.0, 0.0);
+    assert!(x < start, "a sideways one moves the content");
+    assert_eq!(y, down, "and not the page");
+}
 #[gpui::test]
 fn a_selectable_card_toggles_on_its_surface_and_keys(cx: &mut TestAppContext) {
     let selected = Rc::new(Cell::new(false));

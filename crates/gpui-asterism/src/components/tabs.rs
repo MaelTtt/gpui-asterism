@@ -887,9 +887,6 @@ impl RenderOnce for TabList {
             .mr(px(-outset_end))
             .when_some(strip.as_ref(), |this, (state, _)| {
                 this.overflow_x_scroll()
-                    // Chrome scrolls a sideways strip only by a sideways
-                    // wheel; an upright one is left to the page.
-                    .restrict_scroll_to_axis()
                     .track_scroll(&state.read(cx).handle)
                     .contain_scroll(&state.read(cx).handle)
                     .pb(px(end_bleed))
