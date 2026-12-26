@@ -374,6 +374,29 @@
       ]
     },
     {
+      "name": "heading-nav-menu-key",
+      "overlay": true,
+      "width": 420,
+      "state": "focus",
+      "keys": ["Enter", "ArrowDown"],
+      "props": {
+        "style": {"height": 260},
+        "header": {
+          "component": "SideNavHeading",
+          "props": {
+            "heading": "Harbor",
+            "menu": {"component": "NavHeadingMenu", "children": [
+              {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "description": "Ships and berths"}},
+              {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse", "isDisabled": true}}
+            ]}
+          }
+        }
+      },
+      "children": [
+        {"component": "SideNavItem", "props": {"label": "Home"}}
+      ]
+    },
+    {
       "name": "heading-menu-links-open",
       "overlay": true,
       "width": 420,

@@ -10,8 +10,8 @@ use asterism_tokens::{Color, Component, Property, Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Element, ElementId, Entity,
     FocusHandle, FontWeight, GlobalElementId, HighlightStyle, ImageSource, InspectorElementId,
-    InteractiveElement as _, IntoElement, KeyBinding, KeyDownEvent, LayoutId, ObjectFit,
-    ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, SharedString, Size,
+    InteractiveElement, IntoElement, KeyBinding, KeyDownEvent, LayoutId, ObjectFit, ParentElement,
+    Pixels, Point, Refineable as _, RenderOnce, Role, SharedString, Size,
     StatefulInteractiveElement as _, Style, StyleRefinement, Styled, StyledImage as _, StyledText,
     Window,
     base::{
@@ -77,7 +77,7 @@ const IMAGE_HEIGHT: f32 = 140.0;
 const ICON_SIZE: f32 = 1.25;
 
 /// The key context of an open menu, under `gpui-base`'s `PopoverContent`.
-const CONTEXT: &str = "TopNavMenu";
+pub(super) const CONTEXT: &str = "TopNavMenu";
 
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([
@@ -144,7 +144,7 @@ fn activate(
 }
 
 /// An item's text as one name for assistive technology.
-fn item_name(title: &SharedString, description: Option<&SharedString>) -> SharedString {
+pub(super) fn item_name(title: &SharedString, description: Option<&SharedString>) -> SharedString {
     match description {
         Some(description) => format!("{title} {description}").into(),
         None => title.clone(),
@@ -152,18 +152,18 @@ fn item_name(title: &SharedString, description: Option<&SharedString>) -> Shared
 }
 
 /// How a theme draws a menu's trigger, header or item.
-struct Look {
-    scoped: Option<Rc<Tokens>>,
-    t: Rc<Tokens>,
-    ink: Color,
-    fill: Option<Color>,
-    hover: Color,
+pub(super) struct Look {
+    pub(super) scoped: Option<Rc<Tokens>>,
+    pub(super) t: Rc<Tokens>,
+    pub(super) ink: Color,
+    pub(super) fill: Option<Color>,
+    pub(super) hover: Color,
     pressed: Color,
-    frame: ThemedBox,
+    pub(super) frame: ThemedBox,
 }
 
 impl Look {
-    fn of(
+    pub(super) fn of(
         component: Option<(Component, &[(&str, &str)])>,
         ink: impl FnOnce(&Tokens) -> Color,
         window: &Window,
@@ -593,7 +593,7 @@ impl Opened {
 }
 
 /// The focus handle kept under `id`.
-fn kept_focus(id: ElementId, window: &mut Window, cx: &mut App) -> FocusHandle {
+pub(super) fn kept_focus(id: ElementId, window: &mut Window, cx: &mut App) -> FocusHandle {
     window
         .use_keyed_state(id, cx, |_, cx| cx.focus_handle())
         .read(cx)
@@ -949,6 +949,46 @@ impl RenderOnce for TopNavMenu {
     }
 }
 
+/// Moves focus through `stops` with the arrow keys, Home, End and typing.
+/// The arrow keys, Home and End need [`CONTEXT`] on `list` or around it.
+pub(super) fn walked_by_keys<E: InteractiveElement>(
+    list: E,
+    stops: Vec<RowStop>,
+    typed: Rc<TypeToSelect>,
+) -> E {
+    let stops = Rc::new(stops);
+    let step = |motion: Motion| {
+        let stops = stops.clone();
+        move |window: &mut Window, cx: &mut App| step(&stops, motion, window, cx)
+    };
+    let (next, previous, first, last) = (
+        step(Motion::Next),
+        step(Motion::Previous),
+        step(Motion::First),
+        step(Motion::Last),
+    );
+    list.on_action(move |_: &SelectDown, window, cx| next(window, cx))
+        .on_action(move |_: &SelectUp, window, cx| previous(window, cx))
+        .on_action(move |_: &SelectFirst, window, cx| first(window, cx))
+        .on_action(move |_: &SelectLast, window, cx| last(window, cx))
+        .on_key_down(move |event: &KeyDownEvent, window, cx| {
+            let Some(typed_char) = printable_char(event) else {
+                return;
+            };
+            // A field between the rows keeps what is typed in it.
+            let Some(current) = stops.iter().position(|stop| stop.focus.is_focused(window)) else {
+                return;
+            };
+            let found = typed.find(typed_char, stops.len(), Some(current), |i| {
+                Some(stops[i].label.as_ref())
+            });
+            if let Some(found) = found {
+                window.focus(&stops[found].focus, cx);
+                cx.stop_propagation();
+            }
+        })
+}
+
 /// The list a [`TopNavMenu`] opens.
 fn menu(
     opened: Opened,
@@ -1034,42 +1074,15 @@ fn menu(
                 .into_any_element()
         })
         .collect();
-    let stops = Rc::new(stops);
-    let step = |motion: Motion| {
-        let stops = stops.clone();
-        move |window: &mut Window, cx: &mut App| step(&stops, motion, window, cx)
-    };
-    let (next, previous, first, last) = (
-        step(Motion::Next),
-        step(Motion::Previous),
-        step(Motion::First),
-        step(Motion::Last),
-    );
     let rows = div()
         .id("menu")
         .role(Role::Menu)
         .aria_label(opened.label.clone())
-        .on_action(move |_: &SelectDown, window, cx| next(window, cx))
-        .on_action(move |_: &SelectUp, window, cx| previous(window, cx))
-        .on_action(move |_: &SelectFirst, window, cx| first(window, cx))
-        .on_action(move |_: &SelectLast, window, cx| last(window, cx))
-        .on_key_down(move |event: &KeyDownEvent, window, cx| {
-            let Some(typed_char) = printable_char(event) else {
-                return;
-            };
-            let current = stops.iter().position(|stop| stop.focus.is_focused(window));
-            let found = typed.find(typed_char, stops.len(), current, |i| {
-                Some(stops[i].label.as_ref())
-            });
-            if let Some(found) = found {
-                window.focus(&stops[found].focus, cx);
-                cx.stop_propagation();
-            }
-        })
         .flex()
         .flex_col()
         .gap(px(t.space.s1))
         .children(rows);
+    let rows = walked_by_keys(rows, stops, typed);
     let cap = window.viewport_size().height - px(2.0 * t.space.s4);
     let list = capped(
         opened.part("scroll"),

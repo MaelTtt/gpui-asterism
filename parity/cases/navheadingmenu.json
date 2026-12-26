@@ -1,0 +1,46 @@
+{
+  "component": "NavHeadingMenu",
+  "cases": [
+    {"name": "default", "width": 320, "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "description": "Ships and berths", "href": "/harbor"}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse"}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "Old pier", "description": "Closed for the season", "isDisabled": true}}
+    ]},
+    {"name": "sm", "width": 320, "props": {"size": "sm"}, "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "description": "Ships and berths"}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse"}}
+    ]},
+    {"name": "lg", "width": 320, "props": {"size": "lg"}, "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "description": "Ships and berths"}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse"}}
+    ]},
+    {"name": "min-width", "width": 400, "props": {"minWidth": 300}, "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor"}}
+    ]},
+    {"name": "icons", "width": 320, "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Search", "icon": "search"}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "About", "description": "This harbor", "icon": "info", "isDisabled": true}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "icon": {"component": "NavIcon", "props": {"icon": {"component": "Text", "props": {"color": "inherit", "weight": "bold"}, "children": "H"}}}}}
+    ]},
+    {"name": "divider", "width": 320, "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor"}},
+      {"component": "Divider"},
+      {"component": "NavHeadingMenuItem", "props": {"label": "New harbor"}}
+    ]},
+    {"name": "cut", "width": 200, "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "The oldest harbor of the whole coast", "description": "Ships, berths, tides and every arrival since"}}
+    ]},
+    {"name": "hover", "width": 320, "state": "hover", "pointer": [40, 20], "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "description": "Ships and berths"}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse"}}
+    ]},
+    {"name": "hover-disabled", "width": 320, "state": "hover", "pointer": [40, 20], "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "isDisabled": true}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse"}}
+    ]},
+    {"name": "pressed", "width": 320, "state": "pressed", "pointer": [40, 20], "children": [
+      {"component": "NavHeadingMenuItem", "props": {"label": "Harbor"}},
+      {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse"}}
+    ]}
+  ]
+}

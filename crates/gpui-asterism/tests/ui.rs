@@ -30,26 +30,26 @@ use gpui_asterism::{
     KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link,
     List, ListDensity, ListItem, ListStyle, Markdown, MarkdownSource, MetadataList,
     MetadataListItem, MobileNav, MobileNavToggle, Modifiers, MoreMenu, MouseButton, MultiSelector,
-    NavIcon, NumberInput, Outline, OutlineItem, OverflowList, Overlay, OverlayShowOn, Pagination,
-    PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
-    RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, Role, ScrollDelta,
-    ScrollEvent, ScrollHandle, ScrollableArea, SearchSource, SearchableItem, SegmentedControl,
-    SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
-    SelectableCardGroupType, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
-    SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
-    SliderMark, SliderValue, SliderValueDisplay, SpacingStep, Spinner, SpinnerShade, SpinnerSize,
-    StackItem, StatefulInteractiveElement as _, StatusDot, StatusDotVariant, Step, Stepper,
-    Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing, Tab, TabList, TabListEdge,
-    TabListOverflow, TabMenu, TabMenuOption, Table, TableCell, TableColumn, TableDensity,
-    TableDividers, TableFilter, TableFilterValue, TableFilterVariant, TableLoadTrigger,
-    TablePagination, TablePaginationPosition, TableRow, TableRowStatus, TableSelectionToolbar,
-    TableSortEntry, TableTextOverflow, TestAppContext, Text, TextArea, TextInput, TextRole, Theme,
-    Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp, TimestampFormat,
-    TimestampTooltipEntry, TimestampTooltipFormat, ToggleButton, ToggleButtonGroup,
-    ToggleButtonGroupType, Token, Tokenizer, TokenizerOverflowBehavior, Toolbar, Tooltip, TopNav,
-    TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem,
-    TopNavMenu, TopNavMenuItem, TreeList, TreeListItem, Typeahead, VStack, VisualTestContext,
-    Window,
+    NavHeadingMenu, NavHeadingMenuItem, NavIcon, NumberInput, Outline, OutlineItem, OverflowList,
+    Overlay, OverlayShowOn, Pagination, PaginationVariant, ParentElement as _, Popover,
+    ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render, Reorderable, Resizable,
+    ResizableState, ResizeHandle, Role, ScrollDelta, ScrollEvent, ScrollHandle, ScrollableArea,
+    SearchSource, SearchableItem, SegmentedControl, SegmentedControlItem, SegmentedControlLayout,
+    SelectableCard, SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
+    SelectorOption, SharedString, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem,
+    SideNavSection, Skeleton, Slider, SliderMark, SliderValue, SliderValueDisplay, SpacingStep,
+    Spinner, SpinnerShade, SpinnerSize, StackItem, StatefulInteractiveElement as _, StatusDot,
+    StatusDotVariant, Step, Stepper, Styled as _, Switch, SwitchLabelPosition, SwitchLabelSpacing,
+    Tab, TabList, TabListEdge, TabListOverflow, TabMenu, TabMenuOption, Table, TableCell,
+    TableColumn, TableDensity, TableDividers, TableFilter, TableFilterValue, TableFilterVariant,
+    TableLoadTrigger, TablePagination, TablePaginationPosition, TableRow, TableRowStatus,
+    TableSelectionToolbar, TableSortEntry, TableTextOverflow, TestAppContext, Text, TextArea,
+    TextInput, TextRole, Theme, Thumbnail, ThumbnailShowRemoveOn, Timer, TimerFormat, Timestamp,
+    TimestampFormat, TimestampTooltipEntry, TimestampTooltipFormat, ToggleButton,
+    ToggleButtonGroup, ToggleButtonGroupType, Token, Tokenizer, TokenizerOverflowBehavior, Toolbar,
+    Tooltip, TopNav, TopNavHeading, TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard,
+    TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem, TreeList, TreeListItem, Typeahead, VStack,
+    VisualTestContext, Window,
     base::Root,
     div, paginate, point,
     prelude::FluentBuilder as _,
@@ -11625,6 +11625,129 @@ fn links_in_a_top_nav_heading_do_not_open_its_menu(cx: &mut TestAppContext) {
     press_settled(cx, "enter");
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/team"));
     assert!(!is_shown(cx, "Switch port"));
+}
+
+#[gpui::test]
+fn the_lines_around_a_heading_with_a_menu_are_read(cx: &mut TestAppContext) {
+    let cx = mount_in_root(
+        cx,
+        heading_menu(|heading| heading.superheading("Suite").subheading("Port team")),
+    );
+    let read: BTreeSet<String> = nodes_with_role(cx, "Label")
+        .iter()
+        .map(|text| text["value"].as_str().unwrap_or_default().to_owned())
+        .collect();
+    assert_eq!(
+        read,
+        ["Harbor", "Port team", "Suite"].map(str::to_owned).into()
+    );
+}
+
+/// The rows of a `NavHeadingMenu`, in a heading of each navigation, noting
+/// each pick.
+fn nav_heading_menu(
+    in_side_nav: bool,
+    picked: &Rc<RefCell<Vec<&'static str>>>,
+) -> impl Fn() -> AnyElement + 'static {
+    let picked = picked.clone();
+    move || {
+        let row = |label: &'static str| {
+            let picked = picked.clone();
+            NavHeadingMenuItem::new(label).on_click(move |_, _, _| picked.borrow_mut().push(label))
+        };
+        let menu = NavHeadingMenu::new("ports")
+            .item(row("Closed port").disabled(true))
+            .item(row("North port"))
+            .child(Divider::horizontal())
+            .item(row("South port").disabled(true))
+            .item(row("Pin ports").close_on_select(false))
+            .item(row("Port map").href("https://example.com/map"));
+        if in_side_nav {
+            div()
+                .h(px(400.0))
+                .flex()
+                .child(
+                    SideNav::new("nav").header(SideNavHeading::new("heading", "Harbor").menu(menu)),
+                )
+                .into_any_element()
+        } else {
+            TopNav::new("nav")
+                .heading(TopNavHeading::new("heading").heading("Harbor").menu(menu))
+                .into_any_element()
+        }
+    }
+}
+
+#[gpui::test]
+fn a_nav_heading_menu_is_walked_by_keys_and_closes_on_a_pick(cx: &mut TestAppContext) {
+    for in_side_nav in [false, true] {
+        let picked = Rc::new(RefCell::new(Vec::new()));
+        let cx = mount_in_root(cx, nav_heading_menu(in_side_nav, &picked));
+        cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+        activate(cx);
+        press_settled(cx, "tab");
+        let focused = |cx: &mut VisualTestContext| focused_of(cx, Role::MenuItem);
+        press_settled(cx, "enter");
+        assert_eq!(
+            focused(cx).as_deref(),
+            Some("North port"),
+            "the first enabled row"
+        );
+
+        for (key, row) in [
+            ("down", "South port"),
+            ("down", "Pin ports"),
+            ("end", "Port map"),
+            ("down", "Closed port"),
+            ("up", "Port map"),
+            ("home", "Closed port"),
+        ] {
+            press_settled(cx, key);
+            assert_eq!(focused(cx).as_deref(), Some(row), "after {key}");
+        }
+
+        press_settled(cx, "enter");
+        assert!(picked.borrow().is_empty(), "a disabled row stays inert");
+        press_settled(cx, "p");
+        assert_eq!(focused(cx).as_deref(), Some("Pin ports"));
+        press_settled(cx, "enter");
+        assert_eq!(*picked.borrow(), ["Pin ports"]);
+        assert!(is_shown(cx, "Pin ports"), "it asks to stay open");
+        press_settled(cx, "end");
+        press_settled(cx, "space");
+        assert_eq!(*picked.borrow(), ["Pin ports", "Port map"]);
+        assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/map"));
+        assert!(!is_shown(cx, "Port map"), "a pick closes the menu");
+        assert_eq!(
+            focused_of(cx, Role::Button).as_deref(),
+            Some(HEADING_MENU),
+            "and gives focus back"
+        );
+
+        press_settled(cx, "enter");
+        click_label(cx, "North port");
+        assert_eq!(picked.borrow().last(), Some(&"North port"));
+        assert!(!is_shown(cx, "North port"), "so does a press");
+    }
+}
+
+#[gpui::test]
+fn a_nav_heading_menu_is_one_menu_to_screen_readers(cx: &mut TestAppContext) {
+    let picked = Rc::default();
+    let cx = mount_in_root(cx, nav_heading_menu(false, &picked));
+    cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+    activate(cx);
+    press_settled(cx, "tab");
+    press_settled(cx, "enter");
+    assert_eq!(nodes_with_role(cx, "Menu").len(), 1);
+    assert_eq!(nodes_with_role(cx, "MenuItem").len(), 5);
+
+    let cx = mount(cx, || {
+        NavHeadingMenu::new("alone")
+            .item(NavHeadingMenuItem::new("North port"))
+            .into_any_element()
+    });
+    assert_eq!(nodes_with_role(cx, "Menu").len(), 1);
 }
 
 #[gpui::test]

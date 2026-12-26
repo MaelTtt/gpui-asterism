@@ -84,6 +84,7 @@ mod mobile_nav;
 mod modal;
 mod more_menu;
 mod multi_selector;
+mod nav_heading_menu;
 mod nav_icon;
 mod nested_press;
 mod number_input;
@@ -255,6 +256,7 @@ pub use metadata_list::{
 pub use mobile_nav::{MobileNav, MobileNavSide, MobileNavToggle};
 pub use more_menu::MoreMenu;
 pub use multi_selector::{MultiSelector, MultiSelectorItem, MultiSelectorTriggerDisplay};
+pub use nav_heading_menu::{NavHeadingMenu, NavHeadingMenuItem};
 pub use nav_icon::NavIcon;
 pub use number_input::{EntryErrorBehavior, NumberInput};
 pub use number_parse::NumberInputEntryError;

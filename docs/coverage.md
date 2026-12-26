@@ -2,7 +2,7 @@
 
 # Coverage
 
-171 of 209 Astryx components are ported. For each, the Astryx props its
+173 of 214 Astryx components are ported. For each, the Astryx props its
 parity cases can set, and its other documented props, which are either not
 ported (see [Known gaps](known-gaps.md)) or ported without a parity mapping
 yet:
@@ -72,6 +72,7 @@ yet:
 | `StatusDot` | `variant`, `label`, `isPulsing`, `tooltip`, `icon` | `xstyle` |
 | `FieldStatus` | `type`, `message`, `variant` | `id` |
 | `Icon` | `icon`, `color`, `size`, `label` | `variant`, `xstyle`, `className`, `style`, `ref` |
+| `NavHeadingMenu` | `children`, `size`, `minWidth` | `ref`, `xstyle` |
 | `NavIcon` | `icon` | none |
 | `Breadcrumbs` | `children`, `separator`, `variant`, `label` | `xstyle` |
 | `Citation` | `source`, `number`, `variant` | none |
@@ -166,6 +167,7 @@ yet:
 | `Tab` | `value`, `label`, `isLabelHidden`, `icon`, `selectedIcon`, `endContent` | `href`, `panelId`, `as`, `xstyle` |
 | `TabMenu` | `label`, `options` | none |
 | `ListItem` | `label`, `description`, `startContent`, `endContent`, `href`, `align`, `isDisabled`, `isSelected`, `itemKey` | `onClick`, `interactiveRef`, `target`, `rel`, `swipe`, `swipeActions`, `swipeBehavior` |
+| `NavHeadingMenuItem` | `label`, `description`, `icon`, `href`, `isDisabled` | `onClick`, `ref`, `xstyle` |
 | `DropdownMenuItem` | `icon`, `label`, `description`, `href`, `isDisabled`, `endContent`, `hasCloseOnSelect`, `variant` | `onClick`, `target`, `rel`, `xstyle`, `ref` |
 | `ContextMenuItem` | `icon`, `label`, `description`, `href`, `isDisabled`, `endContent`, `hasCloseOnSelect`, `variant` | `onClick`, `target`, `rel`, `xstyle`, `ref` |
 | `DropdownMenuCheckboxItem` | `label`, `description`, `icon`, `value`, `isDisabled`, `hasCloseOnSelect`, `endContent` | `onChange`, `ref` |

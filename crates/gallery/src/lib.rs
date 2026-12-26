@@ -283,6 +283,8 @@ pub struct Gallery {
     /// The TopNav examples' page.
     top_page: SharedString,
     top_harbor: SharedString,
+    /// The SideNav example's workspace.
+    workspace: SharedString,
     nav_collapsed: bool,
     overflow_room: f32,
     slider_volume: f32,
@@ -474,6 +476,7 @@ impl Gallery {
             shell_page: SHELL_PAGES[0].into(),
             top_page: "Arrivals".into(),
             top_harbor: "North harbor".into(),
+            workspace: "Asterism".into(),
             nav_collapsed: false,
             overflow_room: 300.0,
             slider_volume: 60.0,
@@ -5422,8 +5425,25 @@ impl Render for Gallery {
                                 cx.notify();
                             }))
                             .header(
-                                SideNavHeading::new("gallery-nav-head", "Asterism")
+                                SideNavHeading::new("gallery-nav-head", self.workspace.clone())
                                     .superheading("Workspace")
+                                    .menu(
+                                        NavHeadingMenu::new("workspaces")
+                                            .items(["Asterism", "Harbor"].map(|name| {
+                                                NavHeadingMenuItem::new(name).on_click(cx.listener(
+                                                    move |this, _: &ClickEvent, _, cx| {
+                                                        this.workspace = name.into();
+                                                        cx.notify();
+                                                    },
+                                                ))
+                                            }))
+                                            .child(Divider::horizontal())
+                                            .item(
+                                                NavHeadingMenuItem::new("Archive")
+                                                    .description("No workspace in it")
+                                                    .disabled(true),
+                                            ),
+                                    )
                                     .icon(
                                         div()
                                             .flex()
@@ -5433,7 +5453,7 @@ impl Render for Gallery {
                                             .rounded(px(t.radius.element))
                                             .bg(t.color.accent.hsla())
                                             .text_color(t.color.on_accent.hsla())
-                                            .child("A"),
+                                            .child(self.workspace[..1].to_owned()),
                                     ),
                             )
                             .child(
@@ -5494,12 +5514,11 @@ impl Render for Gallery {
                     .bg(t.color.background_surface.hsla())
                     .child(nav)
             };
-            let harbors = List::new("harbors").items(
+            let harbors = NavHeadingMenu::new("harbors").items(
                 [("North harbor", "Ferries"), ("South harbor", "Containers")].map(
                     |(name, traffic)| {
-                        ListItem::new(name, name)
+                        NavHeadingMenuItem::new(name)
                             .description(traffic)
-                            .selected(self.top_harbor == name)
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 this.top_harbor = name.into();
                                 cx.notify();

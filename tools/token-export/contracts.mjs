@@ -5,8 +5,9 @@
  * `*.doc.mjs` that the pinned `@astryxdesign/core` ships. The parity
  * mappings and `cargo xtask astryx` read the result.
  *
- * A doc either documents one component (`docs.props`) or a group of them
- * (`docs.components`, each with its own props, as Popover's does). A group's
+ * A doc documents one component (`docs.props`), a group of them
+ * (`docs.components`, each with its own props, as Popover's does) or both, as
+ * NavHeadingMenu's documents its item. A group's
  * theme targets are the doc's; they belong to the component the doc is named
  * after unless a component lists its own. A component with a doc of its own
  * (LinkProvider) is read from that doc, not from a group that lists it too.
@@ -44,9 +45,10 @@ export async function contracts(coreDir) {
   // A hook a group documents (Resizable's useResizable) is no component.
   const isComponent = c => /^[A-Z]/.test(c?.name ?? '') && Array.isArray(c.props);
   for (const {file, docs} of loaded) {
-    const documented = Array.isArray(docs.props)
-      ? [docs]
-      : (docs.components ?? []).filter(c => isComponent(c) && !ownDocs.has(c.name));
+    const documented = [
+      ...(Array.isArray(docs.props) ? [docs] : []),
+      ...(docs.components ?? []).filter(c => isComponent(c) && !ownDocs.has(c.name)),
+    ];
     for (const component of documented) {
       if (components[component.name]) throw new Error(`${component.name} is documented twice`);
       const theming = component.theming ?? (component.name === docs.name ? docs.theming : undefined);

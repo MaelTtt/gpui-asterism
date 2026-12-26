@@ -205,6 +205,24 @@
         ]}
       }}
     }},
+    {"name": "heading-nav-menu-open", "overlay": true, "width": 600, "state": "hover", "pointer": [40, 24], "props": {
+      "heading": {"component": "TopNavHeading", "props": {
+        "heading": "Harbor",
+        "menu": {"component": "NavHeadingMenu", "props": {"size": "lg"}, "children": [
+          {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "description": "Ships and berths"}},
+          {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse"}}
+        ]}
+      }}
+    }},
+    {"name": "heading-nav-menu-key", "overlay": true, "width": 600, "state": "focus", "keys": ["Enter"], "props": {
+      "heading": {"component": "TopNavHeading", "props": {
+        "heading": "Harbor",
+        "menu": {"component": "NavHeadingMenu", "children": [
+          {"component": "NavHeadingMenuItem", "props": {"label": "Harbor", "description": "Ships and berths"}},
+          {"component": "NavHeadingMenuItem", "props": {"label": "Lighthouse"}}
+        ]}
+      }}
+    }},
     {"name": "menu-start", "overlay": true, "width": 800, "state": "hover", "pointer": [60, 24], "props": {
       "startContent": {"component": "TopNavMenu", "props": {"label": "Products", "items": [
         {"title": "Analytics", "description": "Track traffic", "href": "/analytics"},

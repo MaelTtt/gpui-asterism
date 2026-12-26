@@ -867,14 +867,17 @@ masks or slanting a font without italics.
   tooltip but not the gap, it stays closer to the trigger where Astryx's
   flips.
 - `TopNav`'s links open with the platform, so `target`,
-  `rel`, `download` and `as` are not ported. Neither are `NavHeadingMenu`
-  and its rows: a `TopNavHeading`'s menu takes any element, such as a
-  `List`, and has no arrow keys of its own. A pointer that rests exactly
+  `rel`, `download` and `as` are not ported. A pointer that rests exactly
   where it left the heading closes the menu, where Astryx's stays open. Tab
   past its last control goes to the window's first tab stop, as GPUI draws
   the menu last, where a browser goes on from the heading. The heading's
   links and menu buttons draw Astryx's focus ring where Chrome draws its
   default outline.
+- Picking an item of a `NavHeadingMenu` closes the menu in every heading.
+  Astryx's stays open in an expanded `SideNavHeading`, on purpose; ours
+  does with `close_on_select(false)` on the item. A label and a description
+  are text, not elements, and a press held on one item and released on
+  another picks neither.
 - `TopNavMenu` and `TopNavMegaMenu` share the pointer and Tab gaps of a
   `TopNavHeading`'s menu, above. Their links open with the platform, so
   `as` is not ported. A press held on one item and released on another

@@ -6607,6 +6607,34 @@
    ],
    "themeTargets": []
   },
+  "InputClearButton": {
+   "source": "Field",
+   "props": [
+    {
+     "name": "label",
+     "type": "string",
+     "required": true,
+     "description": "Accessible name, such as \"Clear search\"."
+    },
+    {
+     "name": "onClick",
+     "type": "(e: React.MouseEvent<HTMLButtonElement>) => void",
+     "required": true,
+     "description": "Called with the click event when a pointer press, Enter, or Space activates the button."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for the button."
+    },
+    {
+     "name": "iconClassName",
+     "type": "string",
+     "description": "Extra class names on the clear glyph."
+    }
+   ],
+   "themeTargets": []
+  },
   "InputGroup": {
    "source": "InputGroup",
    "props": [
@@ -7973,6 +8001,24 @@
     }
    ]
   },
+  "MarkdownPluginNodeRenderer": {
+   "source": "Markdown",
+   "props": [
+    {
+     "name": "plugins",
+     "type": "ReadonlyArray<MarkdownPluginEntry>",
+     "required": true,
+     "description": "The plugins the node was parsed with, as passed to Markdown."
+    },
+    {
+     "name": "node",
+     "type": "MarkdownExtensionNode",
+     "required": true,
+     "description": "One extension node from a parse with those plugins."
+    }
+   ],
+   "themeTargets": []
+  },
   "MediaTheme": {
    "source": "theme",
    "props": [
@@ -8651,6 +8697,54 @@
      ]
     }
    ]
+  },
+  "NavHeadingMenuItem": {
+   "source": "NavMenu",
+   "props": [
+    {
+     "name": "label",
+     "type": "ReactNode",
+     "required": true,
+     "description": "Primary label."
+    },
+    {
+     "name": "description",
+     "type": "ReactNode",
+     "description": "Secondary text on one line below the label."
+    },
+    {
+     "name": "icon",
+     "type": "IconType | ReactNode",
+     "description": "Icon shown before the label."
+    },
+    {
+     "name": "href",
+     "type": "string",
+     "description": "Destination."
+    },
+    {
+     "name": "onClick",
+     "type": "() => void",
+     "description": "Called when an enabled row is chosen, before the heading menu closes."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "default": "false",
+     "description": "Makes the row unavailable: it stays focusable and reachable by the arrow keys and typeahead, carries aria-disabled, drops its href, and does not run onClick or close the menu."
+    },
+    {
+     "name": "ref",
+     "type": "Ref<HTMLElement>",
+     "description": "Ref forwarded to the row element."
+    },
+    {
+     "name": "xstyle",
+     "type": "StyleXStyles",
+     "description": "StyleX styles for layout customization (margins, positioning, sizing)."
+    }
+   ],
+   "themeTargets": []
   },
   "NavIcon": {
    "source": "NavIcon",
@@ -9605,6 +9699,113 @@
      "name": "power-search"
     }
    ]
+  },
+  "PowerSearchFilterEditor": {
+   "source": "PowerSearch",
+   "props": [
+    {
+     "name": "config",
+     "type": "PowerSearchConfig",
+     "required": true,
+     "description": "The search configuration."
+    },
+    {
+     "name": "filter",
+     "type": "PartialFilter",
+     "required": true,
+     "description": "The filter being created or edited."
+    },
+    {
+     "name": "mode",
+     "type": "'create' | 'edit'",
+     "required": true,
+     "description": "Whether the editor creates a filter or edits one."
+    },
+    {
+     "name": "onSave",
+     "type": "(filter: PowerSearchFilter | null) => void",
+     "required": true,
+     "description": "Called with the saved filter."
+    },
+    {
+     "name": "onCancel",
+     "type": "() => void",
+     "required": true,
+     "description": "Called when editing is cancelled."
+    },
+    {
+     "name": "saveButtonLabel",
+     "type": "string",
+     "description": "Label of the save button."
+    },
+    {
+     "name": "isReadOnly",
+     "type": "boolean",
+     "description": "Whether the editor is read-only."
+    },
+    {
+     "name": "timezoneID",
+     "type": "string",
+     "description": "The zone the field reads date values in."
+    }
+   ],
+   "themeTargets": []
+  },
+  "PowerSearchToken": {
+   "source": "PowerSearch",
+   "props": [
+    {
+     "name": "config",
+     "type": "PowerSearchConfig",
+     "required": true,
+     "description": "The search configuration."
+    },
+    {
+     "name": "filter",
+     "type": "PowerSearchFilter",
+     "required": true,
+     "description": "The filter the token shows."
+    },
+    {
+     "name": "field",
+     "type": "PowerSearchField",
+     "required": true,
+     "description": "The filter field."
+    },
+    {
+     "name": "operator",
+     "type": "PowerSearchOperator",
+     "required": true,
+     "description": "The filter operator."
+    },
+    {
+     "name": "maxLength",
+     "type": "number",
+     "required": true,
+     "description": "The token's text budget (PowerSearch's maxTokenLength)."
+    },
+    {
+     "name": "onClick",
+     "type": "() => void",
+     "description": "Called when the token is activated."
+    },
+    {
+     "name": "onRemove",
+     "type": "() => void",
+     "description": "Removes the filter."
+    },
+    {
+     "name": "isDisabled",
+     "type": "boolean",
+     "description": "Whether the token is disabled: its action and remove buttons stay focusable and do nothing."
+    },
+    {
+     "name": "timezoneID",
+     "type": "string",
+     "description": "The zone the field reads date values in; see PowerSearch timezoneID."
+    }
+   ],
+   "themeTargets": []
   },
   "ProgressBar": {
    "source": "ProgressBar",

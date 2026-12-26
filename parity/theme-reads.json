@@ -738,6 +738,21 @@
     "multi-selector-section-heading": {
       "reads": []
     },
+    "nav-heading-menu": {
+      "reads": [
+        "--*"
+      ]
+    },
+    "nav-heading-menu-item": {
+      "reads": [
+        "--*",
+        "background-color",
+        "border-color",
+        "border-radius",
+        "border-style",
+        "color"
+      ]
+    },
     "nav-icon": {
       "reads": []
     },

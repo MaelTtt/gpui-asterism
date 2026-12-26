@@ -121,8 +121,11 @@ fn usage(title: &str) -> String {
         "AppShell" => "AppShell, AppShellBreakpoint, NavIcon, SideNav, SideNavItem, TopNav, \
              TopNavHeading, TopNavItem"
             .to_owned(),
-        "TopNav" => "List, ListItem, NavIcon, TopNav, TopNavHeading, TopNavItem, TopNavMegaMenu, \
-             TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem"
+        "SideNav" => "Divider, NavHeadingMenu, NavHeadingMenuItem, SideNav, SideNavHeading, \
+             SideNavItem, SideNavSection"
+            .to_owned(),
+        "TopNav" => "NavHeadingMenu, NavHeadingMenuItem, NavIcon, TopNav, TopNavHeading, \
+             TopNavItem, TopNavMegaMenu, TopNavMegaMenuFeaturedCard, TopNavMegaMenuItem, TopNavMenu, TopNavMenuItem"
             .to_owned(),
         "CommentPin" => "CommentPin, CommentUser".to_owned(),
         "Icon" => "Icon, IconColor, IconName, IconSize".to_owned(),

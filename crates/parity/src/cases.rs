@@ -45,17 +45,17 @@ use gpui_asterism::{
     ListEdge, ListItem, ListStyle, Markdown, MarkdownContentAlign, MarkdownDensity,
     MarkdownDisplay, MarkdownSource, MediaTheme, MediaThemeMode, MetadataLabelPosition,
     MetadataList, MetadataListColumns, MetadataListItem, MobileNav, MobileNavSide, MoreMenu,
-    MultiSelector, MultiSelectorTriggerDisplay, NavIcon, NumberInput, Outline, OutlineDensity,
-    OutlineItem, OverflowCollapse, OverflowList, Overlay, OverlayAlign, OverlayPosition,
-    OverlayScrim, OverlayShowOn, Pagination, PaginationSize, PaginationVariant, ParentElement as _,
-    PillPlacement, Popover, PopoverAlignment, PopoverPlacement, PowerSearch, PowerSearchConfig,
-    PowerSearchDateUnit, PowerSearchDay, PowerSearchEntity, PowerSearchField, PowerSearchFilter,
-    PowerSearchInput, PowerSearchNumbers, PowerSearchOperator, PowerSearchOption,
-    PowerSearchRelativeDate, PowerSearchResultCount, PowerSearchValue, ProgressBar,
-    ProgressBarVariant, RadioList, RadioListItem, RenderOnce, Reorderable, Resizable,
-    ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis, ScrollableArea,
-    ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider, SectionVariant,
-    SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
+    MultiSelector, MultiSelectorTriggerDisplay, NavHeadingMenu, NavHeadingMenuItem, NavIcon,
+    NumberInput, Outline, OutlineDensity, OutlineItem, OverflowCollapse, OverflowList, Overlay,
+    OverlayAlign, OverlayPosition, OverlayScrim, OverlayShowOn, Pagination, PaginationSize,
+    PaginationVariant, ParentElement as _, PillPlacement, Popover, PopoverAlignment,
+    PopoverPlacement, PowerSearch, PowerSearchConfig, PowerSearchDateUnit, PowerSearchDay,
+    PowerSearchEntity, PowerSearchField, PowerSearchFilter, PowerSearchInput, PowerSearchNumbers,
+    PowerSearchOperator, PowerSearchOption, PowerSearchRelativeDate, PowerSearchResultCount,
+    PowerSearchValue, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, RenderOnce,
+    Reorderable, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition, ScrollAxis,
+    ScrollableArea, ScrollableAreaRole, SearchSource, SearchableItem, Section, SectionDivider,
+    SectionVariant, SegmentedControl, SegmentedControlItem, SegmentedControlLayout, SelectableCard,
     SelectableCardGroup, SelectableCardGroupType, Selector, SelectorEntry,
     SelectorIndicatorPosition, SelectorOption, SelectorOptionLayout, SelectorSection,
     SelectorVariant, SideNav, SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection,
@@ -164,6 +164,7 @@ const MAPPINGS: &[Mapping] = &[
     mapping::<StatusDotProps>("StatusDot", false, status_dot),
     mapping::<FieldStatusProps>("FieldStatus", false, field_status),
     mapping::<IconProps>("Icon", false, icon),
+    mapping::<NavHeadingMenuProps>("NavHeadingMenu", true, nav_heading_menu),
     mapping::<NavIconProps>("NavIcon", false, nav_icon),
     mapping::<BreadcrumbsProps>("Breadcrumbs", true, breadcrumbs),
     mapping::<CitationProps>("Citation", false, citation),
@@ -304,6 +305,10 @@ pub(crate) fn supported_props() -> Vec<(&'static str, Vec<&'static str>)> {
     supported.push(("Tab", fields::<TabProps>().to_vec()));
     supported.push(("TabMenu", fields::<TabMenuProps>().to_vec()));
     supported.push(("ListItem", fields::<ListItemProps>().to_vec()));
+    supported.push((
+        "NavHeadingMenuItem",
+        fields::<NavHeadingMenuItemProps>().to_vec(),
+    ));
     supported.push((
         "DropdownMenuItem",
         fields::<DropdownMenuItemProps>().to_vec(),
@@ -3736,6 +3741,65 @@ fn typed_icon(props: &Map<String, Value>, id: ElementId) -> Result<Icon, String>
         .when_some(p.size, |this, size| this.size(size.0))
         .when_some(p.color, |this, color| this.color(color.0))
         .when_some(p.label, |this, label| this.label(id, label)))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct NavHeadingMenuProps {
+    #[serde(default)]
+    size: Astryx<ElementSize>,
+    min_width: Option<f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct NavHeadingMenuItemProps {
+    label: String,
+    description: Option<String>,
+    icon: Option<IconProp>,
+    href: Option<String>,
+    #[serde(default)]
+    is_disabled: bool,
+}
+
+/// Its rows are data to it, and what else it holds is drawn as it is.
+fn nav_heading_menu(
+    props: &Map<String, Value>,
+    children: &mut Children<'_>,
+    id: ElementId,
+) -> Result<AnyElement, String> {
+    let p: NavHeadingMenuProps = parse(props)?;
+    let mut menu = NavHeadingMenu::new(id.clone())
+        .size(p.size.0)
+        .when_some(p.min_width, |menu, width| menu.min_width(px(width)));
+    for (i, child) in children.components()?.into_iter().enumerate() {
+        let child_id = ElementId::Name(format!("{id}-{i}").into());
+        if child.component != "NavHeadingMenuItem" {
+            menu = menu.child(node(
+                child.component,
+                child.props,
+                child.children,
+                child_id,
+            )?);
+            continue;
+        }
+        if child.children.is_some() {
+            return Err("NavHeadingMenuItem does not take children".into());
+        }
+        let item: NavHeadingMenuItemProps =
+            parse(child.props).map_err(|e| format!("NavHeadingMenuItem: {e}"))?;
+        let mut row = NavHeadingMenuItem::new(item.label)
+            .disabled(item.is_disabled)
+            .when_some(item.description, NavHeadingMenuItem::description)
+            .when_some(item.href, NavHeadingMenuItem::href);
+        row = match item.icon {
+            Some(IconProp::Name(name)) => row.icon_named(&name),
+            Some(IconProp::Element(icon)) => row.icon(icon.build(&child_id, "icon")?),
+            None => row,
+        };
+        menu = menu.item(row);
+    }
+    Ok(menu.into_any_element())
 }
 
 #[derive(Deserialize)]

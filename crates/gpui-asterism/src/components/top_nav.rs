@@ -35,6 +35,7 @@ use super::{
     icon::{Glyph, current_color_icon},
     menu_hover::MenuHover,
     mobile_nav::{MobileNav, ShellNav},
+    nav_heading_menu::CloseHeadingMenu,
     padding_box,
     popover::{FOCUS_IN_FRAMES, Layer, Placed, focus_first_tab_stop, place, resolve},
     side_nav::{SideNavMode, close_drawer_after},
@@ -1479,11 +1480,6 @@ impl RenderOnce for HeadingMenu {
         } = self;
         let t = cx.tokens();
         let has_href = lines.has_href();
-        let links = if has_href {
-            LineLinks::BesideMenu
-        } else {
-            LineLinks::None
-        };
         let hover = MenuHover::of(&id, window, cx);
         if in_side_nav {
             hover.update(cx, |hover, _| hover.waits());
@@ -1520,7 +1516,13 @@ impl RenderOnce for HeadingMenu {
                     .flex_none()
                     .hover(move |s| s.bg(overlay))
                     .child(chevron(&t, 0.0, cx));
-                let column = lines.column(&id, links, Some(button.into_any_element()), window, cx);
+                let column = lines.column(
+                    &id,
+                    LineLinks::BesideMenu,
+                    Some(button.into_any_element()),
+                    window,
+                    cx,
+                );
                 let logo = logo.map(|logo| Rc::new(RefCell::new(Some(logo))));
                 let trigger_logo = logo.as_ref().map(|logo| {
                     let own = if spot.in_menu.get() {
@@ -1633,7 +1635,11 @@ impl RenderOnce for HeadingMenu {
             spot,
             start,
             lines,
-            links: if in_side_nav { LineLinks::None } else { links },
+            links: if in_side_nav || !has_href {
+                LineLinks::None
+            } else {
+                LineLinks::BesideMenu
+            },
             menu_label,
             covers,
             min_width,
@@ -1745,7 +1751,7 @@ impl RenderOnce for MenuSurface {
         let lines = self
             .lines
             .column(&part("menu"), self.links, Some(arrow), window, cx);
-        let (hover, press) = (self.hover.clone(), self.hover);
+        let (hover, press, pick) = (self.hover.clone(), self.hover.clone(), self.hover);
         let covers = self.covers;
         // Closes the menu, as pressing the heading again does.
         let heading = mirror::Button::new(part("close"))
@@ -1779,7 +1785,12 @@ impl RenderOnce for MenuSurface {
             .role(Role::Menu)
             .aria_label(self.menu_label)
             .track_focus(&menu_focus)
-            .child(self.menu);
+            .child(publish_scoped(
+                CloseHeadingMenu(Rc::new(move |window, cx| {
+                    pick.update(cx, |hover, cx| hover.close_to_trigger(window, cx));
+                })),
+                self.menu,
+            ));
         let viewport = window.viewport_size();
         let gutters = px(2.0 * t.space.s4);
         let radius = t.radius.container;

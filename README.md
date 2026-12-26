@@ -13,7 +13,7 @@ a pattern of stars, and the typographic mark ⁂.
 
 ![Gallery previews of Badge, Banner, Token, ButtonGroup, SegmentedControl, AlertDialog, FieldStatus, Kbd and Collapsible](https://raw.githubusercontent.com/MaelTtt/gpui-asterism/main/docs/components-light.png)
 
-- **171 of Astryx's 209 components**, from buttons and form fields to tables,
+- **173 of Astryx's 214 components**, from buttons and form fields to tables,
   calendars, dialogs, menus and a command palette.
 - **8 themes, light and dark**, and [your own](https://github.com/MaelTtt/gpui-asterism/blob/main/docs/theming.md),
   made in the gallery, at runtime or from an Astryx `defineTheme`.
@@ -103,7 +103,7 @@ Open it on a theme or a page with, for example,
 | Fields | `Checkbox`, `CheckboxList`, `ComplexSelector`, `FileInput`, `FormLayout`, `InputGroup`, `MultiSelector`, `NumberInput`, `PowerSearch`, `RadioList`, `SegmentedControl`, `Selector`, `Slider`, `Switch`, `TextArea`, `TextInput`, `Tokenizer`, `TransferList`, `TransferListSelector`, `Typeahead` |
 | Dates and times | `Calendar`, `DateInput`, `DateRangeInput`, `DateTimeInput`, `TimeInput`, `Timer`, `Timestamp` |
 | Data | `List`, `MetadataList`, `Pagination`, `Table`, `TreeList` |
-| Navigation | `Breadcrumbs`, `MobileNav`, `NavIcon`, `Outline`, `SideNav`, `Stepper`, `TabList`, `TopNav`, `TopNavMegaMenu`, `TopNavMenu` |
+| Navigation | `Breadcrumbs`, `MobileNav`, `NavHeadingMenu`, `NavIcon`, `Outline`, `SideNav`, `Stepper`, `TabList`, `TopNav`, `TopNavMegaMenu`, `TopNavMenu` |
 | Overlays | `AlertDialog`, `BottomSheet`, `CommandPalette`, `ContextMenu`, `Dialog`, `Drawer`, `DropdownMenu`, `HoverCard`, `InfoTip`, `Popover`, `Tooltip` |
 | Status | `Badge`, `Banner`, `EmptyState`, `FieldStatus`, `ProgressBar`, `Skeleton`, `Spinner`, `StatusDot`, `Toast`, `Token` |
 | Media and people | `AspectRatio`, `Avatar`, `AvatarGroup`, `CommentPin`, `Icon`, `Lightbox`, `MediaTheme`, `Overlay`, `Thumbnail` |
