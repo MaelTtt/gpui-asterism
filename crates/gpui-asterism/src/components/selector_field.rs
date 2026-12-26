@@ -11,7 +11,7 @@ use asterism_tokens::{Color, Component, ComponentStyle, Property, Tokens};
 use gpui::{
     AnyElement, App, ElementId, FocusHandle, Focusable as _, FontWeight, InteractiveElement as _,
     IntoElement, KeyBinding, KeyDownEvent, MouseButton, ParentElement as _, Role, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window,
+    StatefulInteractiveElement as _, Styled as _, Window, actions,
     base::{
         actions::{Cancel, SelectDown, SelectFirst, SelectLast, SelectUp},
         input::{Input, InputState},
@@ -65,6 +65,11 @@ const MIN_TRIGGER_LINE_HEIGHT: f32 = 20.0;
 const LISTBOX_CONTEXT: &str = "SelectorListbox";
 /// Key context for an open listbox with a search field (Home/End stay with the caret).
 const SEARCH_CONTEXT: &str = "SelectorSearch";
+/// Key context for the search field while its clear button shows, and for
+/// that button: Tab goes from one to the other instead of closing the list,
+/// as in Astryx.
+const QUERY_CONTEXT: &str = "SelectorQuery";
+const CLEAR_CONTEXT: &str = "SelectorClear";
 
 /// Registers the open list's keyboard navigation bindings.
 pub(crate) fn init(cx: &mut App) {
@@ -81,8 +86,12 @@ pub(crate) fn init(cx: &mut App) {
         KeyBinding::new("pagedown", SelectLast, Some(SEARCH_CONTEXT)),
         KeyBinding::new("tab", Cancel, Some(SEARCH_CONTEXT)),
         KeyBinding::new("shift-tab", Cancel, Some(SEARCH_CONTEXT)),
+        KeyBinding::new("tab", ToClear, Some(QUERY_CONTEXT)),
+        KeyBinding::new("shift-tab", ToSearch, Some(CLEAR_CONTEXT)),
     ]);
 }
+
+actions!(asterism_selector, [ToClear, ToSearch]);
 
 pub(super) type ClearHandler = Rc<dyn Fn(&(), &mut Window, &mut App)>;
 pub(super) type OpenChangeHandler = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
@@ -824,7 +833,8 @@ pub(super) fn search_row(
             &[("label", label.into())],
         );
         let (state, focus) = (state.clone(), focus.clone());
-        clear_button(
+        let search = focus.clone();
+        let button = clear_button(
             named(id, "search-clear"),
             clear_label,
             move |window, cx| {
@@ -836,7 +846,17 @@ pub(super) fn search_row(
             t,
             window,
             cx,
-        )
+        );
+        div()
+            .key_context(CLEAR_CONTEXT)
+            .on_action(move |_: &ToSearch, window, cx| window.focus(&search, cx))
+            // They press the button, and pick no option.
+            .on_key_down(|event, _, cx| {
+                if matches!(event.keystroke.key.as_str(), "enter" | "space") {
+                    cx.stop_propagation();
+                }
+            })
+            .child(button)
     });
     let ring = is_focus_visible(&focus, window).then(|| gpui::BoxShadow {
         color: t.color.accent.hsla(),
@@ -873,6 +893,10 @@ pub(super) fn search_row(
                     )
                     .child(
                         input_box(t.text.label.size, window, cx)
+                            .when(!query.is_empty(), |this| {
+                                this.key_context(QUERY_CONTEXT)
+                                    .on_action(|_: &ToClear, window, cx| window.focus_next(cx))
+                            })
                             .font_stack(cx.theme().body_font())
                             .type_style(&t.text.label)
                             .font_weight(FontWeight(t.font.weight.normal))

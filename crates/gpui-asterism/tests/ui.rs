@@ -9055,6 +9055,49 @@ fn selector_search_filters_and_disabled_or_readonly_stay_closed(cx: &mut TestApp
 }
 
 #[gpui::test]
+fn tab_reaches_the_clear_button_of_a_selectors_search(cx: &mut TestAppContext) {
+    let picked = Rc::new(Cell::new(0));
+    let opened = Rc::new(RefCell::new(Vec::new()));
+    let cx = mount_in_root(cx, {
+        let (picked, opened) = (picked.clone(), opened.clone());
+        move || {
+            let (picked, opened) = (picked.clone(), opened.clone());
+            Selector::new("fruit", "Fruit")
+                .width(px(260.0))
+                .has_search(true)
+                .options(["Apple", "Banana", "Blueberry"])
+                .on_change(move |_, _, _| picked.set(picked.get() + 1))
+                .on_open_change(move |open, _, _| opened.borrow_mut().push(*open))
+                .into_any_element()
+        }
+    });
+    let clear = Some("Clear Search options");
+    activate(cx);
+    press(cx, "tab");
+    press_settled(cx, "b");
+    press_settled(cx, "down");
+    press_settled(cx, "tab");
+    assert_eq!(focused_button(cx).as_deref(), clear);
+    press_settled(cx, "shift-tab");
+    assert_eq!(focused_button(cx), None, "back in the search");
+    press_settled(cx, "tab");
+    assert_eq!(focused_button(cx).as_deref(), clear);
+    assert_eq!(*opened.borrow(), [true], "all without closing the list");
+    // Enter empties the search, not picking the option the keys were on.
+    press_settled(cx, "enter");
+    assert_eq!((picked.get(), focused_button(cx)), (0, None));
+    assert_eq!(*opened.borrow(), [true]);
+    // With no search to clear, and from the clear button, Tab closes.
+    press_settled(cx, "tab");
+    assert_eq!(*opened.borrow(), [true, false]);
+    press_settled(cx, "b");
+    press_settled(cx, "tab");
+    assert_eq!(focused_button(cx).as_deref(), clear);
+    press_settled(cx, "tab");
+    assert_eq!(*opened.borrow(), [true, false, true, false]);
+}
+
+#[gpui::test]
 fn closed_selectors_tell_screen_readers_their_value(cx: &mut TestAppContext) {
     use gpui_asterism::{ComplexSelector, MultiSelectorTriggerDisplay};
     let cx = mount(cx, || {
