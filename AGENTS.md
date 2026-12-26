@@ -117,9 +117,9 @@ glyphs and colors across all themes and modes (details in
    a sort header), target it with `"pointer": [x, y]` so parity checks its
    hover/pressed paint instead of resting on empty space. Do not ship a
    ported feature or sub-control without a parity case exercising it.
-2. Map any new props in `crates/parity/src/cases.rs`: each component has a
+2. Map any new props in `crates/parity/src/cases/`: each component has a
    props struct with Astryx's web names, which rejects unknown props, and an
-   entry in `MAPPINGS`. Option enums implement `AstryxValue`
+   entry in `cases.rs`'s `MAPPINGS`. Option enums implement `AstryxValue`
    (`astryx_values!`) with Astryx's names, so an `Astryx<T>` field reads
    them; add each one to the contract test there, which fails when Astryx
    documents a value the enum lacks. `docs/coverage.md` comes from

@@ -86,8 +86,8 @@ runs the whole check on lavapipe (`mesa-vulkan-drivers`) with no GPU.
    packages in headless Chrome and walks the DOM into `web.json`.
 3. `crates/parity` (`asterism-parity`) renders the same cases with gpui-asterism
    in a headless GPUI window and reads GPUI's painted scene into `gpui.json`.
-   `crates/parity/src/cases.rs` maps web props to builders through one props
-   struct per component. A prop the struct does not have is an error, so a
+   `crates/parity/src/cases.rs` and the files under `cases/` map web props to
+   builders through one props struct per component. A prop the struct does not have is an error, so a
    case never passes by dropping something, and the structs' fields are
    [docs/coverage.md](../docs/coverage.md) (`coverage_is_current`).
 4. The two captures are compared within the tolerances in
@@ -454,8 +454,7 @@ A case with `"overlay": true` opens something over the page, such as an open
 Element-valued props, such as a Popover's `content`, are written as children
 are: a `{"component", "props", "children"}` object. A prop Astryx takes as a
 step of its spacing scale (a Layout's or a Dialog's `padding`) is written as
-the step, and GPUI gets its size in the theme the capture draws in
-(`space_step` in `cases.rs`).
+the step, and read as a `SpacingStep` (`Step` in `cases/values.rs`).
 
 ## Astryx contracts
 
