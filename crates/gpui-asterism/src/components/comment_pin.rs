@@ -25,7 +25,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
-    aria::Aria as _,
+    aria::Aria,
     components::AstryxValue as _,
     scope::{scope, scoped_tokens},
     styled::tabular_figures,
@@ -461,7 +461,7 @@ impl RenderOnce for CommentPin {
                     .active(move |s| s.bg(pressed))
             })
             .when(self.disabled, |this| {
-                this.opacity(DISABLED_OPACITY).aria_disabled()
+                Aria::aria_disabled(this.opacity(DISABLED_OPACITY))
             })
             .when_some(self.on_click.filter(|_| enabled), |this, on_click| {
                 this.on_click(move |event, window, cx| on_click(event, window, cx))

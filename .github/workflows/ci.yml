@@ -220,6 +220,9 @@ jobs:
       - name: Clippy
         if: runner.os == 'Linux'
         run: cargo clippy --workspace --all-targets --locked -- --deny warnings
+      - name: Check on GPUI Fast
+        if: runner.os == 'Linux'
+        run: cargo check --package gpui-asterism --features gpui-fast --locked
       - name: Docs
         if: runner.os == 'Linux'
         run: cargo doc --workspace --no-deps --locked

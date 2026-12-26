@@ -400,10 +400,14 @@ impl Element for Above {
         let rows = std::mem::take(&mut self.state.borrow_mut().above);
         for (mut row, bounds) in rows {
             // A layer keeps the fill over the text of the rows below it.
-            window.paint_layer(|window| {
+            let paint = |window: &mut Window| {
                 window.paint_quad(fill(bounds, self.backdrop));
                 row.paint(window, cx);
-            });
+            };
+            #[cfg(feature = "gpui-fast")]
+            window.paint_layer(bounds, paint);
+            #[cfg(not(feature = "gpui-fast"))]
+            window.paint_layer(paint);
         }
     }
 }

@@ -114,6 +114,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
             "nofonts",
             "test -p gpui-asterism --no-default-features --lib",
         ),
+        Step::cargo("gpui-fast", "check -p gpui-asterism --features gpui-fast"),
         doc,
         Step::cargo("deny", "deny check"),
         Step::xtask("tokens", "tokens --check")?,
