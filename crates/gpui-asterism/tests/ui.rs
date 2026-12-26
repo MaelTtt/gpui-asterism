@@ -8669,6 +8669,7 @@ fn side_nav_nested_items_toggle_and_split_action_separates_clicks(cx: &mut TestA
 
     // Click independent chevron button at trailing edge: expands without firing on_click.
     click(cx, f32::from(bounds.right()) - 18.0, mid_y);
+    wait(cx, 500);
     settle(cx);
     assert_eq!(
         parent_clicks.get(),
@@ -8679,7 +8680,7 @@ fn side_nav_nested_items_toggle_and_split_action_separates_clicks(cx: &mut TestA
 
     // Clicking chevron again collapses it back.
     click(cx, f32::from(bounds.right()) - 18.0, mid_y);
-    settle(cx);
+    wait(cx, 500);
     child_painted.set(false);
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(
@@ -8738,6 +8739,8 @@ fn side_nav_names_its_controls_and_tells_which_are_open(cx: &mut TestAppContext)
     assert_eq!(state(cx, "Expand Crew").1, Some(false));
     click_label(cx, "Expand Crew");
     assert_eq!(state(cx, "Collapse Crew").1, Some(true));
+    wait(cx, 500);
+    settle(cx);
     assert!(shown(cx, "Pilots"));
     click_label(cx, "Ships");
     assert_eq!(state(cx, "Ships").1, Some(false));
@@ -17885,6 +17888,31 @@ mod animated_layout {
                     .child(Button::new("inside", "Inside")),
             )
         }
+    }
+
+    #[gpui::test]
+    fn a_nested_side_nav_item_unfolds(cx: &mut TestAppContext) {
+        let cx = mount(cx, || {
+            over_after(
+                gpui_asterism::SideNavItem::new("group", "Projects")
+                    .collapsible(true)
+                    .child(gpui_asterism::SideNavItem::new("alpha", "Alpha")),
+            )
+        });
+        let open = top(cx, "After");
+        let row = top(cx, "Alpha") - top(cx, "Projects");
+        click(cx, 20.0, 12.0);
+        glides_back(cx, open, open - row);
+        assert!(
+            cx.update(|window, _| window.try_find_by_label("Alpha").is_none()),
+            "a closed section is out of reach"
+        );
+        click(cx, 20.0, 12.0);
+        glides_back(cx, open - row, open);
+        cx.update(|_, cx| cx.set_reduce_motion(true));
+        click(cx, 20.0, 12.0);
+        step(cx, 0);
+        assert!((top(cx, "After") - (open - row)).abs() < 0.01, "at once");
     }
 
     #[gpui::test]

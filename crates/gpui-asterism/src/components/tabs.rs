@@ -33,7 +33,7 @@ use super::{
     chrome_line::ChromeLine,
     drop_shadows,
     focus::{ControlFocus, hover_group, is_focus_visible},
-    icon::{Glyph, current_color_icon},
+    icon::{Glyph, current_color_icon, turned},
     keyboard_hint::KeyboardHint,
     padding_box,
     popover::{Placed, anchor, place, toward},
@@ -1157,6 +1157,12 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
         )
     });
 
+    let turn = turned(
+        (id.clone(), "chevron"),
+        if open { 180.0 } else { 0.0 },
+        window,
+        cx,
+    );
     let reduce_motion = cx.reduce_motion();
     let icons = &cx.theme().astryx().icons;
     let t = cx.tokens();
@@ -1223,11 +1229,7 @@ fn menu_trigger(parts: MenuTrigger, window: &mut Window, cx: &mut App) -> AnyEle
                 .justify_center()
                 .size(px(t.space.s4))
                 .pt(px(chevron_drop))
-                .child(current_color_icon(
-                    Glyph::ChevronDown.of(icons),
-                    rem,
-                    if open { 180.0 } else { 0.0 },
-                )),
+                .child(current_color_icon(Glyph::ChevronDown.of(icons), rem, turn)),
         )
         .child(
             div()

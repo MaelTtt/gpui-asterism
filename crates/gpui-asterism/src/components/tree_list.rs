@@ -21,7 +21,7 @@ use gpui::{
     base::{
         LayoutDirection, TestSupportExt as _,
         actions::{SelectDown, SelectFirst, SelectLast, SelectLeft, SelectRight, SelectUp},
-        motion::{self, Transition, TransitionState},
+        motion::TransitionState,
     },
     canvas,
     prelude::FluentBuilder as _,
@@ -36,7 +36,7 @@ use crate::{
 use super::{
     AstryxValue as _, astryx_values,
     citation::is_safe_url,
-    icon::disclosure_chevron,
+    icon::{disclosure_chevron, turned},
     selection::selected_text,
     text::plain_text,
     type_to_select::{TypeToSelect, printable_char},
@@ -689,11 +689,9 @@ impl RowStyle<'_> {
         let taken = Rc::new(Cell::new(false));
 
         let chevron = has_children.then(|| {
-            let ease = t.motion.ease.standard;
-            let turn = motion::transition(
+            let turn = turned(
                 (id.clone(), "chevron-turn"),
                 if expanded { 90.0 } else { 0.0 },
-                Transition::new(t.motion.duration.fast).ease(move |p| ease.ease(p)),
                 window,
                 cx,
             );

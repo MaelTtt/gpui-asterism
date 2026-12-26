@@ -5,16 +5,14 @@ use gpui::{
     AnyElement, App, ClickEvent, ElementId, FocusHandle, InteractiveElement as _, IntoElement,
     ParentElement, Refineable as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, StyleRefinement, Styled, WeakFocusHandle, Window,
-    base::motion::{self, Transition},
-    prelude::FluentBuilder as _,
-    px, rems,
+    prelude::FluentBuilder as _, px, rems,
 };
 
 use crate::{aria::Aria as _, mirror::div};
 
 use super::{
     Button, ButtonVariant, ElementSize, Elevation, Tooltip, drop_shadows,
-    icon::{Glyph, current_color_icon, icon},
+    icon::{Glyph, current_color_icon, icon, turned},
     padding_box,
     wrapped_text::{exact_text, wrapped_text},
 };
@@ -302,17 +300,12 @@ impl RenderOnce for Banner {
         // The chevron turns over to point up while open, on Astryx's
         // `--duration-fast` and `--ease-standard`; under reduced motion it
         // turns at once.
-        let chevron = {
-            let motion = &cx.tokens().motion;
-            let (duration, ease) = (motion.duration.fast, motion.ease.standard);
-            motion::transition(
-                ElementId::Name(format!("{}-chevron", self.id).into()),
-                if is_open { 180.0 } else { 0.0 },
-                Transition::new(duration).ease(move |p| ease.ease(p)),
-                window,
-                cx,
-            )
-        };
+        let chevron = turned(
+            ElementId::Name(format!("{}-chevron", self.id).into()),
+            if is_open { 180.0 } else { 0.0 },
+            window,
+            cx,
+        );
         let theme = cx.theme();
         let icons = &theme.astryx().icons;
         let t = cx.tokens();

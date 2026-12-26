@@ -22,7 +22,7 @@ use super::{
     PopoverPlacement, astryx_values,
     chrome_line::ChromeLine,
     focus::{ControlFocus, hover_group, is_focus_visible},
-    icon::{Glyph, current_color_icon, disclosure_chevron, icon},
+    icon::{Glyph, current_color_icon, disclosure_chevron, icon, turned},
     scroll_chain::ContainScroll as _,
     selection::selected_text,
     snap_border_width,
@@ -4023,11 +4023,9 @@ fn render_row(
             let focus = ControlFocus::new(&exp_id, false, window, cx);
             let icons = cx.theme().astryx().icons;
             let btn_size = t.space.s6.min(EXPANSION_COLUMN_WIDTH);
-            let (duration, ease) = (t.motion.duration.fast, t.motion.ease.standard);
-            let degrees = motion::transition(
+            let degrees = turned(
                 (row_id.clone(), SharedString::from("expand-chevron")),
                 if row.expanded { 90.0 } else { 0.0 },
-                Transition::new(duration).ease(move |p| ease.ease(p)),
                 window,
                 cx,
             );

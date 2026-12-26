@@ -37,15 +37,22 @@ impl Unfold {
         window: &mut Window,
         cx: &mut App,
     ) -> Self {
+        let shown = Self::share(id, open, window, cx);
+        Self::at(id, shown, child, window, cx)
+    }
+
+    /// The share of its child [`new`](Self::new) shows, for a caller that
+    /// leaves out a closed child: at 0 while `open`, the child has yet to be
+    /// measured and must be drawn.
+    pub(super) fn share(id: &ElementId, open: bool, window: &mut Window, cx: &mut App) -> f32 {
         let motion = cx.tokens().motion;
-        let shown = motion::transition(
+        motion::transition(
             ElementId::from((id.clone(), "unfold")),
             if open { 1.0 } else { 0.0 },
             Transition::new(motion.duration.medium).ease(move |p| motion.ease.standard.ease(p)),
             window,
             cx,
-        );
-        Self::at(id, shown, child, window, cx)
+        )
     }
 
     /// `child` with its `shown` share unfolded, timed by the caller.

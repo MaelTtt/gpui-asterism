@@ -4,10 +4,7 @@ use asterism_tokens::{Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, CursorStyle, ElementId, InteractiveElement as _, IntoElement,
     ParentElement as _, Refineable as _, RenderOnce, Role, SharedString,
-    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
-    base::motion::{self, Transition},
-    font,
-    prelude::FluentBuilder,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window, font, prelude::FluentBuilder,
     px,
 };
 
@@ -18,7 +15,7 @@ use crate::{
     components::{
         Badge, Spinner, SpinnerShade, SpinnerSize, Tooltip, TooltipFocusTrigger, astryx_values,
         focus::ControlFocus,
-        icon::{Glyph, current_color_icon},
+        icon::{Glyph, current_color_icon, turned},
         truncate::truncated_line,
         unfold::Unfold,
         wrapped_text::exact_line,
@@ -365,12 +362,9 @@ fn row_style<E: Styled>(row: E, t: &Tokens, cx: &App) -> E {
 
 /// A chevron pointing down, turning up as its content opens.
 fn chevron(id: &ElementId, open: bool, window: &mut Window, cx: &mut App) -> Div {
-    let motion = cx.tokens().motion;
-    let (duration, ease) = (motion.duration.fast, motion.ease.standard);
-    let turn = motion::transition(
-        ElementId::from((id.clone(), "chevron")),
+    let turn = turned(
+        (id.clone(), "chevron"),
         if open { 180.0 } else { 0.0 },
-        Transition::new(duration).ease(move |p| ease.ease(p)),
         window,
         cx,
     );

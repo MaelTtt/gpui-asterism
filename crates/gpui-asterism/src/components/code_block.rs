@@ -23,7 +23,7 @@ use super::{
     code_text::CodeText,
     copied::{Copied, announcement},
     focus::ControlFocus,
-    icon::{Glyph, current_color_icon, disclosure_chevron},
+    icon::{Glyph, current_color_icon, disclosure_chevron, turned},
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -834,11 +834,9 @@ impl RenderOnce for CodeBlock {
                             let is_collapsed = collapse.is_collapsed;
                             let id = child("header");
                             let focus = ControlFocus::new(&id, false, window, cx);
-                            let (duration, ease) = (t.motion.duration.fast, t.motion.ease.standard);
-                            let turn = motion::transition(
+                            let turn = turned(
                                 child("chevron"),
                                 if is_collapsed { 0.0 } else { 90.0 },
-                                Transition::new(duration).ease(move |p| ease.ease(p)),
                                 window,
                                 cx,
                             );

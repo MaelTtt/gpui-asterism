@@ -17,7 +17,6 @@ use gpui::{
     base::{
         self, LayoutDirection,
         actions::{Cancel, Confirm, SelectDown, SelectFirst, SelectLast, SelectUp},
-        motion::{self, Transition},
     },
     img,
     prelude::FluentBuilder as _,
@@ -32,7 +31,7 @@ use super::{
     drop_shadows,
     dropdown_menu::{Motion, RowStop, step},
     focus::ControlFocus,
-    icon::{Glyph, current_color_icon},
+    icon::{Glyph, current_color_icon, turned},
     menu_hover::MenuHover,
     padding_box,
     popover::{
@@ -220,11 +219,9 @@ impl Look {
 
 /// The down arrow of a trigger, 1em of its label, turned up while open.
 fn chevron(id: &ElementId, open: bool, size: f32, window: &mut Window, cx: &mut App) -> Div {
-    let motion = cx.tokens().motion;
-    let turn = motion::transition(
-        ElementId::from((id.clone(), "chevron")),
+    let turn = turned(
+        (id.clone(), "chevron"),
         if open { 180.0 } else { 0.0 },
-        Transition::new(motion.duration.fast).ease(move |p| motion.ease.standard.ease(p)),
         window,
         cx,
     );

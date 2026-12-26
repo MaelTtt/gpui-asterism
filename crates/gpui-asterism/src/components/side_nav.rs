@@ -25,11 +25,12 @@ use super::{
     AstryxValue as _, Button, ButtonVariant, ElementSize, Link, PopoverPlacement, TextColor,
     TextSize, TextWeight, Tooltip,
     focus::ControlFocus,
-    icon::{Glyph, current_color_icon, icon as painted_icon},
+    icon::{Glyph, current_color_icon, icon as painted_icon, turned},
     mobile_nav::{MobileNav, ShellNav},
     scroll_chain::{ContainScroll as _, scroll_handle},
     top_nav::TopNavMode,
     truncate::truncated_line,
+    unfold::Unfold,
 };
 use crate::{
     AsterismStyled as _,
@@ -2105,7 +2106,12 @@ impl RenderOnce for SideNavItem {
         let indent = (depth as f32) * t.space.s6;
         let chevron_glyph = Glyph::ChevronDown.of(icons);
         let chevron_size = t.text.label.size;
-        let chevron_deg = if is_item_collapsed { 0.0 } else { 180.0 };
+        let chevron_deg = turned(
+            ElementId::Name(format!("{id}-chevron").into()),
+            if is_item_collapsed { 0.0 } else { 180.0 },
+            window,
+            cx,
+        );
 
         let icon_el = display_icon.map(|ic| {
             div()
@@ -2323,17 +2329,20 @@ impl RenderOnce for SideNavItem {
                 .into_any_element()
         };
 
-        let nested = (has_children && !is_item_collapsed).then(|| {
-            publish_depth(
+        let children_id = ElementId::Name(format!("{id}-children").into());
+        let shown = Unfold::share(&children_id, !is_item_collapsed, window, cx);
+        let nested = (has_children && (!is_item_collapsed || shown > 0.0)).then(|| {
+            let children = publish_depth(
                 depth + 1,
                 div()
-                    .id(ElementId::Name(format!("{id}-children").into()))
+                    .id(children_id.clone())
                     .role(Role::Group)
                     .aria_label(self.label)
                     .flex()
                     .flex_col()
                     .children(self.children),
-            )
+            );
+            Unfold::at(&children_id, shown, children, window, cx).spills_open()
         });
 
         let mut root = div()
@@ -2450,7 +2459,12 @@ impl RenderOnce for SideNavCollapseButton {
 
         let icons = cx.theme().astryx().icons;
         let icon_el: AnyElement = self.icon.unwrap_or_else(|| {
-            let deg = if is_collapsed { 180.0 } else { 0.0 };
+            let deg = turned(
+                (self.id.clone(), "chevron"),
+                if is_collapsed { 180.0 } else { 0.0 },
+                window,
+                cx,
+            );
             let glyph = Glyph::ChevronLeft.directional().of(icons);
             let px_size = f32::from(window.rem_size());
             div()

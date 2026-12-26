@@ -33,7 +33,7 @@ use super::{
     drop_shadows,
     field::{Field, FieldStatusVariant, clear_button},
     focus::{ControlFocus, hover_group, is_focus_visible},
-    icon::{Glyph, current_color_icon, icon},
+    icon::{Glyph, current_color_icon, icon, turned},
     padding_box,
     popover::{Placed, toward},
     scroll_chain::{ContainScroll as _, scroll_handle},
@@ -392,12 +392,12 @@ pub(super) fn trailing_icon(
     open: bool,
     read_only: bool,
     t: &Tokens,
-    window: &Window,
-    cx: &App,
+    window: &mut Window,
+    cx: &mut App,
 ) -> Option<Trailing> {
-    let icons = &cx.theme().astryx().icons;
-    let rem = f32::from(window.rem_size());
     if let Some(status) = status.filter(|_| status_variant != FieldStatusVariant::Detached) {
+        let icons = &cx.theme().astryx().icons;
+        let rem = f32::from(window.rem_size());
         let icon = status_icon(status.status_type(), t, icons, rem, false).into_any_element();
         let message = status
             .message_text()
@@ -412,7 +412,12 @@ pub(super) fn trailing_icon(
     if read_only {
         return None;
     }
-    let degrees = if open { 180.0 } else { 0.0 };
+    let degrees = turned(
+        named(id, "chevron"),
+        if open { 180.0 } else { 0.0 },
+        window,
+        cx,
+    );
     let (chevron, color) = open_state_icon(
         indicator_icon,
         Glyph::ChevronDown,

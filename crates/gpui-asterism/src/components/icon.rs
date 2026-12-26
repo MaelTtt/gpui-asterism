@@ -9,8 +9,10 @@ use asterism_tokens::{Icon, IconPaint, Icons, StrokeCap, StrokeJoin};
 use super::{AstryxValue as _, astryx_values};
 use crate::theme::ActiveTheme as _;
 use gpui::{
-    AnyElement, App, Bounds, FillOptions, FillRule, Hsla, IntoElement, LineCap, LineJoin,
-    PathBuilder, PathStyle, Pixels, Point, StrokeOptions, Styled as _, Window, canvas, point, px,
+    AnyElement, App, Bounds, ElementId, FillOptions, FillRule, Hsla, IntoElement, LineCap,
+    LineJoin, PathBuilder, PathStyle, Pixels, Point, StrokeOptions, Styled as _, Window,
+    base::motion::{self, Transition},
+    canvas, point, px,
 };
 
 /// An icon every theme draws, by its meaning (Astryx's `IconName`), for
@@ -175,6 +177,25 @@ impl IconSlot {
 /// as CSS `rotate()` turns it.
 pub(crate) fn current_color_icon(icon: &'static Icon, size: f32, degrees: f32) -> impl IntoElement {
     painted(icon, size, None, degrees)
+}
+
+/// The angle of a chevron on its way to `degrees`, on the timing Astryx's
+/// chevrons turn with (`--duration-fast` and `--ease-standard`). Under
+/// reduced motion it is there at once.
+pub(crate) fn turned(
+    id: impl Into<ElementId>,
+    degrees: f32,
+    window: &mut Window,
+    cx: &mut App,
+) -> f32 {
+    let motion = cx.tokens().motion;
+    motion::transition(
+        id.into(),
+        degrees,
+        Transition::new(motion.duration.fast).ease(move |p| motion.ease.standard.ease(p)),
+        window,
+        cx,
+    )
 }
 
 /// The chevron of what opens under its heading: it points along the reading
