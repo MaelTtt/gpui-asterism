@@ -507,7 +507,17 @@ impl RenderOnce for MetadataList {
             let id = named("toggle");
             let focus = ControlFocus::new(&id, false, window, cx);
             let state = show_all.clone();
+            let label = translate(
+                cx,
+                if showing_all {
+                    "@astryx.metadataList.showLess"
+                } else {
+                    "@astryx.metadataList.showMore"
+                },
+                &[],
+            );
             mirror::Button::new(id)
+                .accessibility_label(label.clone())
                 .track_focus(&focus.handle)
                 .relative()
                 .self_start()
@@ -522,15 +532,7 @@ impl RenderOnce for MetadataList {
                         cx.notify();
                     });
                 })
-                .child(translate(
-                    cx,
-                    if showing_all {
-                        "@astryx.metadataList.showLess"
-                    } else {
-                        "@astryx.metadataList.showMore"
-                    },
-                    &[],
-                ))
+                .child(label)
                 .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
         });
 

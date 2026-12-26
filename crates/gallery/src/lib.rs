@@ -5635,6 +5635,12 @@ impl Render for Gallery {
                         .selected(is_sel)
                         .expanded(is_exp)
                         .status(*status)
+                        .status_label(match status {
+                            TableRowStatus::Success => "Verified",
+                            TableRowStatus::Warning => "Needs review",
+                            TableRowStatus::Info => "New",
+                            _ => "Featured",
+                        })
                         .label(*name)
                         .detail(Text::new(*bio).color(TextColor::Secondary))
                         .cells([

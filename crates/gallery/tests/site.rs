@@ -587,6 +587,72 @@ fn the_chat_opens_its_document_over_a_narrow_window(cx: &mut TestAppContext) {
     assert!(shows(cx, "Close document"));
 }
 
+/// What screen readers get of each element the window shows.
+fn accessibility(cx: &mut VisualTestContext) -> Vec<serde_json::Value> {
+    cx.simulate_accessibility_activation();
+    cx.update(|window, cx| {
+        window.refresh();
+        window.draw(cx).clear(cx);
+    });
+    let json = cx.update(|window, _| window.debug_a11y_tree_json());
+    let mut tree: serde_json::Value = serde_json::from_str(&json.expect("a tree")).unwrap();
+    let nodes = tree["nodes"].as_object_mut().unwrap();
+    nodes.values_mut().map(serde_json::Value::take).collect()
+}
+
+#[gpui::test]
+fn every_control_has_a_name(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
+    let mut titles: Vec<String> = accessibility(cx)
+        .iter()
+        .filter_map(|node| node["aria"]["label"].as_str()?.strip_prefix("Open "))
+        .map(str::to_owned)
+        .collect();
+    titles.sort();
+    titles.dedup();
+    assert!(titles.len() > 80, "{titles:?}");
+    let mut unnamed = Vec::new();
+    for title in titles {
+        gallery.update(cx, |gallery, cx| {
+            *gallery = Gallery::new().with_page(Page::Components(Some(title.clone().into())));
+            cx.notify();
+        });
+        frames(cx);
+        for node in accessibility(cx) {
+            let aria = &node["aria"];
+            let named = !aria["label"].is_null() || !aria["value"].is_null();
+            let holds = node["children"].as_array().is_some_and(|c| !c.is_empty());
+            let role = aria["role"].as_str().unwrap_or_default().to_owned();
+            // What a control holds does not name it.
+            let control = CONTROLS.contains(&role.as_str()) && aria["label"].is_null();
+            if control || !(named || holds || MAY_BE_EMPTY.contains(&role.as_str())) {
+                unnamed.push(format!("{title}: {role} {}", node["element_id"]));
+            }
+        }
+    }
+    assert!(unnamed.is_empty(), "{unnamed:#?}");
+}
+
+/// The roles a screen reader announces with a name.
+const CONTROLS: &[&str] = &[
+    "Button",
+    "CheckBox",
+    "ComboBox",
+    "Link",
+    "ListBoxOption",
+    "MenuItem",
+    "RadioButton",
+    "Slider",
+    "SpinButton",
+    "Switch",
+    "Tab",
+    "TextInput",
+];
+
+/// Roles that have a place of their own without anything to say, such as the
+/// body of a table whose virtual rows are all out of view.
+const MAY_BE_EMPTY: &[&str] = &["Window", "TextRun", "RowGroup"];
+
 #[test]
 fn pages_parse_from_their_names() {
     assert_eq!(Page::parse("components"), Some(Page::Components(None)));

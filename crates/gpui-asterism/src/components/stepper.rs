@@ -1203,12 +1203,17 @@ fn render_step(
         .id(shared.named(format!("item-{index}")))
         .role(Role::ListItem)
         .when(is_active, |this| this.aria_current(AriaCurrent::Step))
-        .when(shared.compact, |this| this.aria_label(step.label.clone()))
+        .when(shared.compact || !shared.buttons, |this| {
+            this.aria_label(step.label.clone())
+        })
         .when_some(
             (!shared.buttons)
                 .then(|| {
-                    let words: Vec<SharedString> =
-                        status_text.into_iter().chain(unavailable).collect();
+                    let words: Vec<SharedString> = status_text
+                        .into_iter()
+                        .chain(unavailable)
+                        .chain(step.description.clone())
+                        .collect();
                     (!words.is_empty()).then(|| words.join(", "))
                 })
                 .flatten(),

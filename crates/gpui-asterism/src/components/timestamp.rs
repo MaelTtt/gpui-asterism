@@ -596,7 +596,7 @@ impl RenderOnce for Timestamp {
                     .id(id)
                     .relative()
                     .role(Role::Time)
-                    .when_some(name, |this, name| this.aria_label(name))
+                    .aria_label(name.unwrap_or_else(|| shown.clone()))
                     .when_some(focus.as_ref(), |this, focus| {
                         this.track_focus(&focus.handle.clone().tab_index(0).tab_stop(true))
                     })

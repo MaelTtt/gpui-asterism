@@ -912,6 +912,7 @@ impl RenderOnce for ListItem {
                 .when(first_line, |this| this.items_center().child(strut(line)))
                 .child(content)
         };
+        let description = self.description.clone();
         let content = div()
             .flex()
             .flex_col()
@@ -1064,6 +1065,8 @@ impl RenderOnce for ListItem {
                 .apply(div().id(self.id), &t, cx)
                 .when(dragged, |this| this.opacity(MOVING_OPACITY))
                 .role(Role::ListItem)
+                .aria_label(self.label)
+                .when_some(description, |this, text| this.aria_description(text))
                 .children(children)
                 .into_any_element();
         }
@@ -1104,6 +1107,7 @@ impl RenderOnce for ListItem {
             .disabled(disabled)
             .when(is_link, |this| this.role(Role::Link))
             .accessibility_label(self.label)
+            .when_some(description, |this, text| this.aria_description(text))
             .when(dragged, |this| this.opacity(MOVING_OPACITY))
             .when(!disabled && !dragged, |this| {
                 // A press on the row's handle is the handle's own: the row

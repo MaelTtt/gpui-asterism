@@ -241,6 +241,8 @@ fn tooltip_of(text: &SharedString, window: &mut Window, cx: &mut App) -> Option<
         surface,
         "full-text-tooltip",
         content,
+        // The cut text itself is read out in full.
+        None,
         window,
         cx,
     ))

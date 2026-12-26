@@ -82,6 +82,7 @@ pub struct Button {
     icon_only: bool,
     icon: Option<AnyElement>,
     tooltip: Option<SharedString>,
+    description: Option<SharedString>,
     href: Option<SharedString>,
     text_primary: Option<Color>,
     fill: Option<Color>,
@@ -118,6 +119,7 @@ impl Button {
             icon_only: false,
             icon: None,
             tooltip: None,
+            description: None,
             href: None,
             text_primary: None,
             fill: None,
@@ -236,6 +238,13 @@ impl Button {
     #[must_use]
     pub fn tooltip(mut self, tooltip: impl Into<SharedString>) -> Self {
         self.tooltip = Some(tooltip.into());
+        self
+    }
+
+    /// What screen readers say after the button's name, in place of its
+    /// tooltip.
+    pub(crate) fn description(mut self, description: Option<SharedString>) -> Self {
+        self.description = description;
         self
     }
 
@@ -640,11 +649,13 @@ impl RenderOnce for Button {
             .accessibility_label(self.label.clone())
             // A tooltip that repeats the name adds nothing to it.
             .when_some(
-                tooltip
-                    .as_ref()
-                    .map(|(_, tooltip)| tooltip.clone())
-                    .filter(|tooltip| tooltip.trim() != self.label.trim()),
-                |this, tooltip| this.aria_description(tooltip),
+                self.description.or_else(|| {
+                    tooltip
+                        .as_ref()
+                        .map(|(_, tooltip)| tooltip.clone())
+                        .filter(|tooltip| tooltip.trim() != self.label.trim())
+                }),
+                |this, description| this.aria_description(description),
             )
             .when_some(self.toggled, |this, pressed| {
                 this.aria_toggled(if pressed {

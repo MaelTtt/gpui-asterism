@@ -26,12 +26,14 @@ use super::{
     focus::is_focus_visible,
     padding_box,
     popover::ExactPlace,
+    search_list::plain_text,
     skip_ink::Outlines,
     truncate::line_width,
     wrapped_text::{shown_lines, wrapped_content, wrapped_text},
 };
 use crate::{
     AsterismStyled as _,
+    aria::read_as,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
@@ -106,6 +108,8 @@ pub struct Tooltip {
     id: ElementId,
     trigger: Trigger,
     content: Option<AnyElement>,
+    /// What the content says, when it is plain text.
+    said: Option<SharedString>,
     placement: PopoverPlacement,
     alignment: PopoverAlignment,
     delay: Duration,
@@ -144,6 +148,7 @@ impl Tooltip {
             id,
             trigger,
             content: None,
+            said: None,
             placement: PopoverPlacement::Above,
             alignment: PopoverAlignment::Center,
             delay: Duration::from_millis(200),
@@ -176,6 +181,8 @@ impl Tooltip {
     /// the tooltip's text color.
     #[must_use]
     pub fn content(mut self, content: impl IntoElement) -> Self {
+        let mut content = content.into_any_element();
+        self.said = plain_text(&mut content);
         self.content = Some(wrapped_content(content));
         self
     }
@@ -521,10 +528,17 @@ pub(super) fn tooltip_surface(
     surface: Stateful<Div>,
     id: impl Into<ElementId>,
     content: Option<AnyElement>,
-    window: &Window,
-    cx: &App,
+    said: Option<SharedString>,
+    window: &mut Window,
+    cx: &mut App,
 ) -> AnyElement {
     let t = cx.tokens();
+    let content = match said {
+        Some(said) if window.is_a11y_active() => {
+            Some(read_as(div().children(content), &said, None, window, cx))
+        }
+        _ => content,
+    };
     let tooltip = gpui::base::Tooltip::new(id)
         .flex()
         .flex_col()
@@ -671,7 +685,7 @@ impl RenderOnce for Tooltip {
             match self.kind {
                 LayerKind::Tooltip => {
                     let id = (self.id.clone(), "tooltip");
-                    let surface = tooltip_surface(surface, id, self.content, window, cx);
+                    let surface = tooltip_surface(surface, id, self.content, self.said, window, cx);
                     layer.tooltip(surface, cx)
                 }
                 LayerKind::HoverCard => {

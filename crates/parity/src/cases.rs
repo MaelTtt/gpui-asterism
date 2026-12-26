@@ -10116,7 +10116,7 @@ fn table(
                         _ => None,
                     };
                     if let Some(s) = parsed {
-                        row = row.status(s);
+                        row = row.status(s).status_label(st.to_owned());
                     }
                 }
                 if let Some(field) = group_by {

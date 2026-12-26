@@ -7,6 +7,7 @@ use gpui::{
     KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Orientation,
     PaintQuad, ParentElement as _, Pixels, Refineable as _, RenderOnce, Role, ScrollHandle,
     SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled, StyledText, Window,
+    accesskit::SortDirection,
     base as base_table,
     base::TestSupportExt as _,
     base::motion::{self, Transition},
@@ -19,7 +20,7 @@ use crate::mirror::{self, div, is_rtl};
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, Checkbox, ControlSize, ElementSize, EmptyState,
-    PopoverPlacement, astryx_values,
+    PopoverPlacement, Tooltip, VisuallyHidden, astryx_values,
     chrome_line::ChromeLine,
     focus::{ControlFocus, hover_group, is_focus_visible},
     icon::{Glyph, current_color_icon, disclosure_chevron, icon, turned},
@@ -33,13 +34,15 @@ use super::{
     table_load_more::{LoadMoreHandler, Loading, TableLoadTrigger, load_more_surface},
     table_pagination::TablePagination,
     table_sticky::{RowCells, Sticky, StickyShadows},
-    text::plain_text,
+    text::{plain_string, plain_text},
     truncate::{line_width, truncated_line},
     virtual_rows::VirtualRows,
     wrapped_text::{exact_text, wrapped_content, wrapped_text},
 };
 use crate::{
-    AsterismStyled as _, container, i18n,
+    AsterismStyled as _,
+    aria::{Aria as _, read_as},
+    container, i18n,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -470,11 +473,9 @@ impl TableColumn {
     /// A column with a custom header element.
     pub fn with_header(key: impl Into<SharedString>, header: impl IntoElement + 'static) -> Self {
         let header_text = plain_text(&header);
-        let header_element = if header_text.is_some() {
-            None
-        } else {
-            Some(header.into_any_element())
-        };
+        let header_element = plain_string(&header)
+            .is_none()
+            .then(|| header.into_any_element());
         Self {
             key: key.into(),
             header_text,
@@ -566,7 +567,7 @@ impl TableCell {
     /// A cell holding any element. Plain strings are automatically kept as text
     /// so [`TableTextOverflow::Truncate`] can clip them cleanly.
     pub fn new(content: impl IntoElement + 'static) -> Self {
-        let content = match plain_text(&content) {
+        let content = match plain_string(&content) {
             Some(text) => CellContent::Text(text),
             None => CellContent::Element(content.into_any_element()),
         };
@@ -640,7 +641,7 @@ pub struct TableHeaderCell {
 impl TableHeaderCell {
     /// A header cell holding any element or text.
     pub fn new(content: impl IntoElement + 'static) -> Self {
-        let content = match plain_text(&content) {
+        let content = match plain_string(&content) {
             Some(text) => CellContent::Text(text),
             None => CellContent::Element(content.into_any_element()),
         };
@@ -707,6 +708,7 @@ pub struct TableRow {
     expandable: bool,
     detail: Option<AnyElement>,
     status: Option<TableRowStatus>,
+    status_label: Option<SharedString>,
     group: Option<SharedString>,
     group_header: Option<GroupHeader>,
     sub_rows: Vec<TableRow>,
@@ -751,6 +753,7 @@ impl TableRow {
             expandable: true,
             detail: None,
             status: None,
+            status_label: None,
             group: None,
             group_header: None,
             sub_rows: Vec::new(),
@@ -836,6 +839,16 @@ impl TableRow {
         self.status = Some(status);
         self
     }
+
+    /// What the [`status`](Self::status) means, such as "Needs review": shown
+    /// in a tooltip on its icon, and read out by screen readers, which are
+    /// told of no status without it.
+    #[must_use]
+    pub fn status_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.status_label = Some(label.into());
+        self
+    }
+
     /// The section this row belongs to: rows with the same group show under
     /// one collapsible heading (`useTableGroupedRows`'s `groupBy`). See
     /// [`Table::collapsed_groups`].
@@ -2832,11 +2845,13 @@ fn render_row_status(status: TableRowStatus, t: &Tokens, cx: &App) -> AnyElement
 /// What a plugin adds to a header cell besides its label (`BaseTable`'s
 /// header slots): `after` the label on its row, `below` under it. `group`
 /// names the cell's hover group, for controls the cell's hover reveals.
+/// `name` is the column's, for the sort button of a header drawn by the app.
 #[derive(Default)]
 struct HeaderSlots {
     after: Option<AnyElement>,
     below: Option<AnyElement>,
     group: Option<SharedString>,
+    name: Option<SharedString>,
 }
 
 /// Places a header label row so it may take the cell's end padding as well
@@ -2892,7 +2907,15 @@ fn render_header_cell(
         after,
         below,
         group: cell_group,
+        name,
     } = slots;
+    let said = match &content {
+        CellContent::Text(text) => Some(text.clone()),
+        CellContent::Element(_) => None,
+    };
+    let direction = sort_info
+        .as_ref()
+        .and_then(|(_, active)| Some(active.as_ref()?.0));
     let has_after = after.is_some();
     let sorted_row = sort_info.is_some();
     let end = (col_idx + col_span.max(1)).min(total_cols);
@@ -2923,10 +2946,29 @@ fn render_header_cell(
         } else {
             t.color.icon_secondary
         };
-        let button_label = match &content {
-            CellContent::Text(text) => text.clone(),
-            CellContent::Element(_) => SharedString::default(),
-        };
+        let button_label = said.clone().or(name).unwrap_or_default();
+        // What the next press does and the order among several sorts, which
+        // the header's sort direction leaves out.
+        let description = window.is_a11y_active().then(|| {
+            let next = next_sort_state(current_sort, &sort_key, allow_unsorted, multi_sort, false);
+            let next = next.iter().find(|entry| entry.sort_key == sort_key);
+            let action = match next.map(|entry| entry.direction) {
+                Some(TableSortDirection::Ascending) => "@astryx.table.sort.ascending",
+                Some(TableSortDirection::Descending) => "@astryx.table.sort.descending",
+                None => "@astryx.table.sort.clear",
+            };
+            let action = i18n::translate(cx, action, &[]);
+            let Some(rank) = rank else { return action };
+            let priority = i18n::translate(
+                cx,
+                "@astryx.table.sort.priority",
+                &[
+                    ("rank", i18n::MessageArg::Number(rank as f64)),
+                    ("total", i18n::MessageArg::Number(current_sort.len() as f64)),
+                ],
+            );
+            format!("{action} {priority}").into()
+        });
 
         let label_el = match content {
             CellContent::Text(text) => {
@@ -2960,6 +3002,7 @@ fn render_header_cell(
         // row takes the pointer's click and the button only the keyboard's.
         let side = rem * 1.25;
         let button = Button::new(btn_id, button_label)
+            .description(description)
             .variant(ButtonVariant::Ghost)
             .size(ElementSize::Sm)
             .icon_only(true)
@@ -3132,6 +3175,15 @@ fn render_header_cell(
         .child(inner);
 
     let cell = mirror::TableHead::new(id, col_idx + 1)
+        .when_some(said, |this, text| this.aria_label(text))
+        .when_some(direction, |this, direction| {
+            this.aria(move |node| {
+                node.set_sort_direction(match direction {
+                    TableSortDirection::Ascending => SortDirection::Ascending,
+                    TableSortDirection::Descending => SortDirection::Descending,
+                });
+            })
+        })
         .flex()
         .flex_col()
         .justify_center()
@@ -3170,6 +3222,10 @@ fn render_data_cell(
     let (pad_l, pad_r) = ctx.cell_pad_inline(col_idx, end, total_cols);
     let right_border = ctx.dividers.has_columns() && end < total_cols;
     let [pad_t, pad_b] = ctx.cell_pad_block(trim_top, trim_bottom);
+    let said = match &content {
+        CellContent::Text(text) => Some(text.clone()),
+        CellContent::Element(_) => None,
+    };
 
     let padded = div()
         .w_full()
@@ -3187,6 +3243,7 @@ fn render_data_cell(
         ));
 
     let cell = mirror::TableCell::new(id, col_idx + 1)
+        .when_some(said, |this, text| this.aria_label(text))
         .flex()
         .flex_col()
         .overflow_hidden()
@@ -3382,9 +3439,11 @@ fn render_group_header(
         }
     };
     let custom = ctx.group_header.is_some();
+    let said = (!custom).then(|| format!("{key} ({count})"));
 
     let cell_id: ElementId = (row_id.clone(), SharedString::from("group-cell")).into();
     let cell = mirror::TableCell::new(cell_id, 1)
+        .when_some(said, |this, said| this.aria_label(said))
         .w_full()
         .min_w_0()
         .pt(px(pad_t))
@@ -3624,12 +3683,16 @@ fn render_tree_cell(
     // The content is a flex item, so the cell's `text-overflow: ellipsis`
     // never reaches it: truncating text keeps to one line, clipped by the cell.
     let body = match content {
-        CellContent::Text(text) if ctx.text_overflow == TableTextOverflow::Truncate => div()
-            .flex_none()
-            .whitespace_nowrap()
-            .child(wrapped_text(text)),
-        CellContent::Text(text) => div().min_w_0().child(wrapped_text(text)),
-        CellContent::Element(el) => div().min_w_0().child(el),
+        CellContent::Text(text) => {
+            let body = div()
+                .map(|this| match ctx.text_overflow {
+                    TableTextOverflow::Truncate => this.flex_none().whitespace_nowrap(),
+                    _ => this.min_w_0(),
+                })
+                .child(wrapped_text(text.clone()));
+            read_as(body, &text, None, window, cx)
+        }
+        CellContent::Element(el) => div().min_w_0().child(el).into_any_element(),
     };
     CellContent::Element(
         div()
@@ -4039,7 +4102,9 @@ fn render_row(
                 .id(exp_id)
                 .relative()
                 .track_focus(&focus.handle.clone().tab_stop(true))
+                .role(Role::Button)
                 .aria_label(a11y_label)
+                .aria_expanded(row.expanded)
                 .size(px(btn_size))
                 .when(baseline_overhang > 0.0, |this| {
                     this.mb(px(baseline_overhang))
@@ -4093,7 +4158,21 @@ fn render_row(
     }
 
     if !is_header && has_status_col {
-        let st_el = row.status.map(|s| render_row_status(s, t, cx));
+        let status = row.status.map(|s| render_row_status(s, t, cx));
+        let st_el = status.map(|icon| match row.status_label {
+            Some(label) => {
+                let id = |part: &'static str| ElementId::from((row_id.clone(), part));
+                let icon = div()
+                    .id(id("status"))
+                    .role(Role::Image)
+                    .aria_label(label.clone())
+                    .child(icon);
+                Tooltip::new(id("status-tooltip"), icon)
+                    .content(label)
+                    .into_any_element()
+            }
+            None => icon,
+        });
         let cell_id: ElementId = (row_id.clone(), SharedString::from("status-cell")).into();
         rendered_cells.push(render_utility_cell(
             cell_id,
@@ -4904,6 +4983,7 @@ impl RenderOnce for Table {
                 if has_expansion_col {
                     let cell_id: ElementId =
                         (header_row_id.clone(), SharedString::from("exp-h")).into();
+                    let name = i18n::translate(cx, "@astryx.tableRowExpansion.columnHeader", &[]);
                     header_cells.push(render_utility_cell(
                         cell_id,
                         col_cursor,
@@ -4913,7 +4993,7 @@ impl RenderOnce for Table {
                         true,
                         !header_has_below,
                         0.0,
-                        None,
+                        Some(VisuallyHidden::new(name).into_any_element()),
                         &ctx,
                     ));
                     col_cursor += 1;
@@ -4922,6 +5002,7 @@ impl RenderOnce for Table {
                 if has_status_col {
                     let cell_id: ElementId =
                         (header_row_id.clone(), SharedString::from("status-h")).into();
+                    let name = i18n::translate(cx, "@astryx.table.rowStatus.columnHeader", &[]);
                     header_cells.push(render_utility_cell(
                         cell_id,
                         col_cursor,
@@ -4931,7 +5012,7 @@ impl RenderOnce for Table {
                         true,
                         !header_has_below,
                         0.0,
-                        None,
+                        Some(VisuallyHidden::new(name).into_any_element()),
                         &ctx,
                     ));
                     col_cursor += 1;
@@ -4962,7 +5043,10 @@ impl RenderOnce for Table {
                     });
                     let cell_id: ElementId =
                         (header_row_id.clone(), SharedString::from(format!("h-{i}"))).into();
-                    let mut slots = HeaderSlots::default();
+                    let mut slots = HeaderSlots {
+                        name: col.header_text.clone().or_else(|| Some(col.key.clone())),
+                        ..HeaderSlots::default()
+                    };
                     if filtering {
                         let filter_column = col.filter.as_ref().map(|filter| FilterColumn {
                             id: cell_id.clone(),

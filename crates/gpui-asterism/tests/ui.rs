@@ -12346,8 +12346,9 @@ fn table_sort_header_cycles_and_supports_shift_multi_sort(cx: &mut TestAppContex
 
     // A click on a Sort button sorts once, not once for the button and
     // again for the label row around it.
-    let (x, y) = center_of_label(cx, "Role");
-    click(cx, x, y);
+    let button = cx.update(|window, _| window.find_all_by_role(Role::Button)[1].bounds());
+    let center = button.center();
+    click(cx, center.x.into(), center.y.into());
     assert_eq!(*sort.borrow(), vec![TableSortEntry::ascending("role")]);
 }
 
@@ -12703,6 +12704,104 @@ fn table_expansion_toggle_reports_expand_and_shows_detail(cx: &mut TestAppContex
     cx.update(|window, cx| window.draw(cx).clear(cx));
     assert!(expanded.get(), "clicking chevron toggles row expanded");
     assert!(detail_painted.get(), "detail panel renders once expanded");
+}
+
+#[gpui::test]
+fn a_table_tells_screen_readers_its_text_sort_and_status(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Table::new("people")
+            .columns([
+                TableColumn::new("name", "Name").sortable(true),
+                TableColumn::with_header("role", Text::new("Role")).sortable(true),
+            ])
+            .sort([TableSortEntry::ascending("name")])
+            .on_sort_change(|_, _, _| {})
+            .on_toggle_expand(|_, _, _| {})
+            .rows([TableRow::new("ada")
+                .label("Ada")
+                .status(TableRowStatus::Warning)
+                .status_label("Needs review")
+                .detail("Wrote the first program")
+                .cells([TableCell::text("Ada"), TableCell::text("Engineer")])])
+            .into_any_element()
+    });
+    let labels = |nodes: Vec<serde_json::Value>| -> Vec<String> {
+        let label = |node: &serde_json::Value| node["label"].as_str().map(str::to_owned);
+        let mut labels: Vec<_> = nodes.iter().filter_map(label).collect();
+        labels.sort();
+        labels
+    };
+    assert_eq!(labels(nodes_with_role(cx, "ColumnHeader")), ["Name"]);
+    assert_eq!(labels(nodes_with_role(cx, "Cell")), ["Ada", "Engineer"]);
+    assert_eq!(labels(nodes_with_role(cx, "Image")), ["Needs review"]);
+    let hidden = nodes_with_role(cx, "Label");
+    for name in ["Row expansion", "Row status", "Role"] {
+        assert!(hidden.iter().any(|node| node["value"] == name), "{name}");
+    }
+
+    let buttons = nodes_with_role(cx, "Button");
+    let button = |name: &str| buttons.iter().find(|node| node["label"] == name).unwrap();
+    assert_eq!(button("Expand Ada")["expanded"], false);
+    assert_eq!(button("Name")["description"], "Sort descending");
+    assert_eq!(button("Role")["description"], "Sort ascending");
+    assert_eq!(
+        written_node(cx, "Name").sort_direction(),
+        Some(gpui::accesskit::SortDirection::Ascending)
+    );
+}
+
+#[gpui::test]
+fn table_cells_keep_the_style_of_their_text(cx: &mut TestAppContext) {
+    let table = || {
+        let red = Text::new("Late").bg(gpui::red());
+        Table::new("orders")
+            .columns([TableColumn::new("state", "State")])
+            .rows([TableRow::new("1").cell(TableCell::new(red))])
+            .into_any_element()
+    };
+    let cx = mount_in_root(cx, table);
+    assert!(paints(cx, gpui::red()));
+}
+
+#[gpui::test]
+fn rows_steps_and_times_name_themselves(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(
+                List::new("files")
+                    .item(ListItem::new("a", "Notes").description("Edited today"))
+                    .item(
+                        ListItem::new("b", "Photos")
+                            .description("12 items")
+                            .on_click(|_, _, _| {}),
+                    ),
+            )
+            .child(
+                Stepper::new("steps", 1)
+                    .step(Step::new("Cart"))
+                    .step(Step::new("Payment").description("Card details")),
+            )
+            .child(
+                MetadataList::new("details")
+                    .max_items(1)
+                    .item(MetadataListItem::new("Size").child("2 MB"))
+                    .item(MetadataListItem::new("Kind").child("Image")),
+            )
+            .into_any_element()
+    });
+    let nodes = accessibility_nodes(cx);
+    let said = |name: &str| {
+        let node = nodes.iter().find(|(label, _)| label == name);
+        node.unwrap_or_else(|| panic!("no {name}: {nodes:?}"))
+            .1
+            .clone()
+            .unwrap_or_default()
+    };
+    assert_eq!(said("Notes"), "Edited today");
+    assert_eq!(said("Photos"), "12 items");
+    assert_eq!(said("Cart"), "completed");
+    assert_eq!(said("Payment"), "Card details");
+    assert_eq!(said("Show more"), "");
 }
 
 #[gpui::test]

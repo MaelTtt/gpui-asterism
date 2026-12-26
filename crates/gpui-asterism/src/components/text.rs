@@ -26,18 +26,27 @@ use crate::{
 /// with it where Astryx points `aria-labelledby` at such an element, which
 /// GPUI's accessibility tree cannot.
 pub(crate) fn plain_text(element: &dyn std::any::Any) -> Option<SharedString> {
-    if let Some(text) = element.downcast_ref::<SharedString>() {
-        Some(text.clone())
-    } else if let Some(text) = element.downcast_ref::<&'static str>() {
-        Some(SharedString::new_static(text))
-    } else if let Some(text) = element.downcast_ref::<String>() {
-        Some(text.clone().into())
+    if let Some(text) = plain_string(element) {
+        Some(text)
     } else if let Some(text) = element.downcast_ref::<Text>() {
         Some(text.words())
     } else {
         element
             .downcast_ref::<Heading>()
             .map(|heading| heading.content.clone())
+    }
+}
+
+/// The words of `element` when it is a string, which has no style of its own.
+pub(crate) fn plain_string(element: &dyn std::any::Any) -> Option<SharedString> {
+    if let Some(text) = element.downcast_ref::<SharedString>() {
+        Some(text.clone())
+    } else if let Some(text) = element.downcast_ref::<&'static str>() {
+        Some(SharedString::new_static(text))
+    } else {
+        element
+            .downcast_ref::<String>()
+            .map(|text| text.clone().into())
     }
 }
 
