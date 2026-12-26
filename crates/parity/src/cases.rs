@@ -1588,6 +1588,8 @@ fn code(
 struct CodeBlockProps {
     code: String,
     language: Option<String>,
+    #[serde(default)]
+    is_diff: bool,
     title: Option<String>,
     has_language_label: Option<bool>,
     #[serde(default)]
@@ -1622,6 +1624,7 @@ fn code_block(
     let end = p.end_content.map(|e| e.build(&id, "end")).transpose()?;
     Ok(CodeBlock::new(id, p.code)
         .when_some(p.language, CodeBlock::language)
+        .diff(p.is_diff)
         .when_some(p.title, CodeBlock::title)
         .when_some(p.has_language_label, CodeBlock::language_label)
         .line_numbers(p.has_line_numbers)

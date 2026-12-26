@@ -478,15 +478,20 @@ impl<'a> Renderer<'a> {
                 self.flow(&[Inline::Text(format!("$${value}$$"))], &prose, cx)
                     .into_any_element()
             }
-            Block::Code { language, text } => self.code_block(language.as_deref(), text),
+            Block::Code {
+                language,
+                is_diff,
+                text,
+            } => self.code_block(language.as_deref(), *is_diff, text),
             Block::List(list) => self.list(list, cx),
             Block::Table(table) => self.table(table, cx),
         }
     }
 
-    fn code_block(&mut self, language: Option<&str>, text: &str) -> AnyElement {
+    fn code_block(&mut self, language: Option<&str>, is_diff: bool, text: &str) -> AnyElement {
         self.fade.skip(text.len());
         let block = CodeBlock::new(self.id("code"), text.to_owned())
+            .diff(is_diff)
             .when_some(language, |this, language| {
                 this.language(language.to_owned())
             })

@@ -12,6 +12,8 @@ pub(crate) enum Block {
     },
     Code {
         language: Option<String>,
+        /// Whether it is a diff of its language (`diff` and `diff-rust`).
+        is_diff: bool,
         text: String,
     },
     /// Display math, without its `$$`.

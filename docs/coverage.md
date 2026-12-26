@@ -19,7 +19,7 @@ yet:
 | `Kbd` | `keys` | `xstyle`, `className`, `style`, `ref` |
 | `Blockquote` | `children`, `cite` | `xstyle` |
 | `Code` | `children`, `color`, `size` | `ref`, `xstyle`, `className`, `style`, `data-testid` |
-| `CodeBlock` | `code`, `language`, `title`, `hasLanguageLabel`, `hasLineNumbers`, `startLineNumber`, `highlightLines`, `hasCopyButton`, `endContent`, `isWrapped`, `maxHeight`, `size`, `width`, `container`, `isCollapsible`, `collapsibleThreshold` | `isDiff`, `onCopy`, `onCopyError`, `tokenizer`, `syntaxTheme`, `highlightMode`, `ref`, `xstyle`, `className`, `style`, `data-testid` |
+| `CodeBlock` | `code`, `language`, `title`, `hasLanguageLabel`, `hasLineNumbers`, `startLineNumber`, `highlightLines`, `isDiff`, `hasCopyButton`, `endContent`, `isWrapped`, `maxHeight`, `size`, `width`, `container`, `isCollapsible`, `collapsibleThreshold` | `onCopy`, `onCopyError`, `tokenizer`, `syntaxTheme`, `highlightMode`, `ref`, `xstyle`, `className`, `style`, `data-testid` |
 | `AspectRatio` | `ratio`, `fit`, `children` | `shape`, `xstyle` |
 | `Center` | `axis`, `width`, `height`, `maxWidth`, `minHeight`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd`, `children` | `isInline`, `xstyle` |
 | `EmptyState` | `title`, `description`, `icon`, `actions`, `isCompact` | `headingLevel`, `xstyle` |

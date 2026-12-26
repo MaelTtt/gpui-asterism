@@ -45,12 +45,19 @@ fn block(node_: &Block) -> Value {
     match node_ {
         Block::Paragraph(content) => node(json!(["paragraph"]), inlines(content)),
         Block::Heading { depth, content } => node(json!(["heading", depth]), inlines(content)),
-        Block::Code { language, text } => {
-            json!([
-                "codeblock",
-                language.as_deref().unwrap_or("plaintext"),
-                text
-            ])
+        Block::Code {
+            language,
+            is_diff,
+            text,
+        } => {
+            // Astryx's parser names a diff "diff" and leaves its language to
+            // what draws it.
+            let language = if *is_diff {
+                "diff"
+            } else {
+                language.as_deref().unwrap_or("plaintext")
+            };
+            json!(["codeblock", language, text])
         }
         Block::Math(text) => json!(["math", text]),
         Block::Quote(content) => node(json!(["quote"]), blocks(content)),

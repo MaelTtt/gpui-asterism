@@ -165,6 +165,23 @@ impl Fence {
     }
 }
 
+/// The language the text after a fence names, and whether the code is a diff
+/// of it: `diff` is one of plain text, and `diff-rust` of Rust.
+fn fence_language(info: &str) -> (Option<String>, bool) {
+    let name = |text: &str| {
+        let end = text
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+            .unwrap_or(text.len());
+        (end > 0).then(|| text[..end].to_owned())
+    };
+    let word = info.split_whitespace().next().unwrap_or_default();
+    match word.strip_prefix("diff") {
+        Some("") => (None, true),
+        Some(rest) if rest.len() > 1 && rest.starts_with('-') => (name(&rest[1..]), true),
+        _ => (name(info), false),
+    }
+}
+
 /// How a line starts a list item: a bullet, or a number and `.` or `)`,
 /// after up to nine spaces and before one.
 #[derive(Clone, Copy)]
@@ -754,10 +771,7 @@ fn parse_blocks(source: &str, cx: &Context<'_>) -> Vec<Block> {
             at += 1;
         } else if let Some(fence) = Fence::of(line) {
             let info = trim(&line[fence.indent + fence.length..]);
-            let word = info
-                .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-                .unwrap_or(info.len());
-            let language = (word > 0).then(|| info[..word].to_owned());
+            let (language, is_diff) = fence_language(info);
             at += 1;
             let length = lines[at..].iter().position(|line| fence.is_closed_by(line));
             let mut code: Vec<&str> = lines[at..at + length.unwrap_or(lines.len() - at)]
@@ -771,6 +785,7 @@ fn parse_blocks(source: &str, cx: &Context<'_>) -> Vec<Block> {
             }
             blocks.push(Block::Code {
                 language,
+                is_diff,
                 text: code.join("\n"),
             });
         } else if math && let Some((value, next)) = math_block(&lines, at) {
@@ -820,4 +835,30 @@ fn parse_blocks(source: &str, cx: &Context<'_>) -> Vec<Block> {
             .insert((cx.depth, source.to_owned()), ends_in_paragraph(&blocks));
     }
     blocks
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fence_language;
+
+    #[test]
+    fn a_diff_fence_names_the_language_under_it() {
+        let read = |info| {
+            let (language, is_diff) = fence_language(info);
+            (language.unwrap_or_default(), is_diff)
+        };
+        for (info, language, is_diff) in [
+            ("", "", false),
+            ("rust title", "rust", false),
+            ("c++", "c", false),
+            ("diff", "", true),
+            ("diff title", "", true),
+            ("diff-rust title", "rust", true),
+            ("diff-c++", "c", true),
+            ("diff-", "diff", false),
+            ("diffs", "diffs", false),
+        ] {
+            assert_eq!(read(info), (language.to_owned(), is_diff), "{info}");
+        }
+    }
 }

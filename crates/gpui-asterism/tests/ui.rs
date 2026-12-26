@@ -15539,6 +15539,31 @@ fn selected_code_leaves_out_its_line_numbers(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_diff_is_selected_without_its_markers_and_copied_with_them(cx: &mut TestAppContext) {
+    const DIFF: &str = "@@ -1 +1 @@\n-\"a\": 1\n+\"a\": 2\n";
+    let cx = mount_in_root(cx, || {
+        CodeBlock::new("config", DIFF)
+            .language("json")
+            .diff(true)
+            .collapsible(true)
+            .collapsible_threshold(1)
+            .width(px(280.0))
+            .into_any_element()
+    });
+    activate(cx);
+    cx.run_until_parked();
+    // From the first line's marker to the end of the last line.
+    drag(cx, (20.0, 60.0), (80.0, 90.0));
+    assert_eq!(selected(cx), "@@ -1 +1 @@\n\"a\": 1\n\"a\": 2");
+    let named = nodes_with_role(cx, "Button");
+    assert!(named.iter().any(|aria| aria["label"] == "json diff"));
+    let (x, y) = center_of_label(cx, "Copy code");
+    click(cx, x, y);
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert_eq!(copied.as_deref(), Some(DIFF));
+}
+
+#[gpui::test]
 fn a_code_block_takes_focus_only_while_it_scrolls(cx: &mut TestAppContext) {
     let max_height = Rc::new(Cell::new(None));
     let cx = mount_in_root(cx, {

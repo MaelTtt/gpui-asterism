@@ -1,7 +1,7 @@
 //! Astryx's `CodeBlock`: read-only code in syntax colors, with a header,
 //! line numbers and a copy button.
 
-use std::{cell::Cell, ops::Range, rc::Rc, sync::Arc};
+use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use asterism_tokens::{Color, Component, TypeStyle};
 use gpui::{
@@ -20,7 +20,7 @@ use gpui_kit::base::SelectableText;
 use super::{
     AstryxValue as _, ButtonVariant, ElementSize, IconButton, ScrollAxis, ScrollableArea,
     astryx_values,
-    code_tokens::{TokenKind, tokenize},
+    code_lines::{CodeLines, DiffLine, shown},
     copied::{Copied, announcement},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, disclosure_chevron},
@@ -28,7 +28,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
-    i18n::translate,
+    i18n::{MessageArg, translate},
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -83,6 +83,7 @@ pub struct CodeBlock {
     id: ElementId,
     code: SharedString,
     language: SharedString,
+    is_diff: bool,
     title: Option<SharedString>,
     language_label: bool,
     line_numbers: bool,
@@ -107,6 +108,7 @@ impl CodeBlock {
             id: id.into(),
             code: code.into(),
             language: PLAIN.into(),
+            is_diff: false,
             title: None,
             language_label: true,
             line_numbers: false,
@@ -131,6 +133,17 @@ impl CodeBlock {
     #[must_use]
     pub fn language(mut self, language: impl Into<SharedString>) -> Self {
         self.language = language.into();
+        self
+    }
+
+    /// Shows the code as a unified diff (what `git diff` prints) of its
+    /// language: lines that start with `+` or `-` are tinted, and headers
+    /// (`@@`, and the file names above one) are quiet. The `+` and `-` stand
+    /// in a column of their own, which a selection leaves out and the copy
+    /// button copies.
+    #[must_use]
+    pub fn diff(mut self, is_diff: bool) -> Self {
+        self.is_diff = is_diff;
         self
     }
 
@@ -254,15 +267,34 @@ impl CodeBlock {
         self
     }
 
-    /// The language the header names, unless it is plain text.
-    fn named_language(&self) -> Option<SharedString> {
-        (self.language_label && self.language != PLAIN).then(|| self.language.clone())
+    /// Whether the header names the language: not plain text, unless as a
+    /// diff.
+    fn names_language(&self) -> bool {
+        self.language_label && (self.is_diff || self.language != PLAIN)
+    }
+
+    /// What the header calls the language.
+    fn named_language(&self, cx: &App) -> Option<SharedString> {
+        self.names_language().then(|| {
+            if !self.is_diff {
+                self.language.clone()
+            } else if self.language == PLAIN {
+                "diff".into()
+            } else {
+                let language = MessageArg::from(self.language.clone());
+                translate(cx, "@astryx.codeBlock.diffLabel", &[("language", language)])
+            }
+        })
+    }
+
+    fn has_header(&self) -> bool {
+        self.title.is_some() || self.names_language()
     }
 
     fn collapses(&self) -> bool {
-        let has_header = self.title.is_some() || self.named_language().is_some();
-        let lines = shown(&self.code).split('\n').count();
-        has_header && self.collapsible && lines >= self.collapsible_threshold
+        self.has_header()
+            && self.collapsible
+            && shown(&self.code).split('\n').count() >= self.collapsible_threshold
     }
 }
 
@@ -315,63 +347,69 @@ impl Collapse {
     }
 }
 
-/// The lines Astryx shows: a last line break ends its line, and does not
-/// start another. GPUI draws a tab four columns wide wherever it is; spaces
-/// up to the next stop stand in for it.
-fn shown(code: &SharedString) -> SharedString {
-    let lines = code.strip_suffix('\n').unwrap_or(code);
-    if !lines.contains('\t') {
-        return if lines.len() == code.len() {
-            code.clone()
-        } else {
-            SharedString::from(lines.to_owned())
-        };
-    }
-    let mut spaced = String::with_capacity(lines.len() * 2);
-    let mut column = 0;
-    for c in lines.chars() {
-        match c {
-            '\t' => {
-                let width = TAB_SIZE - column % TAB_SIZE;
-                spaced.extend(std::iter::repeat_n(' ', width));
-                column += width;
-            }
-            '\n' => {
-                spaced.push(c);
-                column = 0;
-            }
-            _ => {
-                spaced.push(c);
-                column += 1;
-            }
-        }
-    }
-    spaced.into()
-}
-
-/// The columns between tab stops (Astryx's `tabSize`).
-const TAB_SIZE: usize = 2;
-
-/// The tokens of the code last drawn, read again only when it changes.
+/// The code last drawn, read again only when it changes.
 #[derive(Default)]
-struct Highlighted {
+struct LastRead {
     code: SharedString,
     language: SharedString,
-    tokens: Rc<[(Range<usize>, TokenKind)]>,
+    is_diff: bool,
+    lines: Rc<CodeLines>,
 }
 
-impl Highlighted {
-    fn tokens(
+impl LastRead {
+    fn lines(
         &mut self,
         code: &SharedString,
         language: &SharedString,
-    ) -> Rc<[(Range<usize>, TokenKind)]> {
-        if self.code != *code || self.language != *language {
-            self.tokens = tokenize(code, language).into();
-            self.code = code.clone();
-            self.language = language.clone();
+        is_diff: bool,
+    ) -> Rc<CodeLines> {
+        if self.code != *code || self.language != *language || self.is_diff != is_diff {
+            *self = Self {
+                lines: CodeLines::read(code, language, is_diff).into(),
+                code: code.clone(),
+                language: language.clone(),
+                is_diff,
+            };
         }
-        self.tokens.clone()
+        self.lines.clone()
+    }
+}
+
+/// The colors of a line a diff changed or that heads one.
+#[derive(Clone, Copy)]
+struct DiffColors {
+    row: Color,
+    /// The line's number and its `+` or `-`.
+    marker: Color,
+}
+
+/// How a diff's lines are drawn. Each `+` or `-` stands in a column of its
+/// own before the code.
+struct DiffPaint {
+    lines: Rc<CodeLines>,
+    /// Where that column is, from the same edge as the [`Gutter`].
+    markers: f32,
+    added: DiffColors,
+    removed: DiffColors,
+    header: Color,
+}
+
+impl DiffPaint {
+    fn row(&self, line: DiffLine) -> Option<Color> {
+        match line {
+            DiffLine::Added => Some(self.added.row),
+            DiffLine::Removed => Some(self.removed.row),
+            DiffLine::Header => Some(self.header),
+            DiffLine::Context => None,
+        }
+    }
+
+    fn marker(&self, line: DiffLine) -> Option<(&'static str, Color)> {
+        match line {
+            DiffLine::Added => Some(("+", self.added.marker)),
+            DiffLine::Removed => Some(("-", self.removed.marker)),
+            DiffLine::Header | DiffLine::Context => None,
+        }
     }
 }
 
@@ -380,7 +418,6 @@ impl Highlighted {
 /// the code itself runs left to right in any page.
 #[derive(Clone, Copy)]
 struct Gutter {
-    rtl: bool,
     numbers_end: f32,
     divider: f32,
     divider_width: f32,
@@ -388,15 +425,18 @@ struct Gutter {
     divider_color: Color,
 }
 
-/// What is painted under the code, by line: marked lines, the gutter's
-/// numbers and its divider. A wrapped line has one number and one mark.
+/// What is painted under the code, by line: marked lines, a diff's tints and
+/// markers, the gutter's numbers and its divider. A wrapped line has one
+/// number and one mark.
 struct Lines {
     code: SharedString,
     wrapped: bool,
     first: usize,
     marked: Vec<usize>,
     mark: Color,
+    diff: Option<DiffPaint>,
     gutter: Option<Gutter>,
+    rtl: bool,
     /// The code's padding: top, right and left.
     padding: [f32; 3],
 }
@@ -438,26 +478,43 @@ impl Lines {
             if line_top > visible.bottom() {
                 break;
             }
-            if self.marked.contains(&number) {
+            let diff = self
+                .diff
+                .as_ref()
+                .and_then(|diff| Some((diff, *diff.lines.diff.get(i)?)));
+            // A mark replaces a change's tint.
+            let row = if self.marked.contains(&number) {
+                Some(self.mark)
+            } else {
+                diff.and_then(|(diff, line)| diff.row(line))
+            };
+            if let Some(color) = row {
                 window.paint_quad(fill(
                     Bounds::new(
                         point(bounds.left(), line_top),
                         size(bounds.size.width, height),
                     ),
-                    self.mark.hsla(),
+                    color.hsla(),
                 ));
             }
-            if let Some(gutter) = &self.gutter {
-                let text = SharedString::from(number.to_string());
+            let marker = diff.and_then(|(diff, line)| diff.marker(line));
+            // `edge` is where the text ends, or starts, from the edge the
+            // page reads from.
+            let mut text = |text: SharedString, color: Color, edge: f32, ends: bool| {
                 let mut run = style.to_run(text.len());
-                run.color = gutter.number_color.hsla();
+                run.color = color.hsla();
                 let line = window
                     .text_system()
                     .shape_line(text, font_size, &[run], None);
-                let x = if gutter.rtl {
-                    bounds.right() - px(gutter.numbers_end)
+                let x = if self.rtl {
+                    bounds.right() - px(edge)
                 } else {
-                    bounds.left() + px(gutter.numbers_end) - line.width()
+                    bounds.left() + px(edge)
+                };
+                let x = if ends == self.rtl {
+                    x
+                } else {
+                    x - line.width()
                 };
                 let _ = line.paint(
                     point(x, line_top),
@@ -467,10 +524,17 @@ impl Lines {
                     window,
                     cx,
                 );
+            };
+            if let Some(gutter) = &self.gutter {
+                let color = marker.map_or(gutter.number_color, |(_, color)| color);
+                text(number.to_string().into(), color, gutter.numbers_end, true);
+            }
+            if let (Some((marker, color)), Some(diff)) = (marker, &self.diff) {
+                text(marker.into(), color, diff.markers, false);
             }
         }
         if let Some(gutter) = &self.gutter {
-            let x = if gutter.rtl {
+            let x = if self.rtl {
                 bounds.right() - px(gutter.divider + gutter.divider_width)
             } else {
                 bounds.left() + px(gutter.divider)
@@ -503,8 +567,8 @@ impl RenderOnce for CodeBlock {
         let child = |name: &'static str| {
             ElementId::NamedChild(Arc::new(self.id.clone()), SharedString::from(name))
         };
-        let language = self.named_language();
-        let has_header = self.title.is_some() || language.is_some();
+        let language = self.named_language(cx);
+        let has_header = self.has_header();
         let collapses = self.collapses();
         let collapse_state =
             window.use_keyed_state(child("collapse"), cx, |_, _| CollapseState::default());
@@ -542,17 +606,20 @@ impl RenderOnce for CodeBlock {
             leading: t.text.code.leading,
         };
 
-        let code = shown(&self.code);
-        let highlighted =
-            window.use_keyed_state(child("tokens"), cx, |_, _| Highlighted::default());
-        let tokens = highlighted.update(cx, |state, _| state.tokens(&code, &self.language));
-        let colors = tokens
+        let last_read = window.use_keyed_state(child("lines"), cx, |_, _| LastRead::default());
+        let read = last_read.update(cx, |last, _| {
+            last.lines(&self.code, &self.language, self.is_diff)
+        });
+        let code = read.text.clone();
+        let colors = read
+            .tokens
             .iter()
             .map(|(range, kind)| (range.clone(), HighlightStyle::color(kind.color(&t).hsla())))
             .collect::<Vec<_>>();
 
         let last_number = self.start_line_number + code.matches('\n').count();
-        let gutter = self.line_numbers.then(|| {
+        // The advance of a digit, CSS's `ch`.
+        let digit = (self.line_numbers || self.is_diff).then(|| {
             let font = Font {
                 family: code_font.family.clone(),
                 features: Default::default(),
@@ -561,13 +628,15 @@ impl RenderOnce for CodeBlock {
                 style: FontStyle::Normal,
             };
             let text_system = window.text_system();
-            let digit = text_system
+            text_system
                 .ch_advance(text_system.resolve_font(&font), px(type_style.size))
-                .map_or(type_style.size * 0.6, f32::from);
+                .map_or(type_style.size * 0.6, f32::from)
+        });
+        let digit = digit.unwrap_or_default();
+        let gutter = self.line_numbers.then(|| {
             let digits = last_number.to_string().len() as f32;
             let numbers_end = t.space.s4 + digits * digit;
             Gutter {
-                rtl: is_rtl(),
                 numbers_end,
                 divider: numbers_end + t.space.s3,
                 divider_width: border,
@@ -578,10 +647,29 @@ impl RenderOnce for CodeBlock {
         let beside_gutter = gutter.map_or(t.space.s4, |gutter| {
             gutter.divider + gutter.divider_width + t.space.s4
         });
-        let [right, left] = if is_rtl() {
-            [beside_gutter, t.space.s4]
+        let diff = self.is_diff.then(|| DiffPaint {
+            lines: read.clone(),
+            markers: beside_gutter,
+            added: DiffColors {
+                row: t.color.syntax_added,
+                marker: t.color.syntax_added_marker,
+            },
+            removed: DiffColors {
+                row: t.color.syntax_removed,
+                marker: t.color.syntax_removed_marker,
+            },
+            header: t.color.syntax_diff_header,
+        });
+        let code_start = if self.is_diff {
+            beside_gutter + digit + t.space.s2
         } else {
-            [t.space.s4, beside_gutter]
+            beside_gutter
+        };
+        let rtl = is_rtl();
+        let [right, left] = if rtl {
+            [code_start, t.space.s4]
+        } else {
+            [t.space.s4, code_start]
         };
         // Under a header without a divider, the code moves up into its space.
         let top = if has_header && gutter.is_none() {
@@ -589,13 +677,16 @@ impl RenderOnce for CodeBlock {
         } else {
             t.space.s3
         };
-        let lines = (gutter.is_some() || !self.highlight_lines.is_empty()).then(|| Lines {
+        let is_painted = gutter.is_some() || self.is_diff || !self.highlight_lines.is_empty();
+        let lines = is_painted.then(|| Lines {
             code: code.clone(),
             wrapped: self.wrapped,
             first: self.start_line_number,
             marked: self.highlight_lines,
             mark: t.color.accent_muted,
+            diff,
             gutter,
+            rtl,
             padding: [top, right, left],
         });
         let content = || {
@@ -854,15 +945,17 @@ mod tests {
             .wrapped(true)
             .size(CodeBlockSize::Sm)
             .container(CodeBlockContainer::Section);
-        assert_eq!(block.named_language().as_deref(), Some("json"));
+        assert!(block.names_language());
         assert_eq!(block.title.as_deref(), Some("theme.json"));
         assert_eq!(block.start_line_number, 1, "line numbers start at 1");
         assert_eq!(block.highlight_lines, [2, 3]);
         assert!(block.line_numbers && block.wrapped && block.copy_button);
         assert_eq!(block.size, CodeBlockSize::Sm);
         assert_eq!(block.container, CodeBlockContainer::Section);
-        assert_eq!(block.language_label(false).named_language(), None);
-        assert_eq!(CodeBlock::new("plain", "a").named_language(), None);
+        assert!(!block.language_label(false).names_language());
+        let plain = CodeBlock::new("plain", "a");
+        assert!(!plain.names_language());
+        assert!(plain.diff(true).names_language());
     }
 
     #[test]
@@ -880,16 +973,5 @@ mod tests {
             !block(10).language_label(false).collapses(),
             "nothing would open it again"
         );
-    }
-
-    #[test]
-    fn one_last_line_break_shows_no_line() {
-        assert_eq!(shown(&"a\n\n".into()), "a\n");
-        assert_eq!(shown(&"a".into()), "a");
-    }
-
-    #[test]
-    fn a_tab_reaches_the_next_stop() {
-        assert_eq!(shown(&"\ta\tb\n\t\tcd\te".into()), "  a b\n    cd  e");
     }
 }

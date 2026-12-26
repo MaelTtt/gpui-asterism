@@ -296,9 +296,8 @@ masks or slanting a font without italics.
 - `CodeBlock` colors every language Astryx has a grammar for by its name. Some
   are modules an app passes there (`CodeBlock/languages`, and Markdown's
   `codeLanguages`): Dockerfile, GraphQL, Java, Lua, Objective-C, PowerShell,
-  Ruby, Thrift and TOML. They need nothing here. A collapsed block's code opens and closes by its height alone. Diffs
-  (`isDiff`), custom tokenizers and per-block syntax themes are not ported,
-  and a theme's own rules for the header, title or copy button (no bundled
+  Ruby, Thrift and TOML. They need nothing here. A collapsed block's code opens and closes by its height alone.
+  Custom tokenizers and per-block syntax themes are not ported, and a theme's own rules for the header, title or copy button (no bundled
   theme has any) are not read. A raw string is not read as one string when
   it opens with more than four `#` in Rust or three in Swift, more than three
   `=` in Lua, or with a delimiter of its own in C++. A copy cannot fail in GPUI, so
@@ -503,9 +502,7 @@ masks or slanting a font without italics.
   own in place of its (`components`), no languages of your own for its code
   (`codeLanguages`) and no renderer for math, whose source shows as text. Its
   headings have no ids to link to. A link without a scheme (`/docs`,
-  `#usage`) opens nothing unless `on_link_click` handles it. A fence's
-  language is its first word, so `diff-rust` is not drawn as a diff. A double click
-  selects a run of letters, digits and underscores, where Chrome knows the
+  `#usage`) opens nothing unless `on_link_click` handles it. A double click selects a run of letters, digits and underscores, where Chrome knows the
   words of languages written without spaces. While streaming, all of the
   text shown so far is read again for each new part, where Astryx keeps the
   blocks that are complete (see [Performance](performance.md)). A theme's

@@ -905,6 +905,17 @@ impl Render for Gallery {
                     )
                     .language("json"),
                 )
+                .child(
+                    CodeBlock::new(
+                        "code-diff",
+                        "@@ -12,4 +12,5 @@ fn main()\n     let mut server = Server::new();\n\
+                         -    server.listen(80);\n+    let port = 8080;\n\
+                         +    server.listen(port);\n     server.run()\n",
+                    )
+                    .language("rust")
+                    .title("src/main.rs")
+                    .diff(true),
+                )
                 .child(CodeBlock::new("code-plain", "cargo run -- --theme matcha"))
         });
 
