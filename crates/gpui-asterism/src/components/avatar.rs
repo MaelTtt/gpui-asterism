@@ -4,10 +4,11 @@ use std::{rc::Rc, sync::Arc};
 
 use asterism_tokens::{Component, Icon, IconPaint, Property, Tokens, TypeStyle};
 use gpui::{
-    AnyElement, App, ClickEvent, ElementId, InteractiveElement as _, IntoElement, LineCap,
-    LineJoin, ObjectFit, ParentElement, PathBuilder, PathStyle, Refineable as _, RenderOnce, Role,
-    SharedString, StatefulInteractiveElement as _, StrokeOptions, StyleRefinement, Styled,
-    StyledImage as _, Window, canvas, img, point, prelude::FluentBuilder as _, px,
+    AnyElement, App, ClickEvent, ElementId, ImageSource, InteractiveElement as _, IntoElement,
+    LineCap, LineJoin, ObjectFit, ParentElement, PathBuilder, PathStyle, Refineable as _,
+    RenderOnce, Role, SharedString, StatefulInteractiveElement as _, StrokeOptions,
+    StyleRefinement, Styled, StyledImage as _, Window, canvas, img, point,
+    prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{self, div};
@@ -447,8 +448,8 @@ pub struct Avatar {
     id: ElementId,
     name: Option<SharedString>,
     alt: Option<SharedString>,
-    src: Option<SharedString>,
-    fallback_src: Option<SharedString>,
+    src: Option<ImageSource>,
+    fallback_src: Option<ImageSource>,
     size: Side,
     shape: AvatarShape,
     status: Option<AvatarStatusDot>,
@@ -508,10 +509,10 @@ impl Avatar {
         self
     }
 
-    /// The picture: a URL, or a path GPUI's asset source resolves. It covers
-    /// the avatar, cropped to its shape.
+    /// The picture: a URL, a path GPUI's asset source resolves, or an image
+    /// the app holds. It covers the avatar, cropped to its shape.
     #[must_use]
-    pub fn src(mut self, src: impl Into<SharedString>) -> Self {
+    pub fn src(mut self, src: impl Into<ImageSource>) -> Self {
         self.src = Some(src.into());
         self
     }
@@ -519,7 +520,7 @@ impl Avatar {
     /// Shown when [`src`](Self::src) fails to load. When this fails too,
     /// the initials or the icon show.
     #[must_use]
-    pub fn fallback_src(mut self, src: impl Into<SharedString>) -> Self {
+    pub fn fallback_src(mut self, src: impl Into<ImageSource>) -> Self {
         self.fallback_src = Some(src.into());
         self
     }
@@ -719,7 +720,7 @@ impl RenderOnce for Avatar {
             (None, None) => plate.element(),
             (src, fallback_src) => {
                 let picture =
-                    move |src: SharedString, fallback: Rc<dyn Fn() -> AnyElement>| -> AnyElement {
+                    move |src: ImageSource, fallback: Rc<dyn Fn() -> AnyElement>| -> AnyElement {
                         img(src)
                             .flex_none()
                             .size(px(side))
@@ -889,6 +890,16 @@ mod tests {
         let avatar = Avatar::new("a").size_px(64.0).has_tooltip(false);
         assert_eq!(avatar.size.pixels(), 64.0);
         assert_eq!(avatar.tooltip, AvatarTooltip::Off);
+    }
+
+    #[test]
+    fn a_picture_the_app_holds() {
+        let picture = Arc::new(gpui::Image::from_bytes(
+            gpui::ImageFormat::Svg,
+            b"<svg xmlns='http://www.w3.org/2000/svg'/>".to_vec(),
+        ));
+        let avatar = Avatar::new("jane").src(picture);
+        assert!(matches!(avatar.src, Some(ImageSource::Image(_))));
     }
 
     #[test]
