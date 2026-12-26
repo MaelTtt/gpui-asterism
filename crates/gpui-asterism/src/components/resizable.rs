@@ -482,6 +482,7 @@ pub struct ResizeHandle {
     has_divider: bool,
     always_visible: bool,
     pill_placement: PillPlacement,
+    ring_inside: bool,
     label: Option<SharedString>,
 }
 
@@ -496,6 +497,7 @@ impl ResizeHandle {
             has_divider: false,
             always_visible: true,
             pill_placement: PillPlacement::default(),
+            ring_inside: false,
             label: None,
         }
     }
@@ -554,6 +556,12 @@ impl ResizeHandle {
     #[must_use]
     pub fn label(mut self, label: impl Into<SharedString>) -> Self {
         self.label = Some(label.into());
+        self
+    }
+
+    /// Draws the focus ring inside the handle, for a pane that clips it.
+    pub(crate) fn ring_inside(mut self) -> Self {
+        self.ring_inside = true;
         self
     }
 
@@ -898,11 +906,15 @@ impl RenderOnce for ResizeHandle {
             .label
             .clone()
             .unwrap_or_else(|| translate(cx, "@astryx.resizable.handle.label", &[]));
-        let ring = ControlFocus {
+        let shows_focus = ControlFocus {
             handle: focus.clone(),
             visible: is_focus_visible(&focus, window),
-        }
-        .ring(&t, t.focus.outline_color, 0.0, 0.0);
+        };
+        let ring = if self.ring_inside {
+            shows_focus.inset_ring(&t, t.focus.outline_color, 0.0)
+        } else {
+            shows_focus.ring(&t, t.focus.outline_color, 0.0, 0.0)
+        };
         let keys = (self.region.clone(), reversed);
 
         div()

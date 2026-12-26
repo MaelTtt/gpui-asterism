@@ -5414,6 +5414,7 @@ impl Render for Gallery {
                     .overflow_hidden()
                     .child(
                         SideNav::new("gallery-sidenav")
+                            .resizable(true)
                             .collapsible(true)
                             .collapsed(nav_collapsed)
                             .on_collapsed_change(cx.listener(|this, collapsed: &bool, _, cx| {

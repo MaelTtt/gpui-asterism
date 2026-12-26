@@ -15050,6 +15050,57 @@ fn resize_handle_drags_and_collapses_on_release(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn side_nav_resizes_by_keys_and_drag(cx: &mut TestAppContext) {
+    let widths = Rc::new(RefCell::new(Vec::new()));
+    let collapsed = Rc::new(Cell::new(false));
+    let (seen, folded) = (widths.clone(), collapsed.clone());
+    let cx = mount_in_root(cx, move || {
+        let (seen, folded) = (seen.clone(), folded.clone());
+        SideNav::new("nav")
+            .collapsible(true)
+            .resizable(true)
+            .default_width(px(200.0))
+            .on_width_change(move |width, _, _| seen.borrow_mut().push(f32::from(*width)))
+            .on_collapsed_change(move |next, _, _| folded.set(*next))
+            .into_any_element()
+    });
+    let left = Some(MouseButton::Left);
+    let draw = |cx: &mut VisualTestContext| cx.update(|window, cx| window.draw(cx).clear(cx));
+
+    // The collapse button, then the handle.
+    press(cx, "tab");
+    press(cx, "tab");
+    press(cx, "right");
+    press(cx, "home");
+    assert_eq!(*widths.borrow(), [210.0, 180.0]);
+
+    let drag = |cx: &mut VisualTestContext, from: f32, to: f32| {
+        cx.simulate_mouse_down(
+            point(px(from), px(50.0)),
+            MouseButton::Left,
+            Modifiers::default(),
+        );
+        draw(cx);
+        cx.simulate_mouse_move(point(px(to), px(50.0)), left, Modifiers::default());
+        draw(cx);
+    };
+    drag(cx, 172.0, 202.0);
+    assert_eq!(widths.borrow().last(), Some(&210.0));
+    // Under the threshold it stops at its minimum, and collapses once let
+    // go, keeping the width the drag began with.
+    cx.simulate_mouse_move(point(px(100.0), px(50.0)), left, Modifiers::default());
+    draw(cx);
+    assert_eq!(widths.borrow().last(), Some(&180.0));
+    assert!(!collapsed.get());
+    cx.simulate_mouse_up(
+        point(px(100.0), px(50.0)),
+        MouseButton::Left,
+        Modifiers::default(),
+    );
+    assert!(collapsed.get());
+}
+
+#[gpui::test]
 fn resize_handle_toggles_on_double_click(cx: &mut TestAppContext) {
     let state = Rc::new(Cell::new(ResizableState::new(100.0)));
     let cx = mount_resizable(cx, &state, true);

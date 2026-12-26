@@ -5,11 +5,10 @@ use std::{cell::RefCell, rc::Rc};
 
 use asterism_tokens::{Component, TypeStyle};
 use gpui::{
-    Anchor, AnyElement, App, AppContext as _, Bounds, ClickEvent, CursorStyle, Element, ElementId,
-    Empty, EmptyView, Entity, FocusHandle, GlobalElementId, Hsla, InspectorElementId,
-    InteractiveElement as _, IntoElement, LayoutId, MouseButton, MouseDownEvent, ParentElement,
-    Pixels, Refineable as _, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled, Window,
+    Anchor, AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Empty, Entity,
+    FocusHandle, GlobalElementId, Hsla, InspectorElementId, InteractiveElement as _, IntoElement,
+    LayoutId, MouseButton, ParentElement, Pixels, Refineable as _, RenderOnce, Role, SharedString,
+    StatefulInteractiveElement as _, StyleRefinement, Styled, Window,
     base::{Popover, TestSupportExt as _, motion},
     prelude::FluentBuilder as _,
     px,
@@ -28,6 +27,7 @@ use super::{
     focus_within::focus_within,
     icon::{Glyph, current_color_icon, icon as painted_icon, turned},
     mobile_nav::{MobileNav, ShellNav},
+    resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition},
     scroll_chain::{ContainScroll as _, scroll_handle},
     top_nav::TopNavMode,
     truncate::truncated_line,
@@ -51,8 +51,6 @@ const DEFAULT_MIN_WIDTH: f32 = 180.0;
 const DEFAULT_MAX_WIDTH: f32 = 480.0;
 /// Width below which dragging collapses a collapsible sidebar (`SideNav.tsx`).
 const COLLAPSE_THRESHOLD: f32 = 160.0;
-/// Overlay drag handle hit zone width (`ResizeHandle.tsx`).
-const RESIZE_HIT_AREA: f32 = 16.0;
 /// Collapsed submenu flyout minimum width (`SideNavItem.tsx`).
 const FLYOUT_MIN_WIDTH: f32 = 180.0;
 
@@ -295,12 +293,7 @@ struct SideNavState {
     /// Contains the focus inside the nav.
     inside: FocusHandle,
     width: f32,
-    /// Where a press on the resize handle was, and the width then.
-    press: Option<(Pixels, f32)>,
 }
-
-/// A resize drag's payload, naming the handle it is of.
-struct ResizeDrag(ElementId);
 
 /// Sidebar navigation container as Astryx's `SideNav`.
 ///
@@ -451,7 +444,9 @@ impl SideNav {
         self
     }
 
-    /// Enables an inline-end drag handle for resizing the sidebar width.
+    /// Puts a [`ResizeHandle`] at the inline-end edge: dragging it or its
+    /// arrow keys resize the sidebar. When [`collapsible`](Self::collapsible),
+    /// a drag that lets go under 160px, a double click or Enter collapses it.
     #[must_use]
     pub fn resizable(mut self, resizable: bool) -> Self {
         self.resizable = resizable;
@@ -600,7 +595,6 @@ impl RenderOnce for SideNav {
                 drawn_collapsed: false,
                 inside: cx.focus_handle().tab_stop(false),
                 width: self.default_width.clamp(self.min_width, self.max_width),
-                press: None,
             },
         );
 
@@ -760,56 +754,38 @@ impl RenderOnce for SideNav {
             .when_some(sticky_bottom, |d, el| d.child(el));
 
         if self.resizable && !collapsed {
-            let min_w = self.min_width;
-            let max_w = self.max_width;
             let is_controlled_width = self.width.is_some();
             let on_width_change = self.on_width_change;
-
-            let pressed = state.clone();
-            let set_collapsed_drag = set_collapsed.clone();
-            let rtl = mirror::is_rtl();
-            let handle_id = ElementId::Name(format!("{id}-resize").into());
-
-            let handle = div()
-                .id(handle_id.clone())
-                .absolute()
-                .top_0()
-                .bottom_0()
-                .right_0()
-                .w(px(RESIZE_HIT_AREA))
-                .cursor(CursorStyle::ResizeColumn)
-                .on_mouse_down(MouseButton::Left, move |event: &MouseDownEvent, _, cx| {
-                    pressed.update(cx, |s, _| s.press = Some((event.position.x, current_width)));
-                    cx.stop_propagation();
-                })
-                .on_drag(ResizeDrag(handle_id.clone()), |_, _, _, cx| {
-                    cx.new(|_| EmptyView)
-                })
-                .on_drag_move::<ResizeDrag>(move |event, window, cx| {
-                    if event.drag(cx).0 != handle_id {
-                        return;
-                    }
-                    let Some((start_x, start_width)) = state.read(cx).press else {
-                        return;
-                    };
-                    let moved = f32::from(event.event.position.x - start_x);
-                    let raw = start_width + if rtl { -moved } else { moved };
-                    if is_collapsible && raw < COLLAPSE_THRESHOLD {
-                        state.update(cx, |s, _| s.press = None);
-                        set_collapsed_drag(true, window, cx);
-                        return;
-                    }
-                    let clamped = raw.clamp(min_w, max_w);
+            let region = Resizable::new(
+                ElementId::Name(format!("{id}-resize").into()),
+                ResizableState::new(current_width),
+            )
+            .min_size(self.min_width)
+            .max_size(self.max_width)
+            .collapsible(is_collapsible)
+            .collapsed_size(COLLAPSE_THRESHOLD)
+            .on_change(move |next, window, cx| {
+                if (next.size - current_width).abs() > f32::EPSILON {
                     if !is_controlled_width {
-                        state.update(cx, |s, _| s.width = clamped);
+                        state.update(cx, |s, _| s.width = next.size);
                     }
                     if let Some(cb) = &on_width_change {
-                        cb(&px(clamped), window, cx);
+                        cb(&px(next.size), window, cx);
                     }
                     window.refresh();
-                });
-
-            nav = nav.child(handle);
+                }
+                if next.collapsed {
+                    set_collapsed(true, window, cx);
+                }
+            });
+            nav = nav.child(
+                ResizeHandle::new(&region)
+                    .position(ResizeHandlePosition::Overlay)
+                    .pill_placement(PillPlacement::End)
+                    .always_visible(false)
+                    .ring_inside()
+                    .label(translate(cx, "@astryx.sideNav.resizeSidebar", &[])),
+            );
         }
 
         nav.style().refine(&self.style);

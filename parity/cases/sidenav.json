@@ -300,6 +300,23 @@
       ]
     },
     {
+      "name": "resizable-hover",
+      "state": "hover",
+      "pointer": [212, 150],
+      "props": {"style": {"height": 200}, "resizable": {"defaultWidth": 220}}
+    },
+    {
+      "name": "resizable-focus",
+      "state": "focus",
+      "props": {"style": {"height": 200}, "resizable": {"defaultWidth": 220}}
+    },
+    {
+      "name": "resizable-keys",
+      "state": "focus",
+      "keys": ["ArrowRight"],
+      "props": {"style": {"height": 200}, "resizable": {"defaultWidth": 220}}
+    },
+    {
       "name": "hover",
       "state": "hover",
       "props": {"style": {"height": 112}},
