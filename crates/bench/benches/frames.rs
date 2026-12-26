@@ -24,7 +24,7 @@ use gpui::{
 };
 use gpui_asterism::{
     ActiveTheme as _, Button, ButtonVariant, ChatComposer, ChatLayout, ChatMessage,
-    ChatMessageBubble, ChatMessageList, ChatMessageSender, Checkbox, ContainScroll as _,
+    ChatMessageBubble, ChatMessageList, ChatMessageSender, Checkbox, CodeBlock, ContainScroll as _,
     FormLayout, List, ListItem, Markdown, Spinner, Table, TableColumn, TableRow, TextArea,
     TextInput, Theme,
     tokens::{Mode, themes},
@@ -446,6 +446,44 @@ fn table_10000_virtual_swipe(cx: &mut BenchAppContext<'_, '_>) {
     virtual_rows_swipe(true, cx);
 }
 
+/// A source file of 5,000 lines, in a page that scrolls.
+struct Source {
+    code: SharedString,
+    scroll: ScrollHandle,
+}
+
+impl Render for Source {
+    fn render(&mut self, _: &mut Window, _: &mut Context<'_, Self>) -> impl IntoElement {
+        div()
+            .id("source")
+            .size_full()
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .contain_scroll(&self.scroll)
+            .child(
+                CodeBlock::new("code", self.code.clone())
+                    .language("rust")
+                    .line_numbers(true),
+            )
+    }
+}
+
+#[gpui::bench]
+fn code_5000_swipe(cx: &mut BenchAppContext<'_, '_>) {
+    let piece = |n: usize| {
+        format!(
+            "/// Scales `value` by {n}.\nfn scale_{n}(value: u32) -> u32 {{\n    \
+             let text = \"{n} times\"; // as asked\n    value * {n}\n}} // scale_{n}\n"
+        )
+    };
+    let scroll = ScrollHandle::new();
+    let (mut window, _) = open(cx, |_| Source {
+        code: (1..=1000).map(piece).collect::<String>().into(),
+        scroll: scroll.clone(),
+    });
+    swipe(&mut window, &scroll);
+}
+
 /// A page still loading: rows, below the spinner that says more are coming.
 struct Loading;
 
@@ -736,6 +774,7 @@ gpui::bench_group!(
     list_10000_virtual_swipe,
     table_500_swipe,
     table_10000_virtual_swipe,
+    code_5000_swipe,
     spinner_idle,
     form_typing,
     text_area_typing,

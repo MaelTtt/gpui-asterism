@@ -27,6 +27,7 @@ Medians on a Ryzen 7 7800X3D and a GeForce RTX 5070 (Linux, December 2026):
 | `list_10000_virtual_swipe` | scrolls a `List` of 10,000 `virtual_items` | 0.6 ms |
 | `table_500_swipe` | scrolls a `Table` of 500 rows of four cells | 10.4 ms |
 | `table_10000_virtual_swipe` | scrolls a `Table` of 10,000 `virtual_rows` | 1.6 ms |
+| `code_5000_swipe` | scrolls a page with a `CodeBlock` of 5,000 lines of Rust | 0.5 ms |
 | `spinner_idle` | turns a `Spinner` above a `List` of 40 items | 0.05 ms |
 | `form_typing` | types or deletes a character | 0.5 ms |
 | `text_area_typing` | the same in 200 KB of text | 0.7 ms |

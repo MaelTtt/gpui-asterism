@@ -15552,15 +15552,75 @@ fn a_diff_is_selected_without_its_markers_and_copied_with_them(cx: &mut TestAppC
     });
     activate(cx);
     cx.run_until_parked();
-    // From the first line's marker to the end of the last line.
-    drag(cx, (20.0, 60.0), (80.0, 90.0));
-    assert_eq!(selected(cx), "@@ -1 +1 @@\n\"a\": 1\n\"a\": 2");
+    // From the first line's marker to the end of the last line, and to below
+    // the text.
+    for end in [(80.0, 90.0), (250.0, 98.0)] {
+        drag(cx, (20.0, 60.0), end);
+        assert_eq!(selected(cx), "@@ -1 +1 @@\n\"a\": 1\n\"a\": 2");
+    }
     let named = nodes_with_role(cx, "Button");
     assert!(named.iter().any(|aria| aria["label"] == "json diff"));
     let (x, y) = center_of_label(cx, "Copy code");
     click(cx, x, y);
     let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
     assert_eq!(copied.as_deref(), Some(DIFF));
+}
+
+/// Only the lines in view are laid out; what is selected can start and end
+/// at others.
+#[gpui::test]
+fn long_code_is_selected_across_lines_out_of_view(cx: &mut TestAppContext) {
+    use gpui::{MouseDownEvent, ScrollEvent};
+
+    let code: String = (1..=500).map(|n| format!("line_{n:03} end\n")).collect();
+    let cx = mount_in_root(cx, {
+        let code = code.clone();
+        move || {
+            CodeBlock::new("long", code.clone())
+                .copy_button(false)
+                .line_numbers(true)
+                .max_height(px(100.0))
+                .width(px(280.0))
+                .into_any_element()
+        }
+    });
+    activate(cx);
+    cx.run_until_parked();
+    let (from, to) = (point(px(4.0), px(20.0)), point(px(270.0), px(60.0)));
+    let wheel = |cx: &mut VisualTestContext, y: f32| {
+        cx.simulate_event(ScrollEvent {
+            position: to,
+            delta: ScrollDelta::Pixels(point(px(0.0), px(y))),
+            ..ScrollEvent::default()
+        });
+        settle(cx);
+    };
+    let left = MouseButton::Left;
+    cx.simulate_mouse_down(from, left, Modifiers::default());
+    cx.simulate_mouse_move(from + point(px(0.0), px(20.0)), left, Modifiers::default());
+    wheel(cx, -4000.0);
+    cx.simulate_mouse_move(to, left, Modifiers::default());
+    cx.simulate_mouse_up(to, left, Modifiers::default());
+    settle(cx);
+    let far = selected(cx);
+    assert!(far.starts_with("line_001 end\nline_002"), "{far}");
+    assert!(far.lines().count() > 150 && far.ends_with(" end"), "{far}");
+    assert!(code.contains(&far));
+    wheel(cx, 9000.0);
+    assert_eq!(selected(cx), far, "with its end out of view");
+
+    let click = |click_count| MouseDownEvent {
+        position: point(px(75.0), px(20.0)),
+        button: left,
+        click_count,
+        ..MouseDownEvent::default()
+    };
+    cx.simulate_event(click(2));
+    settle(cx);
+    assert_eq!(selected(cx), "line_001");
+    cx.simulate_event(click(3));
+    settle(cx);
+    assert_eq!(selected(cx).trim_end(), "line_001 end");
 }
 
 #[gpui::test]

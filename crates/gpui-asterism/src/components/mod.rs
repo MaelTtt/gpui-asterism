@@ -27,6 +27,7 @@ mod clickable_card;
 mod code;
 mod code_block;
 mod code_lines;
+mod code_text;
 mod code_tokens;
 mod collapsible;
 mod command_palette;

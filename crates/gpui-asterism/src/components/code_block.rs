@@ -5,7 +5,7 @@ use std::{cell::Cell, rc::Rc, sync::Arc};
 
 use asterism_tokens::{Color, Component, TypeStyle};
 use gpui::{
-    AnyElement, App, Bounds, CursorStyle, ElementId, Font, FontStyle, FontWeight, HighlightStyle,
+    AnyElement, App, Bounds, CursorStyle, ElementId, Font, FontStyle, FontWeight,
     InteractiveElement as _, IntoElement, Length, ParentElement as _, Pixels, RenderOnce,
     SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     base::motion::{self, Transition},
@@ -15,12 +15,12 @@ use gpui::{
 };
 
 use crate::mirror::{self, Div, div, is_rtl, left_to_right};
-use gpui_kit::base::SelectableText;
 
 use super::{
     AstryxValue as _, ButtonVariant, ElementSize, IconButton, ScrollAxis, ScrollableArea,
     astryx_values,
     code_lines::{CodeLines, DiffLine, shown},
+    code_text::CodeText,
     copied::{Copied, announcement},
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, disclosure_chevron},
@@ -353,7 +353,7 @@ struct LastRead {
     code: SharedString,
     language: SharedString,
     is_diff: bool,
-    lines: Rc<CodeLines>,
+    lines: Option<Rc<CodeLines>>,
 }
 
 impl LastRead {
@@ -365,13 +365,15 @@ impl LastRead {
     ) -> Rc<CodeLines> {
         if self.code != *code || self.language != *language || self.is_diff != is_diff {
             *self = Self {
-                lines: CodeLines::read(code, language, is_diff).into(),
+                lines: None,
                 code: code.clone(),
                 language: language.clone(),
                 is_diff,
             };
         }
-        self.lines.clone()
+        self.lines
+            .get_or_insert_with(|| CodeLines::read(code, language, is_diff).into())
+            .clone()
     }
 }
 
@@ -386,7 +388,6 @@ struct DiffColors {
 /// How a diff's lines are drawn. Each `+` or `-` stands in a column of its
 /// own before the code.
 struct DiffPaint {
-    lines: Rc<CodeLines>,
     /// Where that column is, from the same edge as the [`Gutter`].
     markers: f32,
     added: DiffColors,
@@ -429,7 +430,7 @@ struct Gutter {
 /// markers, the gutter's numbers and its divider. A wrapped line has one
 /// number and one mark.
 struct Lines {
-    code: SharedString,
+    lines: Rc<CodeLines>,
     wrapped: bool,
     first: usize,
     marked: Vec<usize>,
@@ -450,10 +451,11 @@ impl Lines {
         let [top, right, left] = self.padding.map(px);
         let rows = self.wrapped.then(|| {
             let width = bounds.size.width - left - right;
-            let run = style.to_run(self.code.len());
+            let code = self.lines.text.clone();
+            let run = style.to_run(code.len());
             window
                 .text_system()
-                .shape_text(self.code.clone(), font_size, &[run], Some(width), None)
+                .shape_text(code, font_size, &[run], Some(width), None)
                 .map(|lines| {
                     lines
                         .iter()
@@ -464,7 +466,13 @@ impl Lines {
         });
         let visible = window.content_mask().bounds;
         let mut y = bounds.top() + top;
-        for (i, _) in self.code.split('\n').enumerate() {
+        let skipped = if self.wrapped {
+            0
+        } else {
+            ((visible.top() - y) / line_height).max(0.0) as usize
+        };
+        y += line_height * skipped as f32;
+        for i in skipped..self.lines.count() {
             let rows = rows
                 .as_ref()
                 .and_then(|rows| rows.get(i).copied())
@@ -481,7 +489,7 @@ impl Lines {
             let diff = self
                 .diff
                 .as_ref()
-                .and_then(|diff| Some((diff, *diff.lines.diff.get(i)?)));
+                .and_then(|diff| Some((diff, *self.lines.diff.get(i)?)));
             // A mark replaces a change's tint.
             let row = if self.marked.contains(&number) {
                 Some(self.mark)
@@ -610,14 +618,7 @@ impl RenderOnce for CodeBlock {
         let read = last_read.update(cx, |last, _| {
             last.lines(&self.code, &self.language, self.is_diff)
         });
-        let code = read.text.clone();
-        let colors = read
-            .tokens
-            .iter()
-            .map(|(range, kind)| (range.clone(), HighlightStyle::color(kind.color(&t).hsla())))
-            .collect::<Vec<_>>();
-
-        let last_number = self.start_line_number + code.matches('\n').count();
+        let last_number = self.start_line_number + read.count() - 1;
         // The advance of a digit, CSS's `ch`.
         let digit = (self.line_numbers || self.is_diff).then(|| {
             let font = Font {
@@ -648,7 +649,6 @@ impl RenderOnce for CodeBlock {
             gutter.divider + gutter.divider_width + t.space.s4
         });
         let diff = self.is_diff.then(|| DiffPaint {
-            lines: read.clone(),
             markers: beside_gutter,
             added: DiffColors {
                 row: t.color.syntax_added,
@@ -679,7 +679,7 @@ impl RenderOnce for CodeBlock {
         };
         let is_painted = gutter.is_some() || self.is_diff || !self.highlight_lines.is_empty();
         let lines = is_painted.then(|| Lines {
-            code: code.clone(),
+            lines: read.clone(),
             wrapped: self.wrapped,
             first: self.start_line_number,
             marked: self.highlight_lines,
@@ -690,13 +690,10 @@ impl RenderOnce for CodeBlock {
             padding: [top, right, left],
         });
         let content = || {
+            let colors = t.clone();
             div()
                 .relative()
                 .flex_1()
-                .pt(px(top))
-                .pb(px(t.space.s3))
-                .pr(px(right))
-                .pl(px(left))
                 .font_stack(&code_font)
                 .type_style(&type_style)
                 .text_color(t.color.syntax_variable.hsla())
@@ -709,11 +706,13 @@ impl RenderOnce for CodeBlock {
                     .absolute()
                     .inset_0()
                 }))
-                .child(
-                    SelectableText::new("code", code)
-                        .highlights(colors)
-                        .in_paint_order(),
-                )
+                .child(CodeText {
+                    id: "code".into(),
+                    lines: read,
+                    color: Box::new(move |kind| kind.color(&colors).hsla()),
+                    wrapped: self.wrapped,
+                    padding: [top, right, t.space.s3, left],
+                })
         };
 
         let label = language

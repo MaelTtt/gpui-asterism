@@ -301,8 +301,9 @@ masks or slanting a font without italics.
   theme has any) are not read. A raw string is not read as one string when
   it opens with more than four `#` in Rust or three in Swift, more than three
   `=` in Lua, or with a delimiter of its own in C++. A copy cannot fail in GPUI, so
-  there is no `onCopyError`. All of the code is laid out at once, so a very
-  long file costs more than its visible part. Wrapped code breaks as
+  there is no `onCopyError`. Only the lines in view are laid out, but wrapped
+  code is laid out whole, so a very long file scrolls faster unwrapped.
+  Wrapped code breaks as
   described under `TextArea`, and its parity cases avoid that edge. GPUI
   rounds a line's height to a whole pixel, so several lines of `sm` code can
   stand slightly apart from Chrome's; the `sm` parity cases have one line.

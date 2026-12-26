@@ -26,31 +26,63 @@ pub(crate) enum DiffLine {
 pub(crate) struct CodeLines {
     /// The text, without the `+`, `-` or space that starts a diff's lines.
     pub(crate) text: SharedString,
+    /// Where each line starts in it.
+    starts: Vec<usize>,
     /// What each line of a diff is; empty for other code.
     pub(crate) diff: Vec<DiffLine>,
-    pub(crate) tokens: Vec<(Range<usize>, TokenKind)>,
+    /// In order, each within a line.
+    tokens: Vec<(Range<usize>, TokenKind)>,
 }
 
 impl CodeLines {
     pub(crate) fn read(source: &SharedString, language: &str, is_diff: bool) -> Self {
         let lines = shown(source);
-        if !is_diff {
-            let text = if lines.len() == source.len() {
-                source.clone()
-            } else {
-                SharedString::from(lines.to_owned())
-            };
-            let text = spaced(text);
-            return Self {
-                tokens: tokenize(&text, language),
-                text,
-                diff: Vec::new(),
-            };
+        let (text, diff) = if is_diff {
+            let (text, diff) = split_diff(lines);
+            (text.into(), diff)
+        } else if lines.len() == source.len() {
+            (source.clone(), Vec::new())
+        } else {
+            (SharedString::from(lines.to_owned()), Vec::new())
+        };
+        let text = spaced(text);
+        let tokens = if is_diff {
+            diff_tokens(&text, &diff, language)
+        } else {
+            tokenize(&text, language)
+        };
+        let breaks = text.match_indices('\n').map(|(at, _)| at + 1);
+        Self {
+            starts: std::iter::once(0).chain(breaks).collect(),
+            text,
+            diff,
+            tokens,
         }
-        let (text, diff) = split_diff(lines);
-        let text = spaced(text.into());
-        let tokens = diff_tokens(&text, &diff, language);
-        Self { text, diff, tokens }
+    }
+
+    pub(crate) fn count(&self) -> usize {
+        self.starts.len()
+    }
+
+    /// The text of `lines`, but for the break that ends the last.
+    pub(crate) fn range(&self, lines: Range<usize>) -> Range<usize> {
+        let end = self.starts.get(lines.end);
+        self.starts[lines.start]..end.map_or(self.text.len(), |start| start - 1)
+    }
+
+    /// The tokens in `range`, which starts and ends with lines, from its
+    /// start.
+    pub(crate) fn tokens(
+        &self,
+        range: Range<usize>,
+    ) -> impl Iterator<Item = (Range<usize>, TokenKind)> {
+        let first = self
+            .tokens
+            .partition_point(|(token, _)| token.start < range.start);
+        self.tokens[first..]
+            .iter()
+            .take_while(move |(token, _)| token.start < range.end)
+            .map(move |(token, kind)| (token.start - range.start..token.end - range.start, *kind))
     }
 }
 
