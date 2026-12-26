@@ -14,6 +14,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::read_as,
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -223,7 +224,7 @@ struct AlertBody {
 }
 
 impl RenderOnce for AlertBody {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let child =
             |name: &'static str| ElementId::NamedChild(Arc::new(self.id.clone()), name.into());
@@ -242,7 +243,8 @@ impl RenderOnce for AlertBody {
                     .hsla(),
             )
             .type_style(&t.text.heading_2)
-            .child(wrapped_text(self.title));
+            .child(wrapped_text(self.title.clone()));
+        let title = read_as(title, &self.title, Some(2), window, cx);
         let description_tokens = scoped_tokens(&t, Component::AlertDialogDescription, &[], cx);
         let description = div()
             .text_color(
@@ -254,7 +256,7 @@ impl RenderOnce for AlertBody {
                     .hsla(),
             )
             .type_style(&t.text.body)
-            .child(wrapped_text(self.description));
+            .child(wrapped_text(self.description).read(window, cx));
         let [first, second] = self.actions;
         let actions = div()
             .flex()

@@ -15,7 +15,7 @@ use crate::{
     components::{
         astryx_values,
         icon::{Glyph, current_color_icon},
-        wrapped_text::{exact_line, wrapped_content, wrapped_text},
+        wrapped_text::{exact_line, read_content, wrapped_text},
     },
     container::current_scoped,
     i18n::translate,
@@ -181,12 +181,13 @@ impl RenderOnce for ChatMessageMetadata {
                     ICON_SIZE,
                     0.0,
                 ))
-                .child(wrapped_text(label))
+                .child(wrapped_text(label).said_elsewhere())
         });
         let after_timestamp =
             self.timestamp.is_some() && (self.footer.is_some() || status.is_some());
         let after_footer = self.footer.is_some() && status.is_some();
         let style = self.style;
+        let dot = || exact_line("·").said_elsewhere();
         div()
             .flex()
             .when(user, Styled::flex_row_reverse)
@@ -198,10 +199,10 @@ impl RenderOnce for ChatMessageMetadata {
                 ..t.text.supporting
             })
             .text_color(t.color.text_secondary.hsla())
-            .children(self.timestamp.map(wrapped_content))
-            .when(after_timestamp, |this| this.child(exact_line("·")))
-            .children(self.footer.map(wrapped_content))
-            .when(after_footer, |this| this.child(exact_line("·")))
+            .children(self.timestamp.map(|time| read_content(time, window, cx)))
+            .when(after_timestamp, |this| this.child(dot()))
+            .children(self.footer.map(|footer| read_content(footer, window, cx)))
+            .when(after_footer, |this| this.child(dot()))
             .children(status)
             .map(|mut this| {
                 this.style().refine(&style);

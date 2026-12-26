@@ -505,6 +505,8 @@ pub(super) struct TriggerBox<'a> {
     pub(super) open: bool,
     pub(super) required: bool,
     pub(super) leading: Option<AnyElement>,
+    /// What the content says while there is no value.
+    pub(super) placeholder: Option<SharedString>,
     /// The value or the placeholder.
     pub(super) content: TriggerContent,
     pub(super) clear: Option<AnyElement>,
@@ -553,6 +555,9 @@ impl TriggerBox<'_> {
                 this.aria_description(description)
             })
             .aria_expanded(self.open)
+            .when_some(self.placeholder.filter(|_| !has_value), |this, text| {
+                this.aria_placeholder(text)
+            })
             .aria(move |node| {
                 states.write(node);
                 node.set_has_popup(popup);

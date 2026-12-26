@@ -11,8 +11,8 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement as _, Role, SharedString,
-    StatefulInteractiveElement, Window,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, RenderOnce, Role,
+    SharedString, StatefulInteractiveElement, Window,
     accesskit::{AriaCurrent, Invalid, Live, Node},
 };
 
@@ -21,6 +21,8 @@ use crate::mirror::Div;
 thread_local! {
     /// The nodes written since a test began to read them. See [`written`].
     static WRITTEN: RefCell<Option<Vec<Node>>> = const { RefCell::new(None) };
+    /// The texts painted since a test began to read them. See [`texts_drawn`].
+    static DRAWN: RefCell<Option<Vec<SharedString>>> = const { RefCell::new(None) };
 }
 
 pub(crate) trait Aria: StatefulInteractiveElement {
@@ -120,8 +122,40 @@ pub(crate) fn read_as(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
-    if !window.is_a11y_active() || text.trim().is_empty() {
+    let Some(id) = read_id(text, level, window, cx) else {
         return this.into_any_element();
+    };
+    let this = this.id(id);
+    match level {
+        Some(level) => this
+            .role(Role::Heading)
+            .aria_label(text.clone())
+            .aria_level(level.into()),
+        None => this.role(Role::Label).aria_value(text.clone()),
+    }
+    .into_any_element()
+}
+
+/// [`read_as`] where the window is out of reach.
+#[derive(IntoElement)]
+pub(crate) struct ReadAs(pub(crate) Div, pub(crate) SharedString);
+
+impl RenderOnce for ReadAs {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        read_as(self.0, &self.1, None, window, cx)
+    }
+}
+
+/// The id of an element screen readers read as `text`, a heading if it has
+/// a level. None without a screen reader.
+pub(crate) fn read_id(
+    text: &SharedString,
+    level: Option<u8>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<ElementId> {
+    if !window.is_a11y_active() || text.trim().is_empty() {
+        return None;
     }
     let said = hash(&(text, level));
     let handle = window.window_handle().window_id();
@@ -134,24 +168,36 @@ pub(crate) fn read_as(
         *count += 1;
         *count - 1
     });
-    let this = this.id(ElementId::NamedInteger(
+    Some(ElementId::NamedInteger(
         "read".into(),
         hash(&(said, before)),
-    ));
-    match level {
-        Some(level) => this
-            .role(Role::Heading)
-            .aria_label(text.clone())
-            .aria_level(level.into()),
-        None => this.role(Role::Label).aria_value(text.clone()),
-    }
-    .into_any_element()
+    ))
 }
 
 fn hash(value: &impl Hash) -> u64 {
     let mut hasher = DefaultHasher::new();
     value.hash(&mut hasher);
     hasher.finish()
+}
+
+/// Notes that a text is painted, for [`texts_drawn`].
+pub(crate) fn drew(text: &SharedString) {
+    DRAWN.with_borrow_mut(|drawn| {
+        if let Some(drawn) = drawn
+            && !text.trim().is_empty()
+        {
+            drawn.push(text.clone());
+        }
+    });
+}
+
+/// The texts components paint while `f` draws, for tests: each should reach
+/// screen readers.
+#[doc(hidden)]
+pub fn texts_drawn(f: impl FnOnce()) -> Vec<SharedString> {
+    DRAWN.set(Some(Vec::new()));
+    f();
+    DRAWN.take().unwrap_or_default()
 }
 
 /// The accessibility nodes components write states on while `f` draws, for

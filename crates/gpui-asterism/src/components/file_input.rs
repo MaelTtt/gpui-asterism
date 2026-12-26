@@ -32,6 +32,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::read_id,
     fade::{Fade, shown},
     i18n::{self, translate},
     scope::{scope, scoped_tokens},
@@ -649,6 +650,11 @@ impl RenderOnce for FileInput {
         } else {
             f.placeholder.clone()
         };
+        // The files' names are in the button's own.
+        let read = names
+            .is_none()
+            .then(|| read_id(&prompt, None, window, cx))
+            .flatten();
         let text = match (&names, dropzone) {
             (_, true) if loading => None,
             (Some(names), true) => Some(
@@ -665,7 +671,7 @@ impl RenderOnce for FileInput {
                     .max_w_full()
                     .text_center()
                     .text_color(ink(c.text_secondary))
-                    .child(wrapped_text(prompt))
+                    .child(wrapped_text(prompt).read_with(read))
                     .into_any_element(),
             ),
             (None, false) if !loading => Some(
@@ -673,7 +679,7 @@ impl RenderOnce for FileInput {
                     .flex_1()
                     .min_w_0()
                     .text_color(ink(c.text_secondary))
-                    .child(wrapped_text(prompt))
+                    .child(wrapped_text(prompt).read_with(read))
                     .into_any_element(),
             ),
             (names, false) => Some(

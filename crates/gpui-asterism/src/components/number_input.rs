@@ -1084,7 +1084,7 @@ impl RenderOnce for NumberInput {
                         .flex_none()
                         .text_color(t.color.text_secondary.hsla())
                         .when(disabled, |this| this.opacity(0.5))
-                        .child(wrapped_text(units)),
+                        .child(wrapped_text(units).read(window, cx)),
                 )
             })
             .children(clear)

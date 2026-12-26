@@ -4,7 +4,7 @@ use super::{
     InputStatus, InputStatusType, astryx_values,
     field::{AttachedStatus, attached_status, detached_status},
 };
-use crate::theme::ActiveTheme as _;
+use crate::{aria::read_as, theme::ActiveTheme as _};
 
 /// Where a [`FieldStatus`] box sits (Astryx's `variant`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -67,8 +67,9 @@ impl FieldStatus {
 }
 
 impl RenderOnce for FieldStatus {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
+        let message = self.message.clone();
         let said = self.id.and_then(|id| {
             InputStatus::new(self.status)
                 .message(self.message.clone())
@@ -89,7 +90,10 @@ impl RenderOnce for FieldStatus {
                 cx,
             ),
         };
-        status.children(said)
+        match said {
+            Some(said) => status.child(said).into_any_element(),
+            None => read_as(status, &message, None, window, cx),
+        }
     }
 }
 

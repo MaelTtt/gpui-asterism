@@ -392,7 +392,6 @@ fn call_row(
 ) -> AnyElement {
     let t = cx.tokens();
     let description = call.description(cx);
-    let status = announcement(call.status, call.error_message.as_ref(), cx);
     let has_detail = call.result_detail.is_some();
     let open = window.use_keyed_state(ElementId::from((id.clone(), "detail")), cx, |_, _| false);
     let is_open = has_detail && *open.read(cx);
@@ -454,7 +453,7 @@ fn call_row(
                 div()
                     .id(ElementId::from((id, "status")))
                     .role(Role::Label)
-                    .aria_label(status)
+                    .aria_label(description)
                     .flex_none()
                     .child(icon),
             )

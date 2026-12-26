@@ -17,10 +17,11 @@ use super::{
     AstryxValue as _, astryx_values,
     chrome_line::ChromeLine,
     focus::ControlFocus,
-    wrapped_text::{wrapped_content, wrapped_text},
+    wrapped_text::{read_content, wrapped_text},
 };
 use crate::{
     AsterismStyled as _,
+    aria::read_id,
     i18n::translate,
     scope::{scope, scoped_tokens},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -301,6 +302,12 @@ impl RenderOnce for MetadataList {
         if exceeds && !showing_all {
             items.truncate(max.unwrap_or_default());
         }
+        let mut read = Vec::with_capacity(items.len());
+        for item in &mut items {
+            read.push(read_id(&item.label, None, window, cx));
+            let value = std::mem::take(&mut item.value).into_iter();
+            item.value = value.map(|value| read_content(value, window, cx)).collect();
+        }
         let measures = window
             .use_keyed_state(named("measures"), cx, |_, _| Rc::new(Measures::default()))
             .read(cx)
@@ -349,7 +356,7 @@ impl RenderOnce for MetadataList {
                             .child(icon),
                     )
                 })
-                .child(wrapped_text(item_label))
+                .child(wrapped_text(item_label).read_with(read[index].clone()))
         };
         let stacked = |index: usize, item: MetadataListItem| {
             div()
@@ -363,11 +370,7 @@ impl RenderOnce for MetadataList {
                         .text_color(label_color)
                         .child(label_content(index, item.label, item.icon)),
                 )
-                .child(
-                    body(&t)
-                        .text_color(value_color)
-                        .children(item.value.into_iter().map(wrapped_content)),
-                )
+                .child(body(&t).text_color(value_color).children(item.value))
         };
         let side_label = |index: usize, item_label: SharedString, icon: Option<AnyElement>| {
             body(&t)
@@ -382,7 +385,7 @@ impl RenderOnce for MetadataList {
             body(&t)
                 .text_color(value_color)
                 .min_h(px(SIDE_MIN_HEIGHT))
-                .children(value.into_iter().map(wrapped_content))
+                .children(value)
         };
         // Rows of `per_row` equal cells, `gap` apart both ways; a short last
         // row keeps the others' cell width.

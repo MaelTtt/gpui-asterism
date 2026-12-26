@@ -87,6 +87,7 @@ impl Styled for Badge {
 
 impl RenderOnce for Badge {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let label = wrapped_text(self.label).own_direction().read(window, cx);
         let theme = cx.theme();
         let t = cx.tokens();
         let c = &t.color;
@@ -146,7 +147,7 @@ impl RenderOnce for Badge {
                 ..t.text.supporting
             })
             .children(self.icon)
-            .child(wrapped_text(self.label).own_direction())
+            .child(label)
             .map(|mut this| {
                 this.style().refine(&style);
                 this

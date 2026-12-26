@@ -84,7 +84,8 @@ impl Styled for Divider {
 }
 
 impl RenderOnce for Divider {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let label = self.label.map(|label| wrapped_text(label).read(window, cx));
         let theme = cx.theme();
         let t = cx.tokens();
         let color = match self.variant {
@@ -122,7 +123,7 @@ impl RenderOnce for Divider {
                 (None, false) => this.w_full(),
             })
             .child(rule())
-            .when_some(self.label, |this, label| {
+            .when_some(label, |this, label| {
                 this.child(
                     div()
                         .when(vertical, |this| this.py(px(t.space.s3)))
@@ -130,7 +131,7 @@ impl RenderOnce for Divider {
                         .font_stack(theme.body_font())
                         .type_style(&t.text.supporting)
                         .text_color(t.color.text_secondary.hsla())
-                        .child(wrapped_text(label)),
+                        .child(label),
                 )
                 .child(rule())
             })

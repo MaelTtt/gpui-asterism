@@ -23,6 +23,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::ReadAs,
     components::astryx_values,
     i18n::{MessageArg, translate},
     theme::{ActiveTheme as _, ColorExt as _},
@@ -571,10 +572,12 @@ impl RenderOnce for Pagination {
                         .child(secondary(page_label))
                         .child(field)
                         .when_some(total, |this, total| {
-                            this.child(secondary(tr(
+                            let total = tr(
                                 "@astryx.pagination.ofTotalPages",
                                 &[("total", total.into())],
-                            )))
+                            );
+                            let shown = secondary(total.clone());
+                            this.child(ReadAs(shown, total))
                         })
                         .into_any_element(),
                 )

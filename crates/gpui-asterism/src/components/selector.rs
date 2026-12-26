@@ -1087,6 +1087,7 @@ impl RenderOnce for Selector {
             open,
             required: self.required && !self.optional,
             leading: leading_icon,
+            placeholder: Some(display_text.clone()),
             content: Box::new(move |fade, _| match drawn_value {
                 Some(value) => div()
                     .flex_1()

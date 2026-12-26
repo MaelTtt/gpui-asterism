@@ -245,10 +245,11 @@ impl RenderOnce for ProgressBar {
         let c = &t.color;
         let (value, share) = self.share();
         let show_value = self.value_label && !self.indeterminate;
-        let value_text = show_value.then(|| match &self.format_value {
+        let said_value: SharedString = match &self.format_value {
             Some(format) => format(value, self.max),
             None => format!("{}%", (share * 100.0).round()).into(),
-        });
+        };
+        let value_text = show_value.then(|| said_value.clone());
 
         let fill_variant = if self.disabled { "disabled" } else { variant };
         let fill = match self.variant {
@@ -385,7 +386,7 @@ impl RenderOnce for ProgressBar {
                                     div()
                                         .font_weight(FontWeight(t.font.weight.medium))
                                         .text_color(label_color.hsla())
-                                        .child(wrapped_text(self.label)),
+                                        .child(wrapped_text(self.label.clone())),
                                 )
                             })
                             .when_some(value_text, |this, text| {
@@ -410,6 +411,15 @@ impl RenderOnce for ProgressBar {
                         .w_full()
                         .child(
                             div()
+                                .id(self.id)
+                                .role(Role::ProgressIndicator)
+                                .aria_label(self.label)
+                                .when(!self.indeterminate, |this| {
+                                    this.aria_value(said_value)
+                                        .aria_numeric_value(f64::from(value))
+                                        .aria_min_numeric_value(0.0)
+                                        .aria_max_numeric_value(f64::from(self.max))
+                                })
                                 .relative()
                                 .w_full()
                                 .h(px(TRACK_HEIGHT))

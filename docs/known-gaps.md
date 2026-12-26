@@ -34,10 +34,12 @@ masks or slanting a font without italics.
   pixels wide and a browser's one. `Card`, `Table`, the drawers and the
   borders a theme's component rules set do round down.
 - GPUI gives a screen reader an element that has an id and a role, and a
-  plain string has neither. `Text`, `Heading`, `Markdown` and a message
-  bubble's words are read, as are names, descriptions and announcements; a
-  string passed as the child of a `Card` or of your own element is not, where
-  a browser reads every text on the page. Use `Text` for it.
+  plain string has neither. Every text a component draws is read, on its own
+  or in its control's name, value or description (a test walks each gallery
+  page and template for it); a string passed as the child of a `Card` or of
+  your own element is not, where a browser reads every text on the page. Use
+  `Text` for it. An "Optional" marker is read after the label rather than as
+  part of the field's name.
 - The current page, step or date, a busy or invalid control and what a
   button opens (`aria-current`, `aria-busy`, `aria-invalid`,
   `aria-haspopup`) reach screen readers on Windows only: AccessKit, GPUI's

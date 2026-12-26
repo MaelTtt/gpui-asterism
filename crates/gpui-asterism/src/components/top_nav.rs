@@ -45,6 +45,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::read_id,
     container::{AlignsEdges, current_scoped, publish_scoped},
     fade,
     i18n::translate,
@@ -125,9 +126,9 @@ enum Heading {
 }
 
 impl Heading {
-    fn draw(self) -> AnyElement {
+    fn draw(self, window: &mut Window, cx: &mut App) -> AnyElement {
         match self {
-            Self::Title(title) => wrapped_text(title).into_any_element(),
+            Self::Title(title) => wrapped_text(title).read(window, cx).into_any_element(),
             Self::Element(element) => element,
         }
     }
@@ -232,7 +233,13 @@ impl Styled for TopNav {
 
 impl TopNav {
     /// A narrow shell's bar.
-    fn mobile_bar(self, side_nav: bool, landmark: SharedString, cx: &App) -> AnyElement {
+    fn mobile_bar(
+        self,
+        side_nav: bool,
+        landmark: SharedString,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> AnyElement {
         let base = cx.tokens();
         let scoped = scoped_tokens(&base, Component::TopNav, &[("mode", "mobile-bar")], cx);
         let t = scoped.clone().unwrap_or(base);
@@ -249,7 +256,7 @@ impl TopNav {
                 Heading::Title(title) => div()
                     .min_w_0()
                     .overflow_hidden()
-                    .child(truncated_line(title).own_direction())
+                    .child(truncated_line(title).own_direction().read(window, cx))
                     .into_any_element(),
                 Heading::Element(element) => element,
             })
@@ -318,7 +325,9 @@ impl RenderOnce for TopNav {
             .clone()
             .unwrap_or_else(|| translate(cx, "@astryx.topNav.landmarkLabel", &[]));
         match current_scoped::<TopNavMode>(cx) {
-            Some(TopNavMode::Bar { side_nav }) => return self.mobile_bar(side_nav, landmark, cx),
+            Some(TopNavMode::Bar { side_nav }) => {
+                return self.mobile_bar(side_nav, landmark, window, cx);
+            }
             Some(TopNavMode::Drawer) => return self.drawer(window, cx),
             None => {}
         }
@@ -337,7 +346,8 @@ impl RenderOnce for TopNav {
             .gap(px(t.space.s4))
             .children(
                 self.heading
-                    .map(|heading| div().flex().items_center().min_w_0().child(heading.draw())),
+                    .map(|heading| heading.draw(window, cx))
+                    .map(|heading| div().flex().items_center().min_w_0().child(heading)),
             )
             .when(!self.start_content.is_empty(), |this| {
                 this.child(region().gap(gap).children(NavSlot::publish(
@@ -1048,18 +1058,25 @@ impl Lines {
         cx: &mut App,
     ) -> AnyElement {
         let t = cx.tokens();
-        let secondary = |name: &str, text: &Option<SharedString>, href: &Option<SharedString>| {
-            let text = text.clone()?;
-            let href = href.clone().filter(|_| links != LineLinks::None);
-            Some(match href {
-                Some(href) => own_press(
-                    line_link(id, name, text, href)
-                        .color(TextColor::Secondary)
-                        .size(TextSize::Xsm),
-                ),
-                None => plain_line(text, &t.text.supporting, t.color.text_secondary.hsla()),
-            })
-        };
+        // Without links the lines are in a control, which they name.
+        let alone = links != LineLinks::None;
+        let mut secondary =
+            |name: &str, text: &Option<SharedString>, href: &Option<SharedString>| {
+                let text = text.clone()?;
+                let href = href.clone().filter(|_| alone);
+                Some(match href {
+                    Some(href) => own_press(
+                        line_link(id, name, text, href)
+                            .color(TextColor::Secondary)
+                            .size(TextSize::Xsm),
+                    ),
+                    None => {
+                        let read = alone.then(|| read_id(&text, None, window, cx)).flatten();
+                        let ink = t.color.text_secondary.hsla();
+                        plain_line(text, read, &t.text.supporting, ink)
+                    }
+                })
+            };
         let superheading = secondary("super", &self.superheading, &self.superheading_href);
         let subheading = secondary("sub", &self.subheading, &self.subheading_href);
         let heading_style = TypeStyle {
@@ -1072,7 +1089,10 @@ impl Lines {
             .clone()
             .filter(|_| links != LineLinks::None);
         let heading = self.heading.clone().map(|text| match (href, links) {
-            (None, _) => plain_line(text, &heading_style, ink),
+            (None, _) => {
+                let read = alone.then(|| read_id(&text, None, window, cx)).flatten();
+                plain_line(text, read, &heading_style, ink)
+            }
             (Some(href), LineLinks::Alone) => own_press(
                 line_link(id, "heading", text, href)
                     .color(TextColor::Primary)
@@ -1085,7 +1105,7 @@ impl Lines {
                     link_button(id, href, &focus)
                         .accessibility_label(text.clone())
                         .max_w_full()
-                        .child(plain_line(text, &heading_style, ink))
+                        .child(plain_line(text, None, &heading_style, ink))
                         .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0)),
                 )
             }
@@ -1109,13 +1129,18 @@ impl Lines {
     }
 }
 
-fn plain_line(text: SharedString, style: &TypeStyle, ink: gpui::Hsla) -> AnyElement {
+fn plain_line(
+    text: SharedString,
+    read: Option<ElementId>,
+    style: &TypeStyle,
+    ink: gpui::Hsla,
+) -> AnyElement {
     div()
         .min_w_0()
         .overflow_hidden()
         .type_style(style)
         .text_color(ink)
-        .child(truncated_line(text))
+        .child(truncated_line(text).read_with(read))
         .into_any_element()
 }
 
@@ -1316,11 +1341,7 @@ impl RenderOnce for HeadingBody {
                 .into_any_element();
         }
 
-        let links = if lines.has_href() {
-            LineLinks::Alone
-        } else {
-            LineLinks::None
-        };
+        let links = LineLinks::Alone;
         let logo = logo.map(|logo| {
             let label = logo_label.or_else(|| lines.heading.clone());
             logo_link(&id, logo_box(logo), label, &lines, window, cx)

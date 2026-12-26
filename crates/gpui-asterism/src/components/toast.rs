@@ -29,7 +29,7 @@ use super::{
     icon::{Glyph, current_color_icon},
     padding_box,
     search_list::plain_text,
-    wrapped_text::wrapped_content,
+    wrapped_text::{read_content, wrapped_content},
 };
 use crate::{
     AsterismStyled as _,
@@ -199,7 +199,7 @@ impl Toast {
             id: id.into(),
             kind: ToastType::default(),
             said: plain_text(&mut body),
-            body: wrapped_content(body),
+            body,
             end_content: None,
             auto_hide: None,
             auto_hide_duration: DEFAULT_DURATION,
@@ -504,10 +504,16 @@ impl RenderOnce for Toast {
                 handler(&ToastDismissReason::Manual, window, cx);
             }) as DismissFn
         });
+        // An announced card is read by its name, which a plain body gives it.
+        let body = if self.live && self.said.is_some() {
+            wrapped_content(self.body)
+        } else {
+            read_content(self.body, window, cx)
+        };
         let content = match self.render_content {
             Some(render) => render(
                 ToastContent {
-                    body: self.body,
+                    body,
                     end_content: self.end_content,
                     kind: self.kind,
                     auto_hide,
@@ -536,7 +542,7 @@ impl RenderOnce for Toast {
                     .items_start()
                     .gap(px(t.space.s3))
                     .w_full()
-                    .child(div().flex_1().min_w_0().child(self.body))
+                    .child(div().flex_1().min_w_0().child(body))
                     .child(
                         // Centered on the message's first line, however
                         // the message wraps.

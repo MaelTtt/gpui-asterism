@@ -82,7 +82,7 @@ impl Styled for Code {
 }
 
 impl RenderOnce for Code {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
         let color = ("color", self.color.astryx_name());
         let props: Vec<(&str, &str)> = match self.size {
@@ -109,7 +109,7 @@ impl RenderOnce for Code {
                 CodeColor::Inherit => this,
             })
             // Astryx's `dir="ltr"`: code reads left to right in every page.
-            .child(left_to_right(|| wrapped_text(self.text)));
+            .child(left_to_right(|| wrapped_text(self.text).read(window, cx)));
         root.style().refine(&self.style);
         scope(scoped, root)
     }

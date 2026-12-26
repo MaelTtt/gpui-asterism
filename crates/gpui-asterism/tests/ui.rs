@@ -22,18 +22,18 @@ use gpui_asterism::{
     ControlSize, Dialog, DialogHeader, DialogPosition, DialogPurpose, Divider, DividerVariant,
     Drawer, DrawerHeader, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuDivider,
     DropdownMenuItem, DropdownMenuItemVariant, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize, Elevation, EnterKeyHint,
-    ExternalPaths, FieldStatus, FieldStatusPlacement, FieldStatusVariant, FileDropEvent, FileInput,
-    FileInputMode, FormLayout, FormLayoutDirection, Grid, GridColumns, Heading, HoverCard,
-    IconButton, InfoTip, InputGroup, InputGroupText, InputStatus, InputStatusType,
-    InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent, KeyUpEvent, Keystroke,
-    Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link, List, ListDensity,
-    ListItem, ListStyle, Markdown, MarkdownSource, MetadataList, MetadataListItem, MobileNav,
-    MobileNavToggle, Modifiers, MoreMenu, MouseButton, MultiSelector, NavIcon, NumberInput,
-    Outline, OutlineItem, OverflowList, Overlay, OverlayShowOn, Pagination, PaginationVariant,
-    ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList, RadioListItem, Render,
-    Reorderable, Resizable, ResizableState, ResizeHandle, Role, ScrollDelta, ScrollEvent,
-    ScrollHandle, ScrollableArea, SearchSource, SearchableItem, SegmentedControl,
+    DropdownMenuSubMenu, DropdownMenuSubMenuPresentation, ElementSize, Elevation, EmptyState,
+    EnterKeyHint, ExternalPaths, FieldStatus, FieldStatusPlacement, FieldStatusVariant,
+    FileDropEvent, FileInput, FileInputMode, FormLayout, FormLayoutDirection, Grid, GridColumns,
+    Heading, HoverCard, IconButton, InfoTip, InputGroup, InputGroupText, InputStatus,
+    InputStatusType, InteractiveElement as _, IntoElement, ItemAlign, Kbd, KeyDownEvent,
+    KeyUpEvent, Keystroke, Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel, Link,
+    List, ListDensity, ListItem, ListStyle, Markdown, MarkdownSource, MetadataList,
+    MetadataListItem, MobileNav, MobileNavToggle, Modifiers, MoreMenu, MouseButton, MultiSelector,
+    NavIcon, NumberInput, Outline, OutlineItem, OverflowList, Overlay, OverlayShowOn, Pagination,
+    PaginationVariant, ParentElement as _, Popover, ProgressBar, ProgressBarVariant, RadioList,
+    RadioListItem, Render, Reorderable, Resizable, ResizableState, ResizeHandle, Role, ScrollDelta,
+    ScrollEvent, ScrollHandle, ScrollableArea, SearchSource, SearchableItem, SegmentedControl,
     SegmentedControlItem, SegmentedControlLayout, SelectableCard, SelectableCardGroup,
     SelectableCardGroupType, Selector, SelectorEntry, SelectorOption, SharedString, SideNav,
     SideNavCollapseButton, SideNavHeading, SideNavItem, SideNavSection, Skeleton, Slider,
@@ -2983,7 +2983,11 @@ fn tool_calls_open_from_the_keyboard_and_keep_closed_rows_out_of_reach(cx: &mut 
         "the list unfolds: {closed_at}, {opening_at}, {open_at}"
     );
     let open = names(cx);
-    for expected in ["2 tool calls", READ, "Error: Exit code 1"] {
+    for expected in [
+        "2 tool calls",
+        READ,
+        "Error: Exit code 1 run_tests cargo test",
+    ] {
         assert!(open.contains(expected), "{expected}: {open:?}");
     }
     assert!(!open.contains("Copy output"), "{open:?}");
@@ -3051,7 +3055,7 @@ fn controlled_tool_calls_report_and_a_failed_one_explains_itself(cx: &mut TestAp
     assert!(
         accessibility_nodes(cx)
             .iter()
-            .any(|(n, _)| n == "Error: Exit code 1")
+            .any(|(n, _)| n.starts_with("Error: Exit code 1 "))
     );
     // The 16px icon starts the failed call's 24px row, spacing-2 under the
     // heading's and two others.
@@ -18050,6 +18054,74 @@ fn nodes_with_role(cx: &mut VisualTestContext, role: &str) -> Vec<serde_json::Va
         .map(|node| node["aria"].clone())
         .filter(|aria| aria["role"] == role)
         .collect()
+}
+
+#[gpui::test]
+fn a_progress_bar_tells_how_far_it_is(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(ProgressBar::new("upload", "Upload").value(30.0).max(120.0))
+            .child(ProgressBar::new("sync", "Sync").indeterminate(true))
+            .into_any_element()
+    });
+    let mut bars = nodes_with_role(cx, "ProgressIndicator");
+    bars.sort_by_key(|bar| bar["label"].to_string());
+    let [sync, upload] = bars.as_slice() else {
+        panic!("{bars:?}");
+    };
+    assert_eq!(upload["label"], "Upload");
+    assert_eq!(upload["value"], "25%");
+    assert_eq!(upload["numeric_value"], 30.0);
+    assert_eq!(upload["max_numeric_value"], 120.0);
+    assert_eq!(sync["label"], "Sync");
+    assert!(sync["value"].is_null() && sync["numeric_value"].is_null());
+}
+
+#[gpui::test]
+fn an_empty_state_is_a_heading_and_its_text(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(EmptyState::new("No messages").description("They show up here."))
+            .child(EmptyState::new("No files").heading_level(2))
+            .into_any_element()
+    });
+    let headings: Vec<_> = nodes_with_role(cx, "Heading")
+        .iter()
+        .map(|node| (node["label"].to_string(), node["level"].clone()))
+        .collect();
+    assert_eq!(headings.len(), 2);
+    assert!(headings.contains(&("\"No messages\"".into(), 3.into())));
+    assert!(headings.contains(&("\"No files\"".into(), 2.into())));
+    let texts = nodes_with_role(cx, "Label");
+    assert!(
+        texts
+            .iter()
+            .any(|text| text["value"] == "They show up here.")
+    );
+}
+
+#[gpui::test]
+fn an_empty_selector_tells_its_placeholder(cx: &mut TestAppContext) {
+    let cx = mount(cx, || {
+        div()
+            .child(
+                Selector::new("fruit", "Fruit")
+                    .options(["Apple", "Pear"])
+                    .placeholder("Pick a fruit"),
+            )
+            .child(
+                Selector::new("tree", "Tree")
+                    .options(["Oak", "Elm"])
+                    .placeholder("Pick a tree")
+                    .value("Oak"),
+            )
+            .into_any_element()
+    });
+    let boxes = nodes_with_role(cx, "ComboBox");
+    let of = |name: &str| boxes.iter().find(|node| node["label"] == name).unwrap();
+    assert_eq!(of("Fruit")["placeholder"], "Pick a fruit");
+    assert!(of("Tree")["placeholder"].is_null());
+    assert_eq!(of("Tree")["value"], "Oak");
 }
 
 #[gpui::test]

@@ -825,19 +825,19 @@ fn render_step(
         .text_color(label_color.hsla())
         .child(truncated_line(step.label.clone()))
         .into_any_element();
-    let optional = step.optional.then(|| {
+    let optional_text = step
+        .optional
+        .then(|| translate(cx, "@astryx.step.optional", &[]));
+    let optional = optional_text.clone().map(|optional| {
         let secondary = |text: SharedString| {
             div()
                 .flex_none()
                 .type_style(&t.text.body)
                 .text_color(t.color.text_secondary.hsla())
-                .child(wrapped_text(text))
+                .child(wrapped_text(text).said_elsewhere())
                 .into_any_element()
         };
-        [
-            secondary("•".into()),
-            secondary(translate(cx, "@astryx.step.optional", &[])),
-        ]
+        [secondary("•".into()), secondary(optional)]
     });
     let supporting = t_description.text.supporting;
     let mut parts = Parts {
@@ -925,6 +925,9 @@ fn render_step(
                 mirror::Button::new(button_id.clone())
                     .track_focus(&focus.handle)
                     .accessibility_label(button_label.clone())
+                    .when_some(optional_text.clone(), |this, optional| {
+                        this.aria_description(optional)
+                    })
                     .when(disabled, Aria::aria_disabled)
                     .relative()
                     .w_full()

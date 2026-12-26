@@ -22,7 +22,7 @@ yet:
 | `CodeBlock` | `code`, `language`, `title`, `hasLanguageLabel`, `hasLineNumbers`, `startLineNumber`, `highlightLines`, `isDiff`, `hasCopyButton`, `endContent`, `isWrapped`, `maxHeight`, `size`, `width`, `container`, `isCollapsible`, `collapsibleThreshold` | `onCopy`, `onCopyError`, `tokenizer`, `syntaxTheme`, `highlightMode`, `ref`, `xstyle`, `className`, `style`, `data-testid` |
 | `AspectRatio` | `ratio`, `fit`, `children` | `shape`, `xstyle` |
 | `Center` | `axis`, `width`, `height`, `maxWidth`, `minHeight`, `padding`, `paddingInline`, `paddingInlineStart`, `paddingInlineEnd`, `paddingBlock`, `paddingBlockStart`, `paddingBlockEnd`, `children` | `isInline`, `xstyle` |
-| `EmptyState` | `title`, `description`, `icon`, `actions`, `isCompact` | `headingLevel`, `xstyle` |
+| `EmptyState` | `title`, `description`, `icon`, `actions`, `headingLevel`, `isCompact` | `xstyle` |
 | `Avatar` | `name`, `alt`, `size`, `shape`, `status`, `tooltip`, `href`, `onClick` | `src`, `fallbackSrc`, `as`, `target`, `rel` |
 | `AvatarGroup` | `children`, `size`, `shape` | `ref`, `xstyle`, `data-testid` |
 | `AvatarGroupOverflow` | `count`, `children`, `onClick` | `ref`, `xstyle` |

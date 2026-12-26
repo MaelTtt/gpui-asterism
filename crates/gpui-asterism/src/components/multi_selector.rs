@@ -683,6 +683,7 @@ impl RenderOnce for MultiSelector {
         let all = flatten_options(&self.entries);
         let has_value = !value.is_empty();
         let mut said_value = None;
+        let mut said_placeholder = None;
         let content: TriggerContent = if has_value {
             let items: Vec<MultiSelectorItem> = value
                 .iter()
@@ -718,6 +719,7 @@ impl RenderOnce for MultiSelector {
             let placeholder = self
                 .placeholder
                 .unwrap_or_else(|| translate(cx, "@astryx.multiSelector.selectPlaceholder", &[]));
+            said_placeholder = Some(placeholder.clone());
             Box::new(move |_, _| trigger_text(placeholder))
         };
 
@@ -1030,6 +1032,7 @@ impl RenderOnce for MultiSelector {
             open,
             required: self.required && !self.optional,
             leading,
+            placeholder: said_placeholder,
             content,
             clear: clear_button,
             trailing,

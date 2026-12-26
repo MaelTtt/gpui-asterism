@@ -10,7 +10,11 @@ use super::{ChatDensity, ChatMessageSender, MessageContext};
 use crate::{
     AsterismStyled as _,
     aria::read_as,
-    components::{astryx_values, search_list::plain_text, wrapped_text::wrapped_content},
+    components::{
+        astryx_values,
+        search_list::plain_text,
+        wrapped_text::{read_content, wrapped_content},
+    },
     container::current_scoped,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -289,7 +293,7 @@ impl RenderOnce for ChatMessageBubble {
                         .h(px(t.space.s5))
                         .px(px(inline))
                         .mb(pull)
-                        .child(wrapped_content(name)),
+                        .child(read_content(name, window, cx)),
                 )
             })
             .child(bubble)
@@ -299,7 +303,7 @@ impl RenderOnce for ChatMessageBubble {
                         .max_w_full()
                         .px(px(inline))
                         .mt(pull)
-                        .child(wrapped_content(metadata)),
+                        .child(read_content(metadata, window, cx)),
                 )
             })
     }

@@ -17,7 +17,7 @@ use super::{
     avatar::{GROUP_RING_WIDTH, Side},
     focus::ControlFocus,
     one_stop::OneTabStop,
-    wrapped_text::wrapped_content,
+    wrapped_text::unread_content,
 };
 use crate::{
     AsterismStyled as _,
@@ -315,7 +315,7 @@ impl RenderOnce for AvatarGroupOverflow {
             type_style,
             overlap: self.overlap,
         };
-        let content = wrapped_content(content);
+        let content = unread_content(content);
         let style = self.style;
         let overflow = match self.on_click {
             Some(on_click) => {

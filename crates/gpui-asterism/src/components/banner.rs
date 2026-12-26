@@ -306,8 +306,7 @@ impl RenderOnce for Banner {
             window,
             cx,
         );
-        let theme = cx.theme();
-        let icons = &theme.astryx().icons;
+        let icons = cx.theme().astryx().icons;
         let t = cx.tokens();
         let status = self.status.astryx_name();
         let container = self.container.astryx_name();
@@ -428,14 +427,23 @@ impl RenderOnce for Banner {
                     .type_style(&title_style)
                     // Whether the end area fits beside a title close to the
                     // message's basis turns on less than a pixel.
-                    .child(exact_text(self.title.clone())),
+                    .child(if alert {
+                        exact_text(self.title.clone())
+                    } else {
+                        exact_text(self.title.clone()).read(window, cx)
+                    }),
             )
             .when_some(self.description, |this, description| {
+                let description = wrapped_text(description);
                 this.child(
                     div()
                         .text_color(description_color.hsla())
                         .type_style(&description_style)
-                        .child(wrapped_text(description)),
+                        .child(if alert {
+                            description
+                        } else {
+                            description.read(window, cx)
+                        }),
                 )
             });
 
@@ -626,7 +634,7 @@ impl RenderOnce for Banner {
             // takes its longest word, so the automatic minimum would keep a
             // banner in a row from shrinking and wrapping its text.
             .min_w_0()
-            .font_stack(theme.body_font())
+            .font_stack(cx.theme().body_font())
             .rounded_tl(px(frame_corners[0]))
             .rounded_tr(px(frame_corners[1]))
             .rounded_br(px(frame_corners[2]))

@@ -421,13 +421,13 @@ impl KanbanBoard {
                     .gap(SpacingStep::S2)
                     .v_align(StackAlign::Center)
                     .child(StatusDot::new(
-                        "status",
+                        format!("status-{}", column.title),
                         column.status,
                         format!("{} status", column.title),
                     ))
                     .child(Heading::new(4, column.title).accessibility_level(2))
                     .child(
-                        InfoTip::new("about", column.tooltip)
+                        InfoTip::new(format!("about-{}", column.title), column.tooltip)
                             .label(format!("About {}", column.title)),
                     ),
             )

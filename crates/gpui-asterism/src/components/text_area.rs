@@ -572,7 +572,7 @@ impl RenderOnce for TextArea {
                             div()
                                 .w(width)
                                 .whitespace_nowrap()
-                                .child(wrapped_text(label)),
+                                .child(wrapped_text(label).read(window, cx)),
                         ),
                 )
             })

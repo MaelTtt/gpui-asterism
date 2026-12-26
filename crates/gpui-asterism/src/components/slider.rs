@@ -784,7 +784,7 @@ impl RenderOnce for Slider {
                                         },
                                     )
                                 })
-                                .child(wrapped_text(label_text.clone())),
+                                .child(wrapped_text(label_text.clone()).read(window, cx)),
                         );
                     out.push(label_el);
                 }
@@ -1152,7 +1152,7 @@ impl RenderOnce for Slider {
                 .type_style(&t.text.label)
                 .font_weight(weight)
                 .text_color(c.text_primary.hsla())
-                .child(wrapped_text(formatted))
+                .child(wrapped_text(formatted).read(window, cx))
         });
 
         let slider_row = div()

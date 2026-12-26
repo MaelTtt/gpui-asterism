@@ -22,7 +22,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
-    aria::Aria,
+    aria::{Aria, read_id},
     fade::Fade,
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -305,6 +305,10 @@ impl RenderOnce for Token {
             Some(_) => self.on_remove.is_some(),
             None => self.on_click.is_some(),
         };
+        // The label of a token that is a control names it.
+        let read = (!interactive)
+            .then(|| read_id(&self.label, None, window, cx))
+            .flatten();
         let label = || {
             if clips {
                 return div()
@@ -316,7 +320,11 @@ impl RenderOnce for Token {
                 .overflow_hidden()
                 .whitespace_nowrap()
                 .text_ellipsis()
-                .child(truncated_line(self.label.clone()).own_direction())
+                .child(
+                    truncated_line(self.label.clone())
+                        .own_direction()
+                        .read_with(read.clone()),
+                )
         };
 
         // An action or link token: its label sits in the control that takes

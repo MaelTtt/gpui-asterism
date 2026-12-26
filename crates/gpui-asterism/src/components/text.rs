@@ -509,6 +509,7 @@ impl RenderOnce for Text {
                     (self.max_lines, self.truncate_tooltip),
                     decoration,
                     self.selectable,
+                    self.silent,
                 )
             })
             .when_some(self.overlay, |this, overlay| this.relative().child(overlay))
@@ -615,6 +616,7 @@ fn lines(
     (max_lines, tooltip): (usize, Option<PopoverPlacement>),
     decoration: Option<Decoration>,
     selectable: Option<ElementId>,
+    silent: bool,
 ) -> Div {
     justified(this, justify).map(|this| match max_lines {
         0 => match selectable {
@@ -625,7 +627,10 @@ fn lines(
                     .child(SelectableText::new(id, content).in_paint_order())
                     .when_some(over, |this, over| this.relative().child(over))
             }
-            None => this.child(wrapped_text(content).decoration(decoration)),
+            None => {
+                let text = wrapped_text(content).decoration(decoration);
+                this.child(if silent { text.said_elsewhere() } else { text })
+            }
         },
         1 => this.overflow_hidden().child(
             truncated_line(content)
@@ -820,6 +825,7 @@ impl RenderOnce for Heading {
                     (self.max_lines, self.truncate_tooltip),
                     line_through(self.strikethrough),
                     self.selectable,
+                    false,
                 )
             })
             .map(|mut this| {

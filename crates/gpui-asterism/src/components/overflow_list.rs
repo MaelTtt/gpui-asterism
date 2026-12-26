@@ -9,7 +9,7 @@ use gpui::{
     RenderOnce, Size, Style, StyleRefinement, Styled, Window, point, px, relative, size,
 };
 
-use super::{SpacingStep, astryx_values, wrapped_text::wrapped_content};
+use super::{SpacingStep, astryx_values, wrapped_text::read_content};
 use crate::{mirror, theme::ActiveTheme as _};
 
 /// The end an [`OverflowList`] folds its items from.
@@ -149,7 +149,8 @@ impl OverflowList {
         render: impl Fn(&[usize], &mut Window, &mut App) -> E + 'static,
     ) -> Self {
         self.renderer = Some(Rc::new(move |hidden, window, cx| {
-            wrapped_content(render(hidden, window, cx))
+            let content = render(hidden, window, cx);
+            read_content(content, window, cx)
         }));
         self
     }
@@ -169,8 +170,7 @@ impl OverflowList {
 
 impl ParentElement for OverflowList {
     fn extend(&mut self, elements: impl IntoIterator<Item = AnyElement>) {
-        self.children
-            .extend(elements.into_iter().map(wrapped_content));
+        self.children.extend(elements);
     }
 }
 
@@ -186,9 +186,11 @@ impl RenderOnce for OverflowList {
         let key = ElementId::from((self.id.clone(), "folded"));
         let reported = window.use_keyed_state(key, cx, |_, _| Reported::default());
         let reported = reported.read(cx).clone();
+        let items = self.children.into_iter();
+        let items = items.map(|item| read_content(item, window, cx)).collect();
         FoldingRow {
             id: self.id,
-            items: self.children,
+            items,
             gap: px(gap),
             limits: self.limits,
             renderer: self.renderer,

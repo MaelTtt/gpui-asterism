@@ -325,6 +325,9 @@ impl RenderOnce for InputGroup {
             .id(self.id.clone())
             .role(Role::Group)
             .aria_label(self.label.clone())
+            .when_some(self.description.clone(), |this, description| {
+                this.aria_description(description)
+            })
             .flex()
             .items_stretch()
             .h(px(size.element(t)))
@@ -374,8 +377,13 @@ impl ParentElement for InputGroupText {
 }
 
 impl RenderOnce for InputGroupText {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let member = GroupMember::take(cx);
+        let children: Vec<_> = self
+            .children
+            .into_iter()
+            .map(|child| own_direction_content(child, window, cx))
+            .collect();
         let base = cx.tokens();
         let scoped = scoped_tokens(&base, Component::InputGroupText, &[], cx);
         let t = scoped.as_ref().unwrap_or(&base);
@@ -405,7 +413,7 @@ impl RenderOnce for InputGroupText {
                 Some(member) => member.place(this, border_width, false),
                 None => this,
             })
-            .children(self.children.into_iter().map(own_direction_content));
+            .children(children);
         scope(scoped, cell)
     }
 }

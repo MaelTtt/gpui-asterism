@@ -1285,7 +1285,7 @@ impl RenderOnce for Calendar {
                             .type_style(&t.text.label)
                             .font_weight(FontWeight(t.font.weight.semibold))
                             .text_color(t.color.text_primary.hsla())
-                            .child(wrapped_text(title)),
+                            .child(wrapped_text(title).read(window, cx)),
                     )
                     .child(next),
             )

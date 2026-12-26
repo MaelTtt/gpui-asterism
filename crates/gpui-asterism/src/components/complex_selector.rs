@@ -364,6 +364,7 @@ impl RenderOnce for ComplexSelector {
             open,
             required: self.required && !self.optional,
             leading,
+            placeholder: Some(text.clone()),
             content: Box::new(move |_, _| trigger_text(text)),
             clear: None,
             trailing,

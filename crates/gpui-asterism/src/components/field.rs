@@ -15,6 +15,7 @@ use super::{
 };
 use crate::{
     AsterismStyled as _,
+    aria::ReadAs,
     i18n::{MessageArg, translate},
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -406,7 +407,10 @@ fn field_label(
     let marker = optionality
         .under(current_form(cx).default_optionality)
         .text(cx)
-        .map(|marker| text(format!("∙ {marker}").into()));
+        .map(|marker| {
+            let shown = text(format!("∙ {marker}").into()).said_elsewhere();
+            ReadAs(div().child(shown), marker)
+        });
     div()
         .font_stack(theme.body_font())
         .type_style(&t.text.label)

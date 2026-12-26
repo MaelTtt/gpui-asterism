@@ -16,7 +16,7 @@ use gpui::{
 };
 
 use crate::{
-    aria::Aria as _,
+    aria::{Aria as _, read_as, read_id},
     mirror::{self, div},
 };
 use gpui::accesskit::AriaCurrent;
@@ -1119,6 +1119,14 @@ impl RenderOnce for SideNavHeading {
             )
         });
 
+        // The whole heading as a link names itself with these.
+        let mut read = |text: Option<&SharedString>| {
+            let text = text.filter(|_| !is_whole_heading_link)?;
+            read_id(text, None, window, cx)
+        };
+        let read_super = read(self.superheading.as_ref());
+        let read_heading = read(Some(&self.heading));
+        let read_sub = read(self.subheading.as_ref());
         let build_text_column = |inline_chevron: Option<AnyElement>| -> AnyElement {
             let supporting_link = |part: &str, text: SharedString, href: SharedString| {
                 Link::new(ElementId::Name(format!("{id}-{part}").into()), text)
@@ -1139,7 +1147,7 @@ impl RenderOnce for SideNavHeading {
                         .type_style(&supporting_style)
                         .text_color(text_secondary)
                         .truncate()
-                        .child(truncated_line(text))
+                        .child(truncated_line(text).read_with(read_super.clone()))
                         .into_any_element()
                 }
             });
@@ -1188,7 +1196,7 @@ impl RenderOnce for SideNavHeading {
                         .type_style(&heading_style)
                         .text_color(text_primary)
                         .truncate()
-                        .child(truncated_line(self.heading.clone()))
+                        .child(truncated_line(self.heading.clone()).read_with(read_heading.clone()))
                         .into_any_element()
                 };
 
@@ -1204,7 +1212,7 @@ impl RenderOnce for SideNavHeading {
                         .type_style(&supporting_style)
                         .text_color(text_secondary)
                         .truncate()
-                        .child(truncated_line(text))
+                        .child(truncated_line(text).read_with(read_sub.clone()))
                         .into_any_element()
                 }
             });
@@ -1555,7 +1563,9 @@ impl Styled for SideNavSection {
 }
 
 impl RenderOnce for SideNavSection {
-    fn render(self, _window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let group = read_id(&self.title, None, window, cx);
+        let name = self.title.clone();
         let base = cx.tokens();
         let scoped = scoped_tokens(&base, Component::SideNavSection, &[], cx);
         let t = scoped.clone().unwrap_or_else(|| base.clone());
@@ -1592,13 +1602,12 @@ impl RenderOnce for SideNavSection {
                                 .child(truncated_line(self.title)),
                         )
                         .when_some(self.subtitle, |d, sub| {
-                            d.child(
-                                div()
-                                    .type_style(&subtitle_style)
-                                    .text_color(text_secondary)
-                                    .truncate()
-                                    .child(sub),
-                            )
+                            let line = div()
+                                .type_style(&subtitle_style)
+                                .text_color(text_secondary)
+                                .truncate()
+                                .child(sub.clone());
+                            d.child(read_as(line, &sub, None, window, cx))
                         }),
                 )
                 .when_some(self.end_content, |d, end| {
@@ -1619,6 +1628,14 @@ impl RenderOnce for SideNavSection {
                     .children(self.children),
             );
         root.style().refine(&self.style);
+        let root = match group {
+            Some(id) => root
+                .id(id)
+                .role(Role::Group)
+                .aria_label(name)
+                .into_any_element(),
+            None => root.into_any_element(),
+        };
         scope(scoped, root)
     }
 }

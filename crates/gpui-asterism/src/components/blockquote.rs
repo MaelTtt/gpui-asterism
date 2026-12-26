@@ -5,7 +5,7 @@ use gpui::{
 
 use crate::mirror::div;
 
-use super::wrapped_text::wrapped_content;
+use super::wrapped_text::read_content;
 use crate::{
     AsterismStyled as _,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -64,9 +64,13 @@ impl ParentElement for Blockquote {
 }
 
 impl RenderOnce for Blockquote {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let supporting = t.text.supporting;
+        let children = self.children.into_iter();
+        let children: Vec<_> = children
+            .map(|child| read_content(child, window, cx))
+            .collect();
         let mut root = div()
             .flex()
             .flex_col()
@@ -77,7 +81,7 @@ impl RenderOnce for Blockquote {
             .type_style(&t.text.body)
             .font_weight(FontWeight(t.font.weight.normal))
             .text_color(t.color.text_secondary.hsla())
-            .children(self.children.into_iter().map(wrapped_content))
+            .children(children)
             .when_some(self.cite, |this, cite| {
                 this.child(
                     div()
@@ -85,7 +89,7 @@ impl RenderOnce for Blockquote {
                         .mt(px(t.space.s2))
                         .text_size(px(supporting.size))
                         .line_height(px(supporting.line_height()))
-                        .child(wrapped_content(cite)),
+                        .child(read_content(cite, window, cx)),
                 )
             });
         root.style().refine(&self.style);

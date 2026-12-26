@@ -1013,7 +1013,7 @@ impl RenderOnce for Tokenizer {
                     tokens,
                     gap,
                     before: px(before),
-                    more: Rc::new(move |count, cx| {
+                    more: Rc::new(move |count, window, cx| {
                         let count = i64::try_from(count).unwrap_or(i64::MAX);
                         let count = &[("count", count.into())];
                         let text = translate(cx, "@astryx.tokenizer.overflowCount", count);
@@ -1023,7 +1023,7 @@ impl RenderOnce for Tokenizer {
                             .type_style(&style)
                             .text_color(color)
                             .when(disabled, |this| this.opacity(DISABLED_OPACITY))
-                            .child(exact_line(text))
+                            .child(exact_line(text).read(window, cx))
                             .into_any_element()
                     }),
                 })
@@ -1207,7 +1207,7 @@ impl RenderOnce for Tokenizer {
 }
 
 /// Draws what goes after the tokens that fit, given how many do not.
-type More = Rc<dyn Fn(usize, &App) -> AnyElement>;
+type More = Rc<dyn Fn(usize, &mut Window, &mut App) -> AnyElement>;
 
 /// The tokens that fit on one line, and how many do not, as Astryx's
 /// `OverflowList` shows them with `behavior="observeParent"`.
@@ -1269,7 +1269,7 @@ impl Element for FittedTokens {
             .map(|token| token.layout_as_root(natural, window, cx))
             .collect();
         let count = sizes.len();
-        let most = (self.more)(count, cx).layout_as_root(natural, window, cx);
+        let most = (self.more)(count, window, cx).layout_as_root(natural, window, cx);
         // Astryx counts in whole pixels (`offsetWidth`).
         let widths: Vec<_> = sizes.iter().map(|size| size.width.round()).collect();
         let room = bounds.size.width + self.before;
@@ -1288,7 +1288,7 @@ impl Element for FittedTokens {
             place(token, size, window, cx);
         }
         let more = (shown < count).then(|| {
-            let mut more = (self.more)(count - shown, cx);
+            let mut more = (self.more)(count - shown, window, cx);
             let size = more.layout_as_root(natural, window, cx);
             place(&mut more, size, window, cx);
             more

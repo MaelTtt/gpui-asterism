@@ -1283,7 +1283,7 @@ fn marker(marker: Marker, t: &Tokens, line: f32, baseline: Option<f32>, cx: &App
                 div()
                     .flex_none()
                     .w(px(number.advance))
-                    .child(wrapped_text(number.text)),
+                    .child(wrapped_text(number.text).said_elsewhere()),
             )
             .into_any_element(),
     }

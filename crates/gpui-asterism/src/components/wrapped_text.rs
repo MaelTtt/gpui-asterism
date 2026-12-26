@@ -4,8 +4,9 @@ use std::{cell::OnceCell, ops::Range, rc::Rc};
 
 use gpui::{
     AnyElement, App, AvailableSpace, Bounds, Display, Element, ElementId, FontId, GlobalElementId,
-    InspectorElementId, IntoElement, LayoutId, Pixels, ShapedLine, SharedString, Size, Style,
-    TextLayout, TextOverflow, TextRun, TextStyleRefinement, WhiteSpace, Window, px, relative, size,
+    InspectorElementId, IntoElement, LayoutId, Pixels, Role, ShapedLine, SharedString, Size, Style,
+    TextLayout, TextOverflow, TextRun, TextStyleRefinement, WhiteSpace, Window, accesskit::Node,
+    px, relative, size,
 };
 use icu_segmenter::LineSegmenter;
 
@@ -18,7 +19,10 @@ use super::{
         right_to_left, with_joined_words,
     },
 };
-use crate::mirror;
+use crate::{
+    aria::{drew, read_id},
+    mirror,
+};
 
 /// Chrome lays out in 64ths of a device pixel (`LayoutUnit` in Blink).
 pub(super) fn layout_unit(scale: f32) -> Pixels {
@@ -47,6 +51,8 @@ pub(crate) fn wrapped_text(text: impl Into<SharedString>) -> WrappedText {
         own_direction: false,
         decoration: None,
         full_text: FullText::default(),
+        read: None,
+        said_elsewhere: false,
     }
 }
 
@@ -75,10 +81,29 @@ pub(crate) fn wrapped_content(content: impl IntoElement) -> AnyElement {
     content_text(content, |text| text)
 }
 
-/// [`wrapped_content`], its text in its
+/// [`wrapped_content`], its text read out by screen readers.
+pub(crate) fn read_content(
+    content: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    content_text(content, |text| text.read(window, cx))
+}
+
+/// [`read_content`], its text in its
 /// [own direction](WrappedText::own_direction).
-pub(crate) fn own_direction_content(content: impl IntoElement) -> AnyElement {
-    content_text(content, WrappedText::own_direction)
+pub(crate) fn own_direction_content(
+    content: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    content_text(content, |text| text.own_direction().read(window, cx))
+}
+
+/// [`wrapped_content`], its text
+/// [said another way](WrappedText::said_elsewhere).
+pub(crate) fn unread_content(content: impl IntoElement) -> AnyElement {
+    content_text(content, WrappedText::said_elsewhere)
 }
 
 fn content_text(
@@ -165,9 +190,33 @@ pub(crate) struct WrappedText {
     own_direction: bool,
     decoration: Option<Decoration>,
     full_text: FullText,
+    read: Option<ElementId>,
+    said_elsewhere: bool,
 }
 
 impl WrappedText {
+    /// Reads the text out to screen readers. For a text on its own: one in
+    /// a control is the control's name.
+    pub(crate) fn read(mut self, window: &mut Window, cx: &mut App) -> Self {
+        self.read = read_id(&self.text, None, window, cx);
+        self
+    }
+
+    /// [`Self::read`] with the [`read_id`] of the text, where the window is
+    /// out of reach.
+    pub(crate) fn read_with(mut self, id: Option<ElementId>) -> Self {
+        self.read = id;
+        self
+    }
+
+    /// For a text screen readers get in other words, or that only
+    /// decorates: a key's glyph, the initials of a named avatar, a
+    /// separator.
+    pub(crate) fn said_elsewhere(mut self) -> Self {
+        self.said_elsewhere = true;
+        self
+    }
+
     /// Ends the last line `room` before the others where `max_lines` cuts
     /// it, for a "more" link beside its ellipsis.
     pub(crate) fn aside(mut self, room: Pixels) -> Self {
@@ -803,7 +852,15 @@ impl Element for WrappedText {
     type PrepaintState = Option<CutText>;
 
     fn id(&self) -> Option<ElementId> {
-        None
+        self.read.clone()
+    }
+
+    fn a11y_role(&self) -> Option<Role> {
+        self.read.is_some().then_some(Role::Label)
+    }
+
+    fn write_a11y_info(&self, node: &mut Node) {
+        node.set_value(self.text.as_ref());
     }
 
     fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
@@ -914,6 +971,9 @@ impl Element for WrappedText {
         window: &mut Window,
         cx: &mut App,
     ) {
+        if !self.said_elsewhere {
+            drew(&self.text);
+        }
         if let Some(cut) = cut {
             cut.paint(window);
         }

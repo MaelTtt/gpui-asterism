@@ -557,6 +557,9 @@ impl RenderOnce for SelectableCardGroup {
             let mut group = mirror::RadioGroup::new(self.id.clone())
                 .axis(self.orientation)
                 .aria_label(self.label.clone())
+                .when_some(self.description.clone(), |this, description| {
+                    this.aria_description(description)
+                })
                 .children(self.children);
             group.style().refine(&layout);
             group.into_any_element()
@@ -565,6 +568,9 @@ impl RenderOnce for SelectableCardGroup {
                 .id(self.id.clone())
                 .role(Role::Group)
                 .aria_label(self.label.clone())
+                .when_some(self.description.clone(), |this, description| {
+                    this.aria_description(description)
+                })
                 .children(self.children);
             group.style().refine(&layout);
             group.into_any_element()

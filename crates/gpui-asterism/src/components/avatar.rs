@@ -629,7 +629,7 @@ impl Plate {
                         0.0,
                     ))
                 } else {
-                    this.child(wrapped_text(self.initials.clone()))
+                    this.child(wrapped_text(self.initials.clone()).said_elsewhere())
                 }
             })
             .into_any_element()

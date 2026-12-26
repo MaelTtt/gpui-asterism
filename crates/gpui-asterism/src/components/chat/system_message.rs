@@ -70,7 +70,7 @@ impl Styled for ChatSystemMessage {
 }
 
 impl RenderOnce for ChatSystemMessage {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
         let props = [("variant", self.variant.astryx_name())];
         let scoped = scoped_tokens(&base, Component::ChatSystemMessage, &props, cx);
@@ -103,7 +103,11 @@ impl RenderOnce for ChatSystemMessage {
                         .when_some(self.icon, |this, icon| {
                             this.child(div().flex().flex_none().items_center().child(icon))
                         })
-                        .child(div().min_w_0().child(wrapped_text(self.content))),
+                        .child(
+                            div()
+                                .min_w_0()
+                                .child(wrapped_text(self.content).read(window, cx)),
+                        ),
                 ),
         }
         .map(|mut this| {

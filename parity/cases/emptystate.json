@@ -14,6 +14,6 @@
          {"component": "Button", "props": {"label": "Clear filters", "variant": "secondary", "size": "sm"}},
          {"component": "Button", "props": {"label": "Reset", "variant": "ghost", "size": "sm"}}
        ]}},
-    {"name": "wide", "props": {"title": "Nothing here", "description": "This folder is empty.", "style": {"width": 480}}}
+    {"name": "wide", "props": {"title": "Nothing here", "headingLevel": 2, "description": "This folder is empty.", "style": {"width": 480}}}
   ]
 }

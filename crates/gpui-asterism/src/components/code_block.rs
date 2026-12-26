@@ -827,7 +827,11 @@ impl RenderOnce for CodeBlock {
                         .type_style(&t.text.supporting)
                         .font_weight(FontWeight(t.font.weight.medium))
                         .text_color(t.color.syntax_comment.hsla())
-                        .child(wrapped_text(title));
+                        .child(if collapse.is_none() {
+                            wrapped_text(title).read(window, cx)
+                        } else {
+                            wrapped_text(title)
+                        });
                     let title = match &collapse {
                         None => title.into_any_element(),
                         Some(collapse) => {

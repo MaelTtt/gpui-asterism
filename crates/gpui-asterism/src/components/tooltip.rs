@@ -4,7 +4,7 @@ use asterism_tokens::Component;
 use gpui::{
     AnyElement, App, Bounds, Context, Deferred, ElementId, FocusHandle, Hsla,
     InteractiveElement as _, IntoElement, ParentElement as _, Pixels, Refineable as _, RenderOnce,
-    SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
+    Role, SharedString, Stateful, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
     Subscription, Task, TextStyle, Window,
     base::{
         Align, LayoutDirection, POPUP_PRIORITY, Placement, Positioner, TOP_PRIORITY,
@@ -648,6 +648,10 @@ impl RenderOnce for Tooltip {
         state.update(cx, |state, cx| state.take_escape(shown, window, cx));
 
         let t = cx.tokens();
+        let words = match &self.trigger {
+            Trigger::Text(text) => Some((text.clone(), self.said.clone())),
+            Trigger::Element(_) => None,
+        };
         let trigger = match self.trigger {
             Trigger::Element(element) => element,
             Trigger::Text(text) => text_trigger_element(
@@ -726,6 +730,11 @@ impl RenderOnce for Tooltip {
             .test_support()
             .relative()
             .flex()
+            .when_some(words, |this, (text, said)| {
+                this.role(Role::Label)
+                    .aria_label(text)
+                    .when_some(said, |this, said| this.aria_description(said))
+            })
             .track_focus(&focus)
             .on_hover(
                 window.listener_for(&state, |state, hovered: &bool, window, cx| {

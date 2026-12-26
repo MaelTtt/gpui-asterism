@@ -1646,6 +1646,7 @@ fn code_block(
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 struct EmptyStateProps {
     title: String,
+    heading_level: Option<u8>,
     description: Option<String>,
     icon: Option<ElementProp>,
     actions: Option<ElementProps>,
@@ -1661,6 +1662,9 @@ fn empty_state(
 ) -> Result<AnyElement, String> {
     let p: EmptyStateProps = parse(props)?;
     let mut empty = EmptyState::new(p.title).compact(p.is_compact);
+    if let Some(level) = p.heading_level {
+        empty = empty.heading_level(level);
+    }
     if let Some(description) = p.description {
         empty = empty.description(description);
     }

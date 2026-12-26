@@ -222,7 +222,7 @@ impl RenderOnce for Kbd {
                         weight,
                         ..supporting
                     })
-                    .child(exact_line(text))
+                    .child(exact_line(text).said_elsewhere())
             }))
             .map(|mut this| {
                 this.style().refine(&style);

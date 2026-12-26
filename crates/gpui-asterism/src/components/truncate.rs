@@ -10,13 +10,17 @@ use std::{
 
 use gpui::{
     App, AvailableSpace, Bounds, Element, ElementId, FontId, Global, GlobalElementId,
-    InspectorElementId, LayoutId, LineLayout, Pixels, Point, ShapedGlyph, ShapedGlyphs, ShapedLine,
-    ShapedRun, SharedString, Style, TextAlign, TextRun, Window, point, px, relative, size,
+    InspectorElementId, LayoutId, LineLayout, Pixels, Point, Role, ShapedGlyph, ShapedGlyphs,
+    ShapedLine, ShapedRun, SharedString, Style, TextAlign, TextRun, Window, accesskit::Node, point,
+    px, relative, size,
 };
 use unicode_bidi::{BidiInfo, Level};
 use unicode_segmentation::UnicodeSegmentation as _;
 
-use crate::mirror;
+use crate::{
+    aria::{drew, read_id},
+    mirror,
+};
 
 use super::{
     PopoverPlacement,
@@ -44,6 +48,7 @@ pub(crate) fn truncated_line(text: impl Into<SharedString>) -> TruncatedLine {
         own_direction: false,
         decoration: None,
         full_text: FullText::default(),
+        read: None,
     }
 }
 
@@ -52,9 +57,24 @@ pub(crate) struct TruncatedLine {
     own_direction: bool,
     decoration: Option<Decoration>,
     full_text: FullText,
+    read: Option<ElementId>,
 }
 
 impl TruncatedLine {
+    /// Reads the text out to screen readers. For a text on its own: one in
+    /// a control is the control's name.
+    pub(crate) fn read(mut self, window: &mut Window, cx: &mut App) -> Self {
+        self.read = read_id(&self.text, None, window, cx);
+        self
+    }
+
+    /// [`Self::read`] with the [`read_id`] of the text, where the window is
+    /// out of reach.
+    pub(crate) fn read_with(mut self, id: Option<ElementId>) -> Self {
+        self.read = id;
+        self
+    }
+
     /// Astryx's `cutTextDirection` on a right-to-left page: a text without a
     /// right-to-left letter runs left to right, so it is cut at its end.
     pub(crate) fn own_direction(mut self) -> Self {
@@ -564,7 +584,15 @@ impl Element for TruncatedLine {
     type PrepaintState = Option<CutText>;
 
     fn id(&self) -> Option<ElementId> {
-        None
+        self.read.clone()
+    }
+
+    fn a11y_role(&self) -> Option<Role> {
+        self.read.is_some().then_some(Role::Label)
+    }
+
+    fn write_a11y_info(&self, node: &mut Node) {
+        node.set_value(self.text.as_ref());
     }
 
     fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
@@ -658,6 +686,7 @@ impl Element for TruncatedLine {
         window: &mut Window,
         cx: &mut App,
     ) {
+        drew(&self.text);
         if let Some(cut) = cut_text {
             cut.paint(window);
         }

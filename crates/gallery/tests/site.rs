@@ -589,20 +589,24 @@ fn the_chat_opens_its_document_over_a_narrow_window(cx: &mut TestAppContext) {
 
 /// What screen readers get of each element the window shows.
 fn accessibility(cx: &mut VisualTestContext) -> Vec<serde_json::Value> {
+    let mut tree = accessibility_tree(cx);
+    let nodes = tree["nodes"].as_object_mut().unwrap();
+    nodes.values_mut().map(serde_json::Value::take).collect()
+}
+
+fn accessibility_tree(cx: &mut VisualTestContext) -> serde_json::Value {
     cx.simulate_accessibility_activation();
     cx.update(|window, cx| {
         window.refresh();
         window.draw(cx).clear(cx);
     });
     let json = cx.update(|window, _| window.debug_a11y_tree_json());
-    let mut tree: serde_json::Value = serde_json::from_str(&json.expect("a tree")).unwrap();
-    let nodes = tree["nodes"].as_object_mut().unwrap();
-    nodes.values_mut().map(serde_json::Value::take).collect()
+    serde_json::from_str(&json.expect("a tree")).unwrap()
 }
 
-#[gpui::test]
-fn every_control_has_a_name(cx: &mut TestAppContext) {
-    let (gallery, cx) = mount(cx);
+/// Every page: the components', from the tiles that open them, and the
+/// templates'.
+fn pages(cx: &mut VisualTestContext) -> Vec<Page> {
     let mut titles: Vec<String> = accessibility(cx)
         .iter()
         .filter_map(|node| node["aria"]["label"].as_str()?.strip_prefix("Open "))
@@ -611,13 +615,27 @@ fn every_control_has_a_name(cx: &mut TestAppContext) {
     titles.sort();
     titles.dedup();
     assert!(titles.len() > 80, "{titles:?}");
+    let components = titles
+        .into_iter()
+        .map(|title| Page::Components(Some(title.into())));
+    let templates = Template::ALL.map(|template| Page::Templates(Some(template)));
+    components.chain(templates).collect()
+}
+
+fn open(gallery: &Entity<Gallery>, page: &Page, cx: &mut VisualTestContext) {
+    gallery.update(cx, |gallery, cx| {
+        *gallery = Gallery::new().with_page(page.clone());
+        cx.notify();
+    });
+    frames(cx);
+}
+
+#[gpui::test]
+fn every_control_has_a_name(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
     let mut unnamed = Vec::new();
-    for title in titles {
-        gallery.update(cx, |gallery, cx| {
-            *gallery = Gallery::new().with_page(Page::Components(Some(title.clone().into())));
-            cx.notify();
-        });
-        frames(cx);
+    for page in pages(cx) {
+        open(&gallery, &page, cx);
         for node in accessibility(cx) {
             let aria = &node["aria"];
             let named = !aria["label"].is_null() || !aria["value"].is_null();
@@ -626,11 +644,78 @@ fn every_control_has_a_name(cx: &mut TestAppContext) {
             // What a control holds does not name it.
             let control = CONTROLS.contains(&role.as_str()) && aria["label"].is_null();
             if control || !(named || holds || MAY_BE_EMPTY.contains(&role.as_str())) {
-                unnamed.push(format!("{title}: {role} {}", node["element_id"]));
+                unnamed.push(format!("{page:?}: {role} {}", node["element_id"]));
             }
         }
     }
     assert!(unnamed.is_empty(), "{unnamed:#?}");
+}
+
+#[gpui::test]
+fn every_text_reaches_screen_readers(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
+    let mut unread = Vec::new();
+    for page in pages(cx) {
+        open(&gallery, &page, cx);
+        let drawn = cx.update(|window, cx| {
+            window.refresh();
+            gpui_asterism::aria::texts_drawn(|| window.draw(cx).clear(cx))
+        });
+        let mut read = String::new();
+        for node in accessibility(cx) {
+            for part in ["label", "value", "description", "placeholder"] {
+                read.extend(node["aria"][part].as_str());
+                read.push('\n');
+            }
+        }
+        for text in drawn {
+            if !read.contains(text.trim()) {
+                unread.push(format!("{page:?}: {text}"));
+            }
+        }
+    }
+    unread.dedup();
+    assert!(unread.is_empty(), "{unread:#?}");
+}
+
+#[gpui::test]
+fn every_tab_stop_is_seen_by_screen_readers(cx: &mut TestAppContext) {
+    let (gallery, cx) = mount(cx);
+    let mut silent = Vec::new();
+    for page in pages(cx) {
+        open(&gallery, &page, cx);
+        cx.update(|window, cx| window.blur(cx));
+        let mut first = None;
+        let mut last = String::new();
+        // Backwards from the page's end, up to the side navigation or, on a
+        // page without one, until it starts again.
+        for stop in 0..200 {
+            cx.update(|window, cx| window.focus_prev(cx));
+            let tree = accessibility_tree(cx);
+            let focus = tree["gpui_focus"].as_str();
+            let Some(node) = focus.map(|id| &tree["nodes"][id]) else {
+                silent.push(format!("{page:?}: the stop before {last}"));
+                continue;
+            };
+            let id = node["accesskit_id"].to_string();
+            if first.get_or_insert_with(|| id.clone()) == &id && stop > 0 {
+                break;
+            }
+            let aria = &node["aria"];
+            last = format!("{} {}", aria["role"], aria["label"]);
+            // Astryx names neither the page's main region nor a chat's log.
+            let region = aria["role"] == "Main" || aria["role"] == "Log";
+            if aria["label"].is_null() && !region {
+                silent.push(format!("{page:?}: {}", node["element_id"]));
+            }
+            // The first stops are the links to the pages around this one.
+            if stop > 1 && aria["label"] == "Typography" {
+                break;
+            }
+            assert!(stop < 199, "{page:?} keeps the focus at {last}");
+        }
+    }
+    assert!(silent.is_empty(), "{silent:#?}");
 }
 
 /// The roles a screen reader announces with a name.

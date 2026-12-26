@@ -30,7 +30,7 @@
 | `Skeleton` | width, height (filling its container by default); none, radius 0-4 and rounded; pulse staggered by index (held still under reduced motion) |
 | `AspectRatio` | ratio of the container's width; content at the top left, centered, or stretched to fill (cover, contain); clips |
 | `Center` | both, horizontal, vertical axis; width, height, max width, min height; padding per edge, axis or all |
-| `EmptyState` | title, description, icon, actions; default and compact (actions stacked); the Table's default empty state |
+| `EmptyState` | title and its heading level, description, icon, actions; default and compact (actions stacked); the Table's default empty state |
 | `Banner` | info, warning, error, success; title and description; status or custom icon; end content that wraps to a row of its own when narrow, a ghost button pulled in to the edge; a dismiss button named after the title, focus going back where it came from; a content area, always shown or behind a toggle, controlled or uncontrolled; card or section container; elevation; an alert role for urgent messages |
 | `Code` | primary, secondary, inherited color; code size or inherited size and line height |
 | `CodeBlock` | read-only code in the theme's syntax colors (every language Astryx has a grammar for), or a diff of it with its added and removed lines tinted; selected with the pointer without its line numbers; a title and language header, a copy button that confirms the copy and announces it, your own controls beside it; line numbers from any start, marked lines, wrapping, a height it scrolls past with the pointer or keys; collapsing behind its header from a number of lines on; two sizes, on its own card or as a section of another |

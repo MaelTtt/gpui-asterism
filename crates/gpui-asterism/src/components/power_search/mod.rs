@@ -769,7 +769,7 @@ impl RenderOnce for PowerSearch {
                         .flex_none()
                         .type_style(&t.text.supporting)
                         .text_color(t.color.text_secondary.hsla())
-                        .child(exact_line(count))
+                        .child(exact_line(count).read(window, cx))
                 }))
                 .children(self.end_content)
         });

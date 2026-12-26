@@ -9,6 +9,7 @@ use crate::mirror::div;
 use super::wrapped_text::wrapped_text;
 use crate::{
     AsterismStyled as _,
+    aria::read_as,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -29,6 +30,7 @@ const MAX_TEXT_WIDTH: f32 = 360.0;
 #[derive(IntoElement)]
 pub struct EmptyState {
     title: SharedString,
+    heading_level: u8,
     description: Option<SharedString>,
     icon: Option<AnyElement>,
     actions: Vec<AnyElement>,
@@ -40,6 +42,7 @@ impl EmptyState {
     pub fn new(title: impl Into<SharedString>) -> Self {
         Self {
             title: title.into(),
+            heading_level: 3,
             description: None,
             icon: None,
             actions: Vec::new(),
@@ -70,6 +73,14 @@ impl EmptyState {
         self
     }
 
+    /// The level of the heading screen readers take the title for, from 1
+    /// to 6 (3 by default): one below the heading of the section it is in.
+    #[must_use]
+    pub fn heading_level(mut self, level: u8) -> Self {
+        self.heading_level = level.clamp(1, 6);
+        self
+    }
+
     /// Less spacing and smaller text, for a constrained area.
     #[must_use]
     pub fn compact(mut self, compact: bool) -> Self {
@@ -85,7 +96,10 @@ impl Styled for EmptyState {
 }
 
 impl RenderOnce for EmptyState {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let description = self
+            .description
+            .map(|text| wrapped_text(text).read(window, cx));
         let t = cx.tokens();
         let c = &t.color;
         let compact = self.compact;
@@ -125,6 +139,16 @@ impl RenderOnce for EmptyState {
             (t.space.s4, t.space.s8, t.space.s6)
         };
 
+        let title = read_as(
+            div()
+                .type_style(&title_type)
+                .text_color(title_color.hsla())
+                .child(wrapped_text(self.title.clone())),
+            &self.title,
+            Some(self.heading_level),
+            window,
+            cx,
+        );
         let mut root = div()
             .flex()
             .flex_col()
@@ -146,19 +170,14 @@ impl RenderOnce for EmptyState {
                     .items_center()
                     .text_center()
                     .max_w(px(MAX_TEXT_WIDTH))
-                    .child(
-                        div()
-                            .type_style(&title_type)
-                            .text_color(title_color.hsla())
-                            .child(wrapped_text(self.title)),
-                    )
-                    .when_some(self.description, |this, description| {
+                    .child(title)
+                    .when_some(description, |this, description| {
                         this.child(
                             div()
                                 .type_style(&description_type)
                                 .font_weight(FontWeight(t.font.weight.normal))
                                 .text_color(c.text_secondary.hsla())
-                                .child(wrapped_text(description)),
+                                .child(description),
                         )
                     }),
             )
