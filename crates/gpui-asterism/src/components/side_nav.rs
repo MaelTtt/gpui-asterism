@@ -1629,8 +1629,8 @@ impl Styled for SideNavItem {
 }
 
 /// `on_click`, which in a shell's drawer then closes it, as Astryx's
-/// `useCloseMobileDrawerOnActivate`. A press on a link with the platform's
-/// modifier leaves it open for the next one.
+/// `useCloseMobileDrawerOnActivate`. A press on a link with a modifier leaves
+/// it open for the next one.
 pub(super) fn close_drawer_after(
     on_click: Option<ClickHandler>,
     is_link: bool,
@@ -1645,7 +1645,7 @@ pub(super) fn close_drawer_after(
         if let Some(on_click) = &on_click {
             on_click(event, window, cx);
         }
-        if !(is_link && event.modifiers().secondary(cx)) {
+        if !(is_link && event.modifiers().modified()) {
             (shell.set_open)(false, window, cx);
         }
     }))

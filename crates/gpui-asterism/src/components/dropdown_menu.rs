@@ -197,7 +197,8 @@ impl DropdownMenuItem {
     }
 
     /// Makes the row a link that opens with the platform, after
-    /// [`on_click`](Self::on_click).
+    /// [`on_click`](Self::on_click). A middle click, or one with a modifier
+    /// held, only opens it.
     #[must_use]
     pub fn href(mut self, href: impl Into<SharedString>) -> Self {
         self.href = Some(href.into());
@@ -1792,7 +1793,10 @@ impl Build {
                 let (on_click, href) = (item.on_click, item.href);
                 let link = href.clone();
                 let activate: ClickHandler = Rc::new(move |event, window, cx| {
-                    if let Some(on_click) = &on_click {
+                    // Astryx's `isModifiedClick`: on a link, such a click is
+                    // the browser's.
+                    let is_browsers = href.is_some() && event.modifiers().modified();
+                    if let Some(on_click) = on_click.as_ref().filter(|_| !is_browsers) {
                         on_click(event, window, cx);
                     }
                     if let Some(href) = &href {

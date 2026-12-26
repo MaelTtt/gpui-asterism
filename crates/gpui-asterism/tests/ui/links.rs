@@ -215,6 +215,26 @@ fn a_middle_click_on_a_menus_link_opens_it_and_closes_the_menu(cx: &mut TestAppC
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
     settle_layers(cx);
     assert!(!is_shown(cx, "Docs"));
+
+    click_label(cx, "Open");
+    let (x, y) = center_of(cx, "Docs");
+    cx.simulate_click(point(px(x), px(y)), Modifiers::shift());
+    settle_layers(cx);
+    assert!(!is_shown(cx, "Docs"), "nor does a click with a modifier");
+}
+
+#[gpui::test]
+fn a_middle_click_opens_a_loading_buttons_link(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        Button::new("docs", "Docs")
+            .href("https://example.com/docs")
+            .loading(true)
+            .into_any_element()
+    });
+    click_label(cx, "Docs");
+    assert_eq!(cx.opened_url(), None);
+    middle_click_label(cx, "Docs");
+    assert_eq!(cx.opened_url().as_deref(), Some("https://example.com/docs"));
 }
 
 /// The app's handler still decides, and a heading's link has nothing to open.

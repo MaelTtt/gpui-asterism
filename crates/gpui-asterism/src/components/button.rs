@@ -726,12 +726,13 @@ impl RenderOnce for Button {
                     }
                 })
             })
+            // Also while busy, which blocks only the button's own action.
+            .middle_click_opens(link.clone())
             .when(
                 !busy && (self.on_click.is_some() || self.click_action.is_some() || link.is_some()),
                 |this| {
                     let on_click = self.on_click;
                     let click_action = self.click_action;
-                    let this = this.middle_click_opens(link.clone());
                     this.on_click(move |event, window, cx| {
                         if let Some(on_click) = &on_click {
                             on_click(event, window, cx);

@@ -7,8 +7,8 @@ use std::{
 
 use gpui_asterism::{
     ActiveTheme as _, AnyElement, AppShell, BreadcrumbItem, Breadcrumbs, Button, ColorExt as _,
-    IntoElement, MobileNav, MobileNavToggle, ParentElement as _, Role, SideNav, SideNavItem,
-    Styled as _, TestAppContext, TopNav, TopNavItem, VisualTestContext, div,
+    IntoElement, MobileNav, MobileNavToggle, Modifiers, ParentElement as _, Role, SideNav,
+    SideNavItem, Styled as _, TestAppContext, TopNav, TopNavItem, VisualTestContext, div, point,
     prelude::FluentBuilder as _, px, test::TestQueryExt as _,
 };
 
@@ -264,8 +264,15 @@ fn a_breadcrumb_in_a_shells_drawer_closes_it(cx: &mut TestAppContext) {
     click_label(cx, "Open navigation");
     wait(cx, 1000);
     assert!(is_shown(cx, "Fleet"));
-    click_label(cx, "Fleet");
+    let (x, y) = center_of(cx, "Fleet");
+    cx.simulate_click(point(px(x), px(y)), Modifiers::shift());
     assert_eq!(cx.opened_url().as_deref(), Some("https://example.com"));
+    wait(cx, 1000);
+    assert!(
+        is_shown(cx, "Fleet"),
+        "a modifier keeps it for the next one"
+    );
+    click_label(cx, "Fleet");
     wait(cx, 1000);
     assert!(!is_shown(cx, "Fleet"));
 }
