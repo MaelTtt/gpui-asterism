@@ -682,6 +682,7 @@ impl RenderOnce for MultiSelector {
 
         let all = flatten_options(&self.entries);
         let has_value = !value.is_empty();
+        let mut said_value = None;
         let content: TriggerContent = if has_value {
             let items: Vec<MultiSelectorItem> = value
                 .iter()
@@ -695,6 +696,21 @@ impl RenderOnce for MultiSelector {
                 .collect();
             let (display, max_badges, format) =
                 (self.trigger_display, self.max_badges, self.format_value);
+            said_value = Some(match (display, &format) {
+                (
+                    MultiSelectorTriggerDisplay::Count | MultiSelectorTriggerDisplay::Labels,
+                    Some(format),
+                ) => format(&items),
+                (MultiSelectorTriggerDisplay::Count, None) => translate(
+                    cx,
+                    "@astryx.multiSelector.selectedCount",
+                    &[("count", items.len().into())],
+                ),
+                (MultiSelectorTriggerDisplay::Labels | MultiSelectorTriggerDisplay::Badges, _) => {
+                    let labels: Vec<_> = items.iter().map(|item| item.label.clone()).collect();
+                    join_list_as(locale(cx), &labels, SharedString::clone).into()
+                }
+            });
             Box::new(move |fade, cx| {
                 trigger_value(&items, display, max_badges, format.as_ref(), fade, cx)
             })
@@ -1008,7 +1024,7 @@ impl RenderOnce for MultiSelector {
             status: status_type,
             disabled,
             can_open,
-            has_value,
+            value: said_value,
             loading: self.loading,
             said: state.said.borrow().clone(),
             open,

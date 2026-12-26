@@ -337,7 +337,7 @@ impl RenderOnce for ComplexSelector {
             self.start_glyph
                 .map(|glyph| current_color_icon(glyph.of(icons), rem, 0.0).into_any_element())
         });
-        let has_value = self.trigger_label.is_some();
+        let value = self.trigger_label.clone();
         let text = self
             .trigger_label
             .or(self.placeholder)
@@ -358,7 +358,7 @@ impl RenderOnce for ComplexSelector {
             status: status_type,
             disabled,
             can_open,
-            has_value,
+            value,
             loading: self.loading,
             said: None,
             open,

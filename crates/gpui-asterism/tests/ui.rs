@@ -8624,6 +8624,44 @@ fn selector_search_filters_and_disabled_or_readonly_stay_closed(cx: &mut TestApp
     assert_eq!(*opened.borrow(), [true, false]);
 }
 
+#[gpui::test]
+fn closed_selectors_tell_screen_readers_their_value(cx: &mut TestAppContext) {
+    use gpui_asterism::{ComplexSelector, MultiSelectorTriggerDisplay};
+    let cx = mount(cx, || {
+        let teams = |id: &'static str, display| {
+            MultiSelector::new(id, id)
+                .value(["design", "web"])
+                .options([
+                    SelectorOption::new("design", "Design"),
+                    SelectorOption::new("web", "Web"),
+                ])
+                .trigger_display(display)
+        };
+        div()
+            .child(
+                Selector::new("fruit", "Fruit")
+                    .option(SelectorOption::new("apple", "Apple"))
+                    .value("apple"),
+            )
+            .child(Selector::new("plan", "Plan").options(["Team"]))
+            .child(teams("Count", MultiSelectorTriggerDisplay::Count))
+            .child(teams("Badges", MultiSelectorTriggerDisplay::Badges).max_badges(1))
+            .child(
+                teams("Format", MultiSelectorTriggerDisplay::Labels)
+                    .format_value(|items| format!("{} teams", items.len()).into()),
+            )
+            .child(ComplexSelector::new("berth", "Berth").trigger_label("B12"))
+            .into_any_element()
+    });
+    let mut value = |label| written_node(cx, label).value().map(str::to_owned);
+    assert_eq!(value("Fruit").as_deref(), Some("Apple"));
+    assert_eq!(value("Plan"), None, "a placeholder is no value");
+    assert_eq!(value("Count").as_deref(), Some("2 selected"));
+    assert_eq!(value("Badges").as_deref(), Some("Design, Web"));
+    assert_eq!(value("Format").as_deref(), Some("2 teams"));
+    assert_eq!(value("Berth").as_deref(), Some("B12"));
+}
+
 type Picked = Rc<RefCell<Vec<SharedString>>>;
 
 /// A controlled MultiSelector over Design, Web (disabled), Sales and Legal,

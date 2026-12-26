@@ -497,7 +497,8 @@ pub(super) struct TriggerBox<'a> {
     pub(super) status: Option<InputStatusType>,
     pub(super) disabled: bool,
     pub(super) can_open: bool,
-    pub(super) has_value: bool,
+    /// The value as screen readers say it; none while the placeholder shows.
+    pub(super) value: Option<SharedString>,
     pub(super) loading: bool,
     /// What it reads out about the last choice.
     pub(super) said: Option<SharedString>,
@@ -520,11 +521,12 @@ impl TriggerBox<'_> {
             size,
             disabled,
             can_open,
-            has_value,
+            value,
             themed,
             focus,
             ..
         } = self;
+        let has_value = value.is_some();
         let rem = f32::from(window.rem_size());
         let group = hover_group("selector", id);
         let [pad_start, pad_end] = themed_padding_inline(themed).unwrap_or([t.space.s3; 2]);
@@ -554,6 +556,9 @@ impl TriggerBox<'_> {
             .aria(move |node| {
                 states.write(node);
                 node.set_has_popup(popup);
+                if let Some(value) = value {
+                    node.set_value(value.to_string());
+                }
             })
             .flex()
             .flex_1()

@@ -791,7 +791,7 @@ impl RenderOnce for Selector {
         let placeholder = self
             .placeholder
             .unwrap_or_else(|| translate(cx, "@astryx.selector.placeholder", &[]));
-        let display_text = selected_label.unwrap_or(placeholder);
+        let display_text = selected_label.clone().unwrap_or(placeholder);
 
         let trigger_focus = ControlFocus::new(&named(&id, "trigger"), false, window, cx);
         let trigger_handle = trigger_focus.handle.clone();
@@ -1081,7 +1081,7 @@ impl RenderOnce for Selector {
             status: status_type,
             disabled,
             can_open,
-            has_value,
+            value: selected_label,
             loading: self.loading,
             said: state.said.borrow().clone(),
             open,
