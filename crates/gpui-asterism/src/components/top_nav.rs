@@ -1379,17 +1379,7 @@ impl RenderOnce for HeadingMenu {
                         logo.borrow_mut().take()
                     };
                     let drawn = match own {
-                        Some(logo) => {
-                            let spot = spot.clone();
-                            logo_box(logo).relative().child(
-                                canvas(
-                                    move |bounds, _, _| spot.size.set(bounds.size),
-                                    |_, (), _, _| {},
-                                )
-                                .absolute()
-                                .inset_0(),
-                            )
-                        }
+                        Some(logo) => measured_logo(logo, spot.clone()),
                         None => logo_room(&spot),
                     };
                     logo_link(&id, drawn, logo_label, &lines, window, cx)
@@ -1527,6 +1517,23 @@ impl RenderOnce for HeadingMenu {
     }
 }
 
+/// The logo where it is drawn, which notes its size for the room it leaves
+/// in the other place.
+fn measured_logo(logo: AnyElement, spot: Rc<LogoSpot>) -> Div {
+    logo_box(logo).relative().child(
+        canvas(
+            move |bounds, window, _| {
+                if spot.size.replace(bounds.size) != bounds.size && spot.in_menu.get() {
+                    window.request_animation_frame();
+                }
+            },
+            |_, (), _, _| {},
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
 /// The room the logo leaves where it is not drawn.
 fn logo_room(spot: &LogoSpot) -> Div {
     let size = spot.size.get();
@@ -1591,7 +1598,7 @@ impl RenderOnce for MenuSurface {
                 window.request_animation_frame();
             }
             match logo.borrow_mut().take() {
-                Some(logo) => logo_box(logo),
+                Some(logo) => measured_logo(logo, self.spot.clone()),
                 None => logo_room(&self.spot),
             }
         });

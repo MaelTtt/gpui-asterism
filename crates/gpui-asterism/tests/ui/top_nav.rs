@@ -201,6 +201,25 @@ fn a_top_nav_heading_opens_its_menu_by_keyboard(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn a_logo_that_grows_in_an_open_menu_grows_in_the_bar(cx: &mut TestAppContext) {
+    let side = Rc::new(Cell::new(20.0));
+    let cx = mount_in_root(cx, {
+        let side = side.clone();
+        heading_menu(move |heading| heading.logo(div().size(px(side.get()))))
+    });
+    cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+    settle(cx);
+    let (closed, _) = center_of(cx, "After");
+    click_label(cx, HEADING_MENU);
+    settle_layers(cx);
+    assert_eq!(center_of(cx, "After").0, closed);
+    side.set(32.0);
+    settle_layers(cx);
+    assert!(is_shown(cx, "Switch port"));
+    assert_eq!(center_of(cx, "After").0, closed + 12.0);
+}
+
+#[gpui::test]
 fn a_top_nav_heading_opens_its_menu_on_hover(cx: &mut TestAppContext) {
     let cx = mount_in_root(cx, heading_menu(|heading| heading));
     cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
