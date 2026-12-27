@@ -15,14 +15,35 @@ use crate::util::{self, Combos, Result, install_node_tools, list, repo_root};
 /// which is the day before in zones behind it.
 const ZONE: &str = "UTC";
 
-/// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl]`
+/// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl] [--width 160]`
 pub(crate) struct Args {
     component: String,
     combos: Combos,
     cases: Option<String>,
     shard: Option<Shard>,
     fresh: bool,
+    layout: Layout,
+}
+
+/// How every case is laid out, where not as its file says.
+#[derive(Clone, Copy, Default)]
+struct Layout {
     rtl: bool,
+    width: Option<u32>,
+}
+
+impl Layout {
+    /// The directory its captures and reports are in, under `target`.
+    fn dir(self) -> String {
+        let mut dir = "parity".to_owned();
+        if self.rtl {
+            dir.push_str("-rtl");
+        }
+        if let Some(width) = self.width {
+            dir.push_str(&format!("-{width}"));
+        }
+        dir
+    }
 }
 
 impl Args {
@@ -32,7 +53,7 @@ impl Args {
         let mut cases = None;
         let mut shard = None;
         let mut fresh = false;
-        let mut rtl = false;
+        let mut layout = Layout::default();
         while let Some(arg) = parser.next()? {
             match arg {
                 Arg::Long("theme") => combos.themes = Some(list(parser)?),
@@ -40,7 +61,8 @@ impl Args {
                 Arg::Long("case") => cases = Some(parser.value()?.string()?),
                 Arg::Long("shard") => shard = Some(Shard::parse(&parser.value()?.string()?)?),
                 Arg::Long("fresh") => fresh = true,
-                Arg::Long("rtl") => rtl = true,
+                Arg::Long("rtl") => layout.rtl = true,
+                Arg::Long("width") => layout.width = Some(parser.value()?.parse()?),
                 Arg::Value(value) if component.is_none() => component = Some(value.string()?),
                 _ => return Err(arg.unexpected().into()),
             }
@@ -55,7 +77,7 @@ impl Args {
             cases,
             shard,
             fresh,
-            rtl,
+            layout,
         })
     }
 }
@@ -99,7 +121,7 @@ impl Shard {
 }
 
 /// `cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]
-/// [--case a,b] [--shard 1/4] [--fresh] [--rtl]`
+/// [--case a,b] [--shard 1/4] [--fresh] [--rtl] [--width 160]`
 ///
 /// Captures `parity/cases/<component>.json` with Astryx web in headless
 /// Chrome, then renders the same cases with gpui-asterism headless and compares,
@@ -108,14 +130,11 @@ impl Shard {
 /// Exits non-zero unless every case matches. A web capture is reused while
 /// nothing it depends on changed (see `web_key`); `--fresh` recaptures.
 /// `--case` renders and compares only the named cases. `--rtl` lays every
-/// case out right to left, and reports in `target/parity-rtl`.
+/// case out right to left, and reports in `target/parity-rtl`; `--width`
+/// gives every case that width.
 pub(crate) fn run(args: &Args) -> Result<()> {
     let root = repo_root();
-    let parity = root.join(if args.rtl {
-        "target/parity-rtl"
-    } else {
-        "target/parity"
-    });
+    let parity = root.join("target").join(args.layout.dir());
     let component = args.component.as_str();
     let combos = args.combos.resolve(&root)?;
     let cases = root.join(format!("parity/cases/{}.json", component.to_lowercase()));
@@ -154,7 +173,7 @@ pub(crate) fn run(args: &Args) -> Result<()> {
         vec![component.to_lowercase()]
     };
     for name in &names {
-        snapshot(&root, &parity, name, args.rtl)?;
+        snapshot(&root, &parity, name, args.layout)?;
     }
     let installed = InstalledFonts::collect(&root)?;
     let uncaptured = capture_web(&root, &parity, &names, &combos, args.fresh, &installed)?;
@@ -391,19 +410,25 @@ fn browsers() -> usize {
 /// Copies `parity/cases/<name>.json` to `<parity>/<name>/cases.json`,
 /// which both sides read: a case file edited during a run does not reach
 /// one side and not the other, or a parity binary built before the edit.
-/// `rtl` lays its cases out right to left.
-fn snapshot(root: &Path, parity: &Path, name: &str, rtl: bool) -> Result<()> {
+/// `layout` changes every case.
+fn snapshot(root: &Path, parity: &Path, name: &str, layout: Layout) -> Result<()> {
     let from = root.join("parity/cases").join(format!("{name}.json"));
     let out = parity.join(name);
     let error = |e: &dyn std::fmt::Display| format!("{}: {e}", from.display());
     fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    if !rtl {
+    if !layout.rtl && layout.width.is_none() {
         fs::copy(&from, out.join("cases.json")).map_err(|e| error(&e))?;
         return Ok(());
     }
     let text = fs::read_to_string(&from).map_err(|e| error(&e))?;
     let mut file: serde_json::Value = serde_json::from_str(&text).map_err(|e| error(&e))?;
     for case in file["cases"].as_array_mut().into_iter().flatten() {
+        if let Some(width) = layout.width {
+            case["width"] = width.into();
+        }
+        if !layout.rtl {
+            continue;
+        }
         case["rtl"] = true.into();
         // Along the line the same way, to reach the state the case is for.
         let keys = case.get_mut("keys").and_then(|keys| keys.as_array_mut());

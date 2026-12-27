@@ -8,7 +8,7 @@
 //! - `theme <file>[#export] --out <file.rs> [--check]`: generate Rust from an
 //!   app's own theme, a file calling Astryx's `defineTheme`.
 //! - `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b]
-//!   [--shard 1/4] [--fresh] [--rtl]`: check that a component, or every
+//!   [--shard 1/4] [--fresh] [--rtl] [--width 140]`: check that a component, or every
 //!   component with cases, paints what Astryx web paints (see
 //!   `parity/README.md`).
 //! - `shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]`: screenshots of
@@ -48,7 +48,7 @@ const USAGE: &str = "usage: cargo xtask <command>
   export-tokens [--check]          Astryx packages -> tokens.json -> generated.rs
   theme <file>[#export] --out <file.rs> [--check]
                                    an app's own defineTheme file -> Rust
-  parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl]
+  parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl] [--width 140]
   shot [--theme a,b] [--mode light,dark] [--size WxH] [--locale tag] [--page name]
   bench [name...] [--check [--shard 1/2] | --save]
   check [--full]                   what CI runs, before a commit

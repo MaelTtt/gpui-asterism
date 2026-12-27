@@ -12,7 +12,14 @@ cargo xtask parity all                             # every file in parity/cases
 cargo xtask parity RadioList --case horizontal,sm  # render and compare only these cases
 cargo xtask parity Text --fresh                    # recapture the web side
 cargo xtask parity Text --rtl                      # every case laid out right to left
+cargo xtask parity Text --width 140                # every case in a box 140 pixels wide
 ```
+
+`--width` gives every case that `"width"`, to find what does not wrap, shrink
+or cut itself where Astryx's does, and reports in `target/parity-140`. It is
+for exploring: some cases then fail for the harness rather than the component
+(a `pointer` lands beside a control that moved, content the box cuts at its
+edge is counted on one side only). Give a real difference a case of its own.
 
 `--rtl` sets `"rtl": true` on every case (below) and reports in
 `target/parity-rtl`, apart from the usual captures. Most of
