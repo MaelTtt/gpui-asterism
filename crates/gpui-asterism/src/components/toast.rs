@@ -32,10 +32,10 @@ use super::{
     wrapped_text::{read_content, wrapped_content},
 };
 use crate::{
-    AsterismStyled as _,
     components::{AstryxValue as _, astryx_values},
     i18n::translate,
     scope::{scope, scope_with_color, scoped_tokens, with_text_primary},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -598,9 +598,7 @@ impl RenderOnce for Toast {
             .p(px(t.space.s4))
             .rounded(px(radius))
             .bg(fill.hsla())
-            .text_color(t.color.text_primary.hsla())
-            .font_stack(cx.theme().body_font())
-            .type_style(&t.text.body)
+            .layer_text(&t, window, cx)
             .when(!outset.is_empty(), |this| {
                 this.child(drop_shadows(outset, corners, 0.0))
             })

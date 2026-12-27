@@ -450,7 +450,9 @@ masks or slanting a font without italics.
   rows as its items take, and justified items sit in a flex cell. It takes
   an id for that width.
 - `HoverCard` is built on `Tooltip` and shares its gaps, except that, as
-  in Astryx, any focus opens it, a click's included. Its accessible name
+  in Astryx, any focus opens it, a click's included. Beside its trigger, a
+  card too wide for the room there goes to the other side, where Astryx's
+  first wraps its text (a `Tooltip` does here too). Its accessible name
   (`label`) is not ported: GPUI's accessibility tree cannot name the
   card's popup apart from its trigger.
 - `InfoTip`'s tooltip has the gaps given under `Tooltip`. A field's

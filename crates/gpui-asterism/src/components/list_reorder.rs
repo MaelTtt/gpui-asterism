@@ -466,7 +466,7 @@ impl Session {
             );
         }
         rows.push(self.overlay().into_any_element());
-        rows.extend(self.hint_element(cx));
+        rows.extend(self.hint_element(window, cx));
         if let Some(said) = s.said.clone() {
             rows.push(announcement("reorder-said".into(), said).into_any_element());
         }
@@ -819,7 +819,7 @@ impl Session {
 
     /// Reorder mode's hint while it shows or fades out: the moves and Done,
     /// as buttons that never take the focus from the handle.
-    fn hint_element(self: &Rc<Self>, cx: &App) -> Option<AnyElement> {
+    fn hint_element(self: &Rc<Self>, window: &Window, cx: &App) -> Option<AnyElement> {
         let shown = self.state.read(cx).mode.is_some();
         if !shown && self.hint_opacity <= 0.0 {
             return None;
@@ -871,6 +871,7 @@ impl Session {
             self.hint_opacity,
             true,
             [keys.into_any_element()],
+            window,
             cx,
         )
     }

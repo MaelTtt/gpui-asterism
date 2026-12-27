@@ -40,10 +40,10 @@ use super::{
     sheet_drag::{Detents, OVERSCROLL_MAX, Release, Velocity},
 };
 use crate::{
-    AsterismStyled as _,
     container::{self, Container, LayoutVars},
     fade,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -801,9 +801,7 @@ impl RenderOnce for BottomSheet {
             .flex()
             .flex_col()
             .bg(surface.hsla())
-            .text_color(t.color.text_primary.hsla())
-            .font_stack(cx.theme().body_font())
-            .type_style(&t.text.body)
+            .layer_text(&t, window, cx)
             .occlude()
             .when(!outset.is_empty(), |this| {
                 this.child(

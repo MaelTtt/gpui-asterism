@@ -32,9 +32,9 @@ use super::{
     wrapped_text::{shown_lines, wrapped_content, wrapped_text},
 };
 use crate::{
-    AsterismStyled as _,
     aria::read_as,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -43,7 +43,10 @@ use crate::{
 const TOOLTIP_PRIORITY: usize = TOP_PRIORITY + 1;
 
 /// Astryx's `maxWidth: 300` on the tooltip content (Tooltip/useTooltip.tsx).
-const MAX_WIDTH: f32 = 300.0;
+pub(super) const MAX_WIDTH: f32 = 300.0;
+
+/// Room for a long word: a tooltip has no other least width to go by.
+const LEAST_BESIDE: f32 = 96.0;
 
 /// Without a hide delay, the pointer has this long to cross from the trigger
 /// onto the tooltip before it hides (`HOVER_BRIDGE_DELAY` in Astryx's
@@ -550,12 +553,45 @@ fn room(window: &Window, margin: f32) -> Pixels {
     window.viewport_size().width - px(2.0 * margin)
 }
 
+/// How wide a tooltip beside `trigger` gets: it wraps in the room on its
+/// side, as Astryx's does, before it goes to the other. A side with no room
+/// for a word is left for the other.
+fn tooltip_width(
+    trigger: Bounds<Pixels>,
+    placement: PopoverPlacement,
+    window: &Window,
+    cx: &App,
+) -> Pixels {
+    let space = &cx.tokens().space;
+    let taken = px(space.s1 + space.s4);
+    let left = trigger.left() - taken;
+    let right = window.viewport_size().width - trigger.right() - taken;
+    let (asked, other) = match position(
+        placement,
+        PopoverAlignment::Center,
+        LayoutDirection::global(cx),
+    )
+    .0
+    {
+        Placement::Left => (left, right),
+        Placement::Right => (right, left),
+        _ => return px(MAX_WIDTH),
+    };
+    let side = if asked < px(LEAST_BESIDE) {
+        asked.max(other)
+    } else {
+        asked
+    };
+    side.clamp(px(LEAST_BESIDE), px(MAX_WIDTH))
+}
+
 /// `surface` with a tooltip's look around `content`.
 pub(super) fn tooltip_surface(
     surface: Stateful<Div>,
     id: impl Into<ElementId>,
     content: Option<AnyElement>,
     said: Option<SharedString>,
+    max_width: Pixels,
     window: &mut Window,
     cx: &mut App,
 ) -> AnyElement {
@@ -569,14 +605,13 @@ pub(super) fn tooltip_surface(
     let tooltip = gpui::base::Tooltip::new(id)
         .flex()
         .flex_col()
-        .max_w(px(MAX_WIDTH).min(room(window, t.space.s4)))
+        .max_w(max_width.min(room(window, t.space.s4)))
         .px(px(t.space.s2))
         .py(px(t.space.s1))
         .rounded(px(t.radius.container))
         .bg(t.color.background_inverted.hsla())
+        .layer_text(&t, window, cx)
         .text_color(t.color.background_surface.hsla())
-        .font_stack(cx.theme().body_font())
-        .type_style(&t.text.body)
         .children(content);
     // Themes recolor what is inside the tooltip (`astryx-tooltip`).
     let scoped = scoped_tokens(&t, Component::Tooltip, &[], cx);
@@ -725,7 +760,9 @@ impl RenderOnce for Tooltip {
             match self.kind {
                 LayerKind::Tooltip => {
                     let id = (self.id.clone(), "tooltip");
-                    let surface = tooltip_surface(surface, id, self.content, self.said, window, cx);
+                    let width = tooltip_width(layer.trigger, layer.placement, window, cx);
+                    let surface =
+                        tooltip_surface(surface, id, self.content, self.said, width, window, cx);
                     layer.tooltip(surface, cx)
                 }
                 LayerKind::HoverCard => {
@@ -745,7 +782,7 @@ impl RenderOnce for Tooltip {
                         .p(px(t.space.s3))
                         .rounded(px(radius))
                         .bg(t.color.background_surface.hsla())
-                        .text_color(t.color.text_primary.hsla())
+                        .layer_text(&t, window, cx)
                         .when(!outset.is_empty(), |this| {
                             this.child(drop_shadows(outset, [radius; 4], 0.0))
                         })

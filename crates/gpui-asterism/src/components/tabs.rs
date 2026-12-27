@@ -50,6 +50,7 @@ use crate::{
     container::{self, AlignsEdges, Container},
     fade::{self, current_backdrop},
     i18n::translate,
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, FontStack, shadows},
 };
 
@@ -1019,7 +1020,7 @@ impl RenderOnce for TabList {
             .child(tab_strip)
             .children(fades.into_iter().flatten())
             .children(arrows.into_iter().flatten())
-            .children(hint.element(gpui::Axis::Horizontal, cx))
+            .children(hint.element(gpui::Axis::Horizontal, window, cx))
             .map(|mut this| {
                 this.style().refine(&style);
                 this
@@ -1519,6 +1520,7 @@ fn dropdown(parts: Dropdown, window: &mut Window, cx: &mut App) -> AnyElement {
         .flex_col()
         .rounded(px(radius))
         .bg(c.background_popover.hsla())
+        .layer_text(&t, window, cx)
         .max_w(room)
         .font_stack(&font)
         .on_mouse_down_out(press_out)

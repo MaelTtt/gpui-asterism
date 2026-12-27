@@ -53,6 +53,7 @@ use crate::{
     fade::{self, Fade, shown},
     i18n::translate,
     scope::scope,
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -1171,6 +1172,7 @@ impl ListSurface {
             .flex_col()
             .rounded(px(radius))
             .bg(t.color.background_popover.hsla())
+            .layer_text(t, window, cx)
             .max_w(room)
             .min_w(trigger_width.min(room))
             .when(!outset.is_empty(), |this| {

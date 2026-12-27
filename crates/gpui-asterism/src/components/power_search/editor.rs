@@ -40,6 +40,7 @@ use crate::{
     i18n::translate,
     mirror::{Div, div},
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -694,6 +695,7 @@ impl Editor {
             .w(width)
             .rounded(px(radius))
             .bg(t.color.background_popover.hsla())
+            .layer_text(&t, window, cx)
             .when(!outset.is_empty(), |this| {
                 this.child(drop_shadows(outset, [radius; 4], 0.0))
             })

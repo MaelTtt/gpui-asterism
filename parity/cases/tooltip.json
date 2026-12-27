@@ -76,6 +76,13 @@
       "children": {"component": "Button", "props": {"label": "Trigger"}}
     },
     {
+      "name": "start-wraps",
+      "overlay": true,
+      "at": [200, 100],
+      "props": {"isOpen": true, "placement": "start", "content": "It wraps in the room at the start"},
+      "children": {"component": "Button", "props": {"label": "Trigger"}}
+    },
+    {
       "name": "above-start",
       "overlay": true,
       "at": [24, 100],

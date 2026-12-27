@@ -30,12 +30,12 @@ use super::{
     zoom_stage::{Geometry, Transform},
 };
 use crate::{
-    AsterismStyled as _,
     aria::read_as,
     fade::publish_picture,
     i18n::{MessageArg, translate},
     mirror::{self, div, layered},
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -1159,8 +1159,7 @@ impl RenderOnce for Lightbox {
             .relative()
             .w(viewport.width)
             .h(viewport.height)
-            .font_stack(cx.theme().body_font())
-            .type_style(&t.text.body)
+            .layer_text(&t, window, cx)
             .child(
                 div()
                     .id("viewer")

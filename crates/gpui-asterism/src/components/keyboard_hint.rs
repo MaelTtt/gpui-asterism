@@ -29,6 +29,7 @@ use super::{
 use crate::{
     AsterismStyled as _,
     i18n::translate,
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -167,7 +168,7 @@ impl KeyboardHint {
     /// The hint layer while it shows or fades out, with the arrow keys along
     /// `axis`: add it to the group's positioned root, as it is placed from
     /// the item [`Self::measure`] notes.
-    pub(crate) fn element(&self, axis: Axis, cx: &App) -> Option<AnyElement> {
+    pub(crate) fn element(&self, axis: Axis, window: &Window, cx: &App) -> Option<AnyElement> {
         if !self.shown && self.opacity <= 0.0 {
             return None;
         }
@@ -196,6 +197,7 @@ impl KeyboardHint {
                     .child(wrapped_text(label))
                     .into_any_element(),
             ],
+            window,
             cx,
         )
     }
@@ -222,6 +224,7 @@ pub(crate) fn anchored_hint(
     opacity: f32,
     interactive: bool,
     content: impl IntoIterator<Item = AnyElement>,
+    window: &Window,
     cx: &App,
 ) -> Option<AnyElement> {
     let geometry = *placed.geometry.read(cx);
@@ -242,6 +245,7 @@ pub(crate) fn anchored_hint(
         .rounded(px(t.radius.element))
         .bg(t.color.background_popover.hsla())
         .shadow(shadows(t.shadow.low))
+        .layer_text(&t, window, cx)
         .type_style(&t.text.supporting)
         .text_color(t.color.text_secondary.hsla())
         .whitespace_nowrap()

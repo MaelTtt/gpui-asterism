@@ -6,9 +6,9 @@ use std::{
 };
 
 use gpui_asterism::{
-    AnyElement, Button, Dialog, DropdownMenu, HoverCard, IntoElement, Modifiers,
-    ParentElement as _, Popover, Selector, Styled as _, TestAppContext, ToastOptions,
-    ToastViewport, Tooltip, Typeahead, VisualTestContext, div, point, px, show_toast,
+    AnyElement, BottomSheet, Button, Dialog, Drawer, DropdownMenu, HoverCard, IntoElement,
+    MobileNav, Modifiers, ParentElement as _, Popover, Selector, Styled as _, TestAppContext,
+    ToastOptions, ToastViewport, Tooltip, Typeahead, VisualTestContext, div, point, px, show_toast,
 };
 
 use crate::common::*;
@@ -94,6 +94,193 @@ fn layers_opened_in_a_dialog_paint_over_it(cx: &mut TestAppContext) {
         });
         assert_eq!(painted_order(cx, &log), expected);
     }
+}
+
+/// An element that writes down the text style it is laid out in.
+struct Styles(Rc<RefCell<Option<gpui::TextStyle>>>);
+
+impl gpui::Element for Styles {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<gpui::ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static std::panic::Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        window: &mut gpui::Window,
+        cx: &mut gpui::App,
+    ) -> (gpui::LayoutId, ()) {
+        *self.0.borrow_mut() = Some(window.text_style());
+        (window.request_layout(gpui::Style::default(), [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        _: gpui::Bounds<gpui::Pixels>,
+        (): &mut (),
+        _: &mut gpui::Window,
+        _: &mut gpui::App,
+    ) {
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&gpui::GlobalElementId>,
+        _: Option<&gpui::InspectorElementId>,
+        _: gpui::Bounds<gpui::Pixels>,
+        (): &mut (),
+        (): &mut (),
+        _: &mut gpui::Window,
+        _: &mut gpui::App,
+    ) {
+    }
+}
+
+/// Astryx's `layerTextReset`: what a layer opens from does not style it.
+#[gpui::test]
+fn a_layer_has_body_text_whatever_is_around_it(cx: &mut TestAppContext) {
+    type Layer = fn(Styles) -> AnyElement;
+    let layers: [(&str, Layer); 8] = [
+        ("tooltip", |styles| {
+            Tooltip::new("tip", Button::new("go", "Go"))
+                .content(styles)
+                .open(true)
+                .into_any_element()
+        }),
+        ("hover card", |styles| {
+            HoverCard::new("card", Button::new("go", "Go"))
+                .content(styles)
+                .open(true)
+                .into_any_element()
+        }),
+        ("popover", |styles| {
+            Popover::new("popover", Button::new("go", "Go"))
+                .content(styles)
+                .open(true)
+                .into_any_element()
+        }),
+        ("menu", |styles| {
+            DropdownMenu::new("menu")
+                .trigger(Button::new("go", "Go"))
+                .child(gpui_asterism::DropdownMenuItem::new("Copy"))
+                .header(styles)
+                .open(true)
+                .into_any_element()
+        }),
+        ("dialog", |styles| {
+            Dialog::new("dialog")
+                .open(true)
+                .child(styles)
+                .into_any_element()
+        }),
+        ("drawer", |styles| {
+            Drawer::new("drawer", "Drawer")
+                .open(true)
+                .child(styles)
+                .into_any_element()
+        }),
+        ("bottom sheet", |styles| {
+            BottomSheet::new("sheet", "Sheet")
+                .open(true)
+                .child(styles)
+                .into_any_element()
+        }),
+        ("mobile nav", |styles| {
+            MobileNav::new("nav")
+                .open(true)
+                .child(styles)
+                .into_any_element()
+        }),
+    ];
+    let mut leaks = Vec::new();
+    for (name, layer) in layers {
+        let style_in =
+            |cx: &mut TestAppContext, around: fn(gpui_asterism::Div) -> gpui_asterism::Div| {
+                let seen = Rc::new(RefCell::new(None));
+                let cx = mount_in_root(cx, {
+                    let seen = seen.clone();
+                    move || {
+                        let layer = layer(Styles(seen.clone()));
+                        around(div())
+                            .text_color(gpui_asterism::red())
+                            .child(layer)
+                            .into_any_element()
+                    }
+                });
+                settle_layers(cx);
+                let style: Option<gpui::TextStyle> = seen.take();
+                style.unwrap_or_else(|| panic!("the {name} shows"))
+            };
+        let plain = style_in(cx, |around| around);
+        let styled = style_in(cx, |around| {
+            around
+                .font_family("JetBrains Mono")
+                .font_weight(gpui_asterism::FontWeight::BOLD)
+                .text_size(px(30.0))
+                .line_height(px(50.0))
+                .italic()
+                .whitespace_nowrap()
+        });
+        if styled != plain {
+            leaks.push(name);
+        }
+        if plain.color == gpui_asterism::red() {
+            leaks.push(name);
+        }
+    }
+    assert!(leaks.is_empty(), "styled by what is around: {leaks:?}");
+}
+
+/// The size of the open tooltip, and how many lines its text is struck with.
+fn long_tooltip(
+    cx: &mut TestAppContext,
+    around: fn(gpui_asterism::Div) -> gpui_asterism::Div,
+) -> (gpui::Size<gpui::ScaledPixels>, usize) {
+    let cx = mount_in_root(cx, move || {
+        let content = "The older ships are still waiting in the harbor for the tide to turn";
+        around(div())
+            .child(
+                Tooltip::new("tip", div().size(px(20.0)))
+                    .content(content)
+                    .open(true),
+            )
+            .into_any_element()
+    });
+    settle_layers(cx);
+    cx.update(|window, cx| {
+        let inverted = gpui_asterism::ActiveTheme::tokens(cx)
+            .color
+            .background_inverted;
+        let scene = window.rendered_scene();
+        let surface = scene.quads.iter().find(|quad| {
+            quad.background == gpui_asterism::ColorExt::hsla(inverted).into()
+                && quad.bounds.size.height.0 > 0.0
+        });
+        let struck = scene
+            .underlines
+            .iter()
+            .filter(|line| line.thickness.0 > 0.0);
+        (surface.expect("a tooltip").bounds.size, struck.count())
+    })
+}
+
+#[gpui::test]
+fn a_tooltip_wraps_in_a_cut_and_struck_line(cx: &mut TestAppContext) {
+    let (plain, _) = long_tooltip(cx, |around| around);
+    let (cut, _) = long_tooltip(cx, gpui_asterism::Styled::truncate);
+    assert_eq!(cut, plain);
+    let (_, struck) = long_tooltip(cx, |around| around.truncate().line_through());
+    assert_eq!(struck, 0);
 }
 
 /// A card whose button has focus stays while keys are pressed, and gives

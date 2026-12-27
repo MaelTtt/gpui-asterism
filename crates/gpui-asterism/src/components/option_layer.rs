@@ -25,7 +25,8 @@ use super::{
 use crate::{
     AsterismStyled as _, fade,
     scope::{scope, scoped_tokens},
-    theme::{ActiveTheme as _, ColorExt as _, shadows},
+    styled::LayerText as _,
+    theme::{ColorExt as _, shadows},
 };
 
 pub(super) type PressOut = Rc<dyn Fn(&MouseDownEvent, &mut Window, &mut App)>;
@@ -98,7 +99,7 @@ impl OptionLayer {
             .flex_col()
             .rounded(px(radius))
             .bg(t.color.background_popover.hsla())
-            .font_stack(cx.theme().body_font())
+            .layer_text(t, window, cx)
             .max_w(room.width)
             // A press leaves the focus in the text.
             .on_mouse_down(MouseButton::Left, |_, window, cx| {

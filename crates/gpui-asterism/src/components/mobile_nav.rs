@@ -30,11 +30,11 @@ use super::{
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
-    AsterismStyled as _,
     container::{self, Container, current_scoped},
     fade,
     i18n::translate,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _},
 };
 
@@ -469,9 +469,7 @@ impl RenderOnce for MobileNav {
             .border_color(border_color)
             .overflow_hidden()
             .bg(surface.hsla())
-            .text_color(t.color.text_primary.hsla())
-            .font_stack(cx.theme().body_font())
-            .type_style(&t.text.body)
+            .layer_text(&t, window, cx)
             .occlude()
             .child(fade::publish_backdrop(surface, inner, cx));
         let panel = layered(scope(overlay_scope, scope(drawer_scope, panel)));

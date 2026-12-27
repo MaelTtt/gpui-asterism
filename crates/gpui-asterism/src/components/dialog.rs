@@ -33,6 +33,7 @@ use crate::{
     fade,
     i18n::translate,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -396,7 +397,6 @@ impl RenderOnce for Dialog {
             None => scoped,
         };
         let t = scoped.clone().unwrap_or(base);
-        let theme = cx.theme();
         let viewport = window.viewport_size();
         let radius = if fullscreen { 0.0 } else { t.radius.container };
         let (width, max_height) = if fullscreen {
@@ -503,9 +503,7 @@ impl RenderOnce for Dialog {
             .when(fullscreen, |this| this.h(viewport.height))
             .rounded(px(radius))
             .bg(surface_color.hsla())
-            .text_color(t.color.text_primary.hsla())
-            .font_stack(theme.body_font())
-            .type_style(&t.text.body)
+            .layer_text(&t, window, cx)
             .when(!outset.is_empty(), |this| {
                 this.child(drop_shadows(outset, [radius; 4], 0.0))
             })

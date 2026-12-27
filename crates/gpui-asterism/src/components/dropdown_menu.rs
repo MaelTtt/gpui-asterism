@@ -59,6 +59,7 @@ use crate::{
     fade::{self, Fade},
     i18n::translate,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -1549,6 +1550,7 @@ impl RenderOnce for DropdownMenu {
                     .flex_col()
                     .rounded(px(radius))
                     .bg(t.color.background_popover.hsla())
+                    .layer_text(&t, window, cx)
                     .max_w(room)
                     .min_w(menu_width.unwrap_or(min_width).min(room))
                     .when(!outset.is_empty(), |this| {
@@ -2615,6 +2617,7 @@ fn flyout(parts: FlyoutParts, window: &mut Window, cx: &mut App) -> AnyElement {
         .flex_col()
         .rounded(px(radius))
         .bg(t.color.background_popover.hsla())
+        .layer_text(&t, window, cx)
         .max_w(room)
         .min_w(menu_width.unwrap_or(px(FLYOUT_MIN_WIDTH)).min(room))
         .on_action(move |_: &Cancel, window, cx| close(window, cx))

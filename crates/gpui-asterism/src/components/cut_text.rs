@@ -9,14 +9,14 @@ use gpui::{
     AnyElement, App, AvailableSpace, Bounds, DispatchPhase, Global, Hitbox, HitboxBehavior,
     InteractiveElement as _, IntoElement as _, MouseDownEvent, MouseMoveEvent, ParentElement as _,
     Pixels, SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task,
-    WeakEntity, Window, WindowId, size,
+    WeakEntity, Window, WindowId, px, size,
 };
 
 use crate::mirror::div;
 
 use super::{
     PopoverAlignment, PopoverPlacement,
-    tooltip::{HOVER_BRIDGE_DELAY, HOVER_DELAY, Layer, entrance, tooltip_surface},
+    tooltip::{HOVER_BRIDGE_DELAY, HOVER_DELAY, Layer, MAX_WIDTH, entrance, tooltip_surface},
     wrapped_text::wrapped_text,
 };
 use crate::theme::ActiveTheme as _;
@@ -243,6 +243,7 @@ fn tooltip_of(text: &SharedString, window: &mut Window, cx: &mut App) -> Option<
         content,
         // The cut text itself is read out in full.
         None,
+        px(MAX_WIDTH),
         window,
         cx,
     ))

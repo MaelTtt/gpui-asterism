@@ -31,6 +31,7 @@ use crate::{
     fade,
     i18n::translate,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -322,6 +323,7 @@ impl CalendarPopup {
             .flex_col()
             .rounded(px(radius))
             .bg(t.color.background_popover.hsla())
+            .layer_text(&t, window, cx)
             .max_w(window.viewport_size().width - px(2.0 * t.space.s4))
             // The field is not outside its calendar.
             .on_mouse_down_out(move |event, window, cx| {

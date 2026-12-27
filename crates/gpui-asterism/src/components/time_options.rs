@@ -30,6 +30,7 @@ use super::{
 use crate::{
     AsterismStyled as _, fade,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -333,6 +334,7 @@ impl TimeOptions {
             .flex_col()
             .rounded(px(radius))
             .bg(t.color.background_popover.hsla())
+            .layer_text(&t, window, cx)
             // As wide as its times: the web's `minWidth: anchor-size(width)` is
             // on a box that is not positioned, where CSS gives it no width.
             .max_w(room)

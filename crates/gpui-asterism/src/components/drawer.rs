@@ -33,11 +33,11 @@ use super::{
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
-    AsterismStyled as _,
     components::AstryxValue as _,
     container::{self, Container, LayoutVars},
     fade,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -299,7 +299,6 @@ impl RenderOnce for Drawer {
         );
         let t = scoped.clone().unwrap_or(base);
         let scroll = scroll_handle(&self.id, window, cx);
-        let theme = cx.theme();
         let viewport = window.viewport_size();
         let requested = self.width.unwrap_or(px(DEFAULT_WIDTH));
         let width = if viewport.width <= px(MOBILE_BREAKPOINT) {
@@ -379,9 +378,7 @@ impl RenderOnce for Drawer {
             .flex()
             .flex_col()
             .bg(surface_color.hsla())
-            .text_color(t.color.text_primary.hsla())
-            .font_stack(theme.body_font())
-            .type_style(&t.text.body)
+            .layer_text(&t, window, cx)
             .occlude()
             // Cast from the border box, whose one border is on the inner edge.
             .when(!outset.is_empty(), |this| {

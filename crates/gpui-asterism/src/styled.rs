@@ -1,5 +1,8 @@
-use asterism_tokens::TypeStyle;
-use gpui::{AbsoluteLength, App, FontFeatures, FontWeight, Styled, TextStyleRefinement, px};
+use asterism_tokens::{Tokens, TypeStyle};
+use gpui::{
+    AbsoluteLength, App, FontFeatures, FontStyle, FontWeight, StrikethroughStyle, Styled,
+    TextStyleRefinement, UnderlineStyle, WhiteSpace, Window, px, transparent_black,
+};
 
 use crate::theme::{ActiveTheme, ColorExt, FontStack, cut_for_size};
 
@@ -61,3 +64,34 @@ pub trait AsterismStyled: Styled + Sized {
 }
 
 impl<T: Styled> AsterismStyled for T {}
+
+/// The text of a layer over the page.
+pub(crate) trait LayerText: Styled + Sized {
+    /// Body text whatever is around the trigger, as Astryx's
+    /// `layerTextReset`: GPUI lays a deferred element out in the text style of
+    /// the place it is written in. Goes before the layer's own text styles.
+    fn layer_text(mut self, t: &Tokens, window: &Window, cx: &App) -> Self {
+        let around = window.text_style();
+        let text = self.text_style();
+        text.font_style = Some(FontStyle::Normal);
+        text.white_space = Some(WhiteSpace::Normal);
+        // A refinement cannot take these away, only replace them.
+        if around.underline.is_some() {
+            text.underline = Some(UnderlineStyle::default());
+        }
+        if around.strikethrough.is_some() {
+            text.strikethrough = Some(StrikethroughStyle::default());
+        }
+        if around.background_color.is_some() {
+            text.background_color = Some(transparent_black());
+        }
+        if around.text_overflow.is_some() || around.line_clamp.is_some() {
+            text.line_clamp = Some(usize::MAX);
+        }
+        self.text_color(t.color.text_primary.hsla())
+            .font_stack(cx.theme().body_font())
+            .type_style(&t.text.body)
+    }
+}
+
+impl<T: Styled> LayerText for T {}

@@ -565,7 +565,7 @@ impl RenderOnce for SegmentedControl {
 
         let [top, right, bottom, left] = padding;
         let style = self.style;
-        let hint_layer = hint.element(Axis::Horizontal, cx);
+        let hint_layer = hint.element(Axis::Horizontal, window, cx);
         let message = self
             .disabled_message
             .filter(|_| self.disabled)

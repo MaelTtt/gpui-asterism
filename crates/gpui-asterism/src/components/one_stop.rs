@@ -84,7 +84,7 @@ impl RenderOnce for OneTabStop {
             .relative()
             .capture_key_down(hint.on_key_down())
             .child(hint.measure_focused())
-            .children(hint.element(axis, cx))
+            .children(hint.element(axis, window, cx))
     }
 }
 

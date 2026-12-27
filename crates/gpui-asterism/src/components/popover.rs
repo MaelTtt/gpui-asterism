@@ -29,6 +29,7 @@ use crate::{
     fade,
     i18n::translate,
     scope::{scope, scoped_tokens},
+    styled::LayerText as _,
     theme::{ActiveTheme as _, ColorExt as _, shadows},
 };
 
@@ -1046,6 +1047,7 @@ impl RenderOnce for Popover {
                     .flex_col()
                     .rounded(px(radius))
                     .bg(t.color.background_popover.hsla())
+                    .layer_text(&t, window, cx)
                     .max_w(room)
                     .max_h(cap)
                     .map(|this| match width {
