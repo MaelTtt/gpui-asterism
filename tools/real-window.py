@@ -11,7 +11,9 @@ screen, and passes it the lines of its input, commands of GPUI Kit's driver:
     key enter
     EOF
 
-`type` and `key` go to what has focus; `find role:button` lists elements, and
+`type` and `key` go to what has focus; `key` edits no text in a real window,
+so `press BackSpace` sends a key as the keyboard does, by its XKB name
+(`Delete`, `Left`, `Return`). `find role:button` lists elements, and
 `click label:Save`, `drag`, `scroll`, `wait 500` and the rest are in GPUI
 Kit's guide "Driving an app". Each command shows the driver's reply; the first
 to fail ends the run. Another app takes its place with, for example,
@@ -111,6 +113,10 @@ def main():
                     # The driver's own typing reaches no field of a real window.
                     text = line.split(maxsplit=1)[1]
                     subprocess.run(["wtype", "-d", "20", "--", text], env=env, check=True)
+                    reply = ask(app, "wait 100")
+                elif line.startswith("press "):
+                    key = line.split(maxsplit=1)[1]
+                    subprocess.run(["wtype", "-k", key], env=env, check=True)
                     reply = ask(app, "wait 100")
                 else:
                     reply = ask(app, line)
