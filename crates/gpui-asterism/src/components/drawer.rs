@@ -14,7 +14,6 @@ use gpui::{
     base::{
         AlertDialog as BaseAlertDialog, LayoutDirection,
         actions::Cancel,
-        layer_priority,
         motion::{self, Transition},
     },
     deferred, point,
@@ -26,7 +25,7 @@ use crate::mirror::{div, layered};
 
 use super::{
     DialogHeader, DialogPurpose, EdgeCompensation, SpacingStep, astryx_values, drop_shadows,
-    modal::{Backdrop, ModalLayer, WindowEscape, track_focus},
+    modal::{Backdrop, ModalLayer, WindowEscape, panel_priority, track_focus},
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
@@ -51,9 +50,6 @@ const MOBILE_BREAKPOINT: f32 = 640.0;
 /// The strip of page a drawer leaves showing on a narrow window
 /// (`MOBILE_PAGE_REVEAL` in `Drawer.tsx`).
 const MOBILE_PAGE_REVEAL: f32 = 56.0;
-
-/// Paints over the page, under its popovers.
-const DRAWER_PRIORITY: usize = 10;
 
 pub(crate) fn init(cx: &mut App) {
     cx.bind_keys([KeyBinding::new("escape", Cancel, Some(CONTEXT))]);
@@ -489,7 +485,10 @@ impl RenderOnce for Drawer {
                     .child(panel),
             ),
         )
-        .with_priority(layer.map_or(layer_priority(DRAWER_PRIORITY), ModalLayer::priority))
+        .with_priority(match layer {
+            Some(layer) => layer.priority(),
+            None => panel_priority(&self.id, window, cx),
+        })
         .into_any_element()
     }
 }

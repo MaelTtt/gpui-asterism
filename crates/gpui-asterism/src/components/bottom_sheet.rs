@@ -16,7 +16,6 @@ use gpui::{
     base::{
         AlertDialog as BaseAlertDialog, TestSupportExt as _,
         actions::Cancel,
-        layer_priority,
         motion::{self, Transition},
     },
     canvas, deferred, fill, linear_color_stop, linear_gradient, point,
@@ -31,7 +30,7 @@ use super::{
     app_shell::scroll_by_key,
     astryx_values, drawer, drop_shadows,
     focus::ControlFocus,
-    modal::{Backdrop, ModalLayer, WindowEscape, track_focus},
+    modal::{Backdrop, ModalLayer, WindowEscape, panel_priority, track_focus},
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
     scrollable_area::is_for_a_control,
@@ -59,9 +58,6 @@ const PULL_SLOP: f32 = 8.0;
 /// How much narrower a sheet gets for each sheet over it, two at most.
 const RECEDE_SHARE: f32 = 0.04;
 const RECEDE_DEPTH: usize = 2;
-
-/// Paints over the page, under its popovers.
-const SHEET_PRIORITY: usize = 10;
 
 /// How tall a [`BottomSheet`] is when fully open.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -900,7 +896,10 @@ impl RenderOnce for BottomSheet {
                     .child(panel),
             ),
         )
-        .with_priority(layer.map_or(layer_priority(SHEET_PRIORITY), ModalLayer::priority))
+        .with_priority(match layer {
+            Some(layer) => layer.priority(),
+            None => panel_priority(&self.id, window, cx),
+        })
         .into_any_element()
     }
 }

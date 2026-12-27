@@ -10,7 +10,7 @@ use gpui::{
     AnyElement, App, ElementId, FocusHandle, Global, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, StatefulInteractiveElement as _, Styled as _, Subscription,
     WeakFocusHandle, Window, WindowId,
-    base::{GlobalState, active_focus_trap, layer_priority},
+    base::{GlobalState, POPUP_PRIORITY, active_focus_trap, layer_priority},
 };
 
 use crate::mirror::div;
@@ -67,10 +67,47 @@ impl RenderOnce for Backdrop {
     }
 }
 
+/// What tells the layers one can cover from the others: a modal's, or a
+/// panel's without a scrim.
+type Among = (WindowId, bool);
+
 thread_local! {
-    /// The modals drawn, in the order they opened. Not a GPUI global: updating
+    /// The layers drawn, in the order they opened. Not a GPUI global: updating
     /// one notifies its observers, which a render must not do.
-    static MODALS: RefCell<Vec<(WindowId, Weak<usize>)>> = const { RefCell::new(Vec::new()) };
+    static OPENED: RefCell<Vec<(Among, Weak<usize>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The number of the layer `id`, its own from the first frame this is called
+/// for it to the first one it is not, and how many opened before it.
+fn opened(id: &ElementId, modal: bool, window: &mut Window, cx: &mut App) -> (usize, usize) {
+    let among = (window.window_handle().window_id(), modal);
+    let name = if modal { "modal-layer" } else { "panel-layer" };
+    let number = window
+        .use_keyed_state((id.clone(), name), cx, |_, _| {
+            OPENED.with_borrow_mut(|layers| {
+                layers.retain(|(_, layer)| layer.strong_count() > 0);
+                let last = layers.last().and_then(|(_, layer)| layer.upgrade());
+                let number = Rc::new(last.map_or(0, |last| *last + 1));
+                layers.push((among, Rc::downgrade(&number)));
+                number
+            })
+        })
+        .read(cx)
+        .clone();
+    let before = OPENED.with_borrow(|layers| {
+        let before = layers.iter().filter(|(other, layer)| {
+            *other == among && layer.upgrade().is_some_and(|layer| *layer < *number)
+        });
+        before.count()
+    });
+    (*number, before)
+}
+
+/// The paint priority of a drawer or sheet without a scrim: over the page
+/// and the ones opened before it, under the page's popovers.
+pub(super) fn panel_priority(id: &ElementId, window: &mut Window, cx: &mut App) -> usize {
+    let (_, before) = opened(id, false, window, cx);
+    layer_priority((10 + before).min(POPUP_PRIORITY - 1))
 }
 
 /// Where a modal is among those of its window: the last one opened covers
@@ -86,27 +123,9 @@ impl ModalLayer {
     /// The layer of the modal `id`, from the first frame this is called for
     /// it to the first one it is not.
     pub(super) fn of(id: &ElementId, window: &mut Window, cx: &mut App) -> Self {
-        let window_id = window.window_handle().window_id();
-        let opened = window
-            .use_keyed_state((id.clone(), "modal-layer"), cx, |_, _| {
-                MODALS.with_borrow_mut(|modals| {
-                    modals.retain(|(_, modal)| modal.strong_count() > 0);
-                    let last = modals.last().and_then(|(_, modal)| modal.upgrade());
-                    let opened = Rc::new(last.map_or(0, |last| *last + 1));
-                    modals.push((window_id, Rc::downgrade(&opened)));
-                    opened
-                })
-            })
-            .read(cx)
-            .clone();
-        let below = MODALS.with_borrow(|modals| {
-            let open = modals.iter().filter(|(window, modal)| {
-                *window == window_id && modal.upgrade().is_some_and(|modal| *modal < *opened)
-            });
-            open.count()
-        });
+        let (id, below) = opened(id, true, window, cx);
         Self {
-            id: *opened,
+            id,
             // An app's own GPUI Kit dialog around it isn't in the list.
             level: below.max(layer_priority(0) / LAYER_STRIDE),
         }

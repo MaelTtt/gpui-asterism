@@ -4,13 +4,30 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui_asterism::{
     AnyElement, BottomSheet, Button, Dialog, Drawer, IntoElement, ParentElement as _, Popover,
-    Styled as _, TestAppContext, div, px,
+    Styled as _, TestAppContext, div, px, size,
 };
 
 use crate::common::*;
 
 /// An open modal layer with an id of its own and what it holds.
 type Modal = fn(&'static str, bool, AnyElement) -> AnyElement;
+
+const PANELS: [(&str, Modal); 2] = [
+    ("drawer", |id, open, child| {
+        Drawer::new(id, id)
+            .has_scrim(false)
+            .open(open)
+            .child(child)
+            .into_any_element()
+    }),
+    ("sheet", |id, open, child| {
+        BottomSheet::new(id, id)
+            .has_scrim(false)
+            .open(open)
+            .child(child)
+            .into_any_element()
+    }),
+];
 
 const MODALS: [(&str, Modal); 3] = [
     ("drawer", |id, open, child| {
@@ -84,8 +101,17 @@ fn a_modal_opened_from_a_popover_covers_it(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn a_modal_opened_from_another_covers_it_wherever_it_is_written(cx: &mut TestAppContext) {
-    for (first, below) in MODALS {
-        for (second, above) in MODALS {
+    the_last_opened_covers_the_other(&MODALS, cx);
+}
+
+#[gpui::test]
+fn a_panel_without_a_scrim_opens_over_the_ones_before_it(cx: &mut TestAppContext) {
+    the_last_opened_covers_the_other(&PANELS, cx);
+}
+
+fn the_last_opened_covers_the_other(layers: &[(&'static str, Modal)], cx: &mut TestAppContext) {
+    for &(first, below) in layers {
+        for &(second, above) in layers {
             for before in [false, true] {
                 let open = Rc::new(Cell::new(false));
                 let presses = Rc::new(Cell::new(0));
@@ -96,14 +122,19 @@ fn a_modal_opened_from_another_covers_it_wherever_it_is_written(cx: &mut TestApp
                             let tall = div().h(px(400.0)).into_any_element();
                             above("above", open.get(), tall)
                         };
+                        // Where a sheet reaches as well.
+                        let more = opener("More", &presses, &open);
+                        let top = if first == "sheet" { 0.0 } else { 280.0 };
+                        let low = div().pt(px(top)).child(more).into_any_element();
                         div()
                             .size_full()
                             .children(before.then(above))
-                            .child(below("below", true, opener("More", &presses, &open)))
+                            .child(below("below", true, low))
                             .children((!before).then(above))
                             .into_any_element()
                     }
                 });
+                cx.simulate_resize(size(px(500.0), px(500.0)));
                 settle(cx);
                 wait(cx, 1000);
                 settle_layers(cx);
