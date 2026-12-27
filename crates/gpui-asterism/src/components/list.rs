@@ -24,6 +24,7 @@ use super::{
     list_reorder::{MOVING_OPACITY, Reorderable, RowReorder, Session},
     nested_press::NestedPress,
     paint_outside,
+    pointer_through::pointer_through,
     text::plain_text,
     themed_padding_inline,
     truncate::truncated_line,
@@ -853,7 +854,13 @@ struct Number {
 }
 
 impl RenderOnce for ListItem {
-    fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        pointer_through(self.disabled, self.draw(window, cx))
+    }
+}
+
+impl ListItem {
+    fn draw(mut self, window: &mut Window, cx: &mut App) -> AnyElement {
         if let Some(heading) = self.heading.take() {
             return heading;
         }

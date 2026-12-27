@@ -5,8 +5,9 @@ use std::{cell::Cell, rc::Rc};
 use gpui_asterism::{
     AnyElement, Button, Checkbox, CheckboxList, CheckboxListItem, ClickableCard, IntoElement, Link,
     List, ListItem, ParentElement as _, RadioList, RadioListItem, SegmentedControl,
-    SegmentedControlItem, SelectableCard, Selector, SelectorOption, Slider, Styled as _, Switch,
-    TestAppContext, TextInput, ToggleButton, Token, TreeList, TreeListItem, div, px,
+    SegmentedControlItem, SelectableCard, Selector, SelectorOption, SideNavItem, Slider,
+    Styled as _, Switch, TestAppContext, TextInput, ToggleButton, Token, TreeList, TreeListItem,
+    div, px,
 };
 
 use crate::common::*;
@@ -220,6 +221,15 @@ fn a_control_keeps_its_presses_from_what_it_is_in(cx: &mut TestAppContext) {
             });
             settle(cx);
             click_label(cx, label);
+            // Astryx gives these `pointer-events: none`: the pointer presses
+            // what is behind them.
+            if matches!(
+                control,
+                "disabled RadioList" | "disabled CheckboxList" | "disabled Link" | "disabled Token"
+            ) {
+                assert_eq!(count.get(), 1, "{control} in {surface}");
+                continue;
+            }
             if count.get() > 0 {
                 taken.push(format!("{control} in {surface}: press"));
                 count.set(0);
@@ -234,4 +244,115 @@ fn a_control_keeps_its_presses_from_what_it_is_in(cx: &mut TestAppContext) {
         }
     }
     assert!(taken.is_empty(), "{taken:#?}");
+}
+
+/// A disabled surface around a control, and whether the control still works.
+const DISABLED: [(&str, bool, fn(AnyElement) -> AnyElement); 10] = [
+    ("ClickableCard", true, |inner| {
+        ClickableCard::new("outer", "Outer")
+            .disabled(true)
+            .child(inner)
+            .into_any_element()
+    }),
+    ("SelectableCard", true, |inner| {
+        SelectableCard::new("outer", "Outer")
+            .disabled(true)
+            .child(inner)
+            .into_any_element()
+    }),
+    ("ListItem", false, |inner| {
+        let row = ListItem::new("outer", "Outer").disabled(true);
+        List::new("list")
+            .item(row.end_content(inner))
+            .into_any_element()
+    }),
+    ("clickable ListItem", false, |inner| {
+        let row = ListItem::new("outer", "Outer").disabled(true);
+        List::new("list")
+            .item(row.on_click(|_, _, _| {}).end_content(inner))
+            .into_any_element()
+    }),
+    ("TreeListItem", false, |inner| {
+        let row = TreeListItem::new("outer", "Outer").disabled(true);
+        TreeList::new("tree")
+            .item(row.end_content(inner))
+            .into_any_element()
+    }),
+    ("CheckboxListItem", false, |inner| {
+        let row = CheckboxListItem::new("outer", "Outer").disabled(true);
+        CheckboxList::new("list", "List")
+            .item(row.end_content(inner))
+            .into_any_element()
+    }),
+    ("RadioListItem", false, |inner| {
+        let row = RadioListItem::new("outer", "Outer").disabled(true);
+        RadioList::new("list", "List")
+            .item(row.end_content(inner))
+            .into_any_element()
+    }),
+    ("Token", false, |inner| {
+        Token::new("outer", "Outer")
+            .disabled(true)
+            .end_content(inner)
+            .into_any_element()
+    }),
+    ("SideNavItem", false, |inner| {
+        SideNavItem::new("outer", "Outer")
+            .disabled(true)
+            .end_content(inner)
+            .into_any_element()
+    }),
+    ("SideNavItem's actions", true, |inner| {
+        SideNavItem::new("outer", "Outer")
+            .disabled(true)
+            .actions(inner)
+            .into_any_element()
+    }),
+];
+
+/// Astryx gives most disabled surfaces `pointer-events: none`: a press on a
+/// control in one goes to what the surface is in.
+#[gpui::test]
+fn a_disabled_surface_lets_the_pointer_through(cx: &mut TestAppContext) {
+    for (surface, works, wrap) in DISABLED {
+        let [inner, behind] = [(); 2].map(|()| Rc::new(Cell::new(0)));
+        let cx = mount_in_root(cx, {
+            let (inner, behind) = (inner.clone(), behind.clone());
+            move || {
+                let (inner, behind) = (inner.clone(), behind.clone());
+                let control = Button::new("inner", "Inner")
+                    .on_click(move |_, _, _| inner.set(inner.get() + 1))
+                    .into_any_element();
+                div()
+                    .w(px(500.0))
+                    .child(
+                        ClickableCard::new("behind", "Behind")
+                            .on_click(move |_, _, _| behind.set(behind.get() + 1))
+                            .child(wrap(control)),
+                    )
+                    .into_any_element()
+            }
+        });
+        settle(cx);
+        click_label(cx, "Inner");
+        let expected = if works { (1, 0) } else { (0, 1) };
+        assert_eq!((inner.get(), behind.get()), expected, "{surface}");
+    }
+}
+
+#[gpui::test]
+fn a_disabled_group_says_why_over_its_rows(cx: &mut TestAppContext) {
+    let cx = mount_in_root(cx, || {
+        CheckboxList::new("list", "List")
+            .item(CheckboxListItem::new("a", "Apples"))
+            .disabled(true)
+            .disabled_message("Locked")
+            .into_any_element()
+    });
+    settle(cx);
+    let (x, y) = center_of(cx, "Apples");
+    hover(cx, x, y);
+    wait(cx, 400);
+    settle(cx);
+    assert!(tooltip_surface(cx).is_some());
 }

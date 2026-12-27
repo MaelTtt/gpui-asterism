@@ -21,6 +21,7 @@ use super::{
     SpinnerSize, Tooltip, astryx_values,
     focus::{ControlFocus, hover_group, outline},
     icon::{Glyph, current_color_icon, icon},
+    pointer_through::pointer_through,
 };
 use crate::{
     aria::Aria,
@@ -458,7 +459,7 @@ impl RenderOnce for Thumbnail {
                 this
             });
         let tokens = scoped_tokens(&t, Component::Thumbnail, &[], cx);
-        let root = scope(tokens, root);
+        let root = pointer_through(!enabled, scope(tokens, root));
         match self.label {
             Some(label) => Tooltip::new(child_id("tooltip"), root)
                 .content(label)

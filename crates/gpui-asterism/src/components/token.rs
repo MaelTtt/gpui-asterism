@@ -18,6 +18,7 @@ use super::{
     href::{MiddleClick as _, open_href},
     icon::{Glyph, current_color_icon},
     nested_press::NestedPress,
+    pointer_through::pointer_through,
     truncate::truncated_line,
     wrapped_text::exact_line,
 };
@@ -480,7 +481,7 @@ impl RenderOnce for Token {
         let href = self.href.clone();
         let static_name = (!interactive && self.label_hidden).then(|| self.label.clone());
         let static_description = self.description.filter(|_| !interactive);
-        div()
+        let token = div()
             .id(self.id.clone())
             .group(group)
             .relative()
@@ -531,7 +532,8 @@ impl RenderOnce for Token {
             .map(|mut this| {
                 this.style().refine(&self.style);
                 this
-            })
+            });
+        pointer_through(!enabled, token)
     }
 }
 

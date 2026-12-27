@@ -29,6 +29,7 @@ use super::{
     icon::{Glyph, current_color_icon, icon as painted_icon, turned},
     menu_hover::MenuHover,
     mobile_nav::{MobileNav, ShellNav},
+    pointer_through::pointer_through,
     resizable::{PillPlacement, Resizable, ResizableState, ResizeHandle, ResizeHandlePosition},
     scroll_chain::{ContainScroll as _, scroll_handle},
     top_nav::{HeadingMenu, HeadingTrigger, Lines, TopNavMode},
@@ -2085,7 +2086,7 @@ impl RenderOnce for SideNavItem {
                     d.hover(move |s| s.bg(hover_bg))
                         .active(move |s| s.bg(pressed_bg))
                 })
-                .child(primary)
+                .child(pointer_through(row_disabled, primary))
                 .when_some(expand_toggle, |d, btn| d.child(btn))
                 .when_some(actions_slot, |d, acts| d.child(acts))
                 .when(has_actions, |d| {
@@ -2093,7 +2094,7 @@ impl RenderOnce for SideNavItem {
                 })
                 .into_any_element()
         } else {
-            mirror::Button::new(id.clone())
+            let row = mirror::Button::new(id.clone())
                 .when(is_link, |b| b.role(Role::Link))
                 .accessibility_label(self.label.clone())
                 .when(row_toggles, |b| b.aria_expanded(!is_item_collapsed))
@@ -2137,8 +2138,8 @@ impl RenderOnce for SideNavItem {
                 .child(label_el)
                 .when_some(end_el, |b, end| b.child(end))
                 .when_some(inline_chevron, |b, ch| b.child(ch))
-                .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0))
-                .into_any_element()
+                .children(focus.ring(&t, t.focus.outline_color, t.radius.element, 0.0));
+            pointer_through(row_disabled, row)
         };
 
         let children_id = ElementId::Name(format!("{id}-children").into());

@@ -19,6 +19,7 @@ use super::{
     focus::ControlFocus,
     href::{MiddleClick as _, open_href},
     icon::{Glyph, current_color_icon},
+    pointer_through::pointer_through,
     selection::link_menu,
     tooltip::content_area,
 };
@@ -412,8 +413,8 @@ impl RenderOnce for Link {
                 this.children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
             });
         let link = match self.href.filter(|_| enabled) {
-            Some(href) => link_menu(self.id.clone(), link, href, window, cx),
-            None => link,
+            Some(href) => link_menu(self.id.clone(), link, href, window, cx).into_any_element(),
+            None => pointer_through(!enabled, link),
         };
         match self.tooltip {
             Some(tooltip) => Tooltip::new((self.id, "tooltip"), link)

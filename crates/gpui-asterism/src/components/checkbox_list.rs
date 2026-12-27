@@ -16,7 +16,6 @@ use super::{
     field::{Field, FieldStatusBox, Optionality, described_by},
     focus::{ControlFocus, hover_group},
     list::RowControl,
-    nested_press::keep_presses,
 };
 use crate::{
     aria::{Aria, ControlStates},
@@ -392,7 +391,6 @@ impl RenderOnce for CheckboxList {
                 })
                 .aria(move |node| states.write(node))
                 .flex()
-                .when(unfocusable, keep_presses)
                 .when_some(toggle.clone(), |this, toggle| {
                     this.on_change(move |_, _, window, cx| toggle(window, cx))
                 })

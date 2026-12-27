@@ -39,6 +39,7 @@ use super::{
     href::{MiddleClick as _, open_href},
     icon::{disclosure_chevron, turned},
     nested_press::NestedPress,
+    pointer_through::pointer_through,
     text::plain_text,
     type_to_select::{TypeToSelect, printable_char},
     unfold::{Unfold, layout_transition},
@@ -856,12 +857,8 @@ impl RowStyle<'_> {
                             }
                         })
                     })
-            })
-            // `pointer-events: none`: the pointer reaches neither the row nor
-            // the controls in it.
-            .when(disabled, |this| {
-                this.child(div().absolute().inset_0().block_mouse_except_scroll())
             });
+        let surface = pointer_through(disabled, surface);
 
         // Guides show over the rows' fills, but under the row with the focus
         // ring.

@@ -15,7 +15,8 @@ use super::{
     focus::{ControlFocus, hover_group},
     indicator::{IndicatorColors, with_press_overlay},
     list::{ItemAlign, strut},
-    nested_press::{NestedPress, keep_presses},
+    nested_press::NestedPress,
+    pointer_through::pointer_through,
     wrapped_text::wrapped_text,
 };
 use crate::{
@@ -313,7 +314,7 @@ impl RenderOnce for RadioList {
                 let value = item.value;
                 let item_description =
                     described_by([item.description.as_ref(), disabled_reason.as_ref()]);
-                mirror::Radio::new(id)
+                let row = mirror::Radio::new(id)
                     .group(group.clone())
                     .checked(checked)
                     .disabled(disabled)
@@ -332,7 +333,6 @@ impl RenderOnce for RadioList {
                     })
                     .gap(px(t.space.s2))
                     .when(!disabled, |this| this.cursor_pointer())
-                    .when(disabled, keep_presses)
                     .when_some(on_change, |this, on_change| {
                         this.on_any_mouse_down(nested.watch()).on_change(
                             move |_, event, window, cx| {
@@ -389,7 +389,8 @@ impl RenderOnce for RadioList {
                     })
                     // Astryx rings the row too, square, around the circle's
                     // own ring.
-                    .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0))
+                    .children(focus.ring(&t, t.focus.outline_color, 0.0, 0.0));
+                pointer_through(disabled, row)
             })
             .collect();
 

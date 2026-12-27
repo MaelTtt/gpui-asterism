@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 
 use gpui::{App, ElementId, Entity, Global, IntoElement, Styled as _, Task, Window, canvas};
 
+use super::pointer_through::seen;
+
 /// The least time between two [timed](Endless::next_at) redraws.
 const TICK: Duration = Duration::from_nanos(1_000_000_000 / 60);
 
@@ -106,7 +108,7 @@ impl Endless {
 fn in_view(f: impl FnOnce(&mut Window, &mut App) + 'static) -> impl IntoElement {
     canvas(
         move |bounds, window, cx| {
-            if window.content_mask().bounds.intersects(&bounds) {
+            if seen(window).intersects(&bounds) {
                 f(window, cx);
             }
         },

@@ -97,6 +97,7 @@ mod outline;
 mod overflow_list;
 mod overlay;
 mod pagination;
+mod pointer_through;
 mod popover;
 mod power_search;
 mod progress_bar;

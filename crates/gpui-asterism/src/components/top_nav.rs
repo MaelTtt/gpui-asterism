@@ -38,6 +38,7 @@ use super::{
     mobile_nav::{MobileNav, ShellNav},
     nav_heading_menu::CloseHeadingMenu,
     padding_box,
+    pointer_through::pointer_through,
     popover::{FOCUS_IN_FRAMES, Layer, Placed, focus_first_tab_stop, place, resolve},
     side_nav::{SideNavMode, close_drawer_after},
     tooltip::entrance,
@@ -621,7 +622,7 @@ impl RenderOnce for TopNavItem {
             } else {
                 Role::Link
             };
-            dress
+            let item = dress
                 .put_on(div().id(self.id).test_support())
                 .role(role)
                 .aria_label(self.label)
@@ -630,8 +631,8 @@ impl RenderOnce for TopNavItem {
                 .children(children)
                 .children(ring)
                 .when(selected, |this| this.aria_current(AriaCurrent::Page))
-                .a11y_disabled(true)
-                .into_any_element()
+                .a11y_disabled(true);
+            pointer_through(true, item)
         } else {
             let acts = is_link || self.on_click.is_some();
             let on_click = close_drawer_after(self.on_click, is_link, cx);
