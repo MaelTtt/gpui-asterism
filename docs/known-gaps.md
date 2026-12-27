@@ -76,6 +76,8 @@ masks or slanting a font without italics.
   which moves what follows by under a pixel. A text cut short, as a
   `ChatToolCalls` target or a `Token` label, can lose one more character to
   it.
+- A word too long for its line breaks onto the next one, where a browser
+  lets it run out of its box unless the component says otherwise.
 - Italic text slants in the fonts themes set text in. In those of their
   headings, code and display text (Fraunces, Montserrat, JetBrains Mono and
   the like) it stays upright, where a browser slants it: they come without
