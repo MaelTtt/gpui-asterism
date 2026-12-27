@@ -21,6 +21,9 @@ for exploring: some cases then fail for the harness rather than the component
 (a `pointer` lands beside a control that moved, content the box cuts at its
 edge is counted on one side only). Give a real difference a case of its own.
 
+`--long` adds words to every text a case shows, for the same kind of search,
+and reports in `target/parity-long`. The two go together.
+
 `--rtl` sets `"rtl": true` on every case (below) and reports in
 `target/parity-rtl`, apart from the usual captures. Most of
 the components pass it, and CI does not run it. Such a case starts at its

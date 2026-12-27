@@ -15,7 +15,7 @@ use crate::util::{self, Combos, Result, install_node_tools, list, repo_root};
 /// which is the day before in zones behind it.
 const ZONE: &str = "UTC";
 
-/// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl] [--width 160]`
+/// `parity <Component|all> [--theme a,b] [--mode light,dark] [--case a,b] [--shard 1/4] [--fresh] [--rtl] [--long] [--width 160]`
 pub(crate) struct Args {
     component: String,
     combos: Combos,
@@ -29,6 +29,7 @@ pub(crate) struct Args {
 #[derive(Clone, Copy, Default)]
 struct Layout {
     rtl: bool,
+    long: bool,
     width: Option<u32>,
 }
 
@@ -38,6 +39,9 @@ impl Layout {
         let mut dir = "parity".to_owned();
         if self.rtl {
             dir.push_str("-rtl");
+        }
+        if self.long {
+            dir.push_str("-long");
         }
         if let Some(width) = self.width {
             dir.push_str(&format!("-{width}"));
@@ -62,6 +66,7 @@ impl Args {
                 Arg::Long("shard") => shard = Some(Shard::parse(&parser.value()?.string()?)?),
                 Arg::Long("fresh") => fresh = true,
                 Arg::Long("rtl") => layout.rtl = true,
+                Arg::Long("long") => layout.long = true,
                 Arg::Long("width") => layout.width = Some(parser.value()?.parse()?),
                 Arg::Value(value) if component.is_none() => component = Some(value.string()?),
                 _ => return Err(arg.unexpected().into()),
@@ -121,7 +126,7 @@ impl Shard {
 }
 
 /// `cargo xtask parity <Component|all> [--theme a,b] [--mode light,dark]
-/// [--case a,b] [--shard 1/4] [--fresh] [--rtl] [--width 160]`
+/// [--case a,b] [--shard 1/4] [--fresh] [--rtl] [--long] [--width 160]`
 ///
 /// Captures `parity/cases/<component>.json` with Astryx web in headless
 /// Chrome, then renders the same cases with gpui-asterism headless and compares,
@@ -130,8 +135,8 @@ impl Shard {
 /// Exits non-zero unless every case matches. A web capture is reused while
 /// nothing it depends on changed (see `web_key`); `--fresh` recaptures.
 /// `--case` renders and compares only the named cases. `--rtl` lays every
-/// case out right to left, and reports in `target/parity-rtl`; `--width`
-/// gives every case that width.
+/// case out right to left, and reports in `target/parity-rtl`; `--long` adds
+/// words to its texts, and `--width` gives every case that width.
 pub(crate) fn run(args: &Args) -> Result<()> {
     let root = repo_root();
     let parity = root.join("target").join(args.layout.dir());
@@ -416,7 +421,7 @@ fn snapshot(root: &Path, parity: &Path, name: &str, layout: Layout) -> Result<()
     let out = parity.join(name);
     let error = |e: &dyn std::fmt::Display| format!("{}: {e}", from.display());
     fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
-    if !layout.rtl && layout.width.is_none() {
+    if !layout.rtl && !layout.long && layout.width.is_none() {
         fs::copy(&from, out.join("cases.json")).map_err(|e| error(&e))?;
         return Ok(());
     }
@@ -425,6 +430,11 @@ fn snapshot(root: &Path, parity: &Path, name: &str, layout: Layout) -> Result<()
     for case in file["cases"].as_array_mut().into_iter().flatten() {
         if let Some(width) = layout.width {
             case["width"] = width.into();
+        }
+        if layout.long
+            && let Some(props) = case.get_mut("props")
+        {
+            lengthen(props);
         }
         if !layout.rtl {
             continue;
@@ -443,6 +453,44 @@ fn snapshot(root: &Path, parity: &Path, name: &str, layout: Layout) -> Result<()
     }
     fs::write(out.join("cases.json"), file.to_string()).map_err(|e| error(&e))?;
     Ok(())
+}
+
+/// The props that hold words a component shows.
+const WORDS: [&str; 15] = [
+    "actionLabel",
+    "body",
+    "caption",
+    "children",
+    "content",
+    "description",
+    "header",
+    "heading",
+    "label",
+    "message",
+    "placeholder",
+    "subheading",
+    "superheading",
+    "title",
+    "triggerLabel",
+];
+
+/// Adds words to every text in `props`.
+fn lengthen(props: &mut serde_json::Value) {
+    use serde_json::Value;
+    match props {
+        Value::Object(props) => {
+            for (name, value) in props {
+                match value {
+                    Value::String(text) if !text.is_empty() && WORDS.contains(&name.as_str()) => {
+                        text.push_str(" of the older ships still waiting in the harbor");
+                    }
+                    value => lengthen(value),
+                }
+            }
+        }
+        Value::Array(values) => values.iter_mut().for_each(lengthen),
+        _ => {}
+    }
 }
 
 pub(crate) fn parity_binary(root: &Path) -> PathBuf {

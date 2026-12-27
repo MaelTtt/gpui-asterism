@@ -3,6 +3,7 @@
   "cases": [
     {"name": "default", "width": 240, "props": {"label": "Upload", "value": 40}},
     {"name": "value-label", "width": 240, "props": {"label": "Upload", "value": 72, "hasValueLabel": true}},
+    {"name": "long-label", "width": 240, "props": {"label": "Uploading the photos of last summer", "value": 72, "hasValueLabel": true}},
     {"name": "custom-max", "width": 240, "props": {"label": "Disk usage", "value": 3.2, "max": 5, "hasValueLabel": true}},
     {"name": "empty", "width": 240, "props": {"label": "Not started", "value": 0, "hasValueLabel": true}},
     {"name": "full", "width": 240, "props": {"label": "Done", "value": 100}},

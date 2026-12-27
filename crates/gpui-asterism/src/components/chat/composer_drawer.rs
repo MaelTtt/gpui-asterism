@@ -239,6 +239,7 @@ impl RenderOnce for ChatComposerDrawer {
                         div()
                             .absolute()
                             .left(px(t.space.s4))
+                            .right(px(t.space.s4))
                             .top_0()
                             .flex()
                             .items_center()

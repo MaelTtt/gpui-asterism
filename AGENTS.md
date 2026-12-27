@@ -30,6 +30,7 @@ cargo xtask parity <Component|all>         # compare against Astryx web (parity/
 cargo xtask parity <Component> --case a,b  # only these cases; --fresh recaptures the web side
 cargo xtask parity <Component|all> --rtl   # every case laid out right to left (most of the components pass)
 cargo xtask parity <Component|all> --width 140  # every case in a narrow box, to find what does not shrink or wrap
+cargo xtask parity <Component|all> --long  # every text with words added, for the same
 cargo xtask shot [--theme a,b --mode dark] # headless gallery screenshots in target/shots
 cargo xtask shot --page templates/login    # a gallery page: components[/<Title>], templates[/<slug>], themes
 cargo xtask bench [name...]                # time frames (scrolling, typing...); --check compares allocations as CI does

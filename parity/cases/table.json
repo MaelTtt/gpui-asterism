@@ -1723,6 +1723,22 @@
       }
     },
     {
+      "name": "filter-long-header",
+      "width": 420,
+      "props": {
+        "columns": [
+          {"key": "name", "header": "Customer"},
+          {"key": "amount", "header": "Amount still to be paid this year", "align": "end", "filter": "amount"},
+          {"key": "region", "header": "Region of the first harbor", "align": "center", "filter": "region"}
+        ],
+        "data": [{"name": "Ada Lovelace", "amount": "1,500", "region": "EMEA"}],
+        "plugins": {"filtering": {"fields": {
+          "amount": {"type": "integer"},
+          "region": {"type": "string"}
+        }}}
+      }
+    },
+    {
       "name": "filter-popover-hover",
       "width": 560,
       "state": "hover",

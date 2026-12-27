@@ -22,6 +22,9 @@
     {"name": "collapsed-label", "width": 360, "props": {"count": 12, "label": "Files", "defaultIsCollapsed": true}, "children": [
       {"component": "Token", "props": {"label": "notes.md"}}
     ]},
+    {"name": "collapsed-long-label", "width": 240, "props": {"count": 12, "label": "Files of the older ships in the harbor", "defaultIsCollapsed": true}, "children": [
+      {"component": "Token", "props": {"label": "notes.md"}}
+    ]},
     {"name": "collapsed-summary", "width": 360, "props": {"count": 2, "isCollapsed": true, "collapsedSummary": {"component": "Badge", "props": {"label": "Two files", "variant": "blue"}}}, "children": [
       {"component": "Token", "props": {"label": "notes.md"}}
     ]},

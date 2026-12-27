@@ -372,7 +372,10 @@ impl RenderOnce for ProgressBar {
                         div()
                             .flex()
                             .justify_between()
-                            .items_baseline()
+                            // Astryx lines up the baselines of the first
+                            // lines, which are as high as each other; the
+                            // baseline of a GPUI text is its last line's.
+                            .items_start()
                             .type_style(&t.text.body)
                             .when(!self.label_hidden, |this| {
                                 this.child(

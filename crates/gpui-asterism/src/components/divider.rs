@@ -131,6 +131,7 @@ impl RenderOnce for Divider {
             .when_some(label, |this, label| {
                 this.child(
                     div()
+                        .flex_none()
                         .when(vertical, |this| this.py(px(t.space.s3)))
                         .when(!vertical, |this| this.px(px(t.space.s3)))
                         .font_stack(theme.body_font())

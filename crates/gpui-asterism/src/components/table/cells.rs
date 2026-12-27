@@ -110,9 +110,9 @@ fn render_cell_content(
             .min_w_0()
             .flex()
             .map(|this| match align {
-                TableColumnAlign::Start => this.justify_start(),
-                TableColumnAlign::Center => this.justify_center(),
-                TableColumnAlign::End => this.justify_end(),
+                TableColumnAlign::Start => this.justify_start().text_left(),
+                TableColumnAlign::Center => this.justify_center().text_center(),
+                TableColumnAlign::End => this.justify_end().text_right(),
             })
             .child(el)
             .into_any_element(),
@@ -493,6 +493,11 @@ pub(super) fn render_header_cell(
         .pb(px(pad_b))
         .pl(px(pad_l))
         .pr(px(pad_r))
+        .map(|this| match align {
+            TableColumnAlign::Start => this.text_left(),
+            TableColumnAlign::Center => this.text_center(),
+            TableColumnAlign::End => this.text_right(),
+        })
         .child(inner);
 
     let cell = mirror::TableHead::new(id, col_idx + 1)

@@ -5,6 +5,7 @@
     {"name": "strong", "props": {"variant": "strong", "style": {"width": 200}}},
     {"name": "label", "props": {"label": "or", "style": {"width": 200}}},
     {"name": "strong-label", "props": {"label": "Continue with", "variant": "strong", "style": {"width": 240}}},
+    {"name": "long-label", "props": {"label": "Continue with another harbor", "style": {"width": 160}}},
     {"name": "shrunk-label", "props": {"label": "or"}},
     {"name": "vertical", "props": {"orientation": "vertical", "style": {"height": 80}}},
     {"name": "vertical-label", "props": {"orientation": "vertical", "label": "or", "style": {"height": 120}}}
