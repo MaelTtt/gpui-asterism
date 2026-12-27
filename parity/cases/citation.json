@@ -4,6 +4,7 @@
     {"name": "label", "props": {"number": 1, "source": {"title": "Annual report"}}},
     {"name": "label-no-title", "props": {"number": 3, "source": {}}},
     {"name": "label-truncated", "props": {"number": 2, "source": {"title": "Quarterly financial results and outlook for investors"}}},
+    {"name": "label-tight-row", "width": 120, "props": {"number": 2, "source": {"title": "Quarterly financial results"}}},
     {"name": "label-icon", "props": {"number": 4, "source": {"title": "Design notes", "icon": {"component": "Skeleton", "props": {"width": 10, "height": 10, "radius": 1}}}}},
     {"name": "linked", "props": {"number": 1, "source": {"title": "Annual report", "url": "https://example.com/report"}}},
     {"name": "linked-hover", "state": "hover", "props": {"number": 1, "source": {"title": "Annual report", "url": "https://example.com/report"}}},

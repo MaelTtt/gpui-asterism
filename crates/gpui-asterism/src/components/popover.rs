@@ -597,6 +597,7 @@ pub(super) fn capped(
 pub(super) struct PopupTrigger {
     draw: Box<dyn FnOnce(HasPopup, bool) -> AnyElement>,
     refuses: bool,
+    shrinks: bool,
 }
 
 impl PopupTrigger {
@@ -613,6 +614,9 @@ impl PopupTrigger {
                     .map(IconButton::refuses_press)
             })
             .unwrap_or(false);
+        let shrinks = any
+            .downcast_ref::<Button>()
+            .is_some_and(|button| !button.is_icon_only());
         let draw = Box::new(move |popup, open| {
             let mut trigger = Some(trigger);
             if let Some(button) = take::<Button>(&mut trigger) {
@@ -623,7 +627,16 @@ impl PopupTrigger {
             }
             trigger.map_or_else(|| Empty.into_any_element(), IntoElement::into_any_element)
         });
-        Self { draw, refuses }
+        Self {
+            draw,
+            refuses,
+            shrinks,
+        }
+    }
+
+    /// Whether the trigger is a button that cuts its label in a tight row.
+    pub(super) fn shrinks(&self) -> bool {
+        self.shrinks
     }
 
     /// Whether the trigger is a button that takes no press now, so it opens

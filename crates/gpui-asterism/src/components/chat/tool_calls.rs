@@ -18,7 +18,7 @@ use crate::{
         icon::{Glyph, current_color_icon, turned},
         truncate::truncated_line,
         unfold::Unfold,
-        wrapped_text::exact_line,
+        wrapped_text::{exact_line, wrapped_text},
     },
     i18n::translate,
     theme::{ActiveTheme as _, ColorExt as _},
@@ -561,7 +561,7 @@ impl RenderOnce for ChatToolCalls {
                     .into_any_element(),
                 div()
                     .font_weight(gpui::FontWeight(t.font.weight.medium))
-                    .child(heading.clone())
+                    .child(wrapped_text(heading.clone()))
                     .into_any_element(),
                 // Astryx's count stays as an empty item, with its gap.
                 div().flex_none().into_any_element(),

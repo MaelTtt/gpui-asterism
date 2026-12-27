@@ -136,7 +136,6 @@ impl RenderOnce for Citation {
             .when(!linked, |this| this.disabled(true))
             .relative()
             .flex()
-            .flex_none()
             .items_center()
             .font_stack(theme.body_font())
             .type_style(&t.text.supporting)

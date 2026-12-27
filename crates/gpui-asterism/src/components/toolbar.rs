@@ -13,7 +13,7 @@ use crate::mirror::{self, Div, div};
 
 use super::{
     Button, ElementSize, IconButton, OverflowList, Section, SectionDivider, SectionVariant,
-    SpacingStep, Tab, TabList, one_stop::OneTabStop,
+    SpacingStep, Tab, TabList, centered_bar::CenteredBar, one_stop::OneTabStop,
 };
 use crate::{
     container::{AlignsEdges, publish_scoped, publish_size},
@@ -182,23 +182,21 @@ impl Styled for Toolbar {
 }
 
 /// A lane holding `items`, pulled out by `inset` on the side whose edge
-/// control is edge compensated. Also returns how far it is pulled out.
-fn lane(items: Vec<LaneItem>, gap: f32, inset: f32) -> (Div, f32) {
+/// control is edge compensated.
+fn lane(items: Vec<LaneItem>, gap: f32, inset: f32) -> Div {
     let first = items.first().is_some_and(|item| item.edge);
     let last = items.last().is_some_and(|item| item.edge);
-    let pulled = inset * (f32::from(u8::from(first)) + f32::from(u8::from(last)));
-    let lane = div()
+    div()
         .flex()
         .items_center()
         .gap(px(gap))
         .when(first, |this| this.ml(px(-inset)))
         .when(last, |this| this.mr(px(-inset)))
-        .children(items.into_iter().map(|item| item.element));
-    (lane, pulled)
+        .children(items.into_iter().map(|item| item.element))
 }
 
 impl RenderOnce for Toolbar {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let gap = self.gap.unwrap_or(SpacingStep::S1).px(&t);
         let vertical = self.orientation == Axis::Vertical;
@@ -215,37 +213,23 @@ impl RenderOnce for Toolbar {
 
         let mut lanes: Vec<AnyElement> = Vec::new();
         if three_lane {
-            // Each side lane grows from nothing, so the two share what the
-            // center leaves equally and the center stays at the middle. A
-            // lane pulled out by edge compensation starts from that width,
-            // which gives the pull back. A side lane keeps its controls on one
-            // line, so the row wraps before it would.
-            let (start, pulled) = lane(self.start, gap, inset);
-            lanes.push(
-                start
-                    .flex_grow(1.0)
-                    .flex_shrink(1.0)
-                    .flex_basis(px(pulled))
-                    .into_any_element(),
-            );
-            lanes.push(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(gap))
-                    .min_w(px(0.0))
-                    .children(self.center.into_iter().map(|item| item.element))
-                    .into_any_element(),
-            );
-            let (end, pulled) = lane(self.end, gap, inset);
-            lanes.push(
-                end.justify_end()
-                    .flex_grow(1.0)
-                    .flex_shrink(1.0)
-                    .flex_basis(px(pulled))
-                    .into_any_element(),
-            );
+            // The bar's regions hold the lanes edge compensation pulls out,
+            // so the two still share the row equally.
+            let center = div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap(px(gap))
+                .children(self.center.into_iter().map(|item| item.element));
+            let regions = [
+                lane(self.start, gap, inset).flex_wrap(),
+                center,
+                lane(self.end, gap, inset).flex_wrap().justify_end(),
+            ];
+            let bar = CenteredBar::new((self.id.clone(), "width"), regions, window, cx)
+                .gap(px(gap))
+                .when(vertical, CenteredBar::stretched);
+            lanes.push(bar.into_any_element());
         } else {
             // A lane keeps its controls on one line up to the toolbar's width
             // (CSS `min-width: fit-content`), so the row wraps first. CSS caps
@@ -263,8 +247,7 @@ impl RenderOnce for Toolbar {
                     .into_any_element()
             };
             if has_start {
-                let (start, _) = lane(self.start, gap, inset);
-                let start = start.when(folds, |this| this.min_w_0());
+                let start = lane(self.start, gap, inset).when(folds, |this| this.min_w_0());
                 lanes.push(if two_lane && folds {
                     // It takes all the room the end lane leaves, and the
                     // list in it folds to that.
@@ -281,12 +264,11 @@ impl RenderOnce for Toolbar {
                 });
             }
             if has_end {
-                let (end, _) = lane(self.end, gap, inset);
                 // Astryx's end-only rule (`margin-inline-start: auto`) is
                 // undone by the edge compensation applied after it, whose
                 // unmatched margin is `null`: an end lane alone sits at
                 // the start, as there.
-                let end = end.justify_end();
+                let end = lane(self.end, gap, inset).justify_end();
                 lanes.push(if two_lane {
                     fit(end, true)
                 } else {

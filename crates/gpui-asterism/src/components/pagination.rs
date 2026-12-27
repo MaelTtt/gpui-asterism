@@ -439,47 +439,44 @@ impl RenderOnce for Pagination {
                 .into_any_element()
         };
 
-        let indicator: Option<AnyElement> = match self.variant {
-            PaginationVariant::Pages => total.map(|total| {
-                let ellipsis_box = px(size.element(&t));
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_center()
-                    .gap(px(t.space.s1))
-                    .children(
-                        page_range(page, total, self.sibling_count)
-                            .into_iter()
-                            .enumerate()
-                            .map(|(i, item)| match item {
-                                PageRangeItem::Ellipsis => secondary("…".into())
-                                    .id(named(format!("ellipsis-{i}").into()))
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .min_w(ellipsis_box)
-                                    .min_h(ellipsis_box)
-                                    .into_any_element(),
-                                PageRangeItem::Page(n) => {
-                                    let change = change.clone();
-                                    Button::new(
-                                        named(format!("page-{n}").into()),
-                                        tr("@astryx.pagination.goToPage", &[("page", n.into())]),
-                                    )
-                                    .shown_label(n.to_string())
-                                    .variant(ButtonVariant::Ghost)
-                                    .size(size)
-                                    .disabled(disabled)
-                                    .when(n == page, |this| {
-                                        this.fill(c.neutral).current(AriaCurrent::Page)
-                                    })
-                                    .on_click(move |_, window, cx| change(n, window, cx))
-                                    .into_any_element()
-                                }
-                            }),
+        // In the row of the arrows, to wrap with them.
+        let pages = total
+            .filter(|_| self.variant == PaginationVariant::Pages)
+            .map(|total| page_range(page, total, self.sibling_count))
+            .unwrap_or_default()
+            .into_iter()
+            .enumerate()
+            .map(|(i, item)| match item {
+                PageRangeItem::Ellipsis => {
+                    let side = px(size.element(&t));
+                    secondary("…".into())
+                        .id(named(format!("ellipsis-{i}").into()))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .min_w(side)
+                        .min_h(side)
+                        .into_any_element()
+                }
+                PageRangeItem::Page(n) => {
+                    let change = change.clone();
+                    Button::new(
+                        named(format!("page-{n}").into()),
+                        tr("@astryx.pagination.goToPage", &[("page", n.into())]),
                     )
+                    .shown_label(n.to_string())
+                    .variant(ButtonVariant::Ghost)
+                    .size(size)
+                    .disabled(disabled)
+                    .when(n == page, |this| {
+                        this.fill(c.neutral).current(AriaCurrent::Page)
+                    })
+                    .on_click(move |_, window, cx| change(n, window, cx))
                     .into_any_element()
-            }),
+                }
+            });
+        let indicator: Option<AnyElement> = match self.variant {
+            PaginationVariant::Pages | PaginationVariant::None => None,
             PaginationVariant::Count => self.total_items.map(|items| {
                 let from = (page - 1).saturating_mul(page_size) + 1;
                 let to = page.saturating_mul(page_size).min(items);
@@ -594,7 +591,6 @@ impl RenderOnce for Pagination {
                         .into_any_element(),
                 )
             }
-            PaginationVariant::None => None,
         };
 
         let page_sizes = (!self.page_size_options.is_empty()).then(|| {
@@ -653,6 +649,7 @@ impl RenderOnce for Pagination {
                 previous_target,
                 has_previous,
             ))
+            .children(pages)
             .children(indicator)
             .child(nav(
                 "next",

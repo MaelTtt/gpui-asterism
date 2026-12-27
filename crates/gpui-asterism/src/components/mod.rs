@@ -18,6 +18,7 @@ mod calendar_popup;
 mod card;
 mod carousel;
 mod center;
+mod centered_bar;
 mod chat;
 mod checkbox;
 mod checkbox_list;

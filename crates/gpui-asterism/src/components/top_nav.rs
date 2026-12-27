@@ -9,14 +9,14 @@ use std::{
 
 use asterism_tokens::{Component, Property, Tokens, TypeStyle};
 use gpui::{
-    Anchor, AnyElement, App, AvailableSpace, Bounds, ClickEvent, CursorStyle, Element, ElementId,
-    Entity, FlexWrap, FocusHandle, GlobalElementId, InspectorElementId, InteractiveElement,
-    IntoElement, LayoutId, ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role,
-    SharedString, Size, StatefulInteractiveElement, Style, StyleRefinement, Styled, Window,
+    Anchor, AnyElement, App, Bounds, ClickEvent, CursorStyle, Element, ElementId, Entity,
+    FocusHandle, GlobalElementId, InspectorElementId, InteractiveElement, IntoElement, LayoutId,
+    ParentElement, Pixels, Point, Refineable as _, RenderOnce, Role, SharedString, Size,
+    StatefulInteractiveElement, Style, StyleRefinement, Styled, Window,
     base::{A11yDisabledExt as _, LayoutDirection, Popover, TestSupportExt as _, actions::Confirm},
     canvas,
     prelude::FluentBuilder as _,
-    px, relative, size,
+    px,
 };
 
 use crate::{
@@ -29,6 +29,7 @@ use super::{
     Divider, ElementSize, Link, MobileNavToggle, NavIcon, PopoverAlignment, PopoverPlacement, Text,
     TextColor, TextSize, TextWeight, ThemedBox,
     app_shell::Builder,
+    centered_bar::CenteredBar,
     drop_shadows,
     focus::{ControlFocus, INERT, stands_alone},
     href::{MiddleClick as _, is_safe_url, open_href},
@@ -58,9 +59,6 @@ use crate::{
 const MENU_OVERLAP: f32 = 8.0;
 /// Astryx's default `Icon` size (`md`), in rem.
 const ICON_SIZE: f32 = 1.25;
-/// The share of the free width a bar's center takes before its sides
-/// (`styles.centerContent` in `TopNav.tsx`).
-const CENTER_GROW: f32 = 1000.0;
 
 type ClickHandler = Rc<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
 
@@ -395,162 +393,15 @@ impl RenderOnce for TopNav {
                     PopoverAlignment::Center,
                     self.center_content,
                 ));
-            let width = window
-                .use_keyed_state((self.id, "width"), cx, |_, _| Rc::new(Cell::new(None)))
-                .read(cx)
-                .clone();
-            nav.child(CenteredBar {
-                regions: [start, center, end]
-                    .map(|region| region.flex_grow(1.0).min_w_0().into_any_element())
-                    .map(mirror::child),
-                width,
-            })
+            nav.child(CenteredBar::new(
+                (self.id, "width"),
+                [start, center, end],
+                window,
+                cx,
+            ))
         };
         nav.style().refine(&self.style);
         scope(scoped, nav)
-    }
-}
-
-/// The three regions of a bar with content at its middle. The outer two
-/// share the free width equally, each at least as wide as its content on one
-/// line, so the middle one is centered until they leave it no room; the bar
-/// wraps when the three do not fit (`styles.leftSection`, `centerContent`
-/// and `rightSection` in `TopNav.tsx`).
-///
-/// GPUI has no `fit-content` or `min-content` sizes, so it measures each
-/// region before asking for the bar's own layout.
-struct CenteredBar {
-    regions: [AnyElement; 3],
-    /// The bar's width in the last frame, which a region is never wider
-    /// than.
-    width: Rc<Cell<Option<Pixels>>>,
-}
-
-impl CenteredBar {
-    /// The width `region` takes on its own in `space`. It is measured in a
-    /// box of its own, as GPUI keeps the position a node was first read at.
-    fn measure(
-        region: LayoutId,
-        space: AvailableSpace,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Pixels {
-        let style = Style {
-            display: gpui::Display::Flex,
-            ..Style::default()
-        };
-        let probe = window.request_layout(style, [region], cx);
-        window.compute_layout(probe, size(space, AvailableSpace::MaxContent), cx);
-        window.layout_bounds(probe).size.width
-    }
-}
-
-impl Element for CenteredBar {
-    /// The widest region's own width.
-    type RequestLayoutState = Pixels;
-    type PrepaintState = ();
-
-    fn id(&self) -> Option<ElementId> {
-        None
-    }
-
-    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
-        None
-    }
-
-    fn request_layout(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        window: &mut Window,
-        cx: &mut App,
-    ) -> (LayoutId, Pixels) {
-        let [start, center, end] = self
-            .regions
-            .each_mut()
-            .map(|region| region.request_layout(window, cx));
-        let [start_width, center_width, end_width] = [start, center, end]
-            .map(|region| Self::measure(region, AvailableSpace::MaxContent, window, cx));
-        let center_min = Self::measure(center, AvailableSpace::MinContent, window, cx);
-        let room = self
-            .width
-            .get()
-            .unwrap_or_else(|| window.viewport_size().width);
-        let item = |grow: f32, basis: Pixels, min: Pixels, max: Option<Pixels>| Style {
-            display: gpui::Display::Flex,
-            flex_grow: grow,
-            flex_shrink: 1.0,
-            flex_basis: basis.into(),
-            min_size: Size {
-                width: min.into(),
-                ..Style::default().min_size
-            },
-            max_size: Size {
-                width: max.map_or(gpui::Length::Auto, Into::into),
-                ..Style::default().max_size
-            },
-            ..Style::default()
-        };
-        let items = [
-            (start, item(1.0, px(0.0), start_width.min(room), None)),
-            (
-                center,
-                item(CENTER_GROW, center_min, px(0.0), Some(center_width)),
-            ),
-            (end, item(1.0, px(0.0), end_width.min(room), None)),
-        ]
-        .map(|(region, style)| window.request_layout(style, [region], cx));
-        let bar = Style {
-            display: gpui::Display::Flex,
-            flex_wrap: FlexWrap::Wrap,
-            align_items: Some(gpui::AlignItems::Center),
-            size: Size {
-                width: relative(1.0).into(),
-                ..Style::default().size
-            },
-            ..Style::default()
-        };
-        let widest = start_width.max(end_width);
-        (window.request_layout(bar, items, cx), widest)
-    }
-
-    fn prepaint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        bounds: Bounds<Pixels>,
-        widest: &mut Pixels,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        let width = bounds.size.width;
-        let last = self
-            .width
-            .replace(Some(width))
-            .unwrap_or_else(|| window.viewport_size().width);
-        if last != width && *widest > last.min(width) {
-            window.request_animation_frame();
-        }
-        mirror::inside(bounds, || {
-            for region in &mut self.regions {
-                region.prepaint(window, cx);
-            }
-        });
-    }
-
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut Pixels,
-        (): &mut (),
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        for region in &mut self.regions {
-            region.paint(window, cx);
-        }
     }
 }
 

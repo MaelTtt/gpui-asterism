@@ -34,6 +34,8 @@
     {"name": "width", "props": {"label": "Save", "variant": "primary", "width": 200}},
     {"name": "width-icon-secondary", "props": {"label": "Add", "icon": "+", "variant": "secondary", "size": "lg", "width": 240}},
     {"name": "width-loading", "props": {"label": "Save", "variant": "primary", "isLoading": true, "width": 200}},
+    {"name": "tight-row", "width": 100, "props": {"label": "Save changes now", "icon": "+", "variant": "primary"}},
+    {"name": "tight-row-tooltip", "width": 100, "props": {"label": "Save changes now", "tooltip": "Saves the draft"}},
     {"name": "width-narrow", "props": {"label": "Save changes now", "width": 80}},
     {"name": "end-content-dot", "props": {"label": "Deploy", "variant": "primary", "endContent": {"component": "StatusDot", "props": {"variant": "success", "label": "Ready"}}}},
     {"name": "end-content-spinner", "props": {"label": "Syncing", "size": "sm", "endContent": {"component": "Spinner", "props": {"size": "sm", "shade": "inherit"}}}},

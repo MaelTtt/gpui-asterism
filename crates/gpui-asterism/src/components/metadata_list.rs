@@ -17,7 +17,7 @@ use super::{
     AstryxValue as _, astryx_values,
     chrome_line::ChromeLine,
     focus::ControlFocus,
-    wrapped_text::{read_content, wrapped_text},
+    wrapped_text::{WrappedText, exact_line, read_content, wrapped_text},
 };
 use crate::{
     AsterismStyled as _,
@@ -332,7 +332,7 @@ impl RenderOnce for MetadataList {
 
         let label_color = t.color.text_secondary.hsla();
         let value_color = t.color.text_primary.hsla();
-        let label_content = |index: usize, item_label: SharedString, icon: Option<AnyElement>| {
+        let label_content = |index: usize, text: WrappedText, icon: Option<AnyElement>| {
             let has_icon = icon.is_some();
             let measures = measures.clone();
             div()
@@ -356,7 +356,7 @@ impl RenderOnce for MetadataList {
                             .child(icon),
                     )
                 })
-                .child(wrapped_text(item_label).read_with(read[index].clone()))
+                .child(text.read_with(read[index].clone()))
         };
         let stacked = |index: usize, item: MetadataListItem| {
             div()
@@ -368,18 +368,27 @@ impl RenderOnce for MetadataList {
                     body(&t)
                         .font_weight(medium)
                         .text_color(label_color)
-                        .child(label_content(index, item.label, item.icon)),
+                        .child(label_content(index, wrapped_text(item.label), item.icon)),
                 )
                 .child(body(&t).text_color(value_color).children(item.value))
         };
+        let fitted = matches!(self.columns, MetadataListColumns::Count(n) if n > 1)
+            || (self.columns != MetadataListColumns::Multi && self.label_width.is_none());
         let side_label = |index: usize, item_label: SharedString, icon: Option<AnyElement>| {
+            // A column as wide as its widest label wraps none of them, also
+            // where GPUI rounds its width down.
+            let text = if fitted {
+                exact_line(item_label)
+            } else {
+                wrapped_text(item_label)
+            };
             body(&t)
                 .font_weight(medium)
                 .text_color(label_color)
                 .min_h(px(SIDE_MIN_HEIGHT))
                 .flex()
                 .items_center()
-                .child(label_content(index, item_label, icon))
+                .child(label_content(index, text, icon))
         };
         let side_value = |value: Vec<AnyElement>| {
             body(&t)

@@ -10,6 +10,8 @@
     {"name": "description", "props": {"label": "Bio", "value": "Mathematician.", "description": "Shown on your profile.", "width": 320}},
     {"name": "optional", "props": {"label": "Notes", "value": "", "isOptional": true, "width": 320}},
     {"name": "required", "props": {"label": "Notes", "value": "Ada", "isRequired": true, "width": 320}},
+    {"name": "placeholder-wraps", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself and what you would like to work on", "width": 240}},
+    {"name": "placeholder-cut-disabled", "props": {"label": "Bio", "value": "", "placeholder": "Tell us about yourself and what you would like to work on", "rows": 1, "isDisabled": true, "width": 240}},
     {"name": "label-hidden", "props": {"label": "Message", "value": "", "placeholder": "Write a message", "isLabelHidden": true, "width": 320}},
     {"name": "rows-1", "props": {"label": "Bio", "value": "Ada", "rows": 1, "width": 320}},
     {"name": "rows-6", "props": {"label": "Bio", "value": "Ada", "rows": 6, "width": 320}},

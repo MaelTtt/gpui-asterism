@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use asterism_tokens::{Component, Property, TypeStyle};
+use asterism_tokens::{Component, Property, Tokens, TypeStyle};
 use gpui::{
     AnyElement, App, AppContext as _, Bounds, CursorStyle, Edges, ElementId, EmptyView,
     Focusable as _, Font, FontWeight, Hsla, InteractiveElement as _, IntoElement, MouseButton,
@@ -341,6 +341,21 @@ fn line_width(
         .width
 }
 
+/// The placeholder of an empty text of several lines, over the box the caller
+/// places. The engine draws a placeholder on one line, cut at the box's end,
+/// where a browser wraps it.
+pub(super) fn wrapped_placeholder(
+    text: SharedString,
+    disabled: bool,
+    t: &Tokens,
+) -> crate::mirror::Div {
+    let color = t.color.text_secondary.hsla();
+    div()
+        .absolute()
+        .text_color(if disabled { color.opacity(0.5) } else { color })
+        .child(wrapped_text(text).said_elsewhere())
+}
+
 impl RenderOnce for TextArea {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let base = cx.tokens();
@@ -433,6 +448,8 @@ impl RenderOnce for TextArea {
         };
         slot.update(cx, |slot, cx| slot.sync(sync, window, cx));
         let editor = slot.read(cx).editor.clone();
+        let placeholder = Some(f.placeholder.clone())
+            .filter(|text| !text.is_empty() && editor.read(cx).value().is_empty());
 
         let focus = editor.read(cx).focus_handle(cx);
         let label_press = LabelPress::focus(focus.clone());
@@ -500,8 +517,20 @@ impl RenderOnce for TextArea {
             .child(frame.render(&t, group))
             .child(
                 div()
+                    .relative()
                     .h(px(text_height))
                     .mr(px(-overhang))
+                    .when_some(placeholder, |this, placeholder| {
+                        // Behind the caret, and cut where the text would be.
+                        this.child(
+                            wrapped_placeholder(placeholder, disabled, &t)
+                                .top(px(pad_block))
+                                .bottom_0()
+                                .left(px(pad_start))
+                                .right(px(pad_end + overhang))
+                                .overflow_hidden(),
+                        )
+                    })
                     .child(slot.read(cx).with_menu(Textarea::new(&editor))),
             )
             // Overlays sit in the wrapper's padding box, at the text's

@@ -36,6 +36,7 @@
     {"name": "disabled-message", "props": {"label": "Notifications", "value": false, "isDisabled": true, "disabledMessage": "Turned off for your organization."}},
     {"name": "loading-off", "props": {"label": "Saving", "value": false, "isLoading": true}},
     {"name": "loading-on", "props": {"label": "Saving", "value": true, "isLoading": true}},
+    {"name": "tight-row", "width": 160, "props": {"label": "Sync", "description": "Keeps this folder the same on every device", "value": true}},
     {"name": "sm-loading", "props": {"label": "Saving", "value": true, "size": "sm", "isLoading": true}},
     {"name": "width", "props": {"label": "Wi-Fi", "value": true, "width": 320}}
   ]

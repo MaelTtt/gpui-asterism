@@ -297,6 +297,8 @@ impl RenderOnce for Card {
             });
         let card = div()
             .relative()
+            // As Astryx's: wide content is cut, rather than widening a row.
+            .min_w_0()
             .flex()
             .flex_col()
             .pt(px(top))

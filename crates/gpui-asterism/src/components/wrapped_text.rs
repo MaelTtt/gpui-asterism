@@ -907,7 +907,7 @@ impl Element for WrappedText {
             move |known, available, window, _| {
                 let width = known.width.or(match available.width {
                     AvailableSpace::Definite(room) => Some(room),
-                    AvailableSpace::MinContent if fit == Fit::Exact => {
+                    AvailableSpace::MinContent if fit != Fit::ExactLine && measured.wraps => {
                         Some(measured.longest_word(window))
                     }
                     _ => None,

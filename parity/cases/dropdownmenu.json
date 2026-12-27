@@ -2,6 +2,14 @@
   "component": "DropdownMenu",
   "cases": [
     {
+      "name": "tight-row",
+      "width": 130,
+      "props": {"button": {"label": "Actions for the selection"}},
+      "children": [
+        {"component": "DropdownMenuItem", "props": {"label": "Edit"}}
+      ]
+    },
+    {
       "name": "closed",
       "props": {"button": {"label": "Actions"}},
       "children": [

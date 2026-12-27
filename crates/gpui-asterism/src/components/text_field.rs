@@ -623,7 +623,7 @@ fn accessibility(config: &EngineConfig, role: gpui::Role) -> InputAccessibility 
 /// The placeholder as the editor draws it. The editor orders a line by its
 /// first letter, so right to left a mark goes first for the punctuation to
 /// fall where the page's direction puts it.
-pub(super) fn shown_placeholder(placeholder: &SharedString, right_to_left: bool) -> SharedString {
+fn shown_placeholder(placeholder: &SharedString, right_to_left: bool) -> SharedString {
     if right_to_left && !placeholder.is_empty() {
         format!("\u{200f}{placeholder}").into()
     } else {
@@ -730,14 +730,8 @@ impl Engine for TextareaState {
         self.value()
     }
 
-    fn configure(
-        &mut self,
-        config: &EngineConfig,
-        window: &mut Window,
-        cx: &mut Context<'_, Self>,
-    ) {
-        let placeholder = shown_placeholder(&config.placeholder, config.right_to_left);
-        self.set_placeholder(placeholder, window, cx);
+    fn configure(&mut self, config: &EngineConfig, _: &mut Window, cx: &mut Context<'_, Self>) {
+        // The field draws its placeholder (`wrapped_placeholder`).
         self.set_rows(config.rows, cx);
         self.set_disabled(config.disabled, cx);
         self.set_readonly(config.read_only, cx);

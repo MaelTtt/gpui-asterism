@@ -17,6 +17,12 @@
       "children": "Judging by typography"
     },
     {
+      "name": "text-trigger-wraps",
+      "width": 110,
+      "props": {"content": "Helpful tooltip text"},
+      "children": "Judging by typography and layout"
+    },
+    {
       "name": "text-trigger-plain",
       "props": {"content": "Helpful tooltip text", "hasHoverIndication": false},
       "children": "No underline"

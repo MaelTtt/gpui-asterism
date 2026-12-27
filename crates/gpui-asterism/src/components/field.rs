@@ -321,7 +321,7 @@ impl Field {
                 div()
                     .flex()
                     .flex_col_reverse()
-                    .child(entry.play(attached_status(status, cx).when(beside, fill_only)))
+                    .child(entry.play(attached_status(status, cx)))
                     .child(control)
                     .into_any_element(),
                 None,
@@ -372,8 +372,8 @@ impl Field {
             .filter(|_| !self.label_hidden)
             .map(|description| pressable(supporting_text(description, &t, cx), "description"));
         let label = (!self.label_hidden).then(|| {
-            let text: fn(SharedString) -> WrappedText =
-                if beside { exact_text } else { wrapped_text };
+            // The column of controls starts where the longest label ends.
+            let text = if beside { exact_text } else { wrapped_text };
             let label = field_label(
                 self.label,
                 self.disabled,
@@ -447,18 +447,17 @@ fn horizontal_labels(
     let input_cell = div().flex().flex_col().children(said);
     match placement {
         // The labels leave the controls their least width, which in a
-        // browser is a text input's. GPUI takes a text's to be all of it on
-        // one line, where CSS takes its longest word, so what holds text
-        // that wraps has no say here.
+        // browser is a text input's: any other control only fills the column.
         LabelPlacement::Beside(grid) => {
             let input_cell = input_cell
-                .children(description.map(fill_only))
+                .children(description)
                 .child(if sizes_column {
                     control
                 } else {
-                    fill_only(div().flex().flex_col().child(control)).into_any_element()
+                    let control = div().flex().flex_col().child(control);
+                    control.w_0().min_w_full().into_any_element()
                 })
-                .children(detached.map(fill_only));
+                .children(detached);
             div().child(label_row(grid, label_cell, input_cell))
         }
         LabelPlacement::Above => div()
@@ -477,11 +476,6 @@ fn horizontal_labels(
     }
 }
 
-/// `this` as wide as its parent, whose width it has no part in.
-fn fill_only<S: Styled>(this: S) -> S {
-    this.w_0().min_w_full()
-}
-
 /// The visible label beside a checkbox or switch, or above a field, as
 /// Astryx's `FieldLabel` draws it: label type in medium, secondary text,
 /// disabled text when the control is disabled (the control's own dimming
@@ -495,8 +489,7 @@ pub(crate) fn marked_field_label(
     icon: Option<AnyElement>,
     cx: &App,
 ) -> Div {
-    // In a row, only an exact text gets as narrow as its longest word.
-    field_label(label, disabled, optionality, icon, exact_text, cx)
+    field_label(label, disabled, optionality, icon, wrapped_text, cx)
 }
 
 /// [`marked_field_label`], its texts drawn by `text`.
@@ -505,7 +498,7 @@ fn field_label(
     disabled: bool,
     optionality: Optionality,
     icon: Option<AnyElement>,
-    text: impl Fn(SharedString) -> WrappedText,
+    text: fn(SharedString) -> WrappedText,
     cx: &App,
 ) -> Div {
     let theme = cx.theme();
@@ -618,6 +611,7 @@ pub(crate) fn attached_status(status: AttachedStatus, cx: &App) -> Div {
         .unwrap_or(fill);
     let radius = t.radius.element;
     div()
+        .min_w_0()
         .mt(px(-status.overlap))
         .pt(px(status.overlap + t.space.s2))
         .pb(px(t.space.s2))
@@ -661,6 +655,7 @@ pub(crate) fn detached_status(
     let icon_size = icon_themed.length(Property::FontSize).unwrap_or(16.0);
     let icons = &cx.theme().astryx().icons;
     div()
+        .min_w_0()
         .mt(px(margin_top))
         .py(px(t.space.s2))
         .px(px(t.space.s2))

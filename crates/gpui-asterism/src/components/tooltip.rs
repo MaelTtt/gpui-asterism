@@ -29,7 +29,6 @@ use super::{
     popover::ExactPlace,
     search_list::plain_text,
     skip_ink::Outlines,
-    truncate::line_width,
     wrapped_text::{shown_lines, wrapped_content, wrapped_text},
 };
 use crate::{
@@ -133,6 +132,8 @@ pub struct Tooltip {
     /// The trigger is one line of inline text: the layer places itself
     /// from the text's content area, as from an inline element's box.
     inline_trigger: bool,
+    /// The trigger gets narrower than its content in a tight row.
+    trigger_shrinks: bool,
 }
 
 impl Tooltip {
@@ -170,7 +171,15 @@ impl Tooltip {
             dismissals: 0,
             kind: LayerKind::Tooltip,
             inline_trigger: false,
+            trigger_shrinks: false,
         }
+    }
+
+    /// Lets a tight row squeeze the trigger, which cuts its own content.
+    #[must_use]
+    pub(crate) fn trigger_shrinks(mut self, shrinks: bool) -> Self {
+        self.trigger_shrinks = shrinks;
+        self
     }
 
     /// Places the layer from the content area of a one-line trigger of
@@ -758,6 +767,7 @@ impl RenderOnce for Tooltip {
             .test_support()
             .relative()
             .flex()
+            .when(self.trigger_shrinks, |this| this.min_w_0().max_w_full())
             .when_some(words, |this, (text, said)| {
                 this.role(Role::Label)
                     .aria_label(text)
@@ -943,51 +953,52 @@ fn paint_dashed_underline(
     let style = window.text_style();
     let rem = window.rem_size();
     let font_size = style.font_size.to_pixels(rem);
-    let width = line_width(text, style.to_run(0), font_size, window, cx);
     let line_height = f32::from(style.line_height.to_pixels(style.font_size, rem));
+    let row_height = window.pixel_snap(px(line_height));
     let font = style.font();
-    let line = ChromeLine::of(&font, font_size, line_height, window);
+    let chrome_line = ChromeLine::of(&font, font_size, line_height, window);
     // In device pixels, as Chrome paints; back to CSS pixels for GPUI.
     let scale = window.scale_factor();
     let thickness = (f32::from(font_size) * scale / 10.0).max(1.0);
-    let left = f32::from(bounds.left()) * scale;
-    let baseline = (f32::from(bounds.top()) + line.baseline) * scale;
-    let y = baseline + underline_offset * scale;
-    let rows = stroke_rows(y, thickness);
-    // The stroke as `DecorationLinePainter::Bounds` has it.
-    let middle = (y + (thickness / 2.0).max(0.5)).floor() - baseline;
-    let half = thickness.round() / 2.0;
-    let gaps = Outlines::of(&font, window, cx).map_or_else(Vec::new, |outlines| {
-        let stroke = middle - half..middle + half;
-        shown_lines(text, None, window, cx)
-            .iter()
-            .flat_map(|line| {
-                let (left, stroke) = (bounds.left(), stroke.clone());
-                outlines.gaps(font_size, left, &line.glyphs, stroke, thickness, scale)
-            })
-            .collect()
-    });
-    let columns = dashes(left, left + f32::from(width) * scale, thickness.round())
-        .into_iter()
-        .flat_map(|(x, length)| dash_columns(x, length));
-    for (x, length, across) in columns {
-        for &(top, height, down) in &rows {
-            // gpui_renderer_wgpu's shader (0.3.0) applies a straight
-            // underline's alpha twice (`fs_underline`), so it gets the square root.
-            let color = Hsla {
-                a: (color.a * across * down).sqrt(),
-                ..color
-            };
-            window.paint_underline_with_exclusions(
-                point(px(x / scale), px(top / scale)),
-                px(length / scale),
-                &gpui::UnderlineStyle {
-                    thickness: px(height / scale),
-                    color: Some(color),
-                    wavy: false,
-                },
-                &gaps,
-            );
+    let outlines = Outlines::of(&font, window, cx);
+    let lines = shown_lines(text, Some(bounds.size), window, cx);
+    for (n, line) in lines.iter().enumerate() {
+        let top = bounds.top() + row_height * n as f32;
+        let left = bounds.left() + line.left;
+        let baseline = (f32::from(top) + chrome_line.baseline) * scale;
+        let y = baseline + underline_offset * scale;
+        let rows = stroke_rows(y, thickness);
+        // The stroke as `DecorationLinePainter::Bounds` has it.
+        let middle = (y + (thickness / 2.0).max(0.5)).floor() - baseline;
+        let half = thickness.round() / 2.0;
+        let gaps = outlines.as_ref().map_or_else(Vec::new, |outlines| {
+            let stroke = middle - half..middle + half;
+            outlines.gaps(font_size, left, &line.glyphs, stroke, thickness, scale)
+        });
+        let start = f32::from(left) * scale;
+        let end = start + f32::from(line.width) * scale;
+        let columns = dashes(start, end, thickness.round())
+            .into_iter()
+            .flat_map(|(x, length)| dash_columns(x, length));
+        for (x, length, across) in columns {
+            for &(top, height, down) in &rows {
+                // gpui_renderer_wgpu's shader (0.3.0) applies a straight
+                // underline's alpha twice (`fs_underline`), so it gets the square root.
+                let color = Hsla {
+                    a: (color.a * across * down).sqrt(),
+                    ..color
+                };
+                window.paint_underline_with_exclusions(
+                    point(px(x / scale), px(top / scale)),
+                    px(length / scale),
+                    &gpui::UnderlineStyle {
+                        thickness: px(height / scale),
+                        color: Some(color),
+                        wavy: false,
+                    },
+                    &gaps,
+                );
+            }
         }
     }
 }

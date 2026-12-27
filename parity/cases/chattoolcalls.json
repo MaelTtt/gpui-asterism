@@ -18,6 +18,7 @@
     {"name": "group-cut", "width": 200, "props": {"calls": [{"name": "ls"}, {"name": "read_file", "target": "packages/core/src/Button/Button.tsx"}]}},
     {"name": "group-open", "width": 420, "props": {"defaultIsExpanded": true, "calls": [{"name": "read_file", "target": "Button.tsx", "duration": "120ms"}, {"name": "edit", "node": "navi", "additions": 12, "deletions": 3, "resultDetail": "Done"}, {"name": "run_tests", "status": "error", "target": "cargo test", "errorMessage": "Exit code 1"}]}},
     {"name": "group-open-label", "width": 420, "props": {"isExpanded": true, "label": "Checked the build", "calls": [{"name": "read_file", "target": "Button.tsx"}, {"name": "run_tests", "target": "cargo test", "duration": "4.1s"}]}},
+    {"name": "group-open-label-wraps", "width": 180, "props": {"isExpanded": true, "label": "Checked the build and its tests", "calls": [{"name": "read_file", "target": "Button.tsx"}, {"name": "run_tests", "target": "cargo test", "duration": "4.1s"}]}},
     {"name": "group-open-hover", "width": 420, "props": {"isExpanded": true, "calls": [{"name": "read_file", "target": "Button.tsx", "resultDetail": "Done"}, {"name": "run_tests", "target": "cargo test", "duration": "4.1s"}]}, "state": "hover", "pointer": [40, 46]},
     {"name": "group-open-focus", "width": 420, "props": {"isExpanded": true, "calls": [{"name": "read_file", "target": "Button.tsx", "resultDetail": "Done"}, {"name": "run_tests", "target": "cargo test", "duration": "4.1s"}]}, "state": "focus"}
   ]

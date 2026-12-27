@@ -196,6 +196,7 @@ impl RenderOnce for ClickableCard {
             .id(self.id.clone())
             .group(group)
             .relative()
+            .min_w_0()
             .flex()
             .flex_col()
             .when(enabled, |this| {

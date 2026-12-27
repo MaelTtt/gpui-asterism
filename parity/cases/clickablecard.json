@@ -10,6 +10,15 @@
       ]
     },
     {
+      "name": "tight-row",
+      "width": 160,
+      "props": {"label": "Project settings", "width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Project settings and members"},
+        {"component": "Skeleton", "props": {"width": 200, "height": 12}}
+      ]
+    },
+    {
       "name": "disabled-supporting",
       "props": {"label": "Project settings", "width": 240, "isDisabled": true},
       "children": [

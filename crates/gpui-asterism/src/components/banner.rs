@@ -631,10 +631,6 @@ impl RenderOnce for Banner {
             .relative()
             .flex()
             .flex_col()
-            // GPUI measures text's min-content width unwrapped, where CSS
-            // takes its longest word, so the automatic minimum would keep a
-            // banner in a row from shrinking and wrapping its text.
-            .min_w_0()
             .font_stack(cx.theme().body_font())
             .rounded_tl(px(frame_corners[0]))
             .rounded_tr(px(frame_corners[1]))

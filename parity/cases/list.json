@@ -7,6 +7,10 @@
        {"component": "ListItem", "props": {"label": "Privacy", "description": "Control your data"}},
        {"component": "ListItem", "props": {"label": "Billing", "description": "Plans and invoices"}}
      ]},
+    {"name": "decimal-tight-row", "width": 120, "props": {"listStyle": "decimal"}, "children": [
+      {"component": "ListItem", "props": {"label": "Preheat the oven", "description": "To 220 degrees, both sides"}},
+      {"component": "ListItem", "props": {"label": "Bake"}}
+    ]},
     {"name": "labels", "props": {},
      "children": [
        {"component": "ListItem", "props": {"label": "Inbox"}},

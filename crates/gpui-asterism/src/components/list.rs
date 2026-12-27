@@ -527,9 +527,12 @@ impl RenderOnce for List {
             None => list,
         };
         let style = self.style;
+        // Astryx's numbered list is a grid whose labels take `minmax(0, 1fr)`.
+        let numbered = rows.marker.is_some_and(|m| m.number(1).is_some());
         div()
             .flex()
             .flex_col()
+            .when(numbered, |this| this.min_w_0())
             .when_some(self.header, |this, header| {
                 this.child(div().mb(px(t.space.s2)).child(header))
             })

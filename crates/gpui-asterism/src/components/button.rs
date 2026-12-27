@@ -627,7 +627,14 @@ impl RenderOnce for Button {
         let spinner_id = self.id.clone();
 
         let button = mirror::Button::new(self.id)
-            .flex_none()
+            // A tight row cuts a label, but keeps an icon square.
+            .map(|this| {
+                if self.icon_only {
+                    this.flex_none()
+                } else {
+                    this.min_w_0().max_w_full()
+                }
+            })
             .h(height)
             .when(addon.is_some(), |this| this.h_full())
             // Astryx's icon-only button drops its padding, but a theme's
@@ -877,7 +884,10 @@ impl RenderOnce for Button {
                 this
             });
         match tooltip {
-            Some((id, tooltip)) => Tooltip::new(id, button).content(tooltip).into_any_element(),
+            Some((id, tooltip)) => Tooltip::new(id, button)
+                .trigger_shrinks(!self.icon_only)
+                .content(tooltip)
+                .into_any_element(),
             None => button.into_any_element(),
         }
     }

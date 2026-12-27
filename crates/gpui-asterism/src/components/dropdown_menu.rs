@@ -1237,6 +1237,11 @@ impl RenderOnce for DropdownMenu {
             (None, Some(button)) => button.refuses_press(),
             (None, None) => false,
         };
+        let shrinks = match (&self.trigger, &self.button) {
+            (Some(trigger), _) => trigger.shrinks(),
+            (None, Some(button)) => !button.is_icon_only(),
+            (None, None) => true,
+        };
         let trigger = match self.trigger {
             Some(trigger) => trigger.element(popup, open),
             None => {
@@ -1330,6 +1335,7 @@ impl RenderOnce for DropdownMenu {
         let (opens_on, theme, anchor_style) = (self.opens_on, self.theme, self.anchor_style);
 
         gpui::base::Popover::new(id.clone())
+            .when(shrinks, |popover| popover.min_w_0().max_w_full())
             .anchor(anchor(self.placement, self.alignment))
             .offset(px(gap))
             .when_some(placed.boundary, gpui::base::Popover::boundary)

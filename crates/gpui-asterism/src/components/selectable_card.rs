@@ -320,6 +320,7 @@ impl RenderOnce for SelectableCard {
             .id(self.id.clone())
             .group(hover)
             .relative()
+            .min_w_0()
             .flex()
             .flex_col()
             .when(enabled, |this| this.cursor(CursorStyle::PointingHand))

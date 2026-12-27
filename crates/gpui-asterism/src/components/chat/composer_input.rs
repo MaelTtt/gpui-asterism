@@ -30,10 +30,8 @@ use crate::{
     components::{
         copied::announcement,
         search_source::{Source, matching},
-        text_area::{ENGINE_WRAP_MARGIN, tab_away},
-        text_field::{
-            Engine as _, EnterKeyHint, TextEntryTraits, caret, editor_style, shown_placeholder,
-        },
+        text_area::{ENGINE_WRAP_MARGIN, tab_away, wrapped_placeholder},
+        text_field::{Engine as _, EnterKeyHint, TextEntryTraits, caret, editor_style},
         text_menu::TextMenu,
         tooltip::content_area_in,
     },
@@ -414,7 +412,6 @@ impl Styled for ChatComposerInput {
 /// The editor's settings that notify when set, pushed only as they change.
 #[derive(Clone, PartialEq)]
 struct Config {
-    placeholder: SharedString,
     disabled: bool,
     max_rows: usize,
 }
@@ -546,7 +543,6 @@ impl ComposerState {
         self.props = props;
         if self.applied.as_ref() != Some(&config) {
             self.editor.update(cx, |editor, cx| {
-                editor.set_placeholder(config.placeholder.clone(), window, cx);
                 editor.set_auto_grow(1, config.max_rows, cx);
                 editor.set_disabled(config.disabled, cx);
             });
@@ -1156,7 +1152,6 @@ impl RenderOnce for ChatComposerInput {
         };
         let on_files = props.on_files.clone().filter(|_| !disabled);
         let config = Config {
-            placeholder: shown_placeholder(&placeholder, is_rtl()),
             disabled,
             max_rows: self.max_rows,
         };
@@ -1200,10 +1195,11 @@ impl RenderOnce for ChatComposerInput {
             editor.set_accessibility(
                 InputAccessibility::new(Some(role))
                     .with_label(Some(label))
-                    .with_placeholder(Some(placeholder))
+                    .with_placeholder(Some(placeholder.clone()))
                     .with_expanded(has_triggers.then_some(expanded)),
             );
         });
+        let empty = editor.read(cx).value().is_empty();
 
         let mut style = StyleRefinement::default()
             .font_stack(cx.theme().body_font())
@@ -1225,6 +1221,15 @@ impl RenderOnce for ChatComposerInput {
             .flex()
             .flex_col()
             .min_h(px(LINE_HEIGHT))
+            .when(empty, |this| {
+                // Behind the caret.
+                this.child(
+                    wrapped_placeholder(placeholder, disabled, &t)
+                        .top_0()
+                        .left(px(pad))
+                        .right(px(pad)),
+                )
+            })
             .child(
                 div().mr(px(-overhang)).child(
                     text_menu.around(

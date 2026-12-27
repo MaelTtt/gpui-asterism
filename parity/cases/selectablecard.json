@@ -10,6 +10,15 @@
       ]
     },
     {
+      "name": "tight-row",
+      "width": 160,
+      "props": {"label": "Starter plan", "isSelected": true, "width": 240},
+      "children": [
+        {"component": "Text", "props": {"display": "block"}, "children": "Starter plan for small teams"},
+        {"component": "Skeleton", "props": {"width": 200, "height": 12}}
+      ]
+    },
+    {
       "name": "selected",
       "props": {"label": "Starter plan", "isSelected": true, "width": 240},
       "children": [

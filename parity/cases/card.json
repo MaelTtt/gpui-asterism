@@ -10,6 +10,19 @@
       ]
     },
     {
+      "name": "tight-row",
+      "width": 160,
+      "props": {"width": 260},
+      "children": [
+        {"component": "TabList", "props": {"value": "overview"}, "children": [
+          {"component": "Tab", "props": {"label": "Overview", "value": "overview"}},
+          {"component": "Tab", "props": {"label": "Activity", "value": "activity"}},
+          {"component": "Tab", "props": {"label": "Members", "value": "members"}}
+        ]},
+        {"component": "Skeleton", "props": {"width": 220, "height": 12}}
+      ]
+    },
+    {
       "name": "muted",
       "props": {"width": 240, "variant": "muted"},
       "children": [

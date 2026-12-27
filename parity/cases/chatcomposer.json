@@ -3,6 +3,7 @@
   "cases": [
     {"name": "default", "width": 360},
     {"name": "value", "width": 360, "props": {"value": "Why did the nightly build fail?"}},
+    {"name": "placeholder-wraps", "width": 260, "props": {"placeholder": "Ask about the build, the tests or the last release"}},
     {"name": "wrapping", "width": 260, "props": {"value": "Why did the nightly build fail, and who can take a look at it?"}},
     {"name": "placeholder", "width": 360, "props": {"placeholder": "Ask anything"}},
     {"name": "stop", "width": 360, "props": {"isStopShown": true}},

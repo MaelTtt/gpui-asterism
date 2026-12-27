@@ -32,6 +32,7 @@
     {"name": "label", "width": 480, "props": {"page": 1, "totalPages": 3, "label": "Results pages", "onChange": true}},
     {"name": "hover-page", "width": 480, "state": "hover", "pointer": [84, 16], "props": {"page": 1, "totalPages": 10, "onChange": true}},
     {"name": "pressed-page", "width": 480, "state": "pressed", "reducedMotion": true, "pointer": [84, 16], "props": {"page": 1, "totalPages": 10, "onChange": true}},
+    {"name": "wraps", "width": 180, "props": {"page": 5, "totalPages": 10, "onChange": true}},
     {"name": "hover-current", "width": 480, "state": "hover", "pointer": [52, 16], "props": {"page": 1, "totalPages": 10, "onChange": true}}
   ]
 }
