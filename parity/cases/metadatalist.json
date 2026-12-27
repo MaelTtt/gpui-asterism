@@ -50,6 +50,9 @@
     {"name": "title", "props": {"style": {"width": 360}, "title": "Deployment"}, "children": [
       {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"}
     ]},
+    {"name": "long-title", "width": 200, "props": {"title": "Deployment of the older ships in the harbor"}, "children": [
+      {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"}
+    ]},
     {"name": "max-items", "props": {"style": {"width": 360}, "maxNumOfItems": 2}, "children": [
       {"component": "MetadataListItem", "props": {"label": "Status"}, "children": "Active"},
       {"component": "MetadataListItem", "props": {"label": "Owner"}, "children": "Design systems"},

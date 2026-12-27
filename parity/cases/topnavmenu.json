@@ -2,6 +2,7 @@
   "component": "TopNavMenu",
   "cases": [
     {"name": "closed", "props": {"label": "Products", "items": [{"title": "Analytics", "href": "/analytics"}]}},
+    {"name": "long-label", "width": 200, "props": {"label": "Products for the ships in the harbor", "items": [{"title": "Analytics", "href": "/analytics"}]}},
     {"name": "hover", "state": "hover", "props": {"label": "Products", "items": [{"title": "Analytics", "href": "/analytics"}]}},
     {"name": "focus", "state": "focus", "props": {"label": "Products", "items": [{"title": "Analytics", "href": "/analytics"}]}},
     {"name": "open-hover", "overlay": true, "state": "hover", "props": {"label": "Products", "delay": 50, "hideDelay": 100, "items": [

@@ -410,7 +410,13 @@ impl Trigger {
             .cursor(CursorStyle::PointingHand)
             .when_some(fill, |this, fill| this.bg(fill.hsla()))
             .hover(move |s| s.bg(over))
-            .child(wrapped_text(label.clone()))
+            // A browser centers the lines of a button's text.
+            .child(
+                div()
+                    .min_w_0()
+                    .text_center()
+                    .child(wrapped_text(label.clone())),
+            )
             .child(arrow)
             .children(look.ring(&focus));
         button.style().refine(&style);

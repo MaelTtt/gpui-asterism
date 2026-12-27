@@ -569,7 +569,11 @@ impl RenderOnce for MetadataList {
                 }
             })
             .when_some(self.title, |this, title| {
-                this.child(div().mb(px(t.space.s3)).child(title))
+                this.child(
+                    div()
+                        .mb(px(t.space.s3))
+                        .child(read_content(title, window, cx)),
+                )
             })
             .child(list)
             .children(toggle);

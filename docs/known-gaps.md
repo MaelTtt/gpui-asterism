@@ -493,6 +493,8 @@ masks or slanting a font without italics.
   alone names only such a scroll region. Parity cannot see the accessibility
   tree, so a unit test covers the role a region takes. Its `padding` and the
   regions' are in pixels, where Astryx takes a step of the spacing scale.
+  Its content gets as narrow as its panels leave it; Astryx's keeps the
+  width of its longest word and makes the layout wider than its place.
 - `Text` takes links among its words (`link`, `text`), not other elements.
   GPUI starts an element on a device pixel, so such a link sits up to half a
   one away from where Chrome has it. One wider than the text runs past its
