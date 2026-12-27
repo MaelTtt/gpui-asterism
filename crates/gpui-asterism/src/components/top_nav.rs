@@ -393,12 +393,7 @@ impl RenderOnce for TopNav {
                     PopoverAlignment::Center,
                     self.center_content,
                 ));
-            nav.child(CenteredBar::new(
-                (self.id, "width"),
-                [start, center, end],
-                window,
-                cx,
-            ))
+            nav.child(CenteredBar::new([start, center, end]))
         };
         nav.style().refine(&self.style);
         scope(scoped, nav)

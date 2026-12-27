@@ -196,7 +196,7 @@ fn lane(items: Vec<LaneItem>, gap: f32, inset: f32) -> Div {
 }
 
 impl RenderOnce for Toolbar {
-    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let gap = self.gap.unwrap_or(SpacingStep::S1).px(&t);
         let vertical = self.orientation == Axis::Vertical;
@@ -226,7 +226,7 @@ impl RenderOnce for Toolbar {
                 center,
                 lane(self.end, gap, inset).flex_wrap().justify_end(),
             ];
-            let bar = CenteredBar::new((self.id.clone(), "width"), regions, window, cx)
+            let bar = CenteredBar::new(regions)
                 .gap(px(gap))
                 .when(vertical, CenteredBar::stretched);
             lanes.push(bar.into_any_element());

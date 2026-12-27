@@ -631,6 +631,9 @@ impl RenderOnce for Banner {
             .relative()
             .flex()
             .flex_col()
+            // GPUI's least width of a header that wraps is that of its line,
+            // which would keep a banner in a narrow row from wrapping it.
+            .min_w_0()
             .font_stack(cx.theme().body_font())
             .rounded_tl(px(frame_corners[0]))
             .rounded_tr(px(frame_corners[1]))

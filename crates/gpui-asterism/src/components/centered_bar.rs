@@ -4,12 +4,10 @@
 //! [`TopNav`]: super::TopNav
 //! [`Toolbar`]: super::Toolbar
 
-use std::{cell::Cell, rc::Rc};
-
 use gpui::{
-    AlignItems, AnyElement, App, AvailableSpace, Bounds, Display, Element, ElementId, FlexWrap,
-    GlobalElementId, InspectorElementId, IntoElement, LayoutId, Length, Pixels, Position, Size,
-    Style, Styled as _, Window, px, relative, size,
+    AlignItems, AnyElement, App, AvailableSpace, Bounds, Display, Element, ElementId,
+    FlexDirection, FlexWrap, GlobalElementId, InspectorElementId, IntoElement, LayoutId, Length,
+    Pixels, Position, Style, Styled as _, Window, px, relative, size,
 };
 
 use crate::mirror::{self, Div};
@@ -30,30 +28,16 @@ pub(super) struct CenteredBar {
     regions: [AnyElement; 3],
     gap: Pixels,
     align: AlignItems,
-    /// The bar's width in the last frame, which a region is never wider
-    /// than.
-    width: Rc<Cell<Option<Pixels>>>,
 }
 
 impl CenteredBar {
-    /// `id` keeps the bar's width from one frame to the next.
-    pub(super) fn new(
-        id: impl Into<ElementId>,
-        regions: [Div; 3],
-        window: &mut Window,
-        cx: &mut App,
-    ) -> Self {
-        let width = window
-            .use_keyed_state(id.into(), cx, |_, _| Rc::new(Cell::new(None)))
-            .read(cx)
-            .clone();
+    pub(super) fn new(regions: [Div; 3]) -> Self {
         Self {
             regions: regions
                 .map(|region| region.flex_grow(1.0).min_w_0().into_any_element())
                 .map(mirror::child),
             gap: Pixels::ZERO,
             align: AlignItems::Center,
-            width,
         }
     }
 
@@ -96,15 +80,36 @@ impl CenteredBar {
         let probe = window.request_layout(style, [region, wide], cx);
         window.compute_layout(probe, size(space, AvailableSpace::MaxContent), cx);
         let width = window.layout_bounds(wide).size.width / TIMES;
-        // A length asked for is rounded as well.
         let scale = window.scale_factor();
         px((f32::from(width) * scale - 1.0 / TIMES).ceil() / scale)
     }
+
+    /// A node without a height that asks for `natural`, or for `least` where
+    /// its parent asks how narrow it can be.
+    fn asks(least: Pixels, natural: Pixels, window: &mut Window) -> LayoutId {
+        window.request_measured_layout(Style::default(), move |known, available, _, _| {
+            let asked = match available.width {
+                AvailableSpace::MinContent => least,
+                _ => natural,
+            };
+            size(known.width.unwrap_or(asked), Pixels::ZERO)
+        })
+    }
+}
+
+/// A column that is `width` wide.
+fn column(width: Length) -> Style {
+    let mut style = Style {
+        display: Display::Flex,
+        flex_direction: FlexDirection::Column,
+        ..Style::default()
+    };
+    style.size.width = width;
+    style
 }
 
 impl Element for CenteredBar {
-    /// The widest region's own width.
-    type RequestLayoutState = Pixels;
+    type RequestLayoutState = ();
     type PrepaintState = ();
 
     fn id(&self) -> Option<ElementId> {
@@ -121,55 +126,57 @@ impl Element for CenteredBar {
         _: Option<&InspectorElementId>,
         window: &mut Window,
         cx: &mut App,
-    ) -> (LayoutId, Pixels) {
-        let [start, center, end] = self
+    ) -> (LayoutId, ()) {
+        let regions = self
             .regions
             .each_mut()
             .map(|region| region.request_layout(window, cx));
-        let [start_width, center_width, end_width] = [start, center, end]
-            .map(|region| Self::measure(region, AvailableSpace::MaxContent, window, cx));
-        let center_min = Self::measure(center, AvailableSpace::MinContent, window, cx);
-        let room = self
-            .width
-            .get()
-            .unwrap_or_else(|| window.viewport_size().width);
-        let item = |grow: f32, basis: Pixels, min: Pixels, max: Option<Pixels>| Style {
-            display: Display::Flex,
-            flex_grow: grow,
-            flex_shrink: 1.0,
-            flex_basis: basis.into(),
-            min_size: Size {
-                width: min.into(),
-                ..Style::default().min_size
-            },
-            max_size: Size {
-                width: max.map_or(Length::Auto, Into::into),
-                ..Style::default().max_size
-            },
-            ..Style::default()
+        let least =
+            regions.map(|region| Self::measure(region, AvailableSpace::MinContent, window, cx));
+        let natural =
+            regions.map(|region| Self::measure(region, AvailableSpace::MaxContent, window, cx));
+
+        // As narrow as its content on one line, or as the bar when that is
+        // narrower: a limit applies to a flex item's automatic minimum.
+        let side = |i: usize, window: &mut Window, cx: &mut App| {
+            let asks = Self::asks(natural[i], natural[i], window);
+            let mut style = Style {
+                flex_grow: 1.0,
+                flex_basis: Pixels::ZERO.into(),
+                ..column(Length::Auto)
+            };
+            style.max_size.width = relative(1.0).into();
+            window.request_layout(style, [asks, regions[i]], cx)
         };
-        let items = [
-            (start, item(1.0, px(0.0), start_width.min(room), None)),
-            (
-                center,
-                item(CENTER_GROW, center_min, px(0.0), Some(center_width)),
-            ),
-            (end, item(1.0, px(0.0), end_width.min(room), None)),
-        ]
-        .map(|(region, style)| window.request_layout(style, [region], cx));
-        let bar = Style {
+        let start = side(0, window, cx);
+        let end = side(2, window, cx);
+        let mut center = Style {
+            flex_grow: CENTER_GROW,
+            flex_basis: least[1].into(),
+            ..column(Length::Auto)
+        };
+        center.min_size.width = Pixels::ZERO.into();
+        center.max_size.width = natural[1].into();
+        let center = window.request_layout(center, [regions[1]], cx);
+
+        // The bar fills its parent and has no say in its width: the sides
+        // would ask for their content on one line where they can wrap it.
+        let mut bar = Style {
             display: Display::Flex,
+            flex_grow: 1.0,
             flex_wrap: FlexWrap::Wrap,
             align_items: Some(self.align),
             gap: size(self.gap.into(), self.gap.into()),
-            size: Size {
-                width: relative(1.0).into(),
-                ..Style::default().size
-            },
             ..Style::default()
         };
-        let widest = start_width.max(end_width);
-        (window.request_layout(bar, items, cx), widest)
+        bar.size.width = Pixels::ZERO.into();
+        bar.min_size.width = relative(1.0).into();
+        let bar = window.request_layout(bar, [start, center, end], cx);
+        let widest = least.into_iter().fold(Pixels::ZERO, Pixels::max);
+        let line = natural.into_iter().sum::<Pixels>() + self.gap * 2.0;
+        let asks = Self::asks(widest, line, window);
+        let layout = window.request_layout(column(relative(1.0).into()), [asks, bar], cx);
+        (layout, ())
     }
 
     fn prepaint(
@@ -177,18 +184,10 @@ impl Element for CenteredBar {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
-        widest: &mut Pixels,
+        (): &mut (),
         window: &mut Window,
         cx: &mut App,
     ) {
-        let width = bounds.size.width;
-        let last = self
-            .width
-            .replace(Some(width))
-            .unwrap_or_else(|| window.viewport_size().width);
-        if last != width && *widest > last.min(width) {
-            window.request_animation_frame();
-        }
         mirror::inside(bounds, || {
             for region in &mut self.regions {
                 region.prepaint(window, cx);
@@ -201,7 +200,7 @@ impl Element for CenteredBar {
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
         _: Bounds<Pixels>,
-        _: &mut Pixels,
+        (): &mut (),
         (): &mut (),
         window: &mut Window,
         cx: &mut App,

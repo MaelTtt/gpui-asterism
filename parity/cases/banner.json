@@ -9,6 +9,7 @@
     {"name": "dismissable-description", "props": {"style": {"width": 480}, "status": "error", "title": "Upload failed", "description": "The file is larger than 10 MB.", "isDismissable": true}},
     {"name": "dismiss-label", "props": {"style": {"width": 480}, "status": "success", "title": "Saved", "isDismissable": true, "dismissLabel": "Close"}},
     {"name": "end-content", "width": 480, "props": {"status": "warning", "title": "Connection lost", "endContent": {"component": "Button", "props": {"label": "Retry", "size": "sm"}}}},
+    {"name": "narrow-end-content", "width": 140, "props": {"status": "error", "title": "Sync paused", "description": "Your changes are stored on this device.", "isDismissable": true, "endContent": {"component": "Button", "props": {"label": "Resume", "variant": "ghost", "size": "sm"}}}},
     {"name": "end-content-ghost-dismissable", "width": 480, "props": {"status": "error", "title": "Sync paused", "description": "Your changes are stored on this device.", "isDismissable": true, "endContent": {"component": "Button", "props": {"label": "Resume", "variant": "ghost", "size": "sm"}}}},
     {"name": "custom-icon", "props": {"style": {"width": 480}, "status": "info", "title": "Beta feature", "icon": {"component": "Badge", "props": {"label": "New"}}}},
     {"name": "section", "props": {"style": {"width": 480}, "status": "warning", "container": "section", "title": "Scheduled maintenance", "description": "The service is unavailable on Sunday morning.", "isDismissable": true}},
