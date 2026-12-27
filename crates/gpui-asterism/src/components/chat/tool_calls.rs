@@ -410,7 +410,10 @@ fn call_row(
     let shown_duration = call.shown_duration();
     let has_stats = call.additions.is_some() || call.deletions.is_some() || call.stats.is_some();
     let mut parts = vec![call_name(call.name, window, cx).into_any_element()];
-    parts.extend(call.node.map(|node| Badge::new(node).into_any_element()));
+    parts.extend(
+        call.node
+            .map(|node| Badge::new(node).flex_none().into_any_element()),
+    );
     parts.extend(
         call.target
             .map(|target| call_target(target).into_any_element()),

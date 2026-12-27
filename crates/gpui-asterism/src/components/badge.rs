@@ -6,10 +6,10 @@ use gpui::{
 
 use crate::mirror::div;
 
-use super::{ThemedBox, themed_padding_inline};
+use super::{PopoverPlacement, ThemedBox, themed_padding_inline};
 use crate::{
     AsterismStyled as _,
-    components::{AstryxValue as _, astryx_values, wrapped_text::wrapped_text},
+    components::{AstryxValue as _, astryx_values, truncate::truncated_line},
     fade::Fade,
     theme::{ActiveTheme as _, ColorExt as _},
 };
@@ -92,7 +92,10 @@ impl Styled for Badge {
 
 impl RenderOnce for Badge {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        let label = wrapped_text(self.label).own_direction().read(window, cx);
+        let label = truncated_line(self.label)
+            .own_direction()
+            .full_text(Some(PopoverPlacement::Above))
+            .read(window, cx);
         let theme = cx.theme();
         let t = cx.tokens();
         let c = &t.color;
@@ -134,7 +137,8 @@ impl RenderOnce for Badge {
         };
         div()
             .flex()
-            .flex_none()
+            .min_w_0()
+            .max_w_full()
             .items_center()
             .justify_center()
             .h(px(height))
@@ -152,7 +156,14 @@ impl RenderOnce for Badge {
                 ..t.text.supporting
             })
             .children(self.icon)
-            .child(label)
+            .child(
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .child(label),
+            )
             .map(|mut this| {
                 this.style().refine(&style);
                 this

@@ -12,6 +12,7 @@
     {"name": "yellow", "props": {"label": "Yellow", "variant": "yellow"}},
     {"name": "icon-spinner", "props": {"label": "Syncing", "variant": "info", "icon": {"component": "Spinner", "props": {"size": "sm", "shade": "inherit"}}}},
     {"name": "icon-dot", "props": {"label": "Live", "variant": "success", "icon": {"component": "StatusDot", "props": {"variant": "neutral", "label": "Live"}}}},
+    {"name": "cut", "width": 90, "props": {"label": "Waiting for review", "variant": "info", "icon": {"component": "StatusDot", "props": {"variant": "accent", "label": "New"}}}},
     {"name": "icon-only", "props": {"label": "", "variant": "neutral", "icon": {"component": "StatusDot", "props": {"variant": "accent", "label": "New"}}}}
   ]
 }

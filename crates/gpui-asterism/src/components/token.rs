@@ -462,7 +462,20 @@ impl RenderOnce for Token {
                 Some(action) => this.child(action),
                 None => this.when(!self.label_hidden, |this| this.child(label())),
             })
-            .children(self.end_content.map(faded))
+            // It shares the cut with the label, so a long one leaves the label
+            // and the remove button in view. The clip has room for the focus
+            // ring of a control in it.
+            .children(self.end_content.map(|content| {
+                let ring = px(t.focus.outline_width + t.focus.outline_offset);
+                div()
+                    .flex()
+                    .items_center()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .p(ring)
+                    .m(-ring)
+                    .child(faded(content))
+            }))
             .children(remove);
         let href = self.href.clone();
         let static_name = (!interactive && self.label_hidden).then(|| self.label.clone());
