@@ -12,7 +12,7 @@ use gpui::{
     Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
     anchored,
     base::{
-        LayoutDirection, layer_priority,
+        LayoutDirection,
         motion::{self, Transition},
     },
     deferred, point,
@@ -24,9 +24,8 @@ use crate::mirror::{div, layered};
 
 use super::{
     AstryxValue as _, Button, ButtonVariant, Heading, astryx_values,
-    dialog::dialog_layer,
     icon::{Glyph, current_color_icon},
-    modal::{Backdrop, WindowEscape, track_focus},
+    modal::{Backdrop, ModalLayer, WindowEscape, track_focus},
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
 use crate::{
@@ -43,9 +42,6 @@ const DEFAULT_WIDTH: f32 = 320.0;
 /// The share of the window it covers at most, which leaves a strip of the
 /// page to press to close it (`dynamicStyles.width` in `MobileNav.tsx`).
 const MAX_WINDOW_SHARE: f32 = 0.85;
-
-/// Paints over the page, under its popovers.
-const PRIORITY: usize = 10;
 
 /// The edge a [`MobileNav`] slides in from. `Start` and `End` are the inline
 /// edges, mirrored in a right-to-left layout.
@@ -479,6 +475,7 @@ impl RenderOnce for MobileNav {
             .bg(overlay.color.overlay.hsla())
             .when(progress < 1.0, |this| this.opacity(progress));
 
+        let layer = ModalLayer::of(&self.id, window, cx);
         if open {
             let closes = report.clone();
             state.escape.update(
@@ -493,7 +490,7 @@ impl RenderOnce for MobileNav {
             return gpui::base::Dialog::new(cx)
                 .close_on_backdrop_press(false)
                 .accessibility_label(label)
-                .layer(dialog_layer(), true)
+                .stacked_layer(layer.id, layer.level, true)
                 .focus_handle(focus)
                 .open(true)
                 // Enter goes on to the focused control.
@@ -519,7 +516,7 @@ impl RenderOnce for MobileNav {
                     .child(panel),
             ),
         )
-        .with_priority(layer_priority(PRIORITY))
+        .with_priority(layer.priority())
         .into_any_element()
     }
 }

@@ -10,12 +10,15 @@ use gpui::{
     AnyElement, App, ElementId, FocusHandle, Global, InteractiveElement as _, IntoElement,
     ParentElement as _, RenderOnce, StatefulInteractiveElement as _, Styled as _, Subscription,
     WeakFocusHandle, Window, WindowId,
-    base::{GlobalState, active_focus_trap},
+    base::{GlobalState, active_focus_trap, layer_priority},
 };
 
 use crate::mirror::div;
 
 type OpenChange = Rc<dyn Fn(&bool, &mut Window, &mut App)>;
+
+/// The paint priorities GPUI Kit gives each level of dialogs.
+const LAYER_STRIDE: usize = 1000;
 
 /// A modal's backdrop, which dismisses it when a press both begins and ends
 /// on it. A press that closes a popup open above the modal is the popup's:
@@ -61,6 +64,58 @@ impl RenderOnce for Backdrop {
                 }
             })
             .child(self.painted)
+    }
+}
+
+thread_local! {
+    /// The modals drawn, in the order they opened. Not a GPUI global: updating
+    /// one notifies its observers, which a render must not do.
+    static MODALS: RefCell<Vec<(WindowId, Weak<usize>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Where a modal is among those of its window: the last one opened covers
+/// the others wherever it is written, as in a browser's top layer.
+#[derive(Clone, Copy)]
+pub(super) struct ModalLayer {
+    /// The modal's own while it stays open, for GPUI Kit's `stacked_layer`.
+    pub(super) id: usize,
+    pub(super) level: usize,
+}
+
+impl ModalLayer {
+    /// The layer of the modal `id`, from the first frame this is called for
+    /// it to the first one it is not.
+    pub(super) fn of(id: &ElementId, window: &mut Window, cx: &mut App) -> Self {
+        let window_id = window.window_handle().window_id();
+        let opened = window
+            .use_keyed_state((id.clone(), "modal-layer"), cx, |_, _| {
+                MODALS.with_borrow_mut(|modals| {
+                    modals.retain(|(_, modal)| modal.strong_count() > 0);
+                    let last = modals.last().and_then(|(_, modal)| modal.upgrade());
+                    let opened = Rc::new(last.map_or(0, |last| *last + 1));
+                    modals.push((window_id, Rc::downgrade(&opened)));
+                    opened
+                })
+            })
+            .read(cx)
+            .clone();
+        let below = MODALS.with_borrow(|modals| {
+            let open = modals.iter().filter(|(window, modal)| {
+                *window == window_id && modal.upgrade().is_some_and(|modal| *modal < *opened)
+            });
+            open.count()
+        });
+        Self {
+            id: *opened,
+            // An app's own GPUI Kit dialog around it isn't in the list.
+            level: below.max(layer_priority(0) / LAYER_STRIDE),
+        }
+    }
+
+    /// The paint priority of a modal sliding out, which GPUI Kit's dialog no
+    /// longer draws.
+    pub(super) fn priority(self) -> usize {
+        (self.level + 1) * LAYER_STRIDE
     }
 }
 

@@ -9,7 +9,7 @@ use gpui::{
     AnyElement, App, ElementId, FocusHandle, IntoElement, ParentElement, Pixels, Point, RenderOnce,
     SharedString, Styled as _, Window,
     base::{
-        AlertDialog as BaseAlertDialog, LayoutDirection, layer_priority,
+        AlertDialog as BaseAlertDialog, LayoutDirection,
         motion::{self, Transition},
     },
     point,
@@ -23,7 +23,7 @@ use super::{
     Button, ButtonVariant, Heading, LayoutHeader, SpacingStep, Text, TextColor, drop_shadows,
     focus,
     icon::{Glyph, current_color_icon},
-    modal::{Backdrop, WindowEscape, track_focus},
+    modal::{Backdrop, ModalLayer, WindowEscape, track_focus},
     padding_box,
 };
 use crate::{
@@ -526,6 +526,7 @@ impl RenderOnce for Dialog {
         if inline {
             return surface.into_any_element();
         }
+        let layer = ModalLayer::of(&self.id, window, cx);
 
         let handler = self.on_open_change;
         let report = move |open: bool, window: &mut Window, cx: &mut App| {
@@ -547,7 +548,7 @@ impl RenderOnce for Dialog {
         macro_rules! modal {
             ($host:expr) => {
                 $host
-                    .layer(dialog_layer(), true)
+                    .stacked_layer(layer.id, layer.level, true)
                     .focus_handle(focus)
                     .open(true)
                     .on_ok(|_, _, cx| {
@@ -579,13 +580,6 @@ impl RenderOnce for Dialog {
             ),
         }
     }
-}
-
-/// How many dialogs the one being rendered is inside, which stacks it above
-/// them and their popovers: GPUI Kit gives each level a stride of priorities.
-pub(super) fn dialog_layer() -> usize {
-    const LAYER_STRIDE: usize = 1000;
-    layer_priority(0) / LAYER_STRIDE
 }
 
 /// The header of a [`Dialog`], as Astryx's `DialogHeader`: a level 2

@@ -27,6 +27,7 @@ mod display;
 mod drawers;
 mod fields;
 mod file_input;
+mod layer_order;
 mod layers;
 mod layout;
 mod lightbox;

@@ -21,10 +21,9 @@ use gpui::{
 use super::{
     Button, ButtonVariant, Link, MediaTheme, MediaThemeMode, Text, TextColor, TextRole,
     copied::announcement,
-    dialog::dialog_layer,
     focus::ControlFocus,
     icon::{Glyph, current_color_icon, icon},
-    modal::{WindowEscape, track_focus},
+    modal::{ModalLayer, WindowEscape, track_focus},
     scroll_chain::{ContainScroll as _, scroll_handle},
     wrapped_text::{clamped_lines, wrapped_text, wrapping},
     zoom_stage::{Geometry, Transform},
@@ -1073,6 +1072,7 @@ impl RenderOnce for Lightbox {
             return div().into_any_element();
         }
         escape.take(&focus, window, cx);
+        let layer = ModalLayer::of(&self.id, window, cx);
 
         let current = &self.media[index];
         let count = self.media.len();
@@ -1172,7 +1172,7 @@ impl RenderOnce for Lightbox {
                     )),
             );
         gpui::base::Dialog::new(cx)
-            .layer(dialog_layer(), true)
+            .stacked_layer(layer.id, layer.level, true)
             .focus_handle(focus)
             .open(true)
             .close_on_backdrop_press(false)

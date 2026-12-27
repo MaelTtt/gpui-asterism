@@ -29,11 +29,9 @@ use crate::mirror::{div, layered};
 use super::{
     DialogPurpose, SpacingStep,
     app_shell::scroll_by_key,
-    astryx_values,
-    dialog::dialog_layer,
-    drawer, drop_shadows,
+    astryx_values, drawer, drop_shadows,
     focus::ControlFocus,
-    modal::{Backdrop, WindowEscape, track_focus},
+    modal::{Backdrop, ModalLayer, WindowEscape, track_focus},
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
     scrollable_area::is_for_a_control,
@@ -836,7 +834,8 @@ impl RenderOnce for BottomSheet {
             .children(follow);
         let scrim = scrim(state.clone(), t.color.overlay.hsla());
 
-        if open && modal {
+        let layer = modal.then(|| ModalLayer::of(&self.id, window, cx));
+        if let Some(layer) = layer.filter(|_| open) {
             let panel = layered(scope(scoped, panel));
             let top_most = covered == 0;
             let scrim = if self.purpose == DialogPurpose::Info && top_most {
@@ -849,8 +848,7 @@ impl RenderOnce for BottomSheet {
             macro_rules! modal {
                 ($host:expr) => {
                     $host
-                        // Above the sheets opened before it.
-                        .layer(dialog_layer() + index.unwrap_or(0), top_most)
+                        .stacked_layer(layer.id, layer.level, top_most)
                         .focus_handle(state.focus.clone())
                         .open(true)
                         // Enter goes on to the focused control.
@@ -902,7 +900,7 @@ impl RenderOnce for BottomSheet {
                     .child(panel),
             ),
         )
-        .with_priority(layer_priority(SHEET_PRIORITY))
+        .with_priority(layer.map_or(layer_priority(SHEET_PRIORITY), ModalLayer::priority))
         .into_any_element()
     }
 }

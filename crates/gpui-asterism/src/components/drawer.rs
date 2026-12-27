@@ -25,10 +25,8 @@ use gpui::{
 use crate::mirror::{div, layered};
 
 use super::{
-    DialogHeader, DialogPurpose, EdgeCompensation, SpacingStep, astryx_values,
-    dialog::dialog_layer,
-    drop_shadows,
-    modal::{Backdrop, WindowEscape, track_focus},
+    DialogHeader, DialogPurpose, EdgeCompensation, SpacingStep, astryx_values, drop_shadows,
+    modal::{Backdrop, ModalLayer, WindowEscape, track_focus},
     padding_box,
     scroll_chain::{ContainScroll as _, scroll_handle},
 };
@@ -426,7 +424,8 @@ impl RenderOnce for Drawer {
                 handler(&open, window, cx);
             }
         };
-        if open && modal {
+        let layer = modal.then(|| ModalLayer::of(&self.id, window, cx));
+        if let Some(layer) = layer.filter(|_| open) {
             let panel = layered(scope(scoped, panel));
             let scrim = if self.purpose == DialogPurpose::Info {
                 let dismiss = report.clone();
@@ -438,7 +437,7 @@ impl RenderOnce for Drawer {
             macro_rules! modal {
                 ($host:expr) => {
                     $host
-                        .layer(dialog_layer(), true)
+                        .stacked_layer(layer.id, layer.level, true)
                         .focus_handle(focus)
                         .open(true)
                         // Enter goes on to the focused control.
@@ -490,7 +489,7 @@ impl RenderOnce for Drawer {
                     .child(panel),
             ),
         )
-        .with_priority(layer_priority(DRAWER_PRIORITY))
+        .with_priority(layer.map_or(layer_priority(DRAWER_PRIORITY), ModalLayer::priority))
         .into_any_element()
     }
 }
