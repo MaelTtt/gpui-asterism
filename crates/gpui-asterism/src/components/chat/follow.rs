@@ -1,9 +1,15 @@
 //! How a conversation keeps to its newest message: Astryx's
 //! `useChatStreamScroll` and `useChatNewMessages`.
 
-use std::time::{Duration, Instant};
+use std::{
+    cell::RefCell,
+    rc::Rc,
+    time::{Duration, Instant},
+};
 
-use gpui::{App, Context, ElementId, Entity, Pixels, ScrollHandle, Task, Window, point, px};
+use gpui::{
+    App, Context, ElementId, Entity, Pixels, ScrollHandle, Task, WeakEntity, Window, point, px,
+};
 
 use crate::components::scroll_chain::ScrollGlide;
 
@@ -22,11 +28,46 @@ const SCROLL_END: Duration = Duration::from_millis(150);
 /// GPUI rounds how far a container scrolls to two decimals.
 const STILL: f32 = 0.02;
 
+/// Scrolls a [`ChatLayout`](super::ChatLayout) from outside: keep one and
+/// give it to the layout with [`scroll_handle`](super::ChatLayout::scroll_handle).
+///
+/// It does nothing until the layout has drawn, and nothing once it is gone.
+#[derive(Clone, Default)]
+pub struct ChatScrollHandle(Rc<RefCell<Option<WeakEntity<Follow>>>>);
+
+impl ChatScrollHandle {
+    /// A handle no layout has drawn with yet.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Goes to the bottom of the conversation, as its scroll button does, and
+    /// follows from there unless
+    /// [`auto_follow`](super::ChatLayout::auto_follow) is off. A message
+    /// added in the same update is included, so call it as one is sent.
+    pub fn scroll_to_bottom(&self, window: &mut Window, cx: &mut App) {
+        let state = self.0.borrow().as_ref().and_then(WeakEntity::upgrade);
+        if let Some(state) = state {
+            Follow::to_bottom(&state, window, cx);
+        }
+    }
+
+    /// Points this handle at the conversation drawn now.
+    pub(super) fn attach(&self, state: &Entity<Follow>) {
+        *self.0.borrow_mut() = Some(state.downgrade());
+    }
+}
+
 /// Where a conversation is scrolled to, and whether it follows what is added.
 pub(super) struct Follow {
     pub(super) scroll: ScrollHandle,
     /// Whether it keeps to the bottom, until the reader scrolls up.
     locked: bool,
+    /// Whether added content follows at all (Astryx's `enabled`).
+    auto_follow: bool,
+    /// Whether it was told to go to the bottom since the last layout. What
+    /// that layout adds counts too: a message is often sent along with it.
+    asked: bool,
     /// Whether it has shown the bottom of content that scrolls. Until then
     /// it goes there at once.
     filled: bool,
@@ -79,6 +120,8 @@ impl Follow {
         Self {
             scroll: ScrollHandle::new(),
             locked: true,
+            auto_follow: true,
+            asked: false,
             filled: false,
             scrolled_up: false,
             new_messages: false,
@@ -95,6 +138,24 @@ impl Follow {
 
     pub(super) fn new_messages(&self) -> bool {
         self.new_messages
+    }
+
+    /// Whether content added now keeps it at the bottom: always while locked,
+    /// or, without `auto_follow`, only on its way there.
+    fn following(&self) -> bool {
+        self.locked && (self.auto_follow || self.asked || self.spring.is_some())
+    }
+
+    /// Takes the layout's setting; turning following back on while at the
+    /// bottom follows again, and while scrolled up keeps the reader's place.
+    pub(super) fn set_auto_follow(&mut self, auto_follow: bool) {
+        if self.auto_follow == auto_follow {
+            return;
+        }
+        self.auto_follow = auto_follow;
+        if auto_follow {
+            self.locked = self.max - self.offset() <= LOCK_DISTANCE;
+        }
     }
 
     /// Whether the button that goes back to the bottom shows.
@@ -116,7 +177,7 @@ impl Follow {
     /// in the conversation. At the very top a browser keeps none.
     pub(super) fn held(&self) -> Option<ElementId> {
         let (id, _) = self.anchor.as_ref()?;
-        (!self.locked && self.offset() > 0.0).then(|| id.clone())
+        (!self.following() && self.offset() > 0.0).then(|| id.clone())
     }
 
     /// Scrolls by as much as the message to keep in place moved: it now
@@ -165,7 +226,7 @@ impl Follow {
     /// shows its bottom in the same frame.
     pub(super) fn before_layout(&mut self, cx: &mut Context<'_, Self>) {
         self.read(cx);
-        if self.locked && (!self.filled || cx.reduce_motion()) {
+        if self.locked && (!self.filled || (self.following() && cx.reduce_motion())) {
             self.spring = None;
             self.scroll.scroll_to_bottom();
         }
@@ -182,10 +243,11 @@ impl Follow {
         let reduce_motion = cx.reduce_motion();
         let (changed, springs) = state.update(cx, |follow, cx| {
             let before = (follow.offers_bottom(), follow.new_messages);
+            let was_filled = follow.filled;
             let max = f32::from(follow.scroll.max_offset().y);
             let grew = max > follow.max + STILL;
             follow.max = max;
-            if follow.locked && (!follow.filled || reduce_motion) {
+            if follow.locked && (!follow.filled || (follow.following() && reduce_motion)) {
                 follow.top = follow.offset();
                 follow.filled |= max > 0.0;
             } else {
@@ -193,10 +255,12 @@ impl Follow {
             }
             if last_message.is_some() && last_message != follow.last_message {
                 follow.last_message = last_message;
-                follow.new_messages |= !follow.locked;
+                // Opening with following off is not news.
+                follow.new_messages |= !follow.following() && (follow.auto_follow || was_filled);
             }
-            follow.scrolled_up = follow.max - follow.top > BUTTON_DISTANCE && !follow.locked;
-            let springs = grew && follow.locked && follow.max - follow.top > STILL;
+            follow.scrolled_up = follow.max - follow.top > BUTTON_DISTANCE && !follow.following();
+            let springs = grew && follow.following() && follow.max - follow.top > STILL;
+            follow.asked = false;
             let after = (follow.offers_bottom(), follow.new_messages);
             (before != after, springs)
         });
@@ -217,6 +281,7 @@ impl Follow {
             follow.held_until = None;
             follow.scroll_end = None;
             follow.top = follow.offset();
+            follow.asked = true;
             cx.notify();
         });
         if !reduce_motion {

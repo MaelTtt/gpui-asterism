@@ -21,7 +21,7 @@ use crate::mirror::div;
 use super::{
     ChatDensity,
     anchor::{Anchored, Places},
-    follow::Follow,
+    follow::{ChatScrollHandle, Follow},
 };
 use crate::{
     components::{
@@ -62,9 +62,14 @@ pub(super) struct Conversation {
 /// A whole conversation, as Astryx's `ChatLayout`: its messages, which
 /// scroll, over a composer that stays at the bottom.
 ///
-/// It keeps to the newest message while content is added, until the reader
-/// scrolls up; scrolling back to the bottom follows again. Away from the
-/// bottom a button leads back there, and tells of messages that came since.
+/// By default it keeps to the newest message while content is added, until
+/// the reader scrolls up; scrolling back to the bottom follows again. Away
+/// from the bottom a button leads back there, and tells of messages that came
+/// since. [`auto_follow`](Self::auto_follow) turns following off, and a
+/// [`ChatScrollHandle`] takes it to the bottom from outside.
+///
+/// Giving the layout another id, such as `("chat", session_id)`, opens the
+/// conversation that id names at its bottom.
 ///
 /// It fills its parent, which needs a height.
 ///
@@ -82,6 +87,8 @@ pub struct ChatLayout {
     id: ElementId,
     composer: AnyElement,
     density: ChatDensity,
+    auto_follow: bool,
+    scroll_handle: Option<ChatScrollHandle>,
     empty_state: Option<AnyElement>,
     scroll_button: Option<Option<AnyElement>>,
     children: Vec<AnyElement>,
@@ -96,6 +103,8 @@ impl ChatLayout {
             id: id.into(),
             composer: composer.into_any_element(),
             density: ChatDensity::default(),
+            auto_follow: true,
+            scroll_handle: None,
             empty_state: None,
             scroll_button: None,
             children: Vec::new(),
@@ -108,6 +117,24 @@ impl ChatLayout {
     #[must_use]
     pub fn density(mut self, density: ChatDensity) -> Self {
         self.density = density;
+        self
+    }
+
+    /// Whether added or grown content moves the conversation to its newest
+    /// message (`true` by default). With `false` it still opens at the newest
+    /// message, and the button and [`ChatScrollHandle`] still go there, but
+    /// content does not move it.
+    #[must_use]
+    pub fn auto_follow(mut self, follow: bool) -> Self {
+        self.auto_follow = follow;
+        self
+    }
+
+    /// Lets `handle` take the conversation to its bottom, as when the user
+    /// sends a message.
+    #[must_use]
+    pub fn scroll_handle(mut self, handle: &ChatScrollHandle) -> Self {
+        self.scroll_handle = Some(handle.clone());
         self
     }
 
@@ -143,7 +170,12 @@ impl RenderOnce for ChatLayout {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let t = cx.tokens();
         let state = window.use_keyed_state(self.id.clone(), cx, |_, _| Follow::new());
+        if let Some(handle) = &self.scroll_handle {
+            handle.attach(&state);
+        }
+        let auto_follow = self.auto_follow;
         let (scroll, glide, held) = state.update(cx, |follow, cx| {
+            follow.set_auto_follow(auto_follow);
             follow.before_layout(cx);
             (follow.scroll.clone(), follow.glide.clone(), follow.held())
         });
@@ -580,12 +612,18 @@ mod tests {
 
     #[test]
     fn builder_sets_each_option() {
+        let scroll = ChatScrollHandle::new();
         let layout = ChatLayout::new("chat", "composer")
             .density(ChatDensity::Spacious)
+            .auto_follow(false)
+            .scroll_handle(&scroll)
             .empty_state("No messages")
             .scroll_button(None::<AnyElement>)
             .child("Hello");
         assert_eq!(layout.density, ChatDensity::Spacious);
+        assert!(!layout.auto_follow);
+        assert!(layout.scroll_handle.is_some());
+        assert!(ChatLayout::new("chat", "composer").auto_follow);
         assert!(layout.empty_state.is_some());
         assert!(matches!(layout.scroll_button, Some(None)));
         assert_eq!(layout.children.len(), 1);

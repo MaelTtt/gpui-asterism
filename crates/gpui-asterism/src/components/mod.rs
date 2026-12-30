@@ -183,8 +183,9 @@ pub use chat::{
     ChatComposerInputHandle, ChatComposerInsert, ChatComposerStatus, ChatComposerStatusPosition,
     ChatComposerToken, ChatComposerTrigger, ChatDensity, ChatLayout, ChatLayoutScrollButton,
     ChatMessage, ChatMessageBubble, ChatMessageBubbleVariant, ChatMessageList, ChatMessageMetadata,
-    ChatMessageSender, ChatMessageStatus, ChatPastedTextToken, ChatSendButton, ChatSystemMessage,
-    ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall, ChatToolCallStatus, ChatToolCalls,
+    ChatMessageSender, ChatMessageStatus, ChatPastedTextToken, ChatScrollHandle, ChatSendButton,
+    ChatSystemMessage, ChatSystemMessageVariant, ChatTokenizedText, ChatToolCall,
+    ChatToolCallStatus, ChatToolCalls,
 };
 pub use checkbox::Checkbox;
 pub use checkbox_list::{CheckboxList, CheckboxListItem};

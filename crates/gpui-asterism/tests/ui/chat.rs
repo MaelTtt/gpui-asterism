@@ -586,6 +586,45 @@ fn mount_conversation<'a>(
     })
 }
 
+/// A conversation whose options a test changes between frames.
+struct ChatSetup {
+    count: Rc<Cell<u32>>,
+    auto_follow: Rc<Cell<bool>>,
+    id: Rc<Cell<&'static str>>,
+    handle: gpui_asterism::ChatScrollHandle,
+}
+
+impl ChatSetup {
+    fn new(count: u32) -> Self {
+        Self {
+            count: Rc::new(Cell::new(count)),
+            auto_follow: Rc::new(Cell::new(true)),
+            id: Rc::new(Cell::new("chat")),
+            handle: gpui_asterism::ChatScrollHandle::new(),
+        }
+    }
+}
+
+fn mount_chat<'a>(cx: &'a mut TestAppContext, setup: &ChatSetup) -> &'a mut VisualTestContext {
+    use gpui_asterism::{ChatLayout, ChatMessage, ChatMessageSender};
+    let (count, auto_follow, id, handle) = (
+        setup.count.clone(),
+        setup.auto_follow.clone(),
+        setup.id.clone(),
+        setup.handle.clone(),
+    );
+    mount(cx, move || {
+        ChatLayout::new(id.get(), div().h(px(40.0)))
+            .auto_follow(auto_follow.get())
+            .scroll_handle(&handle)
+            .children((0..count.get()).map(|k| {
+                ChatMessage::new(("message", k as usize), ChatMessageSender::Assistant)
+                    .child(div().w(px(100.0)).h(px(50.0)).bg(message_color(k)))
+            }))
+            .into_any_element()
+    })
+}
+
 fn message_color(k: u32) -> gpui::Rgba {
     gpui::rgb(0x00FF_0000 + k)
 }
@@ -926,6 +965,245 @@ fn scrolling_up_leaves_a_conversation_where_it_is_until_its_button_is_pressed(
     add_message(cx, &count);
     chat_rests(cx);
     assert_eq!(message_top(cx, 11), rest, "it follows again");
+}
+
+#[gpui::test]
+fn a_scroll_handle_takes_a_conversation_to_its_bottom_and_follows(cx: &mut TestAppContext) {
+    let setup = ChatSetup::new(10);
+    let count = setup.count.clone();
+    let handle = setup.handle.clone();
+    let cx = mount_chat(cx, &setup);
+    chat_rests(cx);
+    let rest = message_top(cx, 9);
+
+    // A handle no layout has drawn with does nothing.
+    cx.update(|window, cx| {
+        gpui_asterism::ChatScrollHandle::new().scroll_to_bottom(window, cx);
+    });
+
+    scroll_chat(cx, 400.0);
+    chat_rests(cx);
+    assert!(listed(cx, "Scroll to bottom"));
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert!(listed(cx, "New messages"));
+
+    cx.update(|window, cx| handle.scroll_to_bottom(window, cx));
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 10), rest, "the handle goes to the end");
+    assert!(!listed(cx, "New messages") && !listed(cx, "Scroll to bottom"));
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 11), rest, "and it follows from there");
+}
+
+#[gpui::test]
+fn auto_follow_off_opens_at_the_bottom_then_only_moves_when_taken(cx: &mut TestAppContext) {
+    let setup = ChatSetup::new(10);
+    setup.auto_follow.set(false);
+    let count = setup.count.clone();
+    let cx = mount_chat(cx, &setup);
+    let rest = message_top(cx, 9);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 9), rest, "it still opens at the end");
+
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 9), rest, "an added message moves nothing");
+    assert!(listed(cx, "New messages"));
+
+    let (x, y) = center_of_label(cx, "New messages");
+    click(cx, x, y);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 10), rest, "the button goes to the end");
+    assert!(!listed(cx, "New messages") && !listed(cx, "Scroll to bottom"));
+
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(
+        message_top(cx, 10),
+        rest,
+        "it does not follow after landing"
+    );
+    assert!(listed(cx, "New messages"));
+}
+
+#[gpui::test]
+fn auto_follow_off_opens_at_the_bottom_and_holds_still_under_reduced_motion(
+    cx: &mut TestAppContext,
+) {
+    let setup = ChatSetup::new(10);
+    setup.auto_follow.set(false);
+    let count = setup.count.clone();
+    cx.update(|cx| cx.set_reduce_motion(true));
+    let cx = mount_chat(cx, &setup);
+    let rest = message_top(cx, 9);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 9), rest, "it still opens at the end");
+
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 9), rest, "an added message moves nothing");
+    assert!(listed(cx, "New messages"));
+
+    let (x, y) = center_of_label(cx, "New messages");
+    click(cx, x, y);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 10), rest, "the button jumps to the end");
+    assert!(!listed(cx, "New messages") && !listed(cx, "Scroll to bottom"));
+
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(
+        message_top(cx, 10),
+        rest,
+        "it does not follow after landing"
+    );
+    assert!(listed(cx, "New messages"));
+}
+
+#[gpui::test]
+fn auto_follow_off_still_shows_a_message_sent_from_the_bottom(cx: &mut TestAppContext) {
+    let setup = ChatSetup::new(10);
+    setup.auto_follow.set(false);
+    let cx = mount_chat(cx, &setup);
+    chat_rests(cx);
+    let rest = message_top(cx, 9);
+    for (last, reduce_motion) in [(10, false), (11, true)] {
+        cx.update(|_, cx| cx.set_reduce_motion(reduce_motion));
+        // The message and the call come together, before the next layout.
+        setup.count.set(last + 1);
+        cx.update(|window, cx| {
+            setup.handle.scroll_to_bottom(window, cx);
+            window.refresh();
+        });
+        for _ in 0..150 {
+            chat_frame(cx);
+            assert!(!listed(cx, "New messages") && !listed(cx, "Scroll to bottom"));
+        }
+        assert_eq!(
+            message_top(cx, last),
+            rest,
+            "reduced motion: {reduce_motion}"
+        );
+    }
+}
+
+#[gpui::test]
+fn auto_follow_off_hides_the_button_on_the_way_to_the_bottom(cx: &mut TestAppContext) {
+    let setup = ChatSetup::new(30);
+    setup.auto_follow.set(false);
+    let cx = mount_chat(cx, &setup);
+    chat_rests(cx);
+    let rest = message_top(cx, 29);
+    scroll_chat(cx, 900.0);
+    chat_rests(cx);
+    assert!(listed(cx, "Scroll to bottom"));
+    cx.update(|window, cx| setup.handle.scroll_to_bottom(window, cx));
+    // Time for the button to fade out, still far enough up for it to show.
+    for _ in 0..15 {
+        chat_frame(cx);
+    }
+    let seen = messages_in_view(cx);
+    assert!(seen.iter().all(|(message, _)| *message < 28), "{seen:?}");
+    assert!(!listed(cx, "Scroll to bottom"));
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 29), rest);
+}
+
+#[gpui::test]
+fn auto_follow_off_keeps_the_place_at_the_bottom_as_older_messages_load(cx: &mut TestAppContext) {
+    use gpui_asterism::{ChatLayout, ChatMessageList};
+    let first = Rc::new(Cell::new(20));
+    let shown = first.clone();
+    let cx = mount(cx, move || {
+        ChatLayout::new("chat", div().h(px(40.0)))
+            .auto_follow(false)
+            .child(ChatMessageList::new("messages").children((shown.get()..40).map(long_message)))
+            .into_any_element()
+    });
+    chat_rests(cx);
+    let before = messages_in_view(cx);
+    assert!(before.len() > 2, "{before:?}");
+    first.set(10);
+    chat_rests(cx);
+    assert_eq!(messages_in_view(cx), before);
+}
+
+#[gpui::test]
+fn auto_follow_off_does_not_follow_after_scrolling_back_to_the_bottom(cx: &mut TestAppContext) {
+    let setup = ChatSetup::new(10);
+    setup.auto_follow.set(false);
+    let count = setup.count.clone();
+    let cx = mount_chat(cx, &setup);
+    chat_rests(cx);
+    let rest = message_top(cx, 9);
+
+    scroll_chat(cx, 150.0);
+    chat_rests(cx);
+    assert!(listed(cx, "Scroll to bottom"));
+    scroll_chat(cx, -150.0);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 9), rest, "the reader is back at the end");
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 9), rest, "it still does not follow");
+    assert!(listed(cx, "New messages"));
+}
+
+#[gpui::test]
+fn toggling_auto_follow_follows_at_the_bottom_and_keeps_a_reader_above(cx: &mut TestAppContext) {
+    let setup = ChatSetup::new(10);
+    setup.auto_follow.set(false);
+    let (count, auto_follow) = (setup.count.clone(), setup.auto_follow.clone());
+    let cx = mount_chat(cx, &setup);
+    chat_rests(cx);
+    let rest = message_top(cx, 9);
+
+    auto_follow.set(true);
+    cx.update(|window, _| window.refresh());
+    chat_frame(cx);
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 10), rest, "at the bottom it follows again");
+
+    auto_follow.set(false);
+    cx.update(|window, _| window.refresh());
+    chat_frame(cx);
+    scroll_chat(cx, 150.0);
+    chat_rests(cx);
+    assert!(listed(cx, "Scroll to bottom"));
+    let held = message_top(cx, 5);
+    auto_follow.set(true);
+    cx.update(|window, _| window.refresh());
+    chat_frame(cx);
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 5), held, "scrolled up, it is not yanked");
+    assert!(listed(cx, "New messages"));
+}
+
+#[gpui::test]
+fn another_id_opens_the_conversation_at_its_bottom(cx: &mut TestAppContext) {
+    let setup = ChatSetup::new(10);
+    let count = setup.count.clone();
+    let cx = mount_chat(cx, &setup);
+    chat_rests(cx);
+    let rest = message_top(cx, 9);
+
+    scroll_chat(cx, 150.0);
+    chat_rests(cx);
+    assert_ne!(message_top(cx, 9), rest);
+    assert!(listed(cx, "Scroll to bottom"));
+
+    setup.id.set("other");
+    cx.update(|window, _| window.refresh());
+    chat_frame(cx);
+    assert_eq!(message_top(cx, 9), rest, "the other id opens at its end");
+    assert!(!listed(cx, "Scroll to bottom") && !listed(cx, "New messages"));
+    add_message(cx, &count);
+    chat_rests(cx);
+    assert_eq!(message_top(cx, 10), rest, "and follows there");
 }
 
 /// A conversation 300px high of the messages from `first` to 40.
