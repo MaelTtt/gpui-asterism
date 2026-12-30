@@ -14,6 +14,7 @@ actions!(notes, [NewWindow, CloseWindow, Clear, ToggleDarkMode, Quit]);
 
 struct Notes {
     text: SharedString,
+    focus: FocusHandle,
 }
 
 impl Render for Notes {
@@ -24,6 +25,7 @@ impl Render for Notes {
             .flex()
             .flex_col()
             .asterism_page(cx)
+            .track_focus(&self.focus)
             // Handled here, so each acts on the window it is chosen in, and the
             // menus disable Clear while there is nothing to clear.
             .on_action(|_: &CloseWindow, window, _| window.remove_window())
@@ -88,8 +90,14 @@ fn open_notes(cx: &mut App) {
                 eprintln!("the window's place was not saved: {error}");
             }
         });
-        cx.new(|_| Notes {
-            text: SharedString::default(),
+        cx.new(|cx| {
+            // The view's actions only run while focus is inside it.
+            let focus = cx.focus_handle();
+            window.focus(&focus, cx);
+            Notes {
+                text: SharedString::default(),
+                focus,
+            }
         })
     })
     .detach_and_log_err(cx);
