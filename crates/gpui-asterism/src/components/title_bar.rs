@@ -56,8 +56,10 @@ type CloseHandler = Rc<dyn Fn(&mut Window, &mut App)>;
 /// the window's view. Dragging the bar moves the window and double-clicking it
 /// maximizes the window, as with the system's own.
 ///
-/// - On Windows and Linux the bar ends with the window's buttons; Linux has
-///   them where the desktop is set to.
+/// - On Windows and Linux the bar ends with the window's buttons. On Linux
+///   the desktop's `button-layout` setting says which ones and at which side:
+///   GNOME's own default is Close alone. Minimize and Maximize are also left
+///   out where the compositor does not support them.
 /// - On macOS it leaves room for the system's buttons.
 /// - On Linux it also draws a line around the window and lets the pointer
 ///   resize it from its edges.

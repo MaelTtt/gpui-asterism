@@ -159,7 +159,8 @@ impl Icon {
     }
 
     /// An SVG file's contents, from an icon library for instance. It draws
-    /// in one color, whichever ones the file has.
+    /// in one color, the icon's or else that of the text around it, whichever
+    /// ones the file has: a logo in several colors needs GPUI's `img`.
     pub fn svg(data: impl Into<Cow<'static, [u8]>>) -> Self {
         Self::from_source(Source::Svg(data.into()))
     }

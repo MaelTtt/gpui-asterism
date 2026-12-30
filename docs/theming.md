@@ -26,6 +26,67 @@ base.scrollbar = base.scrollbar.clone().with_mode(ScrollbarMode::Always);
 `cx.tokens()` is a shared handle (`Rc<Tokens>`): keep it as long as you need,
 and pass `&t` where a function takes `&Tokens`.
 
+## Colors for your own elements
+
+`cx.tokens()` gives plain `div`s the theme's colors through `ColorExt::hsla()`,
+so an app needs no palette of its own. With `use gpui_asterism::*;` in scope:
+
+```rust
+let t = cx.tokens();
+
+div()
+    .p(px(t.space.s4))
+    .rounded(px(t.radius.container))
+    .bg(t.color.background_card.hsla())
+    .border(px(t.size.border_width))
+    .border_color(t.color.border.hsla())
+    .text_color(t.color.text_primary.hsla())
+    .child(Text::new("Your own card").color(TextColor::Secondary))
+```
+
+Which color role serves what:
+
+| To color | `t.color.*` fields |
+| --- | --- |
+| Page background | `background_body` |
+| Card, popover and surface backgrounds | `background_card`, `background_popover`, `background_surface` |
+| Borders | `border`, `border_control`, `border_emphasized`, and `border_success`, `border_error`, `border_warning`, `border_info` |
+| Hover and pressed overlays, backdrop | `overlay_hover`, `overlay_pressed`, `overlay` |
+| Selection and highlighted lines | `accent_muted` |
+| Text roles | `text_primary`, `text_secondary`, `text_disabled`, `text_accent`, and `text_success`, `text_error`, `text_warning`, `text_info` |
+| Icon roles | `icon_primary`, `icon_secondary`, `icon_disabled`, `icon_accent`, and `icon_success`, `icon_error`, `icon_warning`, `icon_info` |
+| Success, error, warning and info | `success`, `error`, `warning`, `info`, and their fills `success_muted`, `error_muted`, `warning_muted`, `info_muted` |
+| Added and removed diff lines | `syntax_added`, `syntax_removed`, and their markers `syntax_added_marker`, `syntax_removed_marker` |
+| Diff headers | `syntax_diff_header` |
+| Code syntax | `syntax_variable` (plain code), `syntax_background`, and `syntax_keyword`, `syntax_string`, `syntax_number`, `syntax_comment`, `syntax_function`, `syntax_type`, `syntax_property`, `syntax_tag`, `syntax_attribute`, `syntax_constant`, `syntax_operator`, `syntax_punctuation` |
+
+To set many tokens at once, loop over the tokens and give each its light and
+dark value with `set_modes`:
+
+```rust
+use gpui_asterism::{
+    Theme,
+    tokens::{Color, Token, TokenValue, custom::ThemeBuilder, themes},
+};
+
+let mut builder = ThemeBuilder::new("acme", &themes::NEUTRAL);
+for (token, light, dark) in [
+    (Token::ColorSyntaxKeyword, 0x7C3AED, 0xA78BFA),
+    (Token::ColorSyntaxString, 0x0F766E, 0x5EEAD4),
+    (Token::ColorSyntaxAdded, 0xE6F4EA, 0x143321),
+    (Token::ColorSyntaxAddedMarker, 0x16A34A, 0x4ADE80),
+    (Token::ColorSyntaxRemoved, 0xFDECEC, 0x3B1518),
+    (Token::ColorSyntaxRemovedMarker, 0xB91C1C, 0xF87171),
+] {
+    builder = builder.set_modes(
+        token,
+        TokenValue::Color(Color::rgb(light)),
+        TokenValue::Color(Color::rgb(dark)),
+    );
+}
+Theme::set_theme(builder.build(), cx);
+```
+
 ## Your own theme, in the gallery
 
 `cargo run -- --page themes` opens a page to make one: start from a bundled
@@ -54,6 +115,9 @@ let theme = ThemeBuilder::new("acme", &themes::NEUTRAL)
     .build();
 Theme::set_theme(theme, cx);
 ```
+
+`Color::rgba` takes eight hex digits, the last two the alpha. For six there is
+`Color::rgb`.
 
 The scales are ports of Astryx core's: `accent`, `neutral_style`, `contrast`,
 `radius`, `type_scale` and `motion` give the values `defineTheme` gives, which

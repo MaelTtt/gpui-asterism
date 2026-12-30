@@ -5,14 +5,20 @@ Short recipes for a desktop app. Each one is a whole view: put it in the
 compile every one of them.
 
 - [Lay out an app with a sidebar](#lay-out-an-app-with-a-sidebar)
+- [Lay out a workspace of several panes](#lay-out-a-workspace-of-several-panes)
+- [Adapt a page to its own width](#adapt-a-page-to-its-own-width)
 - [Ask before deleting, and say it is done](#ask-before-deleting-and-say-it-is-done)
+- [Make a settings dialog](#make-a-settings-dialog)
 - [Check a form](#check-a-form)
 - [Load data without freezing the window](#load-data-without-freezing-the-window)
 - [Show thousands of rows](#show-thousands-of-rows)
+- [Scroll part of a view](#scroll-part-of-a-view)
+- [Keep a long conversation fast](#keep-a-long-conversation-fast)
 - [Filter a table](#filter-a-table)
 - [Open a command palette with a shortcut](#open-a-command-palette-with-a-shortcut)
 - [Add menus and a title bar](#add-menus-and-a-title-bar)
 - [Remember the light or dark mode](#remember-the-light-or-dark-mode)
+- [Which component for...](#which-component-for)
 - [Test a view](#test-a-view)
 
 One idea runs through all of them: your view holds the state, and components
@@ -74,6 +80,113 @@ impl Render for MyApp {
                 },
             ));
         div().size_full().asterism_page(cx).child(shell)
+    }
+}
+```
+
+## Lay out a workspace of several panes
+
+`Layout` puts a `LayoutPanel` at its start or end and `LayoutContent` in the
+middle. Each scrolls on its own. A `ResizeHandle` beside the panel resizes it;
+keep its `ResizableState` in the view. `AppShell` is for a page with
+navigation, `Layout` for panes side by side.
+
+Rows in the sidebar are `ListItem`s. With `on_click`, one has a hover color, a
+focus ring, Enter and Space, and a role for screen readers. A plain `div` with
+an `on_click` has none of these.
+
+```rust,no_run
+use gpui_asterism::*;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Section {
+    Inbox,
+    Drafts,
+    Archive,
+}
+
+struct Workspace {
+    section: Section,
+    sidebar: ResizableState,
+}
+
+impl Render for Workspace {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.entity();
+        let region = Resizable::new("sidebar", self.sidebar)
+            .min_size(150.0)
+            .max_size(360.0)
+            .on_change(cx.listener(|this, next: &ResizableState, _, cx| {
+                this.sidebar = *next;
+                cx.notify();
+            }));
+        let row = |id: &'static str, label: &'static str, section: Section, icon: IconName| {
+            let view = view.clone();
+            ListItem::new(id, label)
+                .start_content(Icon::new(icon).size(IconSize::Sm))
+                .selected(self.section == section)
+                .on_click(move |_, _, cx| {
+                    view.update(cx, |workspace, cx| {
+                        workspace.section = section;
+                        cx.notify();
+                    });
+                })
+        };
+        div().size_full().asterism_page(cx).child(
+            Layout::new()
+                .start(
+                    div()
+                        .flex()
+                        .child(
+                            LayoutPanel::new()
+                                .resizable(&region)
+                                .label("Pages")
+                                .padding(SpacingStep::S3)
+                                .child(
+                                    List::new("sections").items([
+                                        row("inbox", "Inbox", Section::Inbox, IconName::Menu)
+                                            .description("3 unread")
+                                            .end_content(
+                                                Badge::new("3").variant(BadgeVariant::Info),
+                                            ),
+                                        row("drafts", "Drafts", Section::Drafts, IconName::Copy)
+                                            .description("Saved for later"),
+                                        row(
+                                            "archive",
+                                            "Archive",
+                                            Section::Archive,
+                                            IconName::Clock,
+                                        ),
+                                    ]),
+                                ),
+                        )
+                        .child(
+                            ResizeHandle::new(&region)
+                                .has_divider(true)
+                                .label("Resize sidebar"),
+                        ),
+                )
+                .content(
+                    LayoutContent::new()
+                        .label("Messages")
+                        .padding(SpacingStep::S6)
+                        .child(Heading::new(1, "Inbox"))
+                        .children((1..=30).map(|n| {
+                            Text::new(format!("Message {n}")).color(TextColor::Secondary)
+                        })),
+                )
+                .end(
+                    LayoutPanel::new()
+                        .width(px(240.0))
+                        .has_divider(true)
+                        .label("Details")
+                        .padding(SpacingStep::S4)
+                        .child(Heading::new(2, "Details"))
+                        .children((1..=20).map(|n| {
+                            Text::new(format!("Detail {n}")).color(TextColor::Secondary)
+                        })),
+                ),
+        )
     }
 }
 ```
@@ -144,6 +257,111 @@ impl Render for Files {
                     })),
             )
             .child(ToastViewport::new())
+    }
+}
+```
+
+## Make a settings dialog
+
+A settings dialog is a `Dialog` around a `Layout`: a `DialogHeader` as the
+Layout's header, a `LayoutPanel` of pages at the start, and a `LayoutContent`
+that scrolls by itself. The header and pages stay put while the content
+scrolls. Because the header is inside the Layout, name the dialog with
+`aria_label`.
+
+The dialog stops at 75% of the window, or at `max_height` when given. Give the
+body no fixed height and leave the content scrollable, as it is by default.
+
+```rust,no_run
+use gpui_asterism::*;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Page {
+    General,
+    Account,
+    Privacy,
+}
+
+struct Settings {
+    open: bool,
+    page: Page,
+}
+
+impl Render for Settings {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let view = cx.entity();
+        let nav = |id: &'static str, label: &'static str, page: Page| {
+            let view = view.clone();
+            ListItem::new(id, label)
+                .selected(self.page == page)
+                .on_click(move |_, _, cx| {
+                    view.update(cx, |settings, cx| {
+                        settings.page = page;
+                        cx.notify();
+                    });
+                })
+        };
+        let title = match self.page {
+            Page::General => "General",
+            Page::Account => "Account",
+            Page::Privacy => "Privacy",
+        };
+        div()
+            .size_full()
+            .asterism_page(cx)
+            .flex()
+            .flex_col()
+            .items_start()
+            .p_4()
+            .child(
+                Button::new("settings-open", "Settings").on_click(cx.listener(
+                    |this, _, _, cx| {
+                        this.open = true;
+                        cx.notify();
+                    },
+                )),
+            )
+            .child(
+                Dialog::new("settings")
+                    .open(self.open)
+                    .aria_label("Settings")
+                    .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                        this.open = *open;
+                        cx.notify();
+                    }))
+                    .child(
+                        Layout::new()
+                            .header(
+                                DialogHeader::new("settings-header", "Settings")
+                                    .has_divider(true)
+                                    .on_open_change(cx.listener(|this, open: &bool, _, cx| {
+                                        this.open = *open;
+                                        cx.notify();
+                                    })),
+                            )
+                            .start(
+                                LayoutPanel::new()
+                                    .width(px(140.0))
+                                    .has_divider(true)
+                                    .label("Settings pages")
+                                    .child(List::new("settings-pages").items([
+                                        nav("general", "General", Page::General),
+                                        nav("account", "Account", Page::Account),
+                                        nav("privacy", "Privacy", Page::Privacy),
+                                    ])),
+                            )
+                            .content(
+                                LayoutContent::new()
+                                    .label("Settings content")
+                                    .padding(SpacingStep::S4)
+                                    .child(Heading::new(2, title))
+                                    .children((1..=30).map(|n| {
+                                        Text::new(format!("Setting {n}"))
+                                            .color(TextColor::Secondary)
+                                    })),
+                            ),
+                    ),
+            )
     }
 }
 ```
@@ -319,6 +537,58 @@ impl Render for People {
 }
 ```
 
+## Scroll part of a view
+
+`ScrollableArea` fills what is left of a flex column with `flex_1().min_h_0()`.
+Its label names it for screen readers. Give it a `ScrollHandle` through
+`scroll_handle` to scroll it from code.
+
+Prefer it to a `div` with `overflow_y_scroll()`: it also scrolls from the
+keyboard, with a focus ring, and draws a scrollbar that can be dragged.
+
+```rust,no_run
+use gpui_asterism::*;
+
+struct BuildLog {
+    scroll: ScrollHandle,
+}
+
+impl Render for BuildLog {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = cx.tokens();
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .asterism_page(cx)
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .p(px(t.space.s4))
+                    .child(Heading::new(2, "Build log"))
+                    .child(
+                        Button::new("to-end", "Scroll to end").on_click(cx.listener(
+                            |this, _, _, cx| {
+                                this.scroll.scroll_to_bottom();
+                                cx.notify();
+                            },
+                        )),
+                    ),
+            )
+            .child(
+                ScrollableArea::new("log-scroll", "Build log")
+                    .flex_1()
+                    .min_h_0()
+                    .scroll_handle(&self.scroll)
+                    .padding(SpacingStep::S4)
+                    .children((1..=40).map(|n| Text::new(format!("Line {n}")))),
+            )
+    }
+}
+```
+
 ## Keep a long conversation fast
 
 A `ChatMessageList` draws every message in each frame, which a long
@@ -444,6 +714,13 @@ An action is a named command. A shortcut sends it, and the view that has
 focus, or one around it, handles it. `mod` is Command on macOS and Control
 elsewhere.
 
+When a window opens, nothing has focus, so a view's `on_action` would not run
+until something in it is clicked. Give the view a `FocusHandle`, attach it with
+`track_focus`, and focus it as the window opens, as below. A command for the
+whole app goes in `cx.on_action` instead, which runs wherever focus is:
+[`examples/desktop`](../crates/gpui-asterism/examples/desktop/main.rs) has
+both.
+
 ```rust,no_run
 use gpui_asterism::*;
 
@@ -560,6 +837,17 @@ fn main() {
 ```
 
 [Theming](theming.md) has the rest: other themes, and your own.
+
+## Which component for...
+
+| What you are building | Use |
+| --- | --- |
+| Segmented tabs that switch a pane | `SegmentedControl`: a row of segments on a neutral track, with arrow keys and radio roles. For underlined tabs, use `TabList`. |
+| A row that can be clicked | `ListItem` with `on_click`, or `href` for a link. It hovers, takes focus, and runs on Enter or Space. |
+| A card that is one button | `ClickableCard`: a click anywhere, Enter or Space runs it. Controls inside keep their own clicks. |
+| A file's diff | `CodeBlock::diff(true)` with `.language(..)`, `.title(..)`, `.end_content(..)` and `.collapsible(true)`. Code keeps its syntax colors on tinted lines, and `.line_numbers(true)` gives one column of line numbers, not old and new. |
+| Tool calls in a chat | `ChatToolCalls` with a `ChatToolCall` each: one call on a row, or several behind the latest. |
+| Colored log lines | `CodeBlock` with a `CodeLanguage` of your own: its parser returns the ranges and the `CodeTokenKind` each gets, in the theme's syntax colors. |
 
 ## Test a view
 

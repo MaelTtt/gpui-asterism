@@ -32,3 +32,8 @@ would fix it, and is marked once the library changed.
 | Login Split | A page title in a display `Text` was not announced as a heading, and a display `Heading` is heavier. | `Text` takes a heading level (`heading`), as Astryx's `as="h1"`. | fixed |
 | Login Card | An `Icon` draws in one color, so Google's mark took a GPUI `img` of the SVG in a box of its own size. | Astryx's page writes the mark's SVG by hand too, so it stays with the app. | by design |
 | Contact Form | The goals are `Token`s a click turns blue, so only their color says which are chosen: a `Token` cannot be announced as pressed. | Astryx's cannot either; a `ToggleButton` can, and looks different. | by design |
+| A coding agent's app | Sending a message while scrolled up could not take the conversation to it, and following could not be turned off. | `ChatScrollHandle` and `ChatLayout::auto_follow`. | fixed |
+| A coding agent's app | Enter in a `CommandPalette` does nothing until an arrow key picks a command. | Astryx's does the same; `highlight_first` picks the first result. | fixed |
+| A coding agent's app | A field's `width` took only pixels, so filling a row took a wrapper. | Fields take any length. | fixed |
+| A coding agent's app | A shortcut handled by a view did nothing until something in it was clicked. | The view has to take focus as its window opens. The guides say so now, and the desktop example does it. | fixed |
+| A coding agent's app | A diff has one column of line numbers, not the old and the new. | Astryx's `CodeBlock` has one too, so a diff view stays with the app. | by design |

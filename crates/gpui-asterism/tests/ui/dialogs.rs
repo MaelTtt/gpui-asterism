@@ -6,11 +6,12 @@ use std::{
 };
 
 use gpui_asterism::{
-    ActiveTheme as _, AlertDialog, AnyElement, Button, ColorExt as _, Dialog, DialogPosition,
-    DialogPurpose, InteractiveElement as _, IntoElement, Modifiers, MouseButton,
-    ParentElement as _, Popover, StatefulInteractiveElement as _, Styled as _, TestAppContext,
-    Text, ToastOptions, ToastType, ToastViewport, VisualTestContext, div, point,
-    prelude::FluentBuilder as _, px, show_toast, test::TestQueryExt as _,
+    ActiveTheme as _, AlertDialog, AnyElement, Button, ColorExt as _, Dialog, DialogHeader,
+    DialogPosition, DialogPurpose, InteractiveElement as _, IntoElement, Layout, LayoutContent,
+    LayoutPanel, List, ListItem, Modifiers, MouseButton, ParentElement as _, Popover, ScrollDelta,
+    ScrollEvent, StatefulInteractiveElement as _, Styled as _, TestAppContext, Text, ToastOptions,
+    ToastType, ToastViewport, VisualTestContext, div, point, prelude::FluentBuilder as _, px,
+    show_toast, test::TestQueryExt as _,
 };
 
 use crate::common::*;
@@ -437,4 +438,146 @@ fn a_dialog_opened_by_the_pointer_comes_from_it(cx: &mut TestAppContext) {
         (along / expected - 1.0).abs() < 0.1,
         "along the line from the pointer to the center: {along} for {expected}"
     );
+}
+
+/// A settings dialog: a Layout with a header, a navigation panel and a list
+/// of pages, taller than the window.
+fn settings_dialog(
+    open: &Rc<Cell<bool>>,
+    max_height: Option<f32>,
+) -> impl Fn() -> AnyElement + 'static {
+    let open = open.clone();
+    move || {
+        let store = open.clone();
+        let dismiss = open.clone();
+        let mut dialog = Dialog::new("settings-dialog")
+            .open(open.get())
+            .aria_label("Settings dialog")
+            .on_open_change(move |next, _, _| store.set(*next));
+        if let Some(height) = max_height {
+            dialog = dialog.max_height(px(height));
+        }
+        dialog
+            .child(
+                Layout::new()
+                    .header(
+                        DialogHeader::new("settings-header", "Preferences")
+                            .has_divider(true)
+                            .on_open_change(move |_, _, _| dismiss.set(false)),
+                    )
+                    .start(
+                        LayoutPanel::new().width(px(140.0)).has_divider(true).child(
+                            List::new("settings-nav").items([
+                                ListItem::new("general", "General")
+                                    .selected(true)
+                                    .on_click(|_, _, _| {}),
+                                ListItem::new("account", "Account").on_click(|_, _, _| {}),
+                            ]),
+                        ),
+                    )
+                    .content(LayoutContent::new().label("Pages").child(
+                        List::new("settings-pages").items((1..=30usize).map(|i| {
+                            ListItem::new(("page", i), format!("Row {i}")).on_click(|_, _, _| {})
+                        })),
+                    )),
+            )
+            .into_any_element()
+    }
+}
+
+/// The dialog's surface: its background box.
+fn settings_surface(cx: &mut VisualTestContext) -> gpui_asterism::Bounds<f32> {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        let surface = cx.tokens().color.background_surface.hsla();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .rev()
+            .find_map(|q| {
+                let fill = q.background.as_solid()?;
+                let same = (fill.h - surface.h).abs() < 1e-4
+                    && (fill.s - surface.s).abs() < 1e-4
+                    && (fill.l - surface.l).abs() < 1e-4;
+                same.then(|| q.bounds.map(|v| v.0 / scale))
+            })
+            .expect("the dialog's surface paints")
+    })
+}
+
+#[gpui::test]
+fn a_settings_dialog_scrolls_its_content_under_a_fixed_header(cx: &mut TestAppContext) {
+    for max_height in [None, Some(240.0)] {
+        let open = Rc::new(Cell::new(true));
+        let cx = mount_in_root(cx, settings_dialog(&open, max_height));
+        cx.simulate_resize(gpui_asterism::size(px(800.0), px(600.0)));
+        activate(cx);
+        wait(cx, 500);
+        settle(cx);
+        let max = max_height.unwrap_or(600.0 * 0.75);
+        let surface = settings_surface(cx);
+        assert!(
+            (surface.size.height - max).abs() <= 1.0,
+            "max height {max_height:?}: surface is {surface:?}"
+        );
+        let close = cx.update(|window, _| window.find_by_label("Close").bounds());
+        let general = cx.update(|window, _| window.find_by_label("General").bounds());
+        let first = cx.update(|window, _| window.find_by_label("Row 1").bounds());
+        let last = cx.update(|window, _| window.find_by_label("Row 30").bounds());
+        assert!(
+            f32::from(first.top()) >= surface.top() && f32::from(first.top()) < surface.bottom(),
+            "the first row starts inside the dialog: {first:?} in {surface:?}"
+        );
+        assert!(
+            f32::from(last.bottom()) > surface.bottom(),
+            "the last row starts below the dialog: {last:?} in {surface:?}"
+        );
+
+        // Scroll the content to its end from a point inside it.
+        let at = point(
+            px(surface.origin.x + surface.size.width / 2.0),
+            px(surface.origin.y + surface.size.height - 40.0),
+        );
+        for _ in 0..40 {
+            cx.simulate_event(ScrollEvent {
+                position: at,
+                delta: ScrollDelta::Pixels(point(px(0.0), px(-200.0))),
+                ..Default::default()
+            });
+            cx.update(|window, cx| window.draw(cx).clear(cx));
+        }
+        settle(cx);
+
+        let after = settings_surface(cx);
+        assert_eq!(after, surface, "the dialog keeps its place and height");
+        assert_eq!(
+            cx.update(|window, _| window.find_by_label("Close").bounds()),
+            close,
+            "the header stays put"
+        );
+        assert_eq!(
+            cx.update(|window, _| window.find_by_label("General").bounds()),
+            general,
+            "the navigation panel stays put"
+        );
+        let last = cx.update(|window, _| window.find_by_label("Row 30").bounds());
+        assert!(
+            last.top() < last.bottom()
+                && f32::from(last.top()) >= surface.top()
+                && f32::from(last.bottom()) <= surface.bottom(),
+            "the last row scrolled fully into the dialog: {last:?} in {surface:?}"
+        );
+        assert!(
+            cx.update(|window, _| window.find_by_label("Row 30").visible()),
+            "the last row shows"
+        );
+        let first = cx.update(|window, _| window.find_by_label("Row 1").bounds());
+        assert!(
+            first.bottom() <= last.top(),
+            "the content scrolled: the first row moved above the last"
+        );
+        assert!(open.get(), "nothing asked to close it");
+    }
 }
