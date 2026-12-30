@@ -102,6 +102,7 @@ pub struct CommandPalette {
     source: SearchSource,
     open: bool,
     inline: bool,
+    highlight_first: bool,
     on_open_change: Option<OpenChange>,
     value: Option<SharedString>,
     on_value_change: Option<ValueChange>,
@@ -123,6 +124,7 @@ impl CommandPalette {
             source: source.into(),
             open: false,
             inline: false,
+            highlight_first: false,
             on_open_change: None,
             value: None,
             on_value_change: None,
@@ -244,6 +246,15 @@ impl CommandPalette {
     #[must_use]
     pub fn inline(mut self, inline: bool) -> Self {
         self.inline = inline;
+        self
+    }
+
+    /// Highlights the first result as the palette opens and after each
+    /// search, so Enter picks it. Astryx has no such option: by default no
+    /// command is picked until an arrow key moves to it.
+    #[must_use]
+    pub fn highlight_first(mut self, highlight: bool) -> Self {
+        self.highlight_first = highlight;
         self
     }
 }
@@ -502,6 +513,7 @@ impl RenderOnce for CommandPalette {
                     id: self.id,
                     source: self.source,
                     inline: self.inline,
+                    highlight_first: self.highlight_first,
                     value: self.value,
                     on_value_change: self.on_value_change,
                     input: self.input,
@@ -523,6 +535,7 @@ struct Contents {
     id: ElementId,
     source: SearchSource,
     inline: bool,
+    highlight_first: bool,
     value: Option<SharedString>,
     on_value_change: Option<ValueChange>,
     input: Option<CommandPaletteInput>,
@@ -551,6 +564,16 @@ impl RenderOnce for Contents {
             .flat_map(|(_, items)| items.iter().map(|item| item.id.clone()))
             .collect();
         let count = order.len();
+        if self.highlight_first && !busy {
+            let listed = state
+                .highlighted
+                .borrow()
+                .as_ref()
+                .is_some_and(|id| order.contains(id));
+            if !listed && let Some(first) = order.first() {
+                state.highlight(Some(first.clone()), !self.inline);
+            }
+        }
         let highlighted = state.highlighted.borrow().clone();
 
         let choose: ValueChange = {
@@ -1363,6 +1386,7 @@ mod tests {
         let palette = CommandPalette::new("commands", [SearchableItem::new("home", "Home")])
             .open(true)
             .inline(true)
+            .highlight_first(true)
             .value("home")
             .label("Go to")
             .width(px(480.0))
@@ -1374,7 +1398,7 @@ mod tests {
             .render_item(|item, _, _, _| item.label().clone())
             .on_value_change(|_, _, _| {})
             .on_open_change(|_, _, _| {});
-        assert!(palette.open && palette.inline);
+        assert!(palette.open && palette.inline && palette.highlight_first);
         assert_eq!(palette.value.as_deref(), Some("home"));
         assert_eq!(palette.label.as_deref(), Some("Go to"));
         assert_eq!((palette.width, palette.max_height), (px(480.0), px(320.0)));
@@ -1385,6 +1409,7 @@ mod tests {
         let plain = CommandPalette::new("commands", []).value("");
         assert_eq!((plain.width, plain.max_height), (px(640.0), px(480.0)));
         assert_eq!(plain.value, None);
+        assert!(!plain.highlight_first);
     }
 
     #[test]

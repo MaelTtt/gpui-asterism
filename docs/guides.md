@@ -501,7 +501,9 @@ impl Render for Workspace {
 ```
 
 Open it with `cx.new(|cx| Workspace::new(window, cx))`. As in Astryx, no
-command is picked until an arrow key moves to it: type, Down, Enter.
+command is picked until an arrow key moves to it: type, Down, Enter. Add
+`.highlight_first(true)` to the palette and Enter picks the first result
+right away.
 
 ## Add menus and a title bar
 

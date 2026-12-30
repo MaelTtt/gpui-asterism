@@ -140,6 +140,108 @@ fn typing_clears_the_highlighted_command(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn highlight_first_picks_the_first_listed_on_opening(cx: &mut TestAppContext) {
+    let log = PaletteLog::default();
+    log.open.set(true);
+    let cx = mount_palette(cx, &log, || places().highlight_first(true));
+    assert_eq!(commands(cx), ["New file", "Open file", "Home", "Help"]);
+    press(cx, "enter");
+    settle_palette(cx);
+    assert_eq!(*log.events.borrow(), ["new", "open: false"]);
+}
+
+#[gpui::test]
+fn highlight_first_picks_the_first_match_after_typing(cx: &mut TestAppContext) {
+    let log = PaletteLog::default();
+    log.open.set(true);
+    let cx = mount_palette(cx, &log, || places().highlight_first(true));
+    type_text(cx, "h");
+    assert_eq!(commands(cx), ["Home", "Help"]);
+    press(cx, "enter");
+    settle_palette(cx);
+    assert_eq!(*log.events.borrow(), ["home", "open: false"]);
+}
+
+#[gpui::test]
+fn highlight_first_steps_on_from_the_first_result(cx: &mut TestAppContext) {
+    let log = PaletteLog::default();
+    log.open.set(true);
+    let cx = mount_palette(cx, &log, || places().highlight_first(true));
+    press(cx, "down");
+    press(cx, "enter");
+    settle_palette(cx);
+    assert_eq!(*log.events.borrow(), ["open", "open: false"]);
+}
+
+#[gpui::test]
+fn highlight_first_keeps_the_value(cx: &mut TestAppContext) {
+    let log = PaletteLog::default();
+    log.open.set(true);
+    let cx = mount_palette(cx, &log, || places().value("home").highlight_first(true));
+    press(cx, "enter");
+    settle_palette(cx);
+    assert_eq!(*log.events.borrow(), ["home", "open: false"]);
+}
+
+#[gpui::test]
+fn highlight_first_picks_nothing_without_results(cx: &mut TestAppContext) {
+    let log = PaletteLog::default();
+    log.open.set(true);
+    let cx = mount_palette(cx, &log, || places().highlight_first(true));
+    type_text(cx, "nothing");
+    assert!(commands(cx).is_empty());
+    press(cx, "enter");
+    assert!(log.events.borrow().is_empty());
+}
+
+#[gpui::test]
+fn highlight_first_waits_for_a_search_to_answer(cx: &mut TestAppContext) {
+    let log = PaletteLog::default();
+    log.open.set(true);
+    let cx = mount_palette(cx, &log, || {
+        CommandPalette::new("palette", slow_search(600)).highlight_first(true)
+    });
+    assert_eq!(commands(cx), ["Alpha", "Beta"]);
+    type_text(cx, "b");
+    assert_eq!(commands(cx), ["Beta"], "the older results narrow meanwhile");
+    press(cx, "enter");
+    settle_palette(cx);
+    assert!(
+        log.events.borrow().is_empty(),
+        "a stale result is not picked"
+    );
+    wait(cx, 700);
+    settle_palette(cx);
+    assert_eq!(commands(cx), ["Found b"]);
+    press(cx, "enter");
+    settle_palette(cx);
+    assert_eq!(*log.events.borrow(), ["b", "open: false"]);
+}
+
+#[gpui::test]
+fn highlight_first_scrolls_the_first_result_into_view(cx: &mut TestAppContext) {
+    let log = PaletteLog::default();
+    log.open.set(true);
+    let cx = mount_palette(cx, &log, || {
+        let items = (1..=30).map(|n| SearchableItem::new(format!("c{n}"), format!("Command {n}")));
+        CommandPalette::new("palette", items)
+            .max_height(px(260.0))
+            .highlight_first(true)
+    });
+    let top = |cx: &mut VisualTestContext, label: &str| {
+        cx.update(|window, _| f32::from(window.find_by_label(label).bounds().top()))
+    };
+    let first = top(cx, "Command 1");
+    press(cx, "pagedown");
+    settle_palette(cx);
+    assert!(top(cx, "Command 1") < first, "the last one pushed it out");
+    type_text(cx, "c");
+    assert_eq!(commands(cx).len(), 30);
+    // Its top meets the view's, past the list's own padding.
+    assert_eq!(first - top(cx, "Command 1"), 4.0);
+}
+
+#[gpui::test]
 fn a_command_palette_picks_by_pointer(cx: &mut TestAppContext) {
     let log = PaletteLog::default();
     log.open.set(true);

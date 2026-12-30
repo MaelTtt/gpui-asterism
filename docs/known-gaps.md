@@ -348,7 +348,7 @@ masks or slanting a font without italics.
   empty list. Its `width` and `max_height` are in pixels, where Astryx also
   takes a CSS length. A `CommandPaletteInput` outside a palette fills the
   width it is given, and has none of its own, where a browser gives a text
-  field one.
+  field one. `highlight_first` is an addition Astryx lacks.
 - A `CommentUser`'s `kind` and `href` only matter to Astryx's Comments
   family, which is not ported.
 - `ComplexSelector` leaves the value to the app, where Astryx's hands it to
