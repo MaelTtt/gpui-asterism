@@ -359,8 +359,8 @@ impl DateTimeInput {
 
     /// The width of the whole field: label, controls and status together.
     #[must_use]
-    pub fn width(mut self, width: gpui::Pixels) -> Self {
-        self.field.width = Some(width);
+    pub fn width(mut self, width: impl Into<gpui::Length>) -> Self {
+        self.field.width = Some(width.into());
         self
     }
 
@@ -1354,7 +1354,7 @@ mod tests {
         assert_eq!(f.placeholder.as_ref(), "Any day");
         assert_eq!(f.size, ElementSize::Sm);
         assert!(f.disabled && f.optional && f.required && f.label_hidden);
-        assert_eq!(f.width, Some(px(420.0)));
+        assert_eq!(f.width, Some(px(420.0).into()));
     }
 
     #[test]

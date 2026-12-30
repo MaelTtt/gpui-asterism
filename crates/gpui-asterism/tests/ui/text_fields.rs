@@ -8,7 +8,7 @@ use std::{
 use gpui_asterism::{
     AnyElement, Button, ClipboardItem, EnterKeyHint, IntoElement, Modifiers, MouseButton,
     ParentElement as _, Role, SharedString, Styled as _, TestAppContext, TextArea, TextInput,
-    Window, div, point, px, test::TestQueryExt as _,
+    VisualTestContext, Window, div, point, px, relative, test::TestQueryExt as _,
 };
 
 use crate::common::*;
@@ -238,6 +238,99 @@ fn a_disabled_text_input_shows_its_message_on_hover(cx: &mut TestAppContext) {
     hover(cx, FIELD.0, FIELD.1);
     wait(cx, 250);
     assert!(tooltip_surface(cx).is_some(), "the message shows on hover");
+}
+
+/// The width of the one bordered field frame painted.
+fn frame_width(cx: &mut VisualTestContext) -> f32 {
+    cx.update(|window, cx| {
+        window.draw(cx).clear(cx);
+        let scale = window.scale_factor();
+        window
+            .rendered_scene()
+            .quads
+            .iter()
+            .find(|q| q.border_widths.left.0 > 0.0)
+            .map(|q| q.bounds.size.width.0 / scale)
+            .expect("the field's frame")
+    })
+}
+
+#[gpui::test]
+fn a_fields_width_follows_its_box_and_relative_fills_a_row(cx: &mut TestAppContext) {
+    let in_a_column = {
+        let cx = mount(cx, || {
+            div()
+                .flex()
+                .flex_col()
+                .w(px(400.0))
+                .child(TextInput::new("name", "Name"))
+                .into_any_element()
+        });
+        frame_width(cx)
+    };
+    assert_eq!(in_a_column, 400.0, "an unsized field fills a column");
+
+    let in_a_block = {
+        let cx = mount(cx, || {
+            div()
+                .w(px(400.0))
+                .child(TextInput::new("name", "Name"))
+                .into_any_element()
+        });
+        frame_width(cx)
+    };
+    assert_eq!(in_a_block, 400.0, "an unsized field fills a block");
+
+    let in_a_row = {
+        let cx = mount(cx, || {
+            div()
+                .flex()
+                .w(px(400.0))
+                .child(TextInput::new("name", "Name"))
+                .into_any_element()
+        });
+        frame_width(cx)
+    };
+    assert!(
+        in_a_row > 0.0 && in_a_row < 400.0,
+        "an unsized field in a row takes a text field's usual width: {in_a_row}"
+    );
+
+    let relative_in_a_row = {
+        let cx = mount(cx, || {
+            div()
+                .flex()
+                .w(px(400.0))
+                .child(TextInput::new("name", "Name").width(relative(1.0)))
+                .into_any_element()
+        });
+        frame_width(cx)
+    };
+    assert_eq!(
+        relative_in_a_row, 400.0,
+        "relative(1.0) fills the row it is in"
+    );
+
+    let fills_its_row = {
+        let cx = mount(cx, || {
+            div()
+                .flex()
+                .w(px(400.0))
+                .child(
+                    div()
+                        .flex()
+                        .flex_1()
+                        .min_w_0()
+                        .child(TextInput::new("name", "Name").width(relative(1.0))),
+                )
+                .into_any_element()
+        });
+        frame_width(cx)
+    };
+    assert_eq!(
+        fills_its_row, 400.0,
+        "relative(1.0) fills a flex row inside a flex_1 cell"
+    );
 }
 
 /// Moves the caret to the end of a multi-line field.

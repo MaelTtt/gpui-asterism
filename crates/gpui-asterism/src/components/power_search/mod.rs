@@ -9,8 +9,9 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, ElementId, FocusHandle, FontWeight, IntoElement, ParentElement as _, Pixels,
-    RenderOnce, SharedString, Styled as _, Window, base::Popup, prelude::FluentBuilder as _, px,
+    AnyElement, App, ElementId, FocusHandle, FontWeight, IntoElement, Length, ParentElement as _,
+    Pixels, RenderOnce, SharedString, Styled as _, Window, base::Popup,
+    prelude::FluentBuilder as _, px,
 };
 
 mod config;
@@ -188,7 +189,7 @@ pub struct PowerSearch {
     max_operator_menu_items: usize,
     max_search_results: usize,
     menu_width: Option<Pixels>,
-    width: Option<Pixels>,
+    width: Option<Length>,
     save_button_label: Option<SharedString>,
     timezone: Option<SharedString>,
     handle: Option<PowerSearchHandle>,
@@ -371,8 +372,8 @@ impl PowerSearch {
     }
 
     #[must_use]
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.width = Some(width);
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = Some(width.into());
         self
     }
 

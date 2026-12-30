@@ -297,8 +297,8 @@ impl DateRangeInput {
 
     /// The width of the whole field: label, control and status together.
     #[must_use]
-    pub fn width(mut self, width: gpui::Pixels) -> Self {
-        self.field.width = Some(width);
+    pub fn width(mut self, width: impl Into<gpui::Length>) -> Self {
+        self.field.width = Some(width.into());
         self
     }
 
@@ -805,7 +805,7 @@ mod tests {
         assert_eq!(f.placeholder.as_ref(), "Any dates");
         assert_eq!(f.size, ElementSize::Sm);
         assert!(f.disabled && f.optional && f.required && f.label_hidden);
-        assert_eq!(f.width, Some(px(280.0)));
+        assert_eq!(f.width, Some(px(280.0).into()));
     }
 
     #[gpui::test]

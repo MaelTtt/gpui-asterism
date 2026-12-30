@@ -6,8 +6,8 @@ use std::rc::Rc;
 
 use asterism_tokens::{Component, Icons, Tokens};
 use gpui::{
-    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, RenderOnce, SharedString, Styled as _, Window, accesskit::HasPopup,
+    AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, Length,
+    ParentElement as _, RenderOnce, SharedString, Styled as _, Window, accesskit::HasPopup,
     base::actions::Confirm, prelude::FluentBuilder as _, px,
 };
 
@@ -416,7 +416,7 @@ pub struct Selector {
     variant: SelectorVariant,
     status: Option<InputStatus>,
     status_variant: Option<FieldStatusVariant>,
-    width: Option<Pixels>,
+    width: Option<Length>,
     start_icon: Option<AnyElement>,
     start_glyph: Option<Glyph>,
     disabled_message: Option<SharedString>,
@@ -603,8 +603,8 @@ impl Selector {
     }
 
     #[must_use]
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.width = Some(width);
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = Some(width.into());
         self
     }
 
@@ -1094,7 +1094,7 @@ impl RenderOnce for Selector {
             label_hidden: self.label_hidden,
             disabled,
             optionality: Optionality::new(self.optional, self.required),
-            width: self.width.map(Into::into),
+            width: self.width,
             sizes_column: true,
             label_press: Some(label_press),
             ..Field::new(self.label)

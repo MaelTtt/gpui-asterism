@@ -9,9 +9,9 @@ use std::{
 use asterism_tokens::{Color, Component, Property, Tokens};
 use gpui::{
     AnyElement, App, AppContext as _, BoxShadow, DispatchPhase, DragMoveEvent, ElementId, Entity,
-    ExternalPaths, FocusHandle, HitboxBehavior, InteractiveElement as _, IntoElement,
-    MouseMoveEvent, MouseUpEvent, ParentElement as _, PathPromptOptions, Pixels, RenderOnce,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Task, Window, canvas, point,
+    ExternalPaths, FocusHandle, HitboxBehavior, InteractiveElement as _, IntoElement, Length,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, PathPromptOptions, RenderOnce, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Task, Window, canvas, point,
     prelude::FluentBuilder as _, px,
 };
 
@@ -260,8 +260,8 @@ impl FileInput {
 
     /// The width of the whole field: label, control and status together.
     #[must_use]
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.field.width = Some(width);
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.field.width = Some(width.into());
         self
     }
 }
@@ -900,7 +900,7 @@ fn wrap(
             FieldStatusVariant::Detached => status.detached(),
             FieldStatusVariant::Tooltip => None,
         }),
-        width: field.width.map(Into::into),
+        width: field.width,
         label_press: Some(label_press),
         ..Field::new(field.label)
     }
@@ -941,7 +941,7 @@ mod tests {
         assert_eq!(input.field.placeholder.as_ref(), "Drop it here");
         assert_eq!(input.status_variant, Some(FieldStatusVariant::Tooltip));
         assert_eq!(input.disabled_message.as_deref(), Some("Closed"));
-        assert_eq!(input.field.width, Some(px(320.0)));
+        assert_eq!(input.field.width, Some(px(320.0).into()));
         assert!(input.on_change.is_some());
     }
 

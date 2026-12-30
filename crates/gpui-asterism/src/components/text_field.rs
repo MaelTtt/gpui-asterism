@@ -7,7 +7,7 @@ use std::{cell::RefCell, rc::Rc, sync::Arc};
 use asterism_tokens::{Color, ComponentStyle, Icons, Property, Tokens};
 use gpui::{
     AnyElement, App, AppContext as _, Autocapitalize, BoxShadow, Context, Edges, ElementId, Entity,
-    EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement,
+    EventEmitter, FocusHandle, Focusable, Hsla, InteractiveElement as _, IntoElement, Length,
     ParentElement as _, Pixels, SharedString, Stateful, StatefulInteractiveElement as _,
     StyleRefinement, Styled as _, Subscription, TextAlign, TextInputAction, Window,
     base::input::{
@@ -174,7 +174,7 @@ pub(super) struct FieldProps {
     pub(super) optional: bool,
     pub(super) required: bool,
     pub(super) status: Option<InputStatus>,
-    pub(super) width: Option<Pixels>,
+    pub(super) width: Option<Length>,
     pub(super) on_change: Option<ChangeHandler>,
     pub(super) traits: TextEntryTraits,
     pub(super) autofocus: bool,
@@ -290,7 +290,7 @@ impl FieldProps {
                 FieldStatusVariant::Detached => status.detached(),
                 FieldStatusVariant::Tooltip => None,
             }),
-            width: self.width.map(Into::into),
+            width: self.width,
             sizes_column: true,
             label_press: Some(label_press),
             ..Field::new(self.label)
@@ -504,9 +504,13 @@ macro_rules! shared_field_setters {
             }
 
             /// The width of the whole field: label, control and status together.
+            ///
+            /// Without one the field fills a column, and in a row it takes a
+            /// text field's usual width. `relative(1.0)` fills the row it is
+            /// in.
             #[must_use]
-            pub fn width(mut self, width: ::gpui::Pixels) -> Self {
-                self.field.width = Some(width);
+            pub fn width(mut self, width: impl Into<::gpui::Length>) -> Self {
+                self.field.width = Some(width.into());
                 self
             }
 

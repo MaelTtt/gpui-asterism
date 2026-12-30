@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use asterism_tokens::Component;
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, KeyDownEvent, Length,
     ParentElement as _, Pixels, RenderOnce, Role, SharedString, StatefulInteractiveElement as _,
     Styled as _, Window, accesskit::HasPopup, prelude::FluentBuilder as _, px,
 };
@@ -77,7 +77,7 @@ pub struct ComplexSelector {
     status_variant: Option<FieldStatusVariant>,
     start_icon: Option<AnyElement>,
     start_glyph: Option<Glyph>,
-    width: Option<Pixels>,
+    width: Option<Length>,
     placement: PopoverPlacement,
     alignment: PopoverAlignment,
     open: Option<bool>,
@@ -251,7 +251,7 @@ impl ComplexSelector {
     }
 
     #[must_use]
-    pub fn width(mut self, width: impl Into<Pixels>) -> Self {
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
         self.width = Some(width.into());
         self
     }
@@ -431,7 +431,7 @@ impl RenderOnce for ComplexSelector {
             label_hidden: self.label_hidden,
             disabled,
             optionality: Optionality::new(self.optional, self.required),
-            width: self.width.map(Into::into),
+            width: self.width,
             sizes_column: true,
             label_press: Some(label_press),
             ..Field::new(self.label)
@@ -489,7 +489,7 @@ mod tests {
         assert_eq!(selector.size, ElementSize::Lg);
         assert_eq!(selector.variant, SelectorVariant::Ghost);
         assert_eq!(selector.status_variant, Some(FieldStatusVariant::Tooltip));
-        assert_eq!(selector.width, Some(px(240.0)));
+        assert_eq!(selector.width, Some(px(240.0).into()));
         assert_eq!(selector.placement, PopoverPlacement::Above);
         assert_eq!(selector.alignment, PopoverAlignment::End);
         assert_eq!(selector.open, Some(true));

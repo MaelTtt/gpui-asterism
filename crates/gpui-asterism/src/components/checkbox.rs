@@ -1,8 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, Hsla, InteractiveElement as _, IntoElement, LineCap, LineJoin,
-    ParentElement as _, PathBuilder, PathStyle, Pixels, RenderOnce, SharedString,
+    AnyElement, App, ElementId, Hsla, InteractiveElement as _, IntoElement, Length, LineCap,
+    LineJoin, ParentElement as _, PathBuilder, PathStyle, RenderOnce, SharedString,
     StatefulInteractiveElement as _, StrokeOptions, StyleRefinement, Styled as _, Window,
     base::CheckboxState, canvas, point, prelude::FluentBuilder as _, px,
 };
@@ -63,7 +63,7 @@ pub struct Checkbox {
     disabled_message: Option<SharedString>,
     loading: bool,
     read_only: bool,
-    width: Option<Pixels>,
+    width: Option<Length>,
     on_focus: Option<FocusChangeHandler>,
     on_blur: Option<FocusChangeHandler>,
 }
@@ -178,8 +178,8 @@ impl Checkbox {
 
     /// The width of the whole field: the row and the status together.
     #[must_use]
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.width = Some(width);
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = Some(width.into());
         self
     }
 
@@ -501,7 +501,7 @@ mod tests {
             checkbox.disabled_message.as_deref(),
             Some("Already accepted")
         );
-        assert_eq!(checkbox.width, Some(px(320.0)));
+        assert_eq!(checkbox.width, Some(px(320.0).into()));
         assert!(checkbox.on_focus.is_some() && checkbox.on_blur.is_some());
     }
 }

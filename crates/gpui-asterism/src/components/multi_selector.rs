@@ -7,7 +7,7 @@ use std::{collections::HashSet, rc::Rc};
 use asterism_tokens::{Color, Component};
 use gpui::{
     AnyElement, App, ElementId, FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent,
-    MouseButton, ParentElement as _, Pixels, RenderOnce, Role, SharedString,
+    Length, MouseButton, ParentElement as _, RenderOnce, Role, SharedString,
     StatefulInteractiveElement as _, Styled as _, Window,
     accesskit::HasPopup,
     base::{CheckboxState, actions::Confirm},
@@ -140,7 +140,7 @@ pub struct MultiSelector {
     variant: SelectorVariant,
     status: Option<InputStatus>,
     status_variant: Option<FieldStatusVariant>,
-    width: Option<Pixels>,
+    width: Option<Length>,
     start_icon: Option<AnyElement>,
     start_glyph: Option<Glyph>,
     disabled_message: Option<SharedString>,
@@ -337,8 +337,8 @@ impl MultiSelector {
     }
 
     #[must_use]
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.width = Some(width);
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = Some(width.into());
         self
     }
 
@@ -1297,7 +1297,7 @@ impl RenderOnce for MultiSelector {
             label_hidden: self.label_hidden,
             disabled,
             optionality: Optionality::new(self.optional, self.required),
-            width: self.width.map(Into::into),
+            width: self.width,
             sizes_column: true,
             label_press: Some(label_press),
             ..Field::new(self.label)

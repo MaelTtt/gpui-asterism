@@ -2,9 +2,9 @@ use asterism_tokens::Component;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Axis, ElementId, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Pixels, RenderOnce, SharedString, StatefulInteractiveElement as _,
-    StyleRefinement, Styled as _, Window, prelude::FluentBuilder as _, px,
+    AnyElement, App, Axis, ElementId, FontWeight, InteractiveElement as _, IntoElement, Length,
+    ParentElement as _, RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement,
+    Styled as _, Window, prelude::FluentBuilder as _, px,
 };
 
 use crate::mirror::{self, Div, div};
@@ -122,7 +122,7 @@ pub struct RadioList {
     optional: bool,
     required: bool,
     status: Option<InputStatus>,
-    width: Option<Pixels>,
+    width: Option<Length>,
 }
 
 impl RadioList {
@@ -236,8 +236,8 @@ impl RadioList {
 
     /// The width of the whole field: label, options and status.
     #[must_use]
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.width = Some(width);
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = Some(width.into());
         self
     }
 
@@ -444,7 +444,7 @@ impl RenderOnce for RadioList {
             optionality: Optionality::new(self.optional, self.required),
             status,
             said,
-            width: self.width.map(Into::into),
+            width: self.width,
             ..Field::new(self.label)
         }
         .render(&self.id, group, window, cx)
@@ -545,6 +545,6 @@ mod tests {
         );
         assert!(list.optional && list.required);
         assert_eq!(list.status, Some(InputStatus::error("Pick one")));
-        assert_eq!(list.width, Some(px(320.0)));
+        assert_eq!(list.width, Some(px(320.0).into()));
     }
 }

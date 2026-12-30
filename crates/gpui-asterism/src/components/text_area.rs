@@ -744,7 +744,7 @@ mod tests {
         assert!(f.disabled && f.read_only);
         assert!(f.optional && f.required && f.label_hidden);
         assert_eq!(f.status, Some(InputStatus::error("Too long")));
-        assert_eq!(f.width, Some(px(320.0)));
+        assert_eq!(f.width, Some(px(320.0).into()));
         assert!(f.on_change.is_some());
         assert!(area.on_focus.is_some() && area.on_blur.is_some() && area.on_paste.is_some());
         assert_eq!(f.traits.enter_key_hint, Some(crate::EnterKeyHint::Send));

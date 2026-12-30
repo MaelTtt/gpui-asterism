@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use gpui::{
-    App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, RenderOnce,
+    App, ElementId, InteractiveElement as _, IntoElement, Length, ParentElement as _, RenderOnce,
     Role, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _, Window,
     base::CheckboxState, prelude::FluentBuilder as _,
 };
@@ -170,7 +170,7 @@ pub struct CheckboxList {
     optional: bool,
     required: bool,
     status: Option<InputStatus>,
-    width: Option<Pixels>,
+    width: Option<Length>,
     /// Whether its rows have no side padding and nothing is cut at its
     /// sides, as in Markdown.
     flush: bool,
@@ -305,8 +305,8 @@ impl CheckboxList {
 
     /// The width of the whole field: label, list and status together.
     #[must_use]
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.width = Some(width);
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = Some(width.into());
         self
     }
 }
@@ -470,7 +470,7 @@ impl RenderOnce for CheckboxList {
             optionality: Optionality::new(self.optional, self.required),
             status,
             said,
-            width: self.width.map(Into::into),
+            width: self.width,
             ..Field::new(self.label)
         }
         .render(&self.id, group, window, cx)

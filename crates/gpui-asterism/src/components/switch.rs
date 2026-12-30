@@ -2,7 +2,7 @@ use asterism_tokens::{Color, Component, Property};
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    AnyElement, App, ElementId, InteractiveElement as _, IntoElement, Length, ParentElement as _,
     RenderOnce, SharedString, StatefulInteractiveElement as _, StyleRefinement, Styled as _,
     Window, prelude::FluentBuilder as _, px,
 };
@@ -100,7 +100,7 @@ pub struct Switch {
     status: Option<InputStatus>,
     disabled_message: Option<SharedString>,
     loading: bool,
-    width: Option<Pixels>,
+    width: Option<Length>,
     on_focus: Option<FocusChangeHandler>,
     on_blur: Option<FocusChangeHandler>,
 }
@@ -222,8 +222,8 @@ impl Switch {
 
     /// The width of the whole field: the row and the status together.
     #[must_use]
-    pub fn width(mut self, width: Pixels) -> Self {
-        self.width = Some(width);
+    pub fn width(mut self, width: impl Into<Length>) -> Self {
+        self.width = Some(width.into());
         self
     }
 
@@ -576,7 +576,7 @@ mod tests {
             switch.disabled_message.as_deref(),
             Some("Managed by your organization")
         );
-        assert_eq!(switch.width, Some(px(320.0)));
+        assert_eq!(switch.width, Some(px(320.0).into()));
         assert!(switch.on_focus.is_some() && switch.on_blur.is_some());
     }
 

@@ -319,7 +319,36 @@ pub struct Color {
 }
 
 impl Color {
+    /// An opaque color from `0xRRGGBB`.
+    ///
+    /// # Panics
+    ///
+    /// In debug builds, panics if `hex` has more than six digits: a color
+    /// with alpha is [`rgba`](Self::rgba)'s.
+    #[must_use]
+    pub const fn rgb(hex: u32) -> Self {
+        debug_assert!(
+            hex <= 0xFF_FFFF,
+            "rgb takes 0xRRGGBB, not 0xRRGGBBAA; use rgba for alpha"
+        );
+        let [_, r, g, b] = hex.to_be_bytes();
+        Self { r, g, b, a: 0xFF }
+    }
+
     /// A color from `0xRRGGBBAA`.
+    ///
+    /// The last two digits are the alpha: six digits (`0xRRGGBB`) are
+    /// [`rgb`](Self::rgb)'s.
+    ///
+    /// ```
+    /// use asterism_tokens::Color;
+    ///
+    /// assert_eq!(Color::rgb(0x005B_5BD6), Color::rgba(0x5B5B_D6FF));
+    /// assert_eq!(
+    ///     Color::rgb(0x005B_5BD6),
+    ///     Color::from_hex("#5B5BD6").unwrap()
+    /// );
+    /// ```
     #[must_use]
     pub const fn rgba(hex: u32) -> Self {
         let [r, g, b, a] = hex.to_be_bytes();
@@ -1010,6 +1039,29 @@ mod tests {
         assert_eq!((c.r, c.g, c.b, c.a), (0x12, 0x34, 0x56, 0x78));
         assert_eq!(c.to_rgba(), 0x1234_5678);
         assert_eq!(c.with_alpha_factor(0.5).a, 0x3C);
+    }
+
+    #[test]
+    fn rgb_is_an_opaque_color() {
+        assert_eq!(Color::rgb(0x005B_5BD6), Color::rgba(0x5B5B_D6FF));
+        assert_eq!(Color::rgb(0x005B_5BD6), Color::from_hex("#5B5BD6").unwrap());
+        assert_eq!(Color::rgb(0x005B_5BD6).to_rgba(), 0x5B5B_D6FF);
+        assert_eq!(
+            Color::rgb(0),
+            Color {
+                r: 0,
+                g: 0,
+                b: 0,
+                a: 0xFF
+            }
+        );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    #[should_panic(expected = "use rgba")]
+    fn rgb_rejects_a_value_with_alpha() {
+        let _ = Color::rgb(0x5B5B_D6FF);
     }
 
     #[test]

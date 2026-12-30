@@ -462,7 +462,7 @@ mod tests {
             f.status,
             Some(InputStatus::new(InputStatusType::Error).message("Too short"))
         );
-        assert_eq!(f.width, Some(px(320.0)));
+        assert_eq!(f.width, Some(px(320.0).into()));
         assert!(f.on_change.is_some() && input.on_enter.is_some());
         assert_eq!(f.traits.enter_key_hint, Some(crate::EnterKeyHint::Go));
         assert_eq!(f.traits.auto_capitalize, Some(crate::AutoCapitalize::Words));
